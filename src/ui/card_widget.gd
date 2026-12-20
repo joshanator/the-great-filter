@@ -111,12 +111,15 @@ func setup(
 			var p_fg := Color(0.98, 0.86, 0.62) if res_ok else Color(1.0, 0.45, 0.42)
 			header.add_child(_make_pill(tag, p_bg, p_fg))
 
-	# 2. BESPOKE FRAMED VECTOR ART WINDOW
+	# 2. BESPOKE FRAMED PAINTED ART WINDOW (border tinted by card rarity!)
+	var rarity_key := String(card_data.get("rarity", "common")).to_lower()
+	var rmeta: Dictionary = DeckManager.get_rarity_meta(rarity_key)
+	var r_border: Color = rmeta["border"]
 	var art_frame := PanelContainer.new()
 	var af_sb := StyleBoxFlat.new()
 	af_sb.bg_color = Color(0.05, 0.05, 0.06, 1.0)
-	af_sb.border_color = _base_border * 0.78
-	af_sb.set_border_width_all(1)
+	af_sb.border_color = r_border
+	af_sb.set_border_width_all(2 if (rarity_key == "rare" or rarity_key == "relic") else 1)
 	af_sb.set_corner_radius_all(5)
 	af_sb.content_margin_left = 1
 	af_sb.content_margin_right = 1
@@ -126,33 +129,35 @@ func setup(
 	v.add_child(art_frame)
 
 	var art := CardArt.new()
-	art.setup(card_data, _base_border)
+	art.setup(card_data, r_border)
 	art_frame.add_child(art)
 
-	# 3. REFINED TYPE & BURN RIBBON
+	# 3. REFINED TYPE, RARITY & BURN RIBBON
 	var ribbon := HBoxContainer.new()
-	ribbon.add_theme_constant_override("separation", 4)
+	ribbon.add_theme_constant_override("separation", 3)
 	v.add_child(ribbon)
 
 	var kws: Array = card_data.get("keywords", [])
 	var type_lbl := Label.new()
-	type_lbl.text = "COUNTERMEASURE" if ctype == "COUNTERMEASURE" else ctype
-	type_lbl.add_theme_font_size_override("font_size", 9)
+	type_lbl.text = "COUNTER" if ctype == "COUNTERMEASURE" else ctype
+	type_lbl.add_theme_font_size_override("font_size", 8)
 	type_lbl.add_theme_color_override("font_color", _base_border.lightened(0.12))
 	ribbon.add_child(type_lbl)
+
+	ribbon.add_child(_make_pill("%s %s" % [String(rmeta["gem"]), String(rmeta["short"])], rmeta["bg"] as Color, rmeta["color"] as Color, 8))
 
 	var rsp := Control.new()
 	rsp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ribbon.add_child(rsp)
 
 	if "retain" in kws:
-		ribbon.add_child(_make_pill("RETAIN", Color(0.14, 0.20, 0.28), Color(0.68, 0.88, 1.0), 9))
+		ribbon.add_child(_make_pill("RETAIN", Color(0.14, 0.20, 0.28), Color(0.68, 0.88, 1.0), 8))
 	if "exhaust" in kws:
-		ribbon.add_child(_make_pill("BURNS", Color(0.32, 0.13, 0.10), Color(1.0, 0.56, 0.36), 9))
+		ribbon.add_child(_make_pill("BURNS", Color(0.32, 0.13, 0.10), Color(1.0, 0.56, 0.36), 8))
 	elif ctype == "STRUCTURE":
-		ribbon.add_child(_make_pill("REPEATABLE", Color(0.10, 0.22, 0.20), Color(0.50, 0.92, 0.78), 9))
+		ribbon.add_child(_make_pill("REPEAT", Color(0.10, 0.22, 0.20), Color(0.50, 0.92, 0.78), 8))
 	elif "innate" in kws:
-		ribbon.add_child(_make_pill("INNATE", Color(0.28, 0.22, 0.08), Color(1.0, 0.88, 0.42), 9))
+		ribbon.add_child(_make_pill("INNATE", Color(0.28, 0.22, 0.08), Color(1.0, 0.88, 0.42), 8))
 
 	# 4. SCANNABLE COLOR-CODED YIELD / EFFECT CHIPS
 	var stat_flow := HFlowContainer.new()

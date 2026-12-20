@@ -243,6 +243,16 @@ func _run_sequence() -> void:
 		hud.dev_panel.visible = false
 		await _wait_frames(4)
 
+	# Open Age 2 Shop briefly to verify Age 2 Rarity Odds strip & higher-tier rarity cards visually!
+	state.in_shop_phase = true
+	state.deck.roll_shop(state.current_age, state.tech_tree.discovered, state.horizon.get_urgent_threats(), false, true)
+	state.state_changed.emit()
+	await _wait_frames(10)
+	print("[VERIFY] Age 2 Shop open: %s | Odds pills: %d" % [str(hud.shop_modal.visible), hud.shop_odds_row.get_child_count()])
+	await _snap("10b_age2_shop_odds.png")
+	state.finish_shop_phase()
+	await _wait_frames(6)
+
 	# Verify Left-Click-and-Drag smoothly pans the 3D map!
 	var focus_before := world.cam_focus
 	await _drag_left(Vector2(760, 420), Vector2(540, 310), 10)

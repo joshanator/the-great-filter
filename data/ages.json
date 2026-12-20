@@ -11,6 +11,12 @@
       "strategic_resources": ["warmth"],
       "keystones_required": 2,
       "ui_theme": "stone_gold",
+      "shop_rarity_odds": {
+        "common": 0.68,
+        "uncommon": 0.25,
+        "rare": 0.07,
+        "relic": 0.0
+      },
       "description": "Two humans in a wild primordial valley. Master fire, stone, and language before the first frost claims the Earth."
     },
     {
@@ -24,6 +30,12 @@
       "strategic_resources": ["warmth"],
       "keystones_required": 2,
       "ui_theme": "stone_gold",
+      "shop_rarity_odds": {
+        "common": 0.40,
+        "uncommon": 0.36,
+        "rare": 0.19,
+        "relic": 0.05
+      },
       "description": "Zoom out across the river basin. Cultivate the soil, store grain, train Specialists, and weather drought and glaciation."
     },
     {
@@ -38,6 +50,12 @@
       "keystones_required": 2,
       "ui_theme": "stone_gold",
       "implemented": false,
+      "shop_rarity_odds": {
+        "common": 0.25,
+        "uncommon": 0.35,
+        "rare": 0.30,
+        "relic": 0.10
+      },
       "description": "Forge metals, codify laws, and chart the stars."
     }
   ]

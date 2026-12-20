@@ -436,6 +436,42 @@ func _init() -> void:
 	# Tech mitigation check: Spears lowers Apex Predator risk from 35% -> 15%
 	_assert(HexMap.get_danger_fail_chance("apex_predators", {"tracking_spears": true}) < HexMap.get_danger_fail_chance("apex_predators", {}), "Spears tech significantly lowers Apex Predator ambush risk")
 
+	# 7g. Per-Age Shop Rarity Odds & Weighted Shop Rolling
+	var gs_rar := GameState.new(data, save, steam, 99999)
+	gs_rar.start_new_run("east_african_rift")
+	var odds1: Dictionary = gs_rar.deck.get_shop_rarity_odds(1)
+	var odds2: Dictionary = gs_rar.deck.get_shop_rarity_odds(2)
+	_assert(float(odds1["common"]) > float(odds1["uncommon"]) and float(odds1["uncommon"]) > float(odds1["rare"]) and float(odds1["relic"]) == 0.0,
+		"Age 1 shop odds favor Common > Uncommon > Rare with 0%% Relics")
+	_assert(float(odds2["rare"]) > float(odds1["rare"]) and float(odds2["relic"]) > 0.0 and float(odds2["common"]) < float(odds1["common"]),
+		"Age 2 shop odds boost Uncommon/Rare & unlock Relic jackpots")
+	# Sample 60 Age 1 shops (all Age 1 techs unlocked): zero Relics, predominantly Common
+	var all_age1_techs: Dictionary = {"controlled_fire": true, "stone_knapping": true, "spoken_language": true, "tracking_spears": true}
+	var c1_counts: Dictionary = {"common": 0, "uncommon": 0, "rare": 0, "relic": 0}
+	for _s in range(60):
+		gs_rar.deck.shop_offers.clear()
+		gs_rar.deck.roll_shop(1, all_age1_techs, [], false, true)
+		for off in gs_rar.deck.shop_offers:
+			var rk := String(off.get("rarity", "common"))
+			c1_counts[rk] = int(c1_counts.get(rk, 0)) + 1
+	_assert(int(c1_counts["relic"]) == 0, "Age 1 shop NEVER offers Relic cards across 60 rolls")
+	_assert(int(c1_counts["common"]) > int(c1_counts["uncommon"]) and int(c1_counts["rare"]) > 0,
+		"Age 1 shop weighted distribution rolls Commons > Uncommons and occasional Rares (C:%d U:%d R:%d)" % [c1_counts["common"], c1_counts["uncommon"], c1_counts["rare"]])
+	# Sample 120 Age 2 shops (Age 2 techs unlocked): significantly higher Rare/Uncommon + Relic jackpots appear!
+	var all_age2_techs: Dictionary = all_age1_techs.duplicate()
+	for tid: String in ["agriculture", "pottery_storage", "irrigation", "village_governance", "masonry_shelter"]:
+		all_age2_techs[tid] = true
+	var c2_counts: Dictionary = {"common": 0, "uncommon": 0, "rare": 0, "relic": 0}
+	for _s in range(120):
+		gs_rar.deck.shop_offers.clear()
+		gs_rar.deck.roll_shop(2, all_age2_techs, [], false, true)
+		for off in gs_rar.deck.shop_offers:
+			var rk := String(off.get("rarity", "common"))
+			c2_counts[rk] = int(c2_counts.get(rk, 0)) + 1
+	_assert(int(c2_counts["relic"]) > 0, "Age 2 shop can roll rare Relic jackpots (%d seen across 120 shops)" % int(c2_counts["relic"]))
+	_assert(float(c2_counts["rare"]) / 480.0 > float(c1_counts["rare"]) / 240.0,
+		"Age 2 shop rolls significantly higher Rare rate than Age 1 (Age 2 R:%d vs Age 1 R:%d)" % [c2_counts["rare"], c1_counts["rare"]])
+
 	# 8. Smoke-load scenes/main.tscn (verifies all 3D visual scripts, shaders & HUD compile cleanly!)
 	var packed := load("res://scenes/main.tscn")
 	_assert(packed != null, "scenes/main.tscn loaded with zero GDScript or shader parse errors")

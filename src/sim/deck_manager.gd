@@ -187,6 +187,76 @@ func get_prune_cost(prune_discount: float = 0.0) -> int:
 	return max(1, int(ceil(float(raw) * (1.0 - prune_discount))))
 
 
+static func get_rarity_meta(rarity: String) -> Dictionary:
+	match rarity.to_lower():
+		"uncommon":
+			return {
+				"label": "UNCOMMON",
+				"short": "UNCOMMON",
+				"gem": "◆",
+				"color": Color(0.38, 0.95, 0.68),
+				"bg": Color(0.08, 0.22, 0.16),
+				"border": Color(0.30, 0.88, 0.60),
+			}
+		"rare":
+			return {
+				"label": "RARE",
+				"short": "RARE",
+				"gem": "★",
+				"color": Color(0.80, 0.64, 1.0),
+				"bg": Color(0.18, 0.11, 0.29),
+				"border": Color(0.68, 0.48, 0.98),
+			}
+		"relic":
+			return {
+				"label": "RELIC",
+				"short": "RELIC",
+				"gem": "★",
+				"color": Color(1.0, 0.88, 0.34),
+				"bg": Color(0.28, 0.20, 0.06),
+				"border": Color(1.0, 0.82, 0.28),
+			}
+		"burden":
+			return {
+				"label": "BURDEN",
+				"short": "BURDEN",
+				"gem": "✕",
+				"color": Color(0.92, 0.46, 0.76),
+				"bg": Color(0.24, 0.10, 0.20),
+				"border": Color(0.74, 0.32, 0.66),
+			}
+		_:
+			return {
+				"label": "COMMON",
+				"short": "COMMON",
+				"gem": "◆",
+				"color": Color(0.78, 0.80, 0.82),
+				"bg": Color(0.16, 0.17, 0.19),
+				"border": Color(0.54, 0.57, 0.60),
+			}
+
+
+func get_shop_rarity_odds(current_age: int) -> Dictionary:
+	var age_data: Dictionary = data.get_age(current_age)
+	var raw_odds: Dictionary = age_data.get("shop_rarity_odds", {})
+	if not raw_odds.is_empty():
+		return {
+			"common": float(raw_odds.get("common", 0.0)),
+			"uncommon": float(raw_odds.get("uncommon", 0.0)),
+			"rare": float(raw_odds.get("rare", 0.0)),
+			"relic": float(raw_odds.get("relic", 0.0)),
+		}
+	if current_age <= 1:
+		return {"common": 0.68, "uncommon": 0.25, "rare": 0.07, "relic": 0.0}
+	elif current_age == 2:
+		return {"common": 0.40, "uncommon": 0.36, "rare": 0.19, "relic": 0.05}
+	return {"common": 0.25, "uncommon": 0.35, "rare": 0.30, "relic": 0.10}
+
+
+func _has_card_anywhere(card_id: String) -> bool:
+	return (card_id in draw_pile) or (card_id in hand) or (card_id in discard_pile) or (card_id in exhaust_pile)
+
+
 func roll_shop(current_age: int, discovered_techs: Dictionary, urgent_threats: Array, extra_slot: bool = false, reset_reroll: bool = true) -> void:
 	if reset_reroll:
 		reroll_cost = 2
@@ -198,32 +268,44 @@ func roll_shop(current_age: int, discovered_techs: Dictionary, urgent_threats: A
 
 	shop_offers = preserved_frozen
 	var slot_count := 4 + (1 if extra_slot else 0)
+	var odds: Dictionary = get_shop_rarity_odds(current_age)
 
-	var structures: Array[String] = []
-	var policies: Array[String] = []
+	var pools: Dictionary = {
+		"common": [] as Array[String],
+		"uncommon": [] as Array[String],
+		"rare": [] as Array[String],
+		"relic": [] as Array[String],
+	}
 	var countermeasures: Array[String] = []
 
 	for c in data.cards:
 		var ctype := String(c.get("type", ""))
-		if ctype == "BURDEN" or ctype == "RELIC":
+		if ctype == "BURDEN":
 			continue
 		if int(c.get("age", 1)) > current_age:
 			continue
 		var req_tech := String(c.get("unlock_tech", ""))
 		if not req_tech.is_empty() and not discovered_techs.has(req_tech):
 			continue
+		var rarity := String(c.get("rarity", "common")).to_lower()
+		if ctype == "RELIC":
+			rarity = "relic"
+		if float(odds.get(rarity, 0.0)) <= 0.0:
+			continue
 		var cid := String(c["id"])
-		if ctype == "STRUCTURE":
-			structures.append(cid)
-		elif ctype == "POLICY":
-			policies.append(cid)
-		elif ctype == "COUNTERMEASURE":
+		if rarity == "relic" and _has_card_anywhere(cid):
+			continue
+		if pools.has(rarity):
+			(pools[rarity] as Array[String]).append(cid)
+		if ctype == "COUNTERMEASURE":
 			countermeasures.append(cid)
 
 	# Adaptive Crisis Slot: if an urgent threat is <= 5 turns away, try to stock a matching Countermeasure!
 	if not urgent_threats.is_empty() and shop_offers.size() < slot_count and not countermeasures.is_empty():
 		var picked_cm := ""
 		for cm_id in countermeasures:
+			if _shop_has_card(cm_id):
+				continue
 			var cm := data.get_card(cm_id)
 			var targets: Array = cm.get("counter_targets", [])
 			for ut in urgent_threats:
@@ -233,25 +315,63 @@ func roll_shop(current_age: int, discovered_techs: Dictionary, urgent_threats: A
 			if not picked_cm.is_empty():
 				break
 		if picked_cm.is_empty():
-			picked_cm = countermeasures[rng.randi_range(0, countermeasures.size() - 1)]
-		_append_shop_offer(picked_cm)
+			for cm_id in countermeasures:
+				if not _shop_has_card(cm_id):
+					picked_cm = cm_id
+					break
+		if not picked_cm.is_empty():
+			_append_shop_offer(picked_cm)
 
-	# Fill remaining slots (favoring Structures & Policies of current Age)
-	var combined: Array[String] = []
-	combined.append_array(structures)
-	combined.append_array(policies)
-	combined.append_array(countermeasures)
-
+	# Fill remaining slots by rolling a rarity tier from the Age's shop_rarity_odds table first!
 	var guard := 0
-	while shop_offers.size() < slot_count and not combined.is_empty() and guard < 30:
+	while shop_offers.size() < slot_count and guard < 40:
 		guard += 1
-		var candidate: String = combined[rng.randi_range(0, combined.size() - 1)]
-		# Slight bias toward newer-Age cards
-		var cdata := data.get_card(candidate)
-		if current_age >= 2 and int(cdata.get("age", 1)) < current_age and rng.randf() < 0.45:
+		var tier := _roll_rarity_tier(odds, pools)
+		if tier.is_empty():
+			break
+		var candidates: Array[String] = []
+		var cur_age_candidates: Array[String] = []
+		for cid: String in (pools[tier] as Array[String]):
+			if not _shop_has_card(cid):
+				candidates.append(cid)
+				if int(data.get_card(cid).get("age", 1)) == current_age:
+					cur_age_candidates.append(cid)
+		if candidates.is_empty():
 			continue
-		if not _shop_has_card(candidate):
-			_append_shop_offer(candidate)
+		var chosen := ""
+		if current_age >= 2 and not cur_age_candidates.is_empty() and rng.randf() < 0.65:
+			chosen = cur_age_candidates[rng.randi_range(0, cur_age_candidates.size() - 1)]
+		else:
+			chosen = candidates[rng.randi_range(0, candidates.size() - 1)]
+		_append_shop_offer(chosen)
+
+
+func _roll_rarity_tier(odds: Dictionary, pools: Dictionary) -> String:
+	var active_tiers: Array[String] = []
+	var weights: Array[float] = []
+	var total_w := 0.0
+	for tier: String in ["common", "uncommon", "rare", "relic"]:
+		var w := float(odds.get(tier, 0.0))
+		if w <= 0.0:
+			continue
+		var has_unoffered := false
+		for cid: String in (pools.get(tier, []) as Array[String]):
+			if not _shop_has_card(cid):
+				has_unoffered = true
+				break
+		if has_unoffered:
+			active_tiers.append(tier)
+			weights.append(w)
+			total_w += w
+	if active_tiers.is_empty() or total_w <= 0.0:
+		return ""
+	var r := rng.randf() * total_w
+	var acc := 0.0
+	for i in range(active_tiers.size()):
+		acc += weights[i]
+		if r <= acc:
+			return active_tiers[i]
+	return active_tiers[active_tiers.size() - 1]
 
 
 func prepare_age_reformation(new_age: int) -> void:
@@ -287,6 +407,7 @@ func _append_shop_offer(card_id: String) -> void:
 		cost_dict = {"food": int(raw_cost)}
 	shop_offers.append({
 		"card_id": card_id,
+		"rarity": String(card.get("rarity", "common")).to_lower(),
 		"cost": cost_dict,
 		"frozen": false,
 		"sold": false,

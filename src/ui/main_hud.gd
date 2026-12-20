@@ -72,6 +72,7 @@ var shuffle_fx_layer: Control
 # Modals
 var shop_modal: PanelContainer
 var shop_wealth_lbl: Label
+var shop_odds_row: HBoxContainer
 var shop_grid: GridContainer
 var shop_prune_box: HBoxContainer
 var shop_reroll_btn: Button
@@ -950,9 +951,44 @@ func _on_hex_clicked(coord: Vector2i) -> void:
 
 func _refresh_shop_modal() -> void:
 	if shop_wealth_lbl != null:
-		shop_wealth_lbl.text = "TURN %d SHOP  ·  Stockpile: %d Food  ·  %d Mat  (Draft with Food/Materials, Reroll, Prune, or Skip)" % [
-			state.turn_number, int(state.resources["food"]), int(state.resources["materials"])
+		shop_wealth_lbl.text = "AGE %d · TURN %d SHOP  ·  Stockpile: %d Food  ·  %d Mat  (Draft with Food/Materials, Reroll, Prune, or Skip)" % [
+			state.current_age, state.turn_number, int(state.resources["food"]), int(state.resources["materials"])
 		]
+	if shop_odds_row != null:
+		for ch in shop_odds_row.get_children():
+			ch.queue_free()
+		var olbl := Label.new()
+		olbl.text = "Age %d Shop Rarity Odds:" % state.current_age
+		olbl.add_theme_font_size_override("font_size", 12)
+		olbl.add_theme_color_override("font_color", Color(0.84, 0.80, 0.72))
+		shop_odds_row.add_child(olbl)
+		var odds: Dictionary = state.deck.get_shop_rarity_odds(state.current_age)
+		for tier: String in ["common", "uncommon", "rare", "relic"]:
+			var pct := int(round(float(odds.get(tier, 0.0)) * 100.0))
+			var rm: Dictionary = DeckManager.get_rarity_meta(tier)
+			var pill := PanelContainer.new()
+			var psb := StyleBoxFlat.new()
+			var locked := pct <= 0
+			psb.bg_color = Color(0.12, 0.12, 0.14, 0.80) if locked else (rm["bg"] as Color)
+			psb.border_color = Color(0.32, 0.34, 0.38, 0.65) if locked else (rm["border"] as Color)
+			psb.set_border_width_all(1)
+			psb.set_corner_radius_all(5)
+			psb.content_margin_left = 8
+			psb.content_margin_right = 8
+			psb.content_margin_top = 2
+			psb.content_margin_bottom = 2
+			pill.add_theme_stylebox_override("panel", psb)
+			var pl := Label.new()
+			pl.text = "%s %s %d%%%s" % [
+				String(rm["gem"]),
+				String(rm["label"]).capitalize(),
+				pct,
+				" (Age 2+)" if (locked and tier == "relic") else "",
+			]
+			pl.add_theme_font_size_override("font_size", 11)
+			pl.add_theme_color_override("font_color", Color(0.54, 0.56, 0.60) if locked else (rm["color"] as Color))
+			pill.add_child(pl)
+			shop_odds_row.add_child(pill)
 	for ch in shop_grid.get_children():
 		ch.queue_free()
 	var mods := state.genome.get_modifiers()
@@ -1581,13 +1617,18 @@ func _build_ui() -> void:
 
 func _build_modals() -> void:
 	# Beginning-of-Turn Shop Modal (closable = false; use Peek Map or Done Shopping!)
-	shop_modal = _make_modal("BEGINNING-OF-TURN CARD SHOP & DECK PRUNING", 1120, 660, false)
+	shop_modal = _make_modal("BEGINNING-OF-TURN CARD SHOP & DECK PRUNING", 1120, 700, false)
 	var sv: VBoxContainer = shop_modal.get_node("Body")
 
 	shop_wealth_lbl = Label.new()
 	shop_wealth_lbl.add_theme_font_size_override("font_size", 14)
 	shop_wealth_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.42))
 	sv.add_child(shop_wealth_lbl)
+
+	shop_odds_row = HBoxContainer.new()
+	shop_odds_row.name = "ShopOddsRow"
+	shop_odds_row.add_theme_constant_override("separation", 8)
+	sv.add_child(shop_odds_row)
 
 	shop_grid = GridContainer.new()
 	shop_grid.columns = 5
@@ -1598,6 +1639,7 @@ func _build_modals() -> void:
 	sbar.add_theme_constant_override("separation", 12)
 	sv.add_child(sbar)
 	shop_reroll_btn = Button.new()
+	shop_reroll_btn.custom_minimum_size = Vector2(210, 36)
 	ThemeFactory.apply_button_style(shop_reroll_btn, "gold")
 	shop_reroll_btn.pressed.connect(func():
 		state.reroll_shop()
