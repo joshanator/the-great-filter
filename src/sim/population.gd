@@ -1,0 +1,327 @@
+class_name PopulationManager
+extends RefCounted
+
+## Manages the 4 Human Classes:
+##   1. Normal (workforce backbone — starts with 2: Adam & Eve)
+##   2. Specialist (trained from Normal; permanently downgrades to Normal if assigned to a Normal slot!)
+##   3. Genius (individually named heroes; never merged into cohorts; burnt on discovery!)
+##   4. Dependent (consumes Food; unallocatable early until late-game Accommodation techs!)
+
+var normal_total: int = 2
+var specialist_total: int = 0
+var dependent_total: int = 0
+var geniuses: Array = [] # Array of {id: String, name: String, discipline: String, assigned_hex: Vector2i}
+
+var cohort_scale: int = 1 # 1 in Age 1, 10 in Age 2, etc.
+var peak_population_actual: int = 2
+var growth_progress: float = 0.0
+var growth_threshold: float = 10.0
+var specialist_downgrades_this_run: int = 0
+var _genius_counter: int = 0
+
+var data: DataLoader
+var rng: RandomNumberGenerator
+
+
+func _init(loader: DataLoader, random_gen: RandomNumberGenerator) -> void:
+	data = loader
+	rng = random_gen
+
+
+func reset(starting_normals: int = 2) -> void:
+	normal_total = starting_normals
+	specialist_total = 0
+	dependent_total = 0
+	geniuses.clear()
+	cohort_scale = 1
+	peak_population_actual = starting_normals
+	growth_progress = 0.0
+	specialist_downgrades_this_run = 0
+	_genius_counter = 0
+
+
+func get_total_tokens() -> int:
+	return normal_total + specialist_total + dependent_total + geniuses.size()
+
+
+func get_actual_population() -> int:
+	return (normal_total + specialist_total + dependent_total) * cohort_scale + geniuses.size()
+
+
+func get_assigned_normals(hex_map: HexMap) -> int:
+	var count := 0
+	for c in hex_map.tiles:
+		count += int(hex_map.tiles[c]["staffed_normals"])
+	return count
+
+
+func get_assigned_specialists(hex_map: HexMap) -> int:
+	var count := 0
+	for c in hex_map.tiles:
+		count += int(hex_map.tiles[c]["staffed_specialists"])
+	return count
+
+
+func get_idle_normals(hex_map: HexMap) -> int:
+	return max(0, normal_total - get_assigned_normals(hex_map))
+
+
+func get_idle_specialists(hex_map: HexMap) -> int:
+	return max(0, specialist_total - get_assigned_specialists(hex_map))
+
+
+func get_food_upkeep(food_upkeep_mult: float) -> int:
+	# Every human token (Normal, Specialist, Dependent) consumes 1 Food base; Geniuses consume 1.
+	var raw := float(normal_total + specialist_total + dependent_total + geniuses.size())
+	var adjusted: float = raw * maxf(0.35, 1.0 + food_upkeep_mult)
+	return maxi(1, int(ceil(adjusted)))
+
+
+func get_housing_cap(hex_map: HexMap) -> int:
+	var cap := 5 # Natural valley base capacity
+	for c in hex_map.tiles:
+		var t: Dictionary = hex_map.tiles[c]
+		var bid := String(t["building_id"])
+		if bid.is_empty():
+			continue
+		var card := data.get_card(bid)
+		if card.has("housing"):
+			cap += int(card["housing"]) * int(t["level"])
+	return cap
+
+
+func assign_to_hex(hex_map: HexMap, coord: Vector2i, human_class: String, allow_downgrade: bool = false) -> Dictionary:
+	var tile: Dictionary = hex_map.get_tile(coord)
+	if tile.is_empty() or String(tile["building_id"]).is_empty():
+		return {"ok": false, "reason": "No building on this hex"}
+
+	var card := data.get_card(String(tile["building_id"]))
+	var slot_type := String(card.get("slot_type", "none"))
+	var max_slots := int(card.get("slots", 0))
+	if max_slots <= 0 or slot_type == "none":
+		return {"ok": false, "reason": "This structure requires no staffing"}
+
+	var filled := int(tile["staffed_normals"]) + int(tile["staffed_specialists"])
+	if filled >= max_slots:
+		return {"ok": false, "reason": "All slots on this hex are filled"}
+
+	if human_class == "dependent":
+		return {"ok": false, "reason": "Dependents cannot be allocated until later-Age Accommodation advancements!"}
+
+	if human_class == "normal":
+		if slot_type == "specialist":
+			return {"ok": false, "reason": "Requires a trained Specialist"}
+		if get_idle_normals(hex_map) <= 0:
+			return {"ok": false, "reason": "No idle Normal humans available"}
+		tile["staffed_normals"] = int(tile["staffed_normals"]) + 1
+		return {"ok": true, "downgraded": false}
+
+	if human_class == "specialist":
+		if get_idle_specialists(hex_map) <= 0:
+			return {"ok": false, "reason": "No idle Specialists available"}
+		if slot_type == "specialist":
+			tile["staffed_specialists"] = int(tile["staffed_specialists"]) + 1
+			return {"ok": true, "downgraded": false}
+		# Specialist into a Normal slot -> PERMANENT DOWNGRADE!
+		if not allow_downgrade:
+			return {"ok": false, "needs_downgrade_confirm": true, "reason": "Assigning a Specialist to a Normal slot permanently downgrades them to a Normal human!"}
+		specialist_total -= 1
+		normal_total += 1
+		specialist_downgrades_this_run += 1
+		tile["staffed_normals"] = int(tile["staffed_normals"]) + 1
+		return {"ok": true, "downgraded": true}
+
+	return {"ok": false, "reason": "Unknown human class"}
+
+
+func unassign_from_hex(hex_map: HexMap, coord: Vector2i) -> bool:
+	var tile: Dictionary = hex_map.get_tile(coord)
+	if tile.is_empty():
+		return false
+	if int(tile["staffed_specialists"]) > 0:
+		tile["staffed_specialists"] = int(tile["staffed_specialists"]) - 1
+		return true
+	if int(tile["staffed_normals"]) > 0:
+		tile["staffed_normals"] = int(tile["staffed_normals"]) - 1
+		return true
+	return false
+
+
+func clear_all_assignments(hex_map: HexMap) -> void:
+	for c in hex_map.tiles:
+		hex_map.tiles[c]["staffed_normals"] = 0
+		hex_map.tiles[c]["staffed_specialists"] = 0
+		hex_map.tiles[c]["staffed_genius_id"] = ""
+	for g in geniuses:
+		g["assigned_hex"] = Vector2i(999, 999)
+
+
+func auto_staff_idle(hex_map: HexMap) -> int:
+	# Smartly fills Specialist slots first with Specialists, then Normal slots with Normals (never auto-downgrades!)
+	var assigned := 0
+	for c in hex_map.tiles:
+		var t: Dictionary = hex_map.tiles[c]
+		var bid := String(t["building_id"])
+		if bid.is_empty():
+			continue
+		var card := data.get_card(bid)
+		if String(card.get("slot_type", "none")) == "specialist":
+			while get_idle_specialists(hex_map) > 0 and assign_to_hex(hex_map, c, "specialist", false)["ok"]:
+				assigned += 1
+	for c in hex_map.tiles:
+		var t: Dictionary = hex_map.tiles[c]
+		var bid := String(t["building_id"])
+		if bid.is_empty():
+			continue
+		var card := data.get_card(bid)
+		if String(card.get("slot_type", "none")) == "normal":
+			while get_idle_normals(hex_map) > 0 and assign_to_hex(hex_map, c, "normal", false)["ok"]:
+				assigned += 1
+	return assigned
+
+
+func train_specialist(hex_map: HexMap) -> bool:
+	if get_idle_normals(hex_map) <= 0:
+		return false
+	normal_total -= 1
+	specialist_total += 1
+	return true
+
+
+func spawn_genius(preferred_discipline: String = "") -> Dictionary:
+	var disciplines := data.genius_names.keys()
+	if disciplines.is_empty():
+		disciplines = ["Engineering", "Physics", "Biology", "Math", "Society"]
+	var disc := preferred_discipline
+	if disc.is_empty() or not data.genius_names.has(disc):
+		# Weight Age 1-2 historical disciplines (no Compute yet!)
+		var early_discs := ["Engineering", "Biology", "Society", "Math", "Physics"]
+		disc = early_discs[rng.randi_range(0, early_discs.size() - 1)]
+	var pool: Array = data.genius_names.get(disc, ["Luminary"])
+	var gname := String(pool[rng.randi_range(0, pool.size() - 1)])
+	_genius_counter += 1
+	var g := {
+		"id": "genius_%d" % _genius_counter,
+		"name": gname,
+		"discipline": disc,
+		"assigned_hex": Vector2i(999, 999),
+	}
+	geniuses.append(g)
+	_update_peak()
+	return g
+
+
+func consume_genius(genius_id: String, keep_chance: float = 0.0) -> Dictionary:
+	# Returns {found: bool, genius: Dictionary, kept: bool}
+	for i in range(geniuses.size()):
+		if String(geniuses[i]["id"]) == genius_id:
+			var g: Dictionary = geniuses[i]
+			if keep_chance > 0.0 and rng.randf() < keep_chance:
+				return {"found": true, "genius": g, "kept": true}
+			geniuses.remove_at(i)
+			return {"found": true, "genius": g, "kept": false}
+	return {"found": false, "genius": {}, "kept": false}
+
+
+func process_growth(food_surplus: int, hex_map: HexMap, growth_mult: float, dependent_reduction: float, genius_bonus: float) -> Dictionary:
+	var result := {"born_normal": 0, "born_dependent": 0, "born_genius": {}}
+	var cap := get_housing_cap(hex_map)
+	if normal_total + specialist_total + dependent_total >= cap:
+		return result
+	if food_surplus <= 0:
+		return result
+
+	var gain: float = (3.5 + minf(float(food_surplus), 12.0) * 0.6) * (1.0 + growth_mult)
+	growth_progress += gain
+	if growth_progress >= growth_threshold:
+		growth_progress -= growth_threshold
+		# Chance of a Dependent vs Normal birth (approx 22% base, reduced by herbalism/DNA)
+		var dep_chance := clampf(0.22 * (1.0 - dependent_reduction), 0.04, 0.35)
+		if normal_total >= 3 and rng.randf() < dep_chance:
+			dependent_total += 1
+			result["born_dependent"] = 1
+		else:
+			normal_total += 1
+			result["born_normal"] = 1
+
+		# Check Named Genius spark!
+		var g_chance := clampf(0.18 + genius_bonus, 0.05, 0.85)
+		if geniuses.size() < 3 and rng.randf() < g_chance:
+			result["born_genius"] = spawn_genius()
+
+	_update_peak()
+	return result
+
+
+func apply_casualties(ratio: float, hex_map: HexMap, min_survivors: int = 0) -> int:
+	var total_non_genius := normal_total + specialist_total + dependent_total
+	if total_non_genius <= 0:
+		return 0
+	var losses := int(ceil(float(total_non_genius) * clampf(ratio, 0.0, 1.0)))
+	if min_survivors > 0:
+		losses = min(losses, max(0, total_non_genius - min_survivors))
+	var actual_lost := 0
+	for _i in range(losses):
+		# Dependents and Normals hit before Specialists
+		if dependent_total > 0 and rng.randf() < 0.45:
+			dependent_total -= 1
+			actual_lost += 1
+		elif normal_total > 0:
+			normal_total -= 1
+			actual_lost += 1
+		elif specialist_total > 0:
+			specialist_total -= 1
+			actual_lost += 1
+		elif dependent_total > 0:
+			dependent_total -= 1
+			actual_lost += 1
+
+	# Clamp assignments on hexes so assigned count never exceeds living totals
+	_clamp_assignments(hex_map)
+	if normal_total + specialist_total + dependent_total <= 0:
+		geniuses.clear()
+	return actual_lost
+
+
+func wipe_all(hex_map: HexMap) -> void:
+	normal_total = 0
+	specialist_total = 0
+	dependent_total = 0
+	geniuses.clear()
+	clear_all_assignments(hex_map)
+
+
+func promote_cohort_scale(new_scale: int) -> void:
+	cohort_scale = new_scale
+	# Promote smoothly: keep active board count snappy (~4-8 tokens on Age 2 transition)
+	normal_total = max(3, normal_total)
+	_update_peak()
+
+
+func is_extinct() -> bool:
+	return (normal_total + specialist_total + dependent_total) <= 0
+
+
+func _clamp_assignments(hex_map: HexMap) -> void:
+	while get_assigned_normals(hex_map) > normal_total:
+		var removed := false
+		for c in hex_map.tiles:
+			if int(hex_map.tiles[c]["staffed_normals"]) > 0:
+				hex_map.tiles[c]["staffed_normals"] = int(hex_map.tiles[c]["staffed_normals"]) - 1
+				removed = true
+				break
+		if not removed:
+			break
+	while get_assigned_specialists(hex_map) > specialist_total:
+		var removed := false
+		for c in hex_map.tiles:
+			if int(hex_map.tiles[c]["staffed_specialists"]) > 0:
+				hex_map.tiles[c]["staffed_specialists"] = int(hex_map.tiles[c]["staffed_specialists"]) - 1
+				removed = true
+				break
+		if not removed:
+			break
+
+
+func _update_peak() -> void:
+	peak_population_actual = max(peak_population_actual, get_actual_population())

@@ -1,0 +1,115 @@
+class_name GenomeTree
+extends RefCounted
+
+## Manages the 3D Human Genome meta-progression tree, node unlocking, and run modifiers.
+
+var data: DataLoader
+var save: SaveManager
+
+
+func _init(loader: DataLoader, save_mgr: SaveManager) -> void:
+	data = loader
+	save = save_mgr
+
+
+func get_rank(node_id: String) -> int:
+	return int(save.genome_ranks.get(node_id, 0))
+
+
+func is_active(node_id: String) -> bool:
+	return get_rank(node_id) > 0 and not bool(save.genome_disabled.get(node_id, false))
+
+
+func is_unlocked(node_id: String) -> bool:
+	var node := data.get_genome_node(node_id)
+	if node.is_empty():
+		return false
+	for req in node.get("prereqs", []):
+		if get_rank(String(req)) <= 0:
+			return false
+	return true
+
+
+func get_next_cost(node_id: String) -> int:
+	var node := data.get_genome_node(node_id)
+	if node.is_empty():
+		return -1
+	var rank := get_rank(node_id)
+	var max_rank := int(node.get("max_rank", 1))
+	if rank >= max_rank:
+		return -1
+	var costs: Array = node.get("costs", [])
+	if rank < costs.size():
+		return int(costs[rank])
+	return -1
+
+
+func can_purchase(node_id: String) -> bool:
+	if not is_unlocked(node_id):
+		return false
+	var cost := get_next_cost(node_id)
+	return cost >= 0 and save.evolution_points >= cost
+
+
+func purchase(node_id: String) -> bool:
+	if not can_purchase(node_id):
+		return false
+	var cost := get_next_cost(node_id)
+	save.evolution_points -= cost
+	save.genome_ranks[node_id] = get_rank(node_id) + 1
+	save.genome_disabled[node_id] = false
+	save.save_to_disk()
+	return true
+
+
+func toggle_node(node_id: String) -> bool:
+	if get_rank(node_id) <= 0:
+		return false
+	var currently_disabled := bool(save.genome_disabled.get(node_id, false))
+	save.genome_disabled[node_id] = not currently_disabled
+	save.save_to_disk()
+	return not currently_disabled
+
+
+func get_modifiers() -> Dictionary:
+	var mods := {
+		"food_upkeep_mult": 0.0,
+		"cold_adaptation": 0,
+		"physical_fortitude": 0,
+		"bio_resistance": 0.0,
+		"insight_mult": 0.0,
+		"genius_chance_bonus": 0.0,
+		"horizon_clarity": 0.0,
+		"specialist_cost_mult": 0.0,
+		"growth_mult": 0.0,
+		"dependent_reduction": 0.0,
+		"starting_wealth": 0,
+		"genius_keep_chance": 0.0,
+		"hand_size_bonus": 0,
+		"prune_discount": 0.0,
+		"choose_region": 0,
+		"shop_freeze": 0,
+		"start_with_fire": 0,
+		"extra_starting_human": 0,
+	}
+
+	for node in data.genome_nodes:
+		var nid := String(node["id"])
+		if not is_active(nid):
+			continue
+		var rank := get_rank(nid)
+		var eff := String(node.get("effect_type", ""))
+		var values: Array = node.get("values", [])
+		if rank <= 0 or values.is_empty() or not mods.has(eff):
+			continue
+		var val = values[min(rank - 1, values.size() - 1)]
+		mods[eff] = mods[eff] + val
+
+	return mods
+
+
+func get_total_sequenced_ranks() -> int:
+	var total := 0
+	for nid in save.genome_ranks:
+		total += int(save.genome_ranks[nid])
+	return total

@@ -1,0 +1,44 @@
+{
+  "ages": [
+    {
+      "id": 1,
+      "name": "Dawn Age",
+      "subtitle": "Paleolithic",
+      "map_radius": 2,
+      "cohort_scale": 1,
+      "cohort_label": "1x Individual",
+      "age_score": 100,
+      "strategic_resources": ["warmth"],
+      "keystones_required": 2,
+      "ui_theme": "stone_gold",
+      "description": "Two humans in a wild primordial valley. Master fire, stone, and language before the first frost claims the Earth."
+    },
+    {
+      "id": 2,
+      "name": "Agrarian Age",
+      "subtitle": "Neolithic",
+      "map_radius": 3,
+      "cohort_scale": 10,
+      "cohort_label": "10x Clan",
+      "age_score": 250,
+      "strategic_resources": ["warmth"],
+      "keystones_required": 2,
+      "ui_theme": "stone_gold",
+      "description": "Zoom out across the river basin. Cultivate the soil, store grain, train Specialists, and weather drought and glaciation."
+    },
+    {
+      "id": 3,
+      "name": "Bronze & Classical Age",
+      "subtitle": "Antiquity (Milestone 2)",
+      "map_radius": 4,
+      "cohort_scale": 1000,
+      "cohort_label": "1K City",
+      "age_score": 500,
+      "strategic_resources": ["metals"],
+      "keystones_required": 2,
+      "ui_theme": "stone_gold",
+      "implemented": false,
+      "description": "Forge metals, codify laws, and chart the stars."
+    }
+  ]
+}

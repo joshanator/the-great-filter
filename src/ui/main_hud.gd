@@ -1,0 +1,897 @@
+class_name MainHUD
+extends Control
+
+## Full carved stone-and-gold Steam PC HUD for The Great Filter:
+##   - Resource bar + live yields + AP pips + Population Class strip
+##   - Extinction Horizon radar + 6-Vector Risk Telemetry
+##   - Curved interactive Card Hand + Shop, Historical Tech Tree & Age Reformation modals
+##   - Hex Inspector + Sticky Human Allocation with Specialist permanent downgrade warning
+##   - Dramatic Run Summary / Extinction Epitaph overlay transitioning into the 3D DNA Helix!
+
+signal open_genome_requested()
+signal card_selected_for_preview(hand_index: int)
+
+var state: GameState
+var diorama: DioramaWorld
+
+var armed_card_index: int = -1
+var selected_hex: Vector2i = Vector2i(999, 999)
+var _pending_downgrade_hex: Vector2i = Vector2i(999, 999)
+
+# Top bar labels
+var age_label: Label
+var resource_label: Label
+var ap_label: Label
+var pop_label: Label
+var train_spec_btn: Button
+var advance_age_btn: Button
+
+# Right Horizon panel
+var threats_box: VBoxContainer
+var risk_label: Label
+
+# Left Hex Inspector & Log
+var hex_panel: PanelContainer
+var hex_title_lbl: Label
+var hex_info_lbl: Label
+var hex_staff_box: HBoxContainer
+var log_box: VBoxContainer
+
+# Bottom Card Hand & Deck counters
+var hand_box: HBoxContainer
+var deck_counts_lbl: Label
+var hint_lbl: Label
+
+# Modals
+var shop_modal: PanelContainer
+var shop_grid: GridContainer
+var shop_prune_box: HBoxContainer
+var shop_reroll_btn: Button
+
+var tech_modal: PanelContainer
+var tech_list_box: VBoxContainer
+var genius_strip: HBoxContainer
+
+var reform_modal: PanelContainer
+var reform_relic_box: HBoxContainer
+var reform_purge_box: HBoxContainer
+var reform_purge_lbl: Label
+
+var summary_modal: PanelContainer
+var summary_text: RichTextLabel
+
+var downgrade_dialog: ConfirmationDialog
+
+
+func _ready() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_build_ui()
+
+
+func bind(game_state: GameState, world: DioramaWorld) -> void:
+	state = game_state
+	diorama = world
+	state.state_changed.connect(refresh)
+	state.run_ended.connect(_on_run_ended)
+	diorama.hex_clicked.connect(_on_hex_clicked)
+	refresh()
+
+
+func refresh() -> void:
+	if state == null:
+		return
+
+	var age_data := state.data.get_age(state.current_age)
+	age_label.text = "AGE %d: %s  |  TURN %d  |  %s  (%s)" % [
+		state.current_age,
+		String(age_data.get("name", "Dawn Age")).to_upper(),
+		state.turn_number,
+		String(state.current_region.get("name", "Earth")),
+		String(age_data.get("cohort_label", "1x")),
+	]
+
+	var proj := state.get_projected_yields()
+	var net_food := int(proj["food"]) - int(proj["food_upkeep"])
+	var food_sign := "+" if net_food >= 0 else ""
+	resource_label.text = "Food: %d (%s%d)   |   Mat: %d (+%d)   |   Wealth: %d (+%d)   |   Insight: %d (+%d)   |   Warmth: %d (%d/t)" % [
+		int(state.resources["food"]), food_sign, net_food,
+		int(state.resources["materials"]), int(proj["materials"]),
+		int(state.resources["wealth"]), int(proj["wealth"]),
+		int(state.resources["insight"]), int(proj["insight"]),
+		int(state.resources["warmth"]), int(proj["warmth"]),
+	]
+	ap_label.text = "AP: %d / %d" % [state.ap, state.max_ap]
+
+	var idle_n := state.population.get_idle_normals(state.hex_map)
+	var idle_s := state.population.get_idle_specialists(state.hex_map)
+	var cap := state.population.get_housing_cap(state.hex_map)
+	pop_label.text = "Pop: %d/%d (%d actual)  ·  Normal: %d (%d idle)  ·  Spec: %d (%d idle)  ·  Geniuses: %d  ·  Dependents: %d (Food only)" % [
+		state.population.normal_total + state.population.specialist_total + state.population.dependent_total,
+		cap,
+		state.population.get_actual_population(),
+		state.population.normal_total, idle_n,
+		state.population.specialist_total, idle_s,
+		state.population.geniuses.size(),
+		state.population.dependent_total,
+	]
+
+	var train_chk := state.can_train_specialist()
+	train_spec_btn.disabled = not train_chk["ok"]
+	train_spec_btn.tooltip_text = String(train_chk.get("reason", "Train 1 Normal into Specialist"))
+	train_spec_btn.text = "Train Specialist (%d W)" % state.get_specialist_training_cost()
+
+	var can_adv := state.tech_tree.can_advance_age(state.current_age)
+	advance_age_btn.visible = can_adv and not state.awaiting_reformation
+	advance_age_btn.text = "★ ADVANCE TO AGE %d! ★" % (state.current_age + 1)
+
+	_refresh_horizon()
+	_refresh_hand()
+	_refresh_hex_inspector()
+	_refresh_log()
+
+	if shop_modal.visible:
+		_refresh_shop_modal()
+	if tech_modal.visible:
+		_refresh_tech_modal()
+	if state.awaiting_reformation:
+		reform_modal.visible = true
+		_refresh_reformation_modal()
+	else:
+		reform_modal.visible = false
+
+
+func _refresh_horizon() -> void:
+	for ch in threats_box.get_children():
+		ch.queue_free()
+	var clarity := state.get_horizon_clarity()
+	for inst in state.horizon.active_threats:
+		var win := state.horizon.get_display_window(inst, clarity)
+		var row := PanelContainer.new()
+		var sev := String(inst["severity"])
+		var border := Color(0.96, 0.32, 0.25) if sev == "FILTER" else (Color(0.98, 0.68, 0.24) if sev == "CASCADE" else Color(0.86, 0.56, 0.32))
+		row.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.18, 0.11, 0.10, 0.92), border, 6))
+		row.tooltip_text = String(inst.get("counter_hint", ""))
+		threats_box.add_child(row)
+
+		var rv := VBoxContainer.new()
+		rv.add_theme_constant_override("separation", 3)
+		row.add_child(rv)
+
+		var top := HBoxContainer.new()
+		rv.add_child(top)
+		var badge := "[%s]" % sev
+		if sev == "CASCADE":
+			badge = "[CASCADE %d/3]" % int(inst.get("stage", 1))
+		var title := Label.new()
+		title.text = "%s %s" % [badge, String(win["label"])]
+		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		title.add_theme_font_size_override("font_size", 12)
+		title.add_theme_color_override("font_color", Color(1.0, 0.90, 0.78))
+		top.add_child(title)
+
+		var eta := Label.new()
+		eta.text = String(win["eta_text"])
+		eta.add_theme_font_size_override("font_size", 12)
+		eta.add_theme_color_override("font_color", border)
+		top.add_child(eta)
+
+		var bar := ProgressBar.new()
+		bar.show_percentage = false
+		bar.custom_minimum_size = Vector2(0, 7)
+		bar.max_value = 12.0
+		bar.value = clampf(12.0 - float(inst["true_eta"]), 1.0, 12.0)
+		rv.add_child(bar)
+
+		var hint := Label.new()
+		hint.text = String(inst.get("counter_hint", "")) if not bool(win["hidden"]) else "Build Watchtower / Calendar to identify!"
+		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		hint.add_theme_font_size_override("font_size", 10)
+		hint.add_theme_color_override("font_color", Color(0.82, 0.76, 0.68))
+		rv.add_child(hint)
+
+	var rv_dict := state.horizon.risk_vectors
+	risk_label.text = "Risk Vectors — ECO:%d  BIO:%d  SOC:%d  GEO:%d  HUB:%d  |  Clarity: %d%%" % [
+		int(rv_dict["eco"]), int(rv_dict["bio"]), int(rv_dict["soc"]),
+		int(rv_dict["geo"]), int(rv_dict["hub"]), int(round(clarity * 100.0)),
+	]
+
+
+func _refresh_hand() -> void:
+	for ch in hand_box.get_children():
+		ch.queue_free()
+	if armed_card_index >= state.deck.hand.size():
+		armed_card_index = -1
+		card_selected_for_preview.emit(-1)
+
+	for i in range(state.deck.hand.size()):
+		var cid := state.deck.hand[i]
+		var card := state.data.get_card(cid)
+		var is_struct := String(card.get("type", "")) == "STRUCTURE"
+		var playable := state.ap >= int(card.get("ap_cost", 1))
+		if not is_struct:
+			playable = state.can_play_card(i)["ok"]
+		var cw := CardWidget.new()
+		cw.setup(i, card, i == armed_card_index, playable)
+		cw.card_clicked.connect(_on_card_clicked)
+		hand_box.add_child(cw)
+
+	deck_counts_lbl.text = "Draw: %d  |  Discard: %d  |  Deck: %d" % [
+		state.deck.draw_pile.size(), state.deck.discard_pile.size(), state.deck.get_all_deck_cards().size()
+	]
+	if armed_card_index >= 0 and armed_card_index < state.deck.hand.size():
+		var ac := state.data.get_card(state.deck.hand[armed_card_index])
+		hint_lbl.text = "ARMED: %s — Click any highlighted green/gold/cyan 3D hex to Build, Stack, or Evolve! (Click card again to cancel)" % String(ac["name"])
+	else:
+		hint_lbl.text = "Tip: Click a Structure card then click a 3D hex · Right-drag to Orbit · Scroll to Zoom · Click any built hex to staff Humans"
+
+
+func _refresh_hex_inspector() -> void:
+	if not state.hex_map.has_tile(selected_hex):
+		hex_panel.visible = false
+		return
+	hex_panel.visible = true
+	var t := state.hex_map.get_tile(selected_hex)
+	var bid := String(t["building_id"])
+	hex_title_lbl.text = "%s Hex (%d, %d)%s" % [
+		String(t["biome"]).capitalize(),
+		selected_hex.x, selected_hex.y,
+		"  ★ CAPITAL" if bool(t.get("is_capital", false)) else "",
+	]
+
+	for ch in hex_staff_box.get_children():
+		ch.queue_free()
+
+	if bid.is_empty():
+		var cap_txt := ""
+		if bool(t.get("is_capital", false)) and state.current_age >= 2:
+			cap_txt = "\nOrigin Capital Passive: " + str(state.hex_map.origin_capital_bonuses)
+		hex_info_lbl.text = "Empty %s terrain (Frost: %d%%). Select a Structure card to build here.%s" % [
+			String(t["biome"]), int(round(float(t.get("frost", 0.0)) * 100.0)), cap_txt
+		]
+		return
+
+	var card := state.data.get_card(bid)
+	var slots := int(card.get("slots", 0))
+	var filled := int(t["staffed_normals"]) + int(t["staffed_specialists"])
+	var slot_type := String(card.get("slot_type", "none"))
+	hex_info_lbl.text = "%s (Lv %d / 3)\nStaffed: %d / %d (%s)\n%s" % [
+		String(card["name"]),
+		int(t["level"]),
+		filled, slots,
+		slot_type.capitalize() if slots > 0 else "Unstaffed",
+		String(card.get("description", "")),
+	]
+
+	if slots > 0:
+		if filled < slots:
+			var btn_n := Button.new()
+			btn_n.text = "+Normal"
+			ThemeFactory.apply_button_style(btn_n, "emerald")
+			btn_n.disabled = (slot_type == "specialist") or (state.population.get_idle_normals(state.hex_map) <= 0)
+			btn_n.pressed.connect(func(): state.assign_human(selected_hex, "normal", false))
+			hex_staff_box.add_child(btn_n)
+
+			var btn_s := Button.new()
+			btn_s.text = "+Specialist"
+			ThemeFactory.apply_button_style(btn_s, "gold" if slot_type == "specialist" else "danger")
+			btn_s.disabled = state.population.get_idle_specialists(state.hex_map) <= 0
+			btn_s.pressed.connect(func():
+				var res := state.assign_human(selected_hex, "specialist", false)
+				if bool(res.get("needs_downgrade_confirm", false)):
+					_pending_downgrade_hex = selected_hex
+					downgrade_dialog.dialog_text = "Assigning a trained Specialist to this Normal slot will PERMANENTLY DOWNGRADE them into a Normal human.\n\nProceed?"
+					downgrade_dialog.popup_centered()
+			)
+			hex_staff_box.add_child(btn_s)
+		if filled > 0:
+			var btn_u := Button.new()
+			btn_u.text = "-Unassign"
+			ThemeFactory.apply_button_style(btn_u, "stone")
+			btn_u.pressed.connect(func(): state.unassign_human(selected_hex))
+			hex_staff_box.add_child(btn_u)
+
+
+func _refresh_log() -> void:
+	for ch in log_box.get_children():
+		ch.queue_free()
+	var start: int = maxi(0, state.event_log.size() - 5)
+	for i in range(start, state.event_log.size()):
+		var entry: Dictionary = state.event_log[i]
+		var lbl := Label.new()
+		lbl.text = "T%d: %s" % [int(entry["turn"]), String(entry["text"])]
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lbl.add_theme_font_size_override("font_size", 11)
+		match String(entry["severity"]):
+			"gold": lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.42))
+			"danger": lbl.add_theme_color_override("font_color", Color(1.0, 0.45, 0.38))
+			"good": lbl.add_theme_color_override("font_color", Color(0.50, 0.96, 0.68))
+			"warn": lbl.add_theme_color_override("font_color", Color(1.0, 0.76, 0.34))
+			_: lbl.add_theme_color_override("font_color", Color(0.86, 0.82, 0.74))
+		log_box.add_child(lbl)
+
+
+func _on_card_clicked(hand_idx: int) -> void:
+	if hand_idx < 0 or hand_idx >= state.deck.hand.size():
+		return
+	var card := state.data.get_card(state.deck.hand[hand_idx])
+	var ctype := String(card.get("type", ""))
+	if ctype == "STRUCTURE":
+		if armed_card_index == hand_idx:
+			armed_card_index = -1
+		else:
+			armed_card_index = hand_idx
+		card_selected_for_preview.emit(armed_card_index)
+		_refresh_hand()
+	else:
+		var res := state.play_card(hand_idx)
+		if not res["ok"]:
+			hint_lbl.text = "Cannot play: " + String(res.get("reason", ""))
+
+
+func _on_hex_clicked(coord: Vector2i) -> void:
+	selected_hex = coord
+	if armed_card_index >= 0 and armed_card_index < state.deck.hand.size():
+		var res := state.play_card(armed_card_index, coord)
+		if res["ok"]:
+			armed_card_index = -1
+			card_selected_for_preview.emit(-1)
+		else:
+			hint_lbl.text = "Cannot build there: " + String(res.get("reason", ""))
+	_refresh_hex_inspector()
+
+
+func _refresh_shop_modal() -> void:
+	for ch in shop_grid.get_children():
+		ch.queue_free()
+	var mods := state.genome.get_modifiers()
+	var can_freeze := int(mods["shop_freeze"]) > 0
+	shop_reroll_btn.text = "Reroll Shop (%d Wealth)" % state.deck.reroll_cost
+	shop_reroll_btn.disabled = int(state.resources["wealth"]) < state.deck.reroll_cost
+
+	for i in range(state.deck.shop_offers.size()):
+		var offer: Dictionary = state.deck.shop_offers[i]
+		var card := state.data.get_card(String(offer["card_id"]))
+		var box := VBoxContainer.new()
+		box.add_theme_constant_override("separation", 6)
+		shop_grid.add_child(box)
+
+		var cw := CardWidget.new()
+		cw.setup(-1, card, bool(offer["frozen"]), not bool(offer["sold"]))
+		box.add_child(cw)
+
+		var buy := Button.new()
+		buy.text = "SOLD" if bool(offer["sold"]) else "Buy (%d W)" % int(offer["cost"])
+		buy.disabled = bool(offer["sold"]) or int(state.resources["wealth"]) < int(offer["cost"])
+		ThemeFactory.apply_button_style(buy, "gold")
+		buy.pressed.connect(func():
+			state.buy_shop_card(i)
+			_refresh_shop_modal()
+		)
+		box.add_child(buy)
+
+		if can_freeze and not bool(offer["sold"]):
+			var frz := Button.new()
+			frz.text = "Unfreeze" if bool(offer["frozen"]) else "Freeze"
+			ThemeFactory.apply_button_style(frz, "stone")
+			frz.pressed.connect(func():
+				state.freeze_shop_slot(i)
+				_refresh_shop_modal()
+			)
+			box.add_child(frz)
+
+	# Deck Pruning strip
+	for ch in shop_prune_box.get_children():
+		ch.queue_free()
+	var prune_cost := state.deck.get_prune_cost(float(mods["prune_discount"]))
+	var seen: Dictionary = {}
+	for cid in state.deck.get_all_deck_cards():
+		if seen.has(cid):
+			continue
+		seen[cid] = true
+		var c := state.data.get_card(cid)
+		var pb := Button.new()
+		pb.text = "Prune %s (%d W)" % [String(c["name"]), prune_cost]
+		pb.disabled = int(state.resources["wealth"]) < prune_cost
+		ThemeFactory.apply_button_style(pb, "danger")
+		pb.pressed.connect(func():
+			state.prune_deck_card(cid, false)
+			_refresh_shop_modal()
+		)
+		shop_prune_box.add_child(pb)
+
+
+func _refresh_tech_modal() -> void:
+	for ch in genius_strip.get_children():
+		ch.queue_free()
+	if state.population.geniuses.is_empty():
+		var nl := Label.new()
+		nl.text = "No Named Geniuses currently alive (Build Storyteller Circles / Archives or sequence Spark of Genius DNA!)"
+		nl.add_theme_color_override("font_color", Color(0.80, 0.78, 0.70))
+		genius_strip.add_child(nl)
+	else:
+		for g in state.population.geniuses:
+			var gl := Label.new()
+			gl.text = "★ %s (%s) — Burn to spark a Breakthrough!" % [String(g["name"]), String(g["discipline"])]
+			gl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.42))
+			genius_strip.add_child(gl)
+
+	for ch in tech_list_box.get_children():
+		ch.queue_free()
+
+	for t in state.data.techs:
+		if int(t["age"]) > state.current_age:
+			continue
+		var tid := String(t["id"])
+		var row := PanelContainer.new()
+		var done := state.tech_tree.is_discovered(tid)
+		var avail := state.tech_tree.can_research(tid, state.current_age)
+		var is_active := state.tech_tree.active_tech_id == tid
+		var border := Color(0.45, 0.92, 0.62) if done else (Color(1.0, 0.85, 0.35) if is_active else Color(0.48, 0.42, 0.35))
+		row.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.15, 0.13, 0.11, 0.95), border, 6))
+		tech_list_box.add_child(row)
+
+		var hb := HBoxContainer.new()
+		hb.add_theme_constant_override("separation", 12)
+		row.add_child(hb)
+
+		var info := VBoxContainer.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hb.add_child(info)
+
+		var tags := ""
+		if bool(t.get("keystone", false)):
+			tags += " ◆KEYSTONE"
+		if bool(t.get("requires_genius", false)):
+			tags += " ★GENIUS"
+		var tl := Label.new()
+		var prog := int(floor(float(state.tech_tree.progress.get(tid, 0.0))))
+		tl.text = "%s [%s]%s  (%d / %d Insight)" % [String(t["name"]), String(t["discipline"]), tags, int(t["insight_cost"]) if done else prog, int(t["insight_cost"])]
+		tl.add_theme_color_override("font_color", Color(0.55, 1.0, 0.72) if done else Color(1.0, 0.94, 0.80))
+		info.add_child(tl)
+
+		var dl := Label.new()
+		dl.text = String(t["description"])
+		dl.add_theme_font_size_override("font_size", 12)
+		dl.add_theme_color_override("font_color", Color(0.84, 0.80, 0.72))
+		info.add_child(dl)
+
+		if done:
+			var by := String(state.tech_tree.discovered[tid].get("discovered_by", ""))
+			var st := Label.new()
+			st.text = "DISCOVERED" + (" by " + by if not by.is_empty() else "")
+			st.add_theme_color_override("font_color", Color(0.50, 0.96, 0.68))
+			hb.add_child(st)
+		elif avail:
+			if not bool(t.get("requires_genius", false)):
+				var sel := Button.new()
+				sel.text = "RESEARCHING" if is_active else "Research"
+				sel.disabled = is_active
+				ThemeFactory.apply_button_style(sel, "gold" if is_active else "stone")
+				sel.pressed.connect(func():
+					state.tech_tree.set_active_tech(tid, state.current_age)
+					_refresh_tech_modal()
+				)
+				hb.add_child(sel)
+
+			for g in state.population.geniuses:
+				var gid := String(g["id"])
+				var match_disc := String(g["discipline"]) == String(t["discipline"])
+				var gb := Button.new()
+				gb.text = "Burn %s%s" % [String(g["name"]), " (EUREKA!)" if match_disc else ""]
+				ThemeFactory.apply_button_style(gb, "gold" if match_disc else "emerald")
+				gb.pressed.connect(func():
+					var res := state.burn_genius_on_tech(gid, tid)
+					if not res.get("ok", false):
+						hint_lbl.text = String(res.get("reason", "Cannot burn Genius"))
+					_refresh_tech_modal()
+				)
+				hb.add_child(gb)
+
+
+func _refresh_reformation_modal() -> void:
+	reform_purge_lbl.text = "Optional: Purge up to %d outdated cards from your deck before zooming out to Age %d:" % [
+		state.deck.free_purges_remaining, state.current_age + 1
+	]
+	for ch in reform_purge_box.get_children():
+		ch.queue_free()
+	var seen: Dictionary = {}
+	for cid in state.deck.get_all_deck_cards():
+		if seen.has(cid):
+			continue
+		seen[cid] = true
+		var pb := Button.new()
+		pb.text = "Purge " + String(state.data.get_card(cid).get("name", cid))
+		pb.disabled = state.deck.free_purges_remaining <= 0
+		ThemeFactory.apply_button_style(pb, "danger")
+		pb.pressed.connect(func():
+			state.prune_deck_card(cid, true)
+			_refresh_reformation_modal()
+		)
+		reform_purge_box.add_child(pb)
+
+	for ch in reform_relic_box.get_children():
+		ch.queue_free()
+	for rid in state.deck.reformation_choices:
+		var card := state.data.get_card(rid)
+		var vb := VBoxContainer.new()
+		reform_relic_box.add_child(vb)
+		var cw := CardWidget.new()
+		cw.setup(-1, card, false, true)
+		vb.add_child(cw)
+		var pick := Button.new()
+		pick.text = "Draft & Zoom Out ▶"
+		ThemeFactory.apply_button_style(pick, "gold")
+		pick.pressed.connect(func(): state.complete_reformation(rid))
+		vb.add_child(pick)
+
+
+func _on_run_ended(summary: Dictionary) -> void:
+	summary_modal.visible = true
+	var new_ext := "  [color=#fde047]NEW EXTINCTION ARCHIVED! (+%d EP)[/color]" % int(summary["new_archive_ep"]) if bool(summary["is_new_extinction"]) else ""
+	var txt := "[center][font_size=26][color=#ff6b57]HUMANITY EXTINCT[/color][/font_size]\n"
+	txt += "[font_size=18][color=#ffe5a3]%s[/color][/font_size]\n" % String(summary["fatal_threat_name"])
+	txt += "[i]%s[/i]\n\n" % String(summary["epitaph"])
+	txt += "Survived [b]%d Turns[/b]  ·  Reached [b]Age %d[/b]  ·  Peak Pop: [b]%d[/b]  ·  Achievements: [b]%d[/b]\n\n" % [
+		int(summary["turns_survived"]), int(summary["age_reached"]), int(summary["peak_pop"]), int(summary["techs_discovered"])
+	]
+	txt += "Score: [b]%d[/b]  (Ages: %d | Techs: %d | Threats: %d | Pop: %d)\n" % [
+		int(summary["total_score"]), int(summary["age_score"]), int(summary["tech_score"]), int(summary["threat_score"]), int(summary["pop_score"])
+	]
+	txt += "Base EP: +%d%s\n" % [int(summary["base_ep"]), new_ext]
+	if int(summary["new_chronicle_count"]) > 0:
+		txt += "New Chronicle Discoveries (%d): +%d EP\n" % [int(summary["new_chronicle_count"]), int(summary["new_chronicle_ep"])]
+	if int(summary["ach_ep"]) > 0:
+		txt += "Steam Achievements Unlocked: +%d EP\n" % int(summary["ach_ep"])
+	txt += "\n[font_size=22][color=#fde047]TOTAL EARNED: +%d EVOLUTION POINTS[/color][/font_size][/center]" % int(summary["total_ep_earned"])
+	summary_text.text = txt
+
+
+func _build_ui() -> void:
+	# 1. Top-Left Resource & Age Bar
+	var top_panel := PanelContainer.new()
+	top_panel.offset_left = 16
+	top_panel.offset_top = 12
+	top_panel.offset_right = 1110
+	top_panel.offset_bottom = 114
+	top_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel())
+	add_child(top_panel)
+
+	var tv := VBoxContainer.new()
+	tv.add_theme_constant_override("separation", 4)
+	top_panel.add_child(tv)
+
+	var row1 := HBoxContainer.new()
+	tv.add_child(row1)
+	age_label = Label.new()
+	age_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	age_label.add_theme_font_size_override("font_size", 15)
+	age_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
+	row1.add_child(age_label)
+
+	ap_label = Label.new()
+	ap_label.add_theme_font_size_override("font_size", 16)
+	ap_label.add_theme_color_override("font_color", Color(0.45, 0.92, 1.0))
+	row1.add_child(ap_label)
+
+	resource_label = Label.new()
+	resource_label.add_theme_font_size_override("font_size", 14)
+	resource_label.add_theme_color_override("font_color", Color(0.96, 0.94, 0.88))
+	tv.add_child(resource_label)
+
+	var pop_row := HBoxContainer.new()
+	pop_row.add_theme_constant_override("separation", 10)
+	tv.add_child(pop_row)
+
+	pop_label = Label.new()
+	pop_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pop_label.add_theme_font_size_override("font_size", 13)
+	pop_label.add_theme_color_override("font_color", Color(0.84, 0.92, 0.80))
+	pop_row.add_child(pop_label)
+
+	var auto_btn := Button.new()
+	auto_btn.text = "Auto-Staff"
+	ThemeFactory.apply_button_style(auto_btn, "emerald")
+	auto_btn.pressed.connect(func(): state.auto_staff_idle())
+	pop_row.add_child(auto_btn)
+
+	train_spec_btn = Button.new()
+	train_spec_btn.text = "Train Specialist"
+	ThemeFactory.apply_button_style(train_spec_btn, "gold")
+	train_spec_btn.pressed.connect(func(): state.train_specialist())
+	pop_row.add_child(train_spec_btn)
+
+	# 2. Top-Right Extinction Horizon Radar
+	var horizon_panel := PanelContainer.new()
+	horizon_panel.anchor_left = 1.0
+	horizon_panel.anchor_right = 1.0
+	horizon_panel.offset_left = -450
+	horizon_panel.offset_right = -16
+	horizon_panel.offset_top = 12
+	horizon_panel.offset_bottom = 390
+	horizon_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.16, 0.11, 0.10, 0.93), Color(0.92, 0.44, 0.28, 0.95)))
+	add_child(horizon_panel)
+
+	var hv := VBoxContainer.new()
+	hv.add_theme_constant_override("separation", 8)
+	horizon_panel.add_child(hv)
+
+	var htitle := Label.new()
+	htitle.text = "⚠  EXTINCTION HORIZON"
+	htitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	htitle.add_theme_font_size_override("font_size", 17)
+	htitle.add_theme_color_override("font_color", Color(1.0, 0.72, 0.42))
+	hv.add_child(htitle)
+
+	var hscroll := ScrollContainer.new()
+	hscroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	hv.add_child(hscroll)
+	threats_box = VBoxContainer.new()
+	threats_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	threats_box.add_theme_constant_override("separation", 6)
+	hscroll.add_child(threats_box)
+
+	risk_label = Label.new()
+	risk_label.add_theme_font_size_override("font_size", 11)
+	risk_label.add_theme_color_override("font_color", Color(0.90, 0.74, 0.62))
+	hv.add_child(risk_label)
+
+	var end_btn := Button.new()
+	end_btn.text = "END TURN  ▶"
+	end_btn.custom_minimum_size = Vector2(0, 44)
+	end_btn.add_theme_font_size_override("font_size", 17)
+	ThemeFactory.apply_button_style(end_btn, "gold")
+	end_btn.pressed.connect(func():
+		armed_card_index = -1
+		card_selected_for_preview.emit(-1)
+		state.end_turn()
+	)
+	hv.add_child(end_btn)
+
+	# 3. Left Hex Inspector & Compact Chronicle
+	hex_panel = PanelContainer.new()
+	hex_panel.offset_left = 16
+	hex_panel.offset_top = 130
+	hex_panel.offset_right = 340
+	hex_panel.offset_bottom = 320
+	hex_panel.visible = false
+	hex_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel())
+	add_child(hex_panel)
+
+	var hex_v := VBoxContainer.new()
+	hex_v.add_theme_constant_override("separation", 6)
+	hex_panel.add_child(hex_v)
+	hex_title_lbl = Label.new()
+	hex_title_lbl.add_theme_font_size_override("font_size", 15)
+	hex_title_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
+	hex_v.add_child(hex_title_lbl)
+	hex_info_lbl = Label.new()
+	hex_info_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hex_info_lbl.add_theme_font_size_override("font_size", 12)
+	hex_v.add_child(hex_info_lbl)
+	hex_staff_box = HBoxContainer.new()
+	hex_staff_box.add_theme_constant_override("separation", 8)
+	hex_v.add_child(hex_staff_box)
+
+	var log_panel := PanelContainer.new()
+	log_panel.offset_left = 16
+	log_panel.offset_top = 334
+	log_panel.offset_right = 340
+	log_panel.offset_bottom = 520
+	log_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.11, 0.10, 0.09, 0.82), Color(0.55, 0.44, 0.28, 0.70)))
+	add_child(log_panel)
+	log_box = VBoxContainer.new()
+	log_box.add_theme_constant_override("separation", 4)
+	log_panel.add_child(log_box)
+
+	# 4. Bottom Action Strip + Interactive Card Hand
+	var action_strip := HBoxContainer.new()
+	action_strip.anchor_left = 0.0
+	action_strip.anchor_right = 1.0
+	action_strip.anchor_top = 1.0
+	action_strip.anchor_bottom = 1.0
+	action_strip.offset_left = 16
+	action_strip.offset_right = -16
+	action_strip.offset_top = -270
+	action_strip.offset_bottom = -228
+	action_strip.add_theme_constant_override("separation", 10)
+	add_child(action_strip)
+
+	deck_counts_lbl = Label.new()
+	deck_counts_lbl.add_theme_font_size_override("font_size", 13)
+	deck_counts_lbl.add_theme_color_override("font_color", Color(0.96, 0.90, 0.76))
+	action_strip.add_child(deck_counts_lbl)
+
+	var shop_btn := Button.new()
+	shop_btn.text = "Card Shop & Prune"
+	ThemeFactory.apply_button_style(shop_btn, "gold")
+	shop_btn.pressed.connect(func():
+		tech_modal.visible = false
+		shop_modal.visible = not shop_modal.visible
+		if shop_modal.visible:
+			_refresh_shop_modal()
+	)
+	action_strip.add_child(shop_btn)
+
+	var tech_btn := Button.new()
+	tech_btn.text = "Historical Achievements"
+	ThemeFactory.apply_button_style(tech_btn, "emerald")
+	tech_btn.pressed.connect(func():
+		shop_modal.visible = false
+		tech_modal.visible = not tech_modal.visible
+		if tech_modal.visible:
+			_refresh_tech_modal()
+	)
+	action_strip.add_child(tech_btn)
+
+	advance_age_btn = Button.new()
+	advance_age_btn.visible = false
+	ThemeFactory.apply_button_style(advance_age_btn, "gold")
+	advance_age_btn.pressed.connect(func(): state.begin_age_advance())
+	action_strip.add_child(advance_age_btn)
+
+	var sp := Control.new()
+	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	action_strip.add_child(sp)
+
+	hint_lbl = Label.new()
+	hint_lbl.add_theme_font_size_override("font_size", 12)
+	hint_lbl.add_theme_color_override("font_color", Color(0.95, 0.88, 0.65))
+	action_strip.add_child(hint_lbl)
+
+	var genome_btn := Button.new()
+	genome_btn.text = "3D Genome Helix"
+	ThemeFactory.apply_button_style(genome_btn, "stone")
+	genome_btn.pressed.connect(func(): open_genome_requested.emit())
+	action_strip.add_child(genome_btn)
+
+	var hand_center := CenterContainer.new()
+	hand_center.anchor_left = 0.0
+	hand_center.anchor_right = 1.0
+	hand_center.anchor_top = 1.0
+	hand_center.anchor_bottom = 1.0
+	hand_center.offset_top = -224
+	hand_center.offset_bottom = -8
+	hand_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(hand_center)
+
+	hand_box = HBoxContainer.new()
+	hand_box.add_theme_constant_override("separation", 10)
+	hand_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hand_center.add_child(hand_box)
+
+	_build_modals()
+
+
+func _build_modals() -> void:
+	# Shop Modal
+	shop_modal = _make_modal("CIVILIZATION CARD SHOP & DECK PRUNING", 960, 560)
+	var sv: VBoxContainer = shop_modal.get_node("Body")
+	shop_grid = GridContainer.new()
+	shop_grid.columns = 5
+	shop_grid.add_theme_constant_override("h_separation", 12)
+	sv.add_child(shop_grid)
+
+	var sbar := HBoxContainer.new()
+	sv.add_child(sbar)
+	shop_reroll_btn = Button.new()
+	ThemeFactory.apply_button_style(shop_reroll_btn, "gold")
+	shop_reroll_btn.pressed.connect(func():
+		state.reroll_shop()
+		_refresh_shop_modal()
+	)
+	sbar.add_child(shop_reroll_btn)
+
+	var plbl := Label.new()
+	plbl.text = "Prune / Burn Obsolete Cards from Your Deck:"
+	plbl.add_theme_color_override("font_color", Color(1.0, 0.72, 0.56))
+	sv.add_child(plbl)
+
+	var pscroll := ScrollContainer.new()
+	pscroll.custom_minimum_size = Vector2(0, 62)
+	sv.add_child(pscroll)
+	shop_prune_box = HBoxContainer.new()
+	shop_prune_box.add_theme_constant_override("separation", 8)
+	pscroll.add_child(shop_prune_box)
+
+	# Tech Tree Modal
+	tech_modal = _make_modal("REAL HISTORICAL ACHIEVEMENTS & GENIUS BREAKTHROUGHS", 920, 580)
+	var tv: VBoxContainer = tech_modal.get_node("Body")
+	genius_strip = HBoxContainer.new()
+	genius_strip.add_theme_constant_override("separation", 16)
+	tv.add_child(genius_strip)
+
+	var tscroll := ScrollContainer.new()
+	tscroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	tv.add_child(tscroll)
+	tech_list_box = VBoxContainer.new()
+	tech_list_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tech_list_box.add_theme_constant_override("separation", 6)
+	tscroll.add_child(tech_list_box)
+
+	# Age-Transition Reformation Modal
+	reform_modal = _make_modal("AGE TRANSITION REFORMATION — ZOOM OUT ACROSS EARTH!", 860, 540, false)
+	var rv: VBoxContainer = reform_modal.get_node("Body")
+	reform_purge_lbl = Label.new()
+	rv.add_child(reform_purge_lbl)
+	var rps := ScrollContainer.new()
+	rps.custom_minimum_size = Vector2(0, 52)
+	rv.add_child(rps)
+	reform_purge_box = HBoxContainer.new()
+	reform_purge_box.add_theme_constant_override("separation", 8)
+	rps.add_child(reform_purge_box)
+
+	var dlbl := Label.new()
+	dlbl.text = "Draft 1 Free Era Relic to Advance & Zoom Out:"
+	dlbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.42))
+	rv.add_child(dlbl)
+	reform_relic_box = HBoxContainer.new()
+	reform_relic_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	reform_relic_box.add_theme_constant_override("separation", 18)
+	rv.add_child(reform_relic_box)
+
+	# Extinction Run Summary Modal
+	summary_modal = _make_modal("CIVILIZATION CHRONICLE & RUN LEDGER", 760, 460, false)
+	var sumv: VBoxContainer = summary_modal.get_node("Body")
+	summary_text = RichTextLabel.new()
+	summary_text.bbcode_enabled = true
+	summary_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sumv.add_child(summary_text)
+	var go_dna := Button.new()
+	go_dna.text = "ENTER 3D HUMAN GENOME HELIX  ▶"
+	go_dna.custom_minimum_size = Vector2(0, 50)
+	go_dna.add_theme_font_size_override("font_size", 18)
+	ThemeFactory.apply_button_style(go_dna, "gold")
+	go_dna.pressed.connect(func():
+		summary_modal.visible = false
+		open_genome_requested.emit()
+	)
+	sumv.add_child(go_dna)
+
+	# Specialist Permanent Downgrade Warning Dialog
+	downgrade_dialog = ConfirmationDialog.new()
+	downgrade_dialog.title = "⚠ Permanent Specialist Downgrade"
+	downgrade_dialog.ok_button_text = "Downgrade to Normal"
+	downgrade_dialog.confirmed.connect(func():
+		if _pending_downgrade_hex != Vector2i(999, 999):
+			state.assign_human(_pending_downgrade_hex, "specialist", true)
+			_pending_downgrade_hex = Vector2i(999, 999)
+	)
+	add_child(downgrade_dialog)
+
+
+func _make_modal(title: String, w: int, h: int, closable: bool = true) -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.visible = false
+	panel.anchor_left = 0.5
+	panel.anchor_right = 0.5
+	panel.anchor_top = 0.5
+	panel.anchor_bottom = 0.5
+	panel.offset_left = -w * 0.5
+	panel.offset_right = w * 0.5
+	panel.offset_top = -h * 0.5
+	panel.offset_bottom = h * 0.5
+	panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.12, 0.10, 0.09, 0.97), Color(0.92, 0.74, 0.36, 1.0), 10))
+	add_child(panel)
+
+	var v := VBoxContainer.new()
+	v.name = "Body"
+	v.add_theme_constant_override("separation", 10)
+	panel.add_child(v)
+
+	var header := HBoxContainer.new()
+	v.add_child(header)
+	var lbl := Label.new()
+	lbl.text = title
+	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lbl.add_theme_font_size_override("font_size", 18)
+	lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
+	header.add_child(lbl)
+
+	if closable:
+		var close := Button.new()
+		close.text = "✕"
+		ThemeFactory.apply_button_style(close, "danger")
+		close.pressed.connect(func(): panel.visible = false)
+		header.add_child(close)
+	return panel

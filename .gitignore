@@ -1,0 +1,18 @@
+# Godot 4 ignores
+.godot/
+*.translation
+export_presets.cfg
+
+# Build & export outputs
+builds/
+exports/
+*.pck
+*.exe
+*.x86_64
+*.dmg
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+*.tmp
+*.log

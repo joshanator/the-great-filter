@@ -1,0 +1,55 @@
+{
+  "regions": [
+    {
+      "id": "east_african_rift",
+      "name": "East African Rift Valley",
+      "subtitle": "Cradle of Savanna & Lakes",
+      "description": "Rich plains and abundant foraging with mild winters, though dense bushland harbors apex predators.",
+      "start_bonus": {"food": 2, "warmth": 1},
+      "biome_weights": {
+        "plains": 0.36,
+        "forest": 0.24,
+        "river": 0.16,
+        "hills": 0.16,
+        "coast": 0.04,
+        "desert": 0.04
+      },
+      "risk_bias": {"geo": 1, "bio": 1},
+      "cold_modifier": -0.2
+    },
+    {
+      "id": "mesopotamian_bend",
+      "name": "Tigris-Euphrates Bend",
+      "subtitle": "Fertile River Floodplain",
+      "description": "Lush riverbanks ideal for early agriculture and granaries, with elevated flood and drought exposure.",
+      "start_bonus": {"food": 2, "materials": 2},
+      "biome_weights": {
+        "river": 0.30,
+        "plains": 0.30,
+        "hills": 0.16,
+        "forest": 0.10,
+        "desert": 0.10,
+        "coast": 0.04
+      },
+      "risk_bias": {"eco": 1, "geo": 1},
+      "cold_modifier": 0.0
+    },
+    {
+      "id": "mediterranean_cove",
+      "name": "Aegean & Levant Cove",
+      "subtitle": "Timbered Hills & Coastline",
+      "description": "Balanced stone hills, coastal wealth, and forests — prime for early trade and stone shelters.",
+      "start_bonus": {"materials": 2, "wealth": 2},
+      "biome_weights": {
+        "coast": 0.22,
+        "hills": 0.24,
+        "forest": 0.22,
+        "plains": 0.20,
+        "river": 0.10,
+        "desert": 0.02
+      },
+      "risk_bias": {"geo": 1, "soc": 0},
+      "cold_modifier": 0.1
+    }
+  ]
+}

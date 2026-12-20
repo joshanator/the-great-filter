@@ -1,0 +1,341 @@
+class_name ExtinctionHorizon
+extends RefCounted
+
+## Implements the Multi-Threat Extinction Horizon & 6-Vector Choice-Driven Risk Engine.
+## Player choices weight which threats appear and accelerate dangerous cascades!
+
+var risk_vectors: Dictionary = {
+	"eco": 0,
+	"bio": 0,
+	"soc": 0,
+	"hub": 0,
+	"geo": 0,
+	"cos": 0,
+}
+
+var active_threats: Array = [] # Array of threat instance Dictionaries
+var crises_survived: int = 0
+var filters_averted: int = 0
+var starvation_turns: int = 0
+
+var data: DataLoader
+var rng: RandomNumberGenerator
+
+
+func _init(loader: DataLoader, random_gen: RandomNumberGenerator) -> void:
+	data = loader
+	rng = random_gen
+
+
+func reset(region: Dictionary) -> void:
+	risk_vectors = {"eco": 0, "bio": 0, "soc": 0, "hub": 0, "geo": 0, "cos": 0}
+	var bias: Dictionary = region.get("risk_bias", {})
+	for k in bias:
+		if risk_vectors.has(k):
+			risk_vectors[k] += int(bias[k])
+	active_threats.clear()
+	crises_survived = 0
+	filters_averted = 0
+	starvation_turns = 0
+
+
+func add_risk(delta: Dictionary) -> void:
+	for k in delta:
+		if risk_vectors.has(k):
+			risk_vectors[k] = max(0, int(risk_vectors[k]) + int(delta[k]))
+
+
+func seed_age_threats(age_id: int) -> void:
+	# Guarantee 1 Era Great Filter + 1 choice-weighted dynamic threat for the Age
+	var filter_pool: Array = []
+	var dynamic_pool: Array = []
+	for th in data.threats:
+		if bool(th.get("dynamic_only", false)):
+			continue
+		if age_id < int(th.get("age_min", 1)) or age_id > int(th.get("age_max", 9)):
+			continue
+		if _has_active_threat(String(th["id"])):
+			continue
+		if bool(th.get("is_great_filter", false)):
+			filter_pool.append(th)
+		else:
+			dynamic_pool.append(th)
+
+	if not filter_pool.is_empty():
+		var chosen_filter := _weighted_pick(filter_pool)
+		_spawn_threat_instance(chosen_filter)
+
+	if not dynamic_pool.is_empty() and active_threats.size() < 3:
+		var chosen_dyn := _weighted_pick(dynamic_pool)
+		_spawn_threat_instance(chosen_dyn)
+
+
+func spawn_next_weighted_threat(age_id: int) -> Dictionary:
+	if active_threats.size() >= 3:
+		return {}
+	var pool: Array = []
+	for th in data.threats:
+		if bool(th.get("dynamic_only", false)):
+			continue
+		if age_id < int(th.get("age_min", 1)) or age_id > int(th.get("age_max", 9)):
+			continue
+		if _has_active_threat(String(th["id"])):
+			continue
+		pool.append(th)
+	if pool.is_empty():
+		return {}
+	var picked := _weighted_pick(pool)
+	return _spawn_threat_instance(picked)
+
+
+func update_starvation(food_after_upkeep: int) -> void:
+	if food_after_upkeep <= 0:
+		starvation_turns += 1
+		if not _has_active_threat("starvation_cascade"):
+			var th := data.get_threat("starvation_cascade")
+			if not th.is_empty():
+				var inst := _spawn_threat_instance(th)
+				inst["true_eta"] = 2
+	else:
+		starvation_turns = 0
+		# Remove starvation threat if food recovered!
+		for i in range(active_threats.size() - 1, -1, -1):
+			if String(active_threats[i]["id"]) == "starvation_cascade":
+				active_threats.remove_at(i)
+
+
+func get_display_window(inst: Dictionary, clarity: float) -> Dictionary:
+	# Higher clarity shrinks uncertainty error bars down to exact ETA!
+	var true_eta := int(inst["true_eta"])
+	var hidden_thresh := float(inst.get("hidden_until_clarity", 0.0))
+	if hidden_thresh > 0.0 and clarity < hidden_thresh and true_eta > 4:
+		return {
+			"hidden": true,
+			"label": "[?] Unknown Geologic Anomaly",
+			"eta_text": "ETA: %d–%d turns" % [max(1, true_eta - 4), true_eta + 5],
+		}
+
+	var base_spread := int(inst.get("base_spread", 3))
+	var spread: int = maxi(0, int(round(float(base_spread) * (1.0 - clampf(clarity, 0.0, 0.95)))))
+	var lo: int = maxi(1, true_eta - spread)
+	var hi: int = true_eta + spread
+	var eta_str := "%d turns" % true_eta if spread == 0 else "%d–%d turns" % [lo, hi]
+	return {
+		"hidden": false,
+		"label": String(inst["name"]),
+		"eta_text": "ETA: " + eta_str,
+	}
+
+
+func get_urgent_threats() -> Array:
+	var res: Array = []
+	for inst in active_threats:
+		if int(inst["true_eta"]) <= 5:
+			res.append(inst)
+	return res
+
+
+func apply_countermeasure(card: Dictionary) -> Dictionary:
+	var targets: Array = card.get("counter_targets", [])
+	var mode := String(card.get("counter_mode", "delay"))
+	var delay_turns := int(card.get("delay_turns", 3))
+
+	for i in range(active_threats.size()):
+		var inst: Dictionary = active_threats[i]
+		if String(inst["id"]) in targets:
+			if mode == "neutralize":
+				var removed := inst
+				active_threats.remove_at(i)
+				if String(removed["severity"]) == "FILTER":
+					filters_averted += 1
+				else:
+					crises_survived += 1
+				return {"ok": true, "action": "neutralized", "threat": removed}
+			else:
+				inst["true_eta"] = int(inst["true_eta"]) + delay_turns
+				return {"ok": true, "action": "delayed", "threat": inst, "turns": delay_turns}
+	return {"ok": false, "reason": "No matching active threat on the Extinction Horizon"}
+
+
+func tick_dawn(current_age: int, context: Dictionary) -> Array:
+	# Ticks all active threats down and resolves any that reach ETA <= 0.
+	# Returns array of resolution events: {threat, outcome: "averted"|"survived"|"stage_up"|"extinction", casualties, message}
+	var events: Array = []
+	var to_remove: Array[int] = []
+
+	for i in range(active_threats.size()):
+		var inst: Dictionary = active_threats[i]
+		var tick_amt := 1
+		# Choice-driven acceleration: high matching risk vector can speed up cascades!
+		var vec := String(inst.get("vector", "geo"))
+		if int(risk_vectors.get(vec, 0)) >= 5 and rng.randf() < 0.30:
+			tick_amt = 2
+		inst["true_eta"] = int(inst["true_eta"]) - tick_amt
+
+		if int(inst["true_eta"]) <= 0:
+			var resolution := _resolve_threat(inst, context)
+			events.append(resolution)
+			if String(resolution["outcome"]) != "stage_up":
+				to_remove.append(i)
+
+	to_remove.reverse()
+	for idx in to_remove:
+		active_threats.remove_at(idx)
+
+	# Keep Horizon lively: spawn a fresh threat if under 2 active
+	if active_threats.size() < 2:
+		spawn_next_weighted_threat(current_age)
+
+	return events
+
+
+func get_frost_intensity() -> float:
+	var best := 0.0
+	for inst in active_threats:
+		if String(inst.get("visual_tag", "")) == "frost":
+			var eta := float(inst["true_eta"])
+			best = max(best, clampf(1.0 - (eta / 12.0), 0.15, 1.0))
+	return best
+
+
+func get_ash_intensity() -> float:
+	var best := 0.0
+	for inst in active_threats:
+		if String(inst.get("visual_tag", "")) == "ash":
+			var eta := float(inst["true_eta"])
+			best = max(best, clampf(1.0 - (eta / 14.0), 0.1, 1.0))
+	return best
+
+
+func _resolve_threat(inst: Dictionary, ctx: Dictionary) -> Dictionary:
+	var tid := String(inst["id"])
+	var severity := String(inst["severity"])
+	var passed := _check_threshold(inst, ctx)
+
+	if tid == "starvation_cascade":
+		if int(ctx.get("food", 0)) > 0:
+			return {"threat": inst, "outcome": "averted", "casualties": 0, "message": "Food supply restored — Starvation averted!"}
+		return {"threat": inst, "outcome": "extinction", "casualties": 999, "message": String(inst.get("epitaph", "Starvation wiped out humanity."))}
+
+	if passed:
+		if severity == "FILTER":
+			filters_averted += 1
+		else:
+			crises_survived += 1
+		return {
+			"threat": inst,
+			"outcome": "averted",
+			"casualties": 0,
+			"message": "Survived %s thanks to your preparations!" % String(inst["name"]),
+		}
+
+	# Failed threshold!
+	if severity == "CASCADE":
+		var stage := int(inst.get("stage", 1))
+		if stage < 3:
+			inst["stage"] = stage + 1
+			inst["true_eta"] = 4
+			return {
+				"threat": inst,
+				"outcome": "stage_up",
+				"casualties": 0,
+				"stage": stage + 1,
+				"message": "%s escalated to Stage %d/3! Address it urgently!" % [String(inst["name"]), stage + 1],
+			}
+		return {
+			"threat": inst,
+			"outcome": "extinction",
+			"casualties": 999,
+			"message": String(inst.get("epitaph", "Cascade reached Point of No Return.")),
+		}
+
+	if severity == "FILTER":
+		return {
+			"threat": inst,
+			"outcome": "extinction",
+			"casualties": 999,
+			"message": String(inst.get("epitaph", "A Great Filter ended humanity.")),
+		}
+
+	# CRISIS: severe casualties cushioned by resistances
+	var base_ratio := float(inst.get("casualty_ratio", 0.40))
+	var resist := float(ctx.get("disaster_resistance", 0.0))
+	if String(inst.get("vector", "")) == "bio":
+		resist += float(ctx.get("bio_resistance", 0.0))
+	var final_ratio := clampf(base_ratio * (1.0 - resist), 0.10, 0.85)
+	crises_survived += 1
+	return {
+		"threat": inst,
+		"outcome": "survived",
+		"casualty_ratio": final_ratio,
+		"message": "%s struck hard! Heavy casualties inflicted." % String(inst["name"]),
+	}
+
+
+func _check_threshold(inst: Dictionary, ctx: Dictionary) -> bool:
+	var thresh: Dictionary = inst.get("threshold", {})
+	if thresh.is_empty():
+		return false
+	var ttype := String(thresh.get("type", ""))
+	if ttype == "resource":
+		var key := String(thresh.get("key", "warmth"))
+		var have := float(ctx.get(key, 0))
+		var per_pop := float(thresh.get("per_pop", 0.0))
+		var min_flat := float(thresh.get("min_flat", 0.0))
+		var pop := float(ctx.get("total_tokens", 2))
+		var needed: float = maxf(min_flat, ceil(pop * per_pop))
+		if key == "warmth":
+			needed *= (1.0 - clampf(float(ctx.get("cold_resistance", 0.0)), 0.0, 0.70))
+		return have >= needed
+	elif ttype == "defense":
+		var dkey := String(thresh.get("key", ""))
+		var defenses: Dictionary = ctx.get("defenses", {})
+		return int(defenses.get(dkey, 0)) >= int(thresh.get("amount", 1))
+	elif ttype == "population":
+		return int(ctx.get("total_tokens", 0)) >= int(thresh.get("min_pop", 6))
+	elif ttype == "biome_diversity":
+		return int(ctx.get("built_biomes", 0)) >= int(thresh.get("min_biomes", 2))
+	elif ttype == "tech":
+		var discovered: Dictionary = ctx.get("discovered_techs", {})
+		return discovered.has(String(thresh.get("tech_id", "")))
+	return false
+
+
+func _weighted_pick(pool: Array) -> Dictionary:
+	var total := 0.0
+	var weights: Array[float] = []
+	for th in pool:
+		var w := float(th.get("base_weight", 5))
+		var vw: Dictionary = th.get("vector_weights", {})
+		for k in vw:
+			w += float(risk_vectors.get(k, 0)) * float(vw[k])
+		w = max(1.0, w)
+		weights.append(w)
+		total += w
+
+	var roll := rng.randf() * total
+	var acc := 0.0
+	for i in range(pool.size()):
+		acc += weights[i]
+		if roll <= acc:
+			return pool[i]
+	return pool[pool.size() - 1]
+
+
+func _spawn_threat_instance(th: Dictionary) -> Dictionary:
+	var eta_lo := int(th.get("eta_min", 5))
+	var eta_hi := int(th.get("eta_max", 9))
+	var true_eta := rng.randi_range(eta_lo, eta_hi)
+	var inst := th.duplicate(true)
+	inst["true_eta"] = true_eta
+	inst["base_spread"] = maxi(1, int(ceil(float(eta_hi - eta_lo) * 0.6)))
+	inst["stage"] = 1
+	active_threats.append(inst)
+	return inst
+
+
+func _has_active_threat(threat_id: String) -> bool:
+	for inst in active_threats:
+		if String(inst["id"]) == threat_id:
+			return true
+	return false

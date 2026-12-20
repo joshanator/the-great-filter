@@ -1,0 +1,663 @@
+class_name GameState
+extends RefCounted
+
+## Top-level deterministic game orchestrator for The Great Filter.
+## Connects HexMap, PopulationManager, DeckManager, TechTree, ExtinctionHorizon, and GenomeTree.
+
+signal state_changed()
+signal log_added(message: String, severity: String)
+signal tech_discovered(tech: Dictionary, eureka: bool, by_name: String)
+signal age_transition_ready(next_age: int)
+signal age_zoomed_out(new_age: int, capital_bonuses: Dictionary)
+signal run_ended(summary: Dictionary)
+
+var data: DataLoader
+var save: SaveManager
+var steam: SteamBridge
+var genome: GenomeTree
+var rng: RandomNumberGenerator
+
+var hex_map: HexMap
+var population: PopulationManager
+var deck: DeckManager
+var tech_tree: TechTree
+var horizon: ExtinctionHorizon
+
+var run_active: bool = false
+var awaiting_reformation: bool = false
+var turn_number: int = 1
+var current_age: int = 1
+var current_region: Dictionary = {}
+
+# Resources (4 Timeless Core + Active Era Strategic Resource)
+var resources: Dictionary = {
+	"food": 6,
+	"materials": 5,
+	"wealth": 3,
+	"insight": 0,
+	"warmth": 2,
+}
+var ap: int = 3
+var max_ap: int = 3
+
+var event_log: Array = [] # Array of {turn: int, text: String, severity: String}
+var last_run_summary: Dictionary = {}
+
+
+func _init(loader: DataLoader, save_mgr: SaveManager, steam_bridge: SteamBridge, seed_val: int = 0) -> void:
+	data = loader
+	save = save_mgr
+	steam = steam_bridge
+	genome = GenomeTree.new(data, save)
+	rng = RandomNumberGenerator.new()
+	if seed_val != 0:
+		rng.seed = seed_val
+	else:
+		rng.randomize()
+
+	hex_map = HexMap.new()
+	population = PopulationManager.new(data, rng)
+	deck = DeckManager.new(data, rng)
+	tech_tree = TechTree.new(data)
+	horizon = ExtinctionHorizon.new(data, rng)
+
+
+func start_new_run(chosen_region_id: String = "") -> void:
+	var mods := genome.get_modifiers()
+	run_active = true
+	awaiting_reformation = false
+	turn_number = 1
+	current_age = 1
+	event_log.clear()
+	last_run_summary.clear()
+
+	# Pick randomized or player-chosen Earth birthplace
+	if not chosen_region_id.is_empty() and not data.get_region(chosen_region_id).is_empty():
+		current_region = data.get_region(chosen_region_id)
+	else:
+		current_region = data.regions[rng.randi_range(0, data.regions.size() - 1)]
+
+	var age_data := data.get_age(1)
+	hex_map.generate(int(age_data.get("map_radius", 2)), current_region, rng, false)
+
+	var start_humans := 2 + int(mods["extra_starting_human"])
+	population.reset(start_humans)
+	deck.reset(data.starter_deck, int(mods["hand_size_bonus"]))
+	tech_tree.reset()
+	horizon.reset(current_region)
+
+	resources = {
+		"food": 6 + int(current_region.get("start_bonus", {}).get("food", 0)),
+		"materials": 5 + int(current_region.get("start_bonus", {}).get("materials", 0)),
+		"wealth": 3 + int(current_region.get("start_bonus", {}).get("wealth", 0)) + int(mods["starting_wealth"]),
+		"insight": 0,
+		"warmth": 2 + int(current_region.get("start_bonus", {}).get("warmth", 0)) + (2 if int(mods["cold_adaptation"]) > 0 else 0),
+	}
+
+	# Gold Bridge: Prometheus Gene starts with Controlled Fire discovered!
+	if int(mods["start_with_fire"]) > 0:
+		tech_tree.force_unlock("controlled_fire", 0)
+		resources["warmth"] += 2
+		_log("Prometheus Gene active: Controlled Fire unlocked at Dawn!", "gold")
+
+	tech_tree.ensure_active_tech(current_age)
+	horizon.seed_age_threats(current_age)
+	hex_map.update_frost_overlay(horizon.get_frost_intensity())
+
+	max_ap = 3
+	ap = max_ap
+	deck.draw_hand(0, true)
+	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, true)
+
+	_log("Humanity awakens in %s with %d humans!" % [String(current_region["name"]), start_humans], "info")
+	state_changed.emit()
+
+
+func get_horizon_clarity() -> float:
+	var mods := genome.get_modifiers()
+	var tech_eff := tech_tree.get_aggregate_effects()
+	var clarity := float(mods["horizon_clarity"]) + float(tech_eff["horizon_clarity"])
+	for c in hex_map.tiles:
+		var t: Dictionary = hex_map.tiles[c]
+		var bid := String(t["building_id"])
+		if bid.is_empty():
+			continue
+		var card := data.get_card(bid)
+		if card.has("horizon_clarity") and _is_tile_staffed(t, card):
+			clarity += float(card["horizon_clarity"])
+	return clampf(clarity, 0.0, 0.95)
+
+
+func get_projected_yields() -> Dictionary:
+	var mods := genome.get_modifiers()
+	var tech_eff := tech_tree.get_aggregate_effects()
+	var out := {
+		"food": int(hex_map.origin_capital_bonuses.get("food", 0)),
+		"materials": int(hex_map.origin_capital_bonuses.get("materials", 0)) + int(tech_eff["passive_materials"]) + (1 if int(mods["physical_fortitude"]) > 0 else 0),
+		"wealth": int(hex_map.origin_capital_bonuses.get("wealth", 0)) + int(tech_eff["passive_wealth"]) + (1 if int(mods["starting_wealth"]) > 0 else 0),
+		"insight": int(hex_map.origin_capital_bonuses.get("insight", 0)),
+		"warmth": int(hex_map.origin_capital_bonuses.get("warmth", 0)) + int(tech_eff["passive_warmth"]),
+		"food_upkeep": population.get_food_upkeep(float(mods["food_upkeep_mult"])),
+	}
+
+	# Geniuses passively generate +3 Insight per turn while alive & unburnt!
+	out["insight"] += population.geniuses.size() * 3
+
+	for c in hex_map.tiles:
+		var t: Dictionary = hex_map.tiles[c]
+		var bid := String(t["building_id"])
+		if bid.is_empty():
+			continue
+		var card := data.get_card(bid)
+		var lvl := int(t["level"])
+		var mult := hex_map.get_building_multiplier(lvl)
+
+		if card.has("warmth_passive"):
+			out["warmth"] += int(card["warmth_passive"]) * lvl
+
+		if not _is_tile_staffed(t, card):
+			continue
+
+		var yields: Dictionary = card.get("yields", {})
+		for rkey in yields:
+			if out.has(rkey):
+				var val := float(yields[rkey]) * mult
+				# Apply tech-specific bonuses
+				if bid == "hearth_fire" and rkey == "warmth":
+					val += float(tech_eff["hearth_warmth_bonus"]) * lvl
+				if bid == "stone_gatherer" and rkey == "materials":
+					val += float(tech_eff["gatherer_materials_bonus"]) * lvl
+				if bid == "forager_camp" and rkey == "food":
+					val += float(tech_eff["forager_food_bonus"]) * lvl
+				if rkey == "food" and String(t["biome"]) == "plains":
+					val += float(tech_eff["plains_food_bonus"])
+				if rkey == "food" and String(t["biome"]) == "river":
+					val *= (1.0 + float(tech_eff["river_food_mult"]))
+				out[rkey] += int(round(val))
+
+		# Adjacency bonus
+		var adj: Dictionary = card.get("adjacency_bonus", {})
+		if not adj.is_empty() and hex_map.has_adjacent_biome(c, String(adj["biome"])):
+			var ar := String(adj["resource"])
+			if out.has(ar):
+				out[ar] += int(adj["amount"])
+
+		# Lv 3 Masterwork bonus
+		if lvl >= 3:
+			if bid == "forager_camp":
+				out["food"] += 1
+			elif bid == "stone_gatherer":
+				out["wealth"] += 1
+			elif bid == "river_farmstead":
+				out["wealth"] += 2
+
+	# Global multipliers
+	out["food"] = int(round(float(out["food"]) * (1.0 + float(tech_eff["food_mult"]))))
+	out["insight"] = int(round(float(out["insight"]) * (1.0 + float(tech_eff["insight_mult"]) + float(mods["insight_mult"]))))
+	return out
+
+
+func can_play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999)) -> Dictionary:
+	if not run_active or awaiting_reformation:
+		return {"ok": false, "reason": "Cannot play right now"}
+	if hand_index < 0 or hand_index >= deck.hand.size():
+		return {"ok": false, "reason": "Invalid card index"}
+	var cid := deck.hand[hand_index]
+	var card := data.get_card(cid)
+	var ap_cost := int(card.get("ap_cost", 1))
+	if ap < ap_cost:
+		return {"ok": false, "reason": "Not enough AP (need %d)" % ap_cost}
+
+	var refund_ratio := 0.0
+	var mode := "effect"
+	if String(card.get("type", "")) == "STRUCTURE":
+		var check := hex_map.can_place_structure(target_coord, card)
+		if not check["ok"]:
+			return check
+		mode = String(check["mode"])
+		refund_ratio = float(check.get("refund_ratio", 0.0))
+
+	var rcost: Dictionary = card.get("resource_cost", {})
+	for rk in rcost:
+		var needed := int(ceil(float(rcost[rk]) * (1.0 - refund_ratio)))
+		if int(resources.get(rk, 0)) < needed:
+			return {"ok": false, "reason": "Need %d %s" % [needed, rk.capitalize()]}
+
+	return {"ok": true, "mode": mode, "refund_ratio": refund_ratio}
+
+
+func play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999)) -> Dictionary:
+	var check := can_play_card(hand_index, target_coord)
+	if not check["ok"]:
+		return check
+
+	var cid := deck.hand[hand_index]
+	var card := data.get_card(cid)
+	var refund_ratio := float(check.get("refund_ratio", 0.0))
+
+	# Pay AP & Resources
+	ap -= int(card.get("ap_cost", 1))
+	var rcost: Dictionary = card.get("resource_cost", {})
+	for rk in rcost:
+		var needed := int(ceil(float(rcost[rk]) * (1.0 - refund_ratio)))
+		resources[rk] = int(resources.get(rk, 0)) - needed
+
+	var ctype := String(card.get("type", ""))
+	if ctype == "STRUCTURE":
+		var place_res := hex_map.place_structure(target_coord, card)
+		if not place_res["ok"]:
+			return place_res
+		var verb := "Built" if place_res["mode"] == "build" else ("Upgraded to Lv %d" % int(hex_map.tiles[target_coord]["level"]) if place_res["mode"] == "stack" else "Evolved into")
+		_log("%s %s at (%d, %d)" % [verb, String(card["name"]), target_coord.x, target_coord.y], "info")
+		# Auto-staff if idle Normal human available and slot is empty normal slot!
+		if String(card.get("slot_type", "none")) == "normal" and int(hex_map.tiles[target_coord]["staffed_normals"]) == 0 and population.get_idle_normals(hex_map) > 0:
+			population.assign_to_hex(hex_map, target_coord, "normal", false)
+
+	elif ctype == "COUNTERMEASURE":
+		var cm_res := horizon.apply_countermeasure(card)
+		if cm_res["ok"]:
+			var th_name := String(cm_res["threat"]["name"])
+			if cm_res["action"] == "neutralized":
+				_log("%s NEUTRALIZED %s!" % [String(card["name"]), th_name], "gold")
+			else:
+				_log("%s pushed back %s by %d turns!" % [String(card["name"]), th_name, int(cm_res["turns"])], "gold")
+		else:
+			_log("%s played (no matching active threat — applied bonus effect)." % String(card["name"]), "warn")
+
+	# Apply instant effects (Policies, Relics, Countermeasures, Burdens)
+	var eff: Dictionary = card.get("effect", {})
+	for k in ["food", "materials", "wealth", "insight", "warmth"]:
+		if eff.has(k):
+			resources[k] = max(0, int(resources.get(k, 0)) + int(eff[k]))
+	if eff.has("genius_bonus_insight") and not population.geniuses.is_empty():
+		resources["insight"] += int(eff["genius_bonus_insight"])
+	if eff.has("spawn_normal"):
+		population.normal_total += int(eff["spawn_normal"])
+	if eff.has("draw"):
+		for _i in range(int(eff["draw"])):
+			deck.draw_one()
+
+	# Apply Risk Footprint to 6-Vector Risk Engine!
+	horizon.add_risk(card.get("risk", {}))
+
+	deck.play_from_hand(hand_index)
+
+	# Feed any instant insight straight into active research
+	if int(resources["insight"]) > 0 and not tech_tree.active_tech_id.is_empty():
+		_apply_accumulated_insight()
+
+	state_changed.emit()
+	return {"ok": true, "card": card}
+
+
+func assign_human(coord: Vector2i, human_class: String, allow_downgrade: bool = false) -> Dictionary:
+	var res := population.assign_to_hex(hex_map, coord, human_class, allow_downgrade)
+	if res["ok"]:
+		if bool(res.get("downgraded", false)):
+			_log("Specialist permanently downgraded to Normal to staff (%d, %d)!" % [coord.x, coord.y], "warn")
+		state_changed.emit()
+	return res
+
+
+func unassign_human(coord: Vector2i) -> bool:
+	var ok := population.unassign_from_hex(hex_map, coord)
+	if ok:
+		state_changed.emit()
+	return ok
+
+
+func auto_staff_idle() -> int:
+	var count := population.auto_staff_idle(hex_map)
+	if count > 0:
+		state_changed.emit()
+	return count
+
+
+func get_specialist_training_cost() -> int:
+	var mods := genome.get_modifiers()
+	return max(1, int(ceil(3.0 * (1.0 + float(mods["specialist_cost_mult"])))))
+
+
+func can_train_specialist() -> Dictionary:
+	var has_hall := false
+	for c in hex_map.tiles:
+		var t: Dictionary = hex_map.tiles[c]
+		var bid := String(t["building_id"])
+		if bid.is_empty():
+			continue
+		var card := data.get_card(bid)
+		if bool(card.get("trains_specialists", false)) and _is_tile_staffed(t, card):
+			has_hall = true
+			break
+	if not has_hall:
+		return {"ok": false, "reason": "Build & staff a Village Elder Hall first"}
+	if population.get_idle_normals(hex_map) <= 0:
+		return {"ok": false, "reason": "Need 1 idle Normal human to train"}
+	var cost := get_specialist_training_cost()
+	if int(resources["wealth"]) < cost:
+		return {"ok": false, "reason": "Need %d Wealth" % cost}
+	return {"ok": true, "cost": cost}
+
+
+func train_specialist() -> Dictionary:
+	var check := can_train_specialist()
+	if not check["ok"]:
+		return check
+	resources["wealth"] -= int(check["cost"])
+	population.train_specialist(hex_map)
+	_log("Trained a Normal human into a Specialist! (-%d Wealth)" % int(check["cost"]), "gold")
+	state_changed.emit()
+	return {"ok": true}
+
+
+func burn_genius_on_tech(genius_id: String, tech_id: String) -> Dictionary:
+	var mods := genome.get_modifiers()
+	var g_obj := {}
+	for g in population.geniuses:
+		if String(g["id"]) == genius_id:
+			g_obj = g
+			break
+	if g_obj.is_empty():
+		return {"ok": false, "reason": "Genius not found"}
+
+	var res := tech_tree.burn_genius_for_tech(tech_id, g_obj, current_age, turn_number, float(resources["insight"]))
+	if not res.get("ok", false):
+		return res
+
+	resources["insight"] = max(0, int(floor(float(resources["insight"]) - float(res.get("insight_spent", 0.0)))))
+	var consumed := population.consume_genius(genius_id, float(mods["genius_keep_chance"]))
+	var t: Dictionary = res["completed_tech"]
+	var is_eureka := bool(res.get("eureka", false))
+
+	var msg := "%s sparked %s!" % [String(g_obj["name"]), String(t["name"])]
+	if is_eureka:
+		resources["wealth"] += 3
+		ap += 1
+		msg += " EUREKA! (+3 Wealth, +1 AP)"
+	if bool(consumed.get("kept", false)):
+		msg += " (Polymath Lineage: %s endures!)" % String(g_obj["name"])
+	_log(msg, "gold")
+	tech_discovered.emit(t, is_eureka, String(g_obj["name"]))
+	_check_age_ready()
+	state_changed.emit()
+	return res
+
+
+func buy_shop_card(slot_idx: int) -> Dictionary:
+	if slot_idx < 0 or slot_idx >= deck.shop_offers.size():
+		return {"ok": false, "reason": "Invalid shop slot"}
+	var offer: Dictionary = deck.shop_offers[slot_idx]
+	if bool(offer["sold"]):
+		return {"ok": false, "reason": "Already sold"}
+	var cost := int(offer["cost"])
+	if int(resources["wealth"]) < cost:
+		return {"ok": false, "reason": "Need %d Wealth" % cost}
+	resources["wealth"] -= cost
+	offer["sold"] = true
+	offer["frozen"] = false
+	deck.add_card_to_discard(String(offer["card_id"]))
+	var card := data.get_card(String(offer["card_id"]))
+	_log("Drafted %s into your deck (-%d Wealth)." % [String(card["name"]), cost], "info")
+	state_changed.emit()
+	return {"ok": true}
+
+
+func reroll_shop() -> Dictionary:
+	if int(resources["wealth"]) < deck.reroll_cost:
+		return {"ok": false, "reason": "Need %d Wealth to reroll" % deck.reroll_cost}
+	resources["wealth"] -= deck.reroll_cost
+	deck.reroll_cost += 1
+	var mods := genome.get_modifiers()
+	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, false)
+	state_changed.emit()
+	return {"ok": true}
+
+
+func prune_deck_card(card_id: String, use_free_purge: bool = false) -> Dictionary:
+	if use_free_purge:
+		if deck.free_purges_remaining <= 0:
+			return {"ok": false, "reason": "No free purges remaining"}
+		if deck.remove_card_from_deck(card_id):
+			deck.free_purges_remaining -= 1
+			_log("Purged %s during Age Reformation." % String(data.get_card(card_id).get("name", card_id)), "info")
+			state_changed.emit()
+			return {"ok": true}
+		return {"ok": false, "reason": "Card not in deck"}
+
+	var mods := genome.get_modifiers()
+	var cost := deck.get_prune_cost(float(mods["prune_discount"]))
+	if int(resources["wealth"]) < cost:
+		return {"ok": false, "reason": "Need %d Wealth to prune" % cost}
+	if not deck.remove_card_from_deck(card_id):
+		return {"ok": false, "reason": "Card not found in deck"}
+	resources["wealth"] -= cost
+	deck.prunes_this_age += 1
+	_log("Pruned %s from deck (-%d Wealth)." % [String(data.get_card(card_id).get("name", card_id)), cost], "info")
+	state_changed.emit()
+	return {"ok": true}
+
+
+func freeze_shop_slot(slot_idx: int) -> bool:
+	var mods := genome.get_modifiers()
+	if int(mods["shop_freeze"]) <= 0:
+		return false
+	if slot_idx < 0 or slot_idx >= deck.shop_offers.size():
+		return false
+	deck.shop_offers[slot_idx]["frozen"] = not bool(deck.shop_offers[slot_idx]["frozen"])
+	state_changed.emit()
+	return true
+
+
+func end_turn() -> void:
+	if not run_active or awaiting_reformation:
+		return
+
+	var mods := genome.get_modifiers()
+	var tech_eff := tech_tree.get_aggregate_effects()
+
+	# 1. Harvest staffed hex yields
+	var yields := get_projected_yields()
+	resources["food"] += int(yields["food"])
+	resources["materials"] += int(yields["materials"])
+	resources["wealth"] += int(yields["wealth"])
+	resources["insight"] += int(yields["insight"])
+	resources["warmth"] = int(yields["warmth"]) + (2 if int(mods["cold_adaptation"]) > 0 else 0)
+
+	# 2. Spend Food upkeep (all humans including Dependents eat!)
+	var upkeep := int(yields["food_upkeep"])
+	resources["food"] -= upkeep
+	if int(resources["food"]) < 0:
+		resources["food"] = 0
+		_log("Food shortage! Starvation looms if Food stays at 0.", "danger")
+		deck.inject_burden("burden_famine_panic")
+	horizon.update_starvation(int(resources["food"]))
+
+	# 3. Apply accumulated Insight to active Historical Achievement
+	_apply_accumulated_insight()
+
+	# 4. Population growth & Named Genius chance
+	var genius_bonus := float(mods["genius_chance_bonus"]) + float(tech_eff["genius_chance"])
+	var dep_reduce := float(mods["dependent_reduction"]) + float(tech_eff["dependent_rate_reduction"])
+	for c in hex_map.tiles:
+		var t: Dictionary = hex_map.tiles[c]
+		var bid := String(t["building_id"])
+		if bid.is_empty():
+			continue
+		var card := data.get_card(bid)
+		if _is_tile_staffed(t, card):
+			genius_bonus += float(card.get("genius_chance_bonus", 0.0))
+			dep_reduce += float(card.get("dependent_reduction", 0.0))
+
+	var growth_res := population.process_growth(int(resources["food"]), hex_map, float(mods["growth_mult"]), dep_reduce, genius_bonus)
+	if int(growth_res["born_normal"]) > 0:
+		_log("Population grew! +1 Normal human ready to allocate.", "good")
+	if int(growth_res["born_dependent"]) > 0:
+		_log("+1 Dependent born (consumes Food; unallocatable until later-Age accommodations).", "info")
+	var new_g: Dictionary = growth_res["born_genius"]
+	if not new_g.is_empty():
+		_log("A Named Genius was born: %s (%s)!" % [String(new_g["name"]), String(new_g["discipline"])], "gold")
+
+	# 5. Tick Extinction Horizon threats!
+	var ctx := _build_threat_context(mods, tech_eff)
+	var events := horizon.tick_dawn(current_age, ctx)
+	for ev in events:
+		var outcome := String(ev["outcome"])
+		var th: Dictionary = ev["threat"]
+		if outcome == "averted":
+			_log(String(ev["message"]), "gold")
+		elif outcome == "stage_up":
+			_log(String(ev["message"]), "danger")
+		elif outcome == "survived":
+			var lost := population.apply_casualties(float(ev.get("casualty_ratio", 0.4)), hex_map, 0)
+			_log("%s (-%d humans)" % [String(ev["message"]), lost], "danger")
+			if population.is_extinct():
+				_trigger_extinction(th)
+				return
+		elif outcome == "extinction":
+			population.wipe_all(hex_map)
+			_trigger_extinction(th)
+			return
+
+	# 6. Prepare next Turn
+	turn_number += 1
+	deck.end_turn_discard()
+	ap = max_ap
+	deck.draw_hand(int(tech_eff["hand_size_bonus"]), false)
+	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, true)
+	hex_map.update_frost_overlay(horizon.get_frost_intensity())
+
+	_check_age_ready()
+	state_changed.emit()
+
+
+func begin_age_advance() -> bool:
+	if not tech_tree.can_advance_age(current_age):
+		return false
+	awaiting_reformation = true
+	deck.prepare_age_reformation(current_age + 1)
+	state_changed.emit()
+	return true
+
+
+func complete_reformation(chosen_relic_id: String) -> void:
+	if not awaiting_reformation:
+		return
+	if not chosen_relic_id.is_empty():
+		deck.add_card_to_discard(chosen_relic_id)
+		var card := data.get_card(chosen_relic_id)
+		_log("Drafted Age Relic: %s!" % String(card.get("name", chosen_relic_id)), "gold")
+
+	current_age += 1
+	awaiting_reformation = false
+	var age_data := data.get_age(current_age)
+	var new_radius := int(age_data.get("map_radius", 3))
+	var new_scale := int(age_data.get("cohort_scale", 10))
+
+	# Powers-of-Ten Map Zoom-Out & Population Cohort Promotion!
+	population.clear_all_assignments(hex_map)
+	var cap_bonuses := hex_map.zoom_out_for_new_age(new_radius, current_region, rng, data)
+	population.promote_cohort_scale(new_scale)
+
+	# Seed new Age threats & refresh shop/hand
+	horizon.seed_age_threats(current_age)
+	hex_map.update_frost_overlay(horizon.get_frost_intensity())
+	var mods := genome.get_modifiers()
+	var tech_eff := tech_tree.get_aggregate_effects()
+	deck.end_turn_discard()
+	deck.draw_hand(int(tech_eff["hand_size_bonus"]), true)
+	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, true)
+	tech_tree.ensure_active_tech(current_age)
+
+	_log("Entered %s! Earth map zoomed out to %d hexes (Origin Capital bonuses preserved)." % [String(age_data["name"]), hex_map.tiles.size()], "gold")
+	age_zoomed_out.emit(current_age, cap_bonuses)
+	state_changed.emit()
+
+
+func force_trigger_extinction_for_test(threat_id: String = "glacial_snap") -> Dictionary:
+	var th := data.get_threat(threat_id)
+	if th.is_empty():
+		th = {"id": threat_id, "name": "Test Extinction", "epitaph": "Humanity perished.", "archive_ep": 20}
+	population.wipe_all(hex_map)
+	return _trigger_extinction(th)
+
+
+func _apply_accumulated_insight() -> void:
+	var avail := float(resources["insight"])
+	if avail <= 0.0:
+		return
+	tech_tree.ensure_active_tech(current_age)
+	if tech_tree.active_tech_id.is_empty():
+		return
+	var active := data.get_tech(tech_tree.active_tech_id)
+	# Don't drain Insight into a Genius-locked breakthrough automatically beyond its cost
+	var cur_prog := float(tech_tree.progress.get(tech_tree.active_tech_id, 0.0))
+	var needed: float = maxf(0.0, float(active.get("insight_cost", 10)) - cur_prog)
+	if bool(active.get("requires_genius", false)):
+		return
+	var spend: float = minf(avail, needed)
+	if spend <= 0.0:
+		return
+	resources["insight"] = max(0, int(resources["insight"]) - int(ceil(spend)))
+	var res := tech_tree.add_insight(spend, current_age, turn_number)
+	if res.has("completed_tech"):
+		var t: Dictionary = res["completed_tech"]
+		_log("Discovered Historical Achievement: %s!" % String(t["name"]), "gold")
+		tech_discovered.emit(t, false, "")
+		_check_age_ready()
+
+
+func _build_threat_context(mods: Dictionary, tech_eff: Dictionary) -> Dictionary:
+	var defenses: Dictionary = {"predator_surge": int(tech_eff["predator_defense"])}
+	for c in hex_map.tiles:
+		var t: Dictionary = hex_map.tiles[c]
+		var bid := String(t["building_id"])
+		if bid.is_empty():
+			continue
+		var card := data.get_card(bid)
+		if not _is_tile_staffed(t, card):
+			continue
+		var td: Dictionary = card.get("threat_defense", {})
+		for dk in td:
+			defenses[dk] = int(defenses.get(dk, 0)) + int(td[dk]) * int(t["level"])
+
+	return {
+		"food": int(resources["food"]),
+		"materials": int(resources["materials"]),
+		"warmth": int(resources["warmth"]),
+		"total_tokens": population.get_total_tokens(),
+		"built_biomes": hex_map.get_distinct_built_biomes(),
+		"discovered_techs": tech_tree.discovered,
+		"defenses": defenses,
+		"cold_resistance": float(tech_eff["cold_resistance"]) + (0.30 if int(mods["cold_adaptation"]) > 0 else 0.0),
+		"disaster_resistance": float(tech_eff["disaster_resistance"]) + (0.25 if int(mods["physical_fortitude"]) > 0 else 0.0),
+		"bio_resistance": float(mods["bio_resistance"]),
+	}
+
+
+func _is_tile_staffed(tile: Dictionary, card: Dictionary) -> bool:
+	var slots := int(card.get("slots", 0))
+	if slots <= 0:
+		return true
+	var filled := int(tile["staffed_normals"]) + int(tile["staffed_specialists"])
+	return filled >= slots
+
+
+func _check_age_ready() -> void:
+	if tech_tree.can_advance_age(current_age):
+		age_transition_ready.emit(current_age + 1)
+
+
+func _trigger_extinction(fatal_threat: Dictionary) -> Dictionary:
+	run_active = false
+	last_run_summary = RunScorer.score_and_commit_run(self, fatal_threat, save, steam)
+	_log("EXTINCTION: %s" % String(fatal_threat.get("epitaph", "Humanity perished.")), "danger")
+	run_ended.emit(last_run_summary)
+	state_changed.emit()
+	return last_run_summary
+
+
+func _log(msg: String, severity: String = "info") -> void:
+	event_log.append({"turn": turn_number, "text": msg, "severity": severity})
+	if event_log.size() > 60:
+		event_log.pop_front()
+	log_added.emit(msg, severity)
