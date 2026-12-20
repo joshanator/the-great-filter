@@ -44,6 +44,31 @@ func _run_sequence() -> void:
 	print("[VERIFY] Turn 1 skips Shop modal (expected false): %s | in_shop_phase=%s" % [str(hud.shop_modal.visible), str(state.in_shop_phase)])
 	await _snap("01_turn1_start.png")
 
+	# Verify hideable toggles: collapse Horizon, hide Labels, hide Hand -> spotless 3D map view!
+	hud.horizon_visible = false
+	hud.labels_visible = false
+	hud.hand_visible = false
+	hud._apply_panel_toggles()
+	await _wait_frames(4)
+	print("[VERIFY] Minimal View -> horizon=%s, labels=%s, hand=%s" % [str(hud.horizon_panel.visible), str(hud.labels_visible), str(hud.hand_center.visible)])
+	await _snap("01b_minimal_toggles.png")
+
+	# Verify expanded drawers: show Horizon + Tribal Actions + Chronicle Log + Hand + Labels
+	hud.horizon_visible = true
+	hud.tribal_visible = true
+	hud.log_visible = true
+	hud.labels_visible = true
+	hud.hand_visible = true
+	hud._apply_panel_toggles()
+	await _wait_frames(4)
+	await _snap("01c_expanded_drawers.png")
+
+	# Reset to clean default layout for remaining captures
+	hud.tribal_visible = false
+	hud.log_visible = false
+	hud._apply_panel_toggles()
+	await _wait_frames(4)
+
 	# Hover an unconquered DANGEROUS FAUNA tile to verify 3D beasts, floating DANGER % & resource badges, and crimson risk/payout tooltip!
 	var orig_focus: Vector3 = world.cam_focus
 	for c in state.hex_map.tiles:
@@ -212,7 +237,11 @@ func _run_sequence() -> void:
 		await _wait_frames(10)
 		print("[VERIFY] Returned to live Diorama after clicking Return: main_hud=%s, run_active=%s" % [str(hud.visible), str(state.run_active)])
 
-	# Click "Dev (F9)" button -> click "Age 2: Agrarian Age" -> verify 37-hex zoom-out & Dev drawer!
+	# Open System Menu (☰) -> click "Dev Tools (F9)" -> click "Age 2: Agrarian Age" -> verify 37-hex zoom-out!
+	var menu_btn := hud.find_child("MenuBtn", true, false) as Control
+	if menu_btn != null:
+		_click_at(menu_btn.get_global_rect().get_center())
+		await _wait_frames(6)
 	var dev_btn := hud.find_child("DevBtn", true, false) as Control
 	if dev_btn != null:
 		_click_at(dev_btn.get_global_rect().get_center())
@@ -311,7 +340,11 @@ func _run_sequence() -> void:
 	await _snap("13_shuffle_anim.png")
 	await _wait_frames(12)
 
-	# Click "Home / Profiles" from live game -> verify auto-save & Continue Run button visible!
+	# Open System Menu (☰) -> click "Home / Profiles" from live game -> verify auto-save & Continue Run button visible!
+	var menu_btn2 := hud.find_child("MenuBtn", true, false) as Control
+	if menu_btn2 != null:
+		_click_at(menu_btn2.get_global_rect().get_center())
+		await _wait_frames(6)
 	var home_btn := hud.find_child("HomeBtn", true, false) as Control
 	if home_btn != null:
 		_click_at(home_btn.get_global_rect().get_center())
