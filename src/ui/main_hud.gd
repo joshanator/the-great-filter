@@ -566,14 +566,18 @@ func _refresh_hover_tooltip() -> void:
 		return
 
 	var t := state.hex_map.get_tile(hovered_hex)
-	var bname := String(t["biome"]).capitalize()
+	var biome := String(t["biome"])
+	var bname := biome.capitalize()
 	var bid := String(t["building_id"])
+	var unlock_info := HexMap.get_tile_unlock_info(biome, state.tech_tree.discovered)
+	var usable := bool(unlock_info["usable"])
+	var fresh := state.hex_map.is_freshwater(hovered_hex)
 
 	if armed_card_index >= 0 and armed_card_index < state.deck.hand.size():
 		var card := state.data.get_card(state.deck.hand[armed_card_index])
 		var chk := state.can_play_card(armed_card_index, hovered_hex)
 		var border := Color(0.96, 0.34, 0.30)
-		var bg := Color(0.24, 0.10, 0.10, 0.95)
+		var bg := Color(0.24, 0.10, 0.10, 0.96)
 		var txt := ""
 		if chk["ok"]:
 			var mode := String(chk.get("mode", "build"))
@@ -583,6 +587,7 @@ func _refresh_hover_tooltip() -> void:
 				var amt := int(ceil(float(card["resource_cost"][rk]) * (1.0 - refund)))
 				cost_parts.append("%d %s" % [amt, String(rk).capitalize()])
 			var cost_str := ", ".join(cost_parts)
+			var fw_tag := "  ·  ~ Fresh Water" if fresh else ""
 			if mode == "stack":
 				border = Color(1.0, 0.85, 0.25)
 				bg = Color(0.24, 0.19, 0.09, 0.96)
@@ -594,31 +599,50 @@ func _refresh_hover_tooltip() -> void:
 			else:
 				border = Color(0.38, 0.96, 0.62)
 				bg = Color(0.10, 0.22, 0.14, 0.96)
-				txt = "✓ BUILD %s on %s  [%s]" % [String(card["name"]), bname, cost_str]
+				txt = "✓ BUILD %s on %s%s  [%s]" % [String(card["name"]), bname, fw_tag, cost_str]
+		elif not usable:
+			border = Color(0.98, 0.52, 0.26)
+			bg = Color(0.24, 0.11, 0.08, 0.97)
+			txt = "[LOCKED] %s  (%s)\n%s" % [String(unlock_info["title"]), String(unlock_info["requirement"]), String(unlock_info["description"])]
 		else:
 			txt = "✕ %s" % String(chk.get("reason", "Cannot build here"))
 		hover_tooltip_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(bg, border, 8))
 		hover_tooltip_lbl.text = txt
-		hover_tooltip_lbl.add_theme_color_override("font_color", Color(1.0, 0.96, 0.88) if chk["ok"] else Color(1.0, 0.72, 0.68))
+		hover_tooltip_lbl.add_theme_color_override("font_color", Color(1.0, 0.96, 0.88) if chk["ok"] else (Color(1.0, 0.86, 0.68) if not usable else Color(1.0, 0.72, 0.68)))
 		hover_tooltip_panel.visible = true
+		hover_tooltip_panel.reset_size()
 	else:
-		# Subtle clean terrain / building summary on hover
-		var txt := "%s Hex" % bname
-		if not bid.is_empty():
-			var c := state.data.get_card(bid)
-			txt += " · %s Lv %d" % [String(c["name"]), int(t["level"])]
+		if not usable:
+			# Prominent informative tooltip whenever highlighting an unusable/locked hex!
+			var txt := "[LOCKED] %s  ·  %s\n%s" % [
+				String(unlock_info["title"]),
+				String(unlock_info["requirement"]),
+				String(unlock_info["description"]),
+			]
+			hover_tooltip_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.22, 0.11, 0.08, 0.96), Color(0.98, 0.56, 0.28, 0.96), 8))
+			hover_tooltip_lbl.text = txt
+			hover_tooltip_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.72))
+			hover_tooltip_panel.visible = true
+			hover_tooltip_panel.reset_size()
 		else:
-			match String(t["biome"]):
-				"river": txt += " (+1 Food adj. for Farms/Foragers)"
-				"hills": txt += " (+1 Materials for Quarries)"
-				"forest": txt += " (Valid: Foragers, Hunting, Camps)"
-				"plains": txt += " (Versatile open terrain)"
-				"coast": txt += " (Coastal trade & shelter)"
-				"desert": txt += " (Harsh terrain; stone quarries)"
-		hover_tooltip_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.12, 0.11, 0.09, 0.90), Color(0.70, 0.58, 0.36, 0.85), 7))
-		hover_tooltip_lbl.text = txt
-		hover_tooltip_lbl.add_theme_color_override("font_color", Color(0.95, 0.90, 0.80))
-		hover_tooltip_panel.visible = true
+			var txt := "%s Hex" % bname
+			if fresh:
+				txt += "  ·  ~ Fresh Water (River/Lake +1 Food)"
+			if not bid.is_empty():
+				var c := state.data.get_card(bid)
+				txt += "  ·  %s Lv %d" % [String(c["name"]), int(t["level"])]
+			else:
+				match biome:
+					"hills": txt += " (+1 Materials for Quarries)"
+					"forest": txt += " (Valid: Foragers, Hunting, Camps)"
+					"plains": txt += " (Versatile open terrain)"
+					"coast": txt += " (Coastal trade & shelter)"
+					"desert": txt += " (Irrigated — open for building!)"
+			hover_tooltip_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.12, 0.11, 0.09, 0.92), Color(0.32, 0.78, 0.94, 0.90) if fresh else Color(0.70, 0.58, 0.36, 0.85), 7))
+			hover_tooltip_lbl.text = txt
+			hover_tooltip_lbl.add_theme_color_override("font_color", Color(0.95, 0.90, 0.80))
+			hover_tooltip_panel.visible = true
+			hover_tooltip_panel.reset_size()
 
 
 func _refresh_hex_inspector() -> void:
@@ -627,22 +651,35 @@ func _refresh_hex_inspector() -> void:
 		return
 	hex_panel.visible = true
 	var t := state.hex_map.get_tile(selected_hex)
+	var biome := String(t["biome"])
 	var bid := String(t["building_id"])
-	hex_title_lbl.text = "%s Hex (%d, %d)%s" % [
-		String(t["biome"]).capitalize(),
+	var unlock_info := HexMap.get_tile_unlock_info(biome, state.tech_tree.discovered)
+	var fresh := state.hex_map.is_freshwater(selected_hex)
+
+	hex_title_lbl.text = "%s Hex (%d, %d)%s%s" % [
+		biome.capitalize(),
 		selected_hex.x, selected_hex.y,
 		"  ★ CAPITAL" if bool(t.get("is_capital", false)) else "",
+		"  ~ RIVER/LAKE" if fresh else "",
 	]
 
 	for ch in hex_staff_box.get_children():
 		ch.queue_free()
 
 	if bid.is_empty():
+		if not bool(unlock_info["usable"]):
+			hex_info_lbl.text = "[LOCKED] %s\n%s\n%s" % [
+				String(unlock_info["title"]),
+				String(unlock_info["requirement"]),
+				String(unlock_info["description"]),
+			]
+			return
 		var cap_txt := ""
 		if bool(t.get("is_capital", false)) and state.current_age >= 2:
 			cap_txt = "\nOrigin Capital Passive: " + str(state.hex_map.origin_capital_bonuses)
-		hex_info_lbl.text = "Empty %s terrain (Frost: %d%%). Select a Structure card to build here.%s" % [
-			String(t["biome"]), int(round(float(t.get("frost", 0.0)) * 100.0)), cap_txt
+		var fw_txt := "\n~ Fresh Water edge: +1 Food for Forager Camps; unlocks River Farmstead & Irrigation." if fresh else ""
+		hex_info_lbl.text = "Empty %s terrain (Frost: %d%%). Select a Structure card to build here.%s%s" % [
+			biome, int(round(float(t.get("frost", 0.0)) * 100.0)), fw_txt, cap_txt
 		]
 		return
 
@@ -831,9 +868,9 @@ func _refresh_tech_modal() -> void:
 
 	if state.population.geniuses.is_empty():
 		var nl := Label.new()
-		nl.text = "Living Geniuses: None yet — Build Storyteller Circles / Archives or unlock Spark of Genius DNA. Geniuses NEVER burn; assign them as Lead Researchers for +4/+8 Insight/turn!"
+		nl.text = "Living Geniuses: None yet — Build Storyteller Circles / Archives or unlock Spark of Genius DNA. ★ Breakthrough techs CANNOT be researched without a Living Genius's inspiration!"
 		nl.add_theme_font_size_override("font_size", 12)
-		nl.add_theme_color_override("font_color", Color(0.84, 0.80, 0.72))
+		nl.add_theme_color_override("font_color", Color(0.92, 0.78, 0.98))
 		genius_strip.add_child(nl)
 	else:
 		var lbl := Label.new()
@@ -879,8 +916,12 @@ func _refresh_tech_detail_footer() -> void:
 		return
 
 	var tid := String(t["id"])
+	var has_genius := not state.population.geniuses.is_empty()
 	var done := state.tech_tree.is_discovered(tid)
-	var avail := state.tech_tree.can_research(tid, state.current_age)
+	var status := state.tech_tree.can_research_status(tid, state.current_age, has_genius)
+	var avail := bool(status["ok"])
+	var needs_genius := bool(status["needs_genius"])
+	var req_genius := bool(t.get("requires_genius", false))
 	var is_active := state.tech_tree.active_tech_id == tid
 	var cost := int(t.get("insight_cost", 10))
 	var prog := int(floor(float(state.tech_tree.progress.get(tid, 0.0))))
@@ -890,14 +931,34 @@ func _refresh_tech_detail_footer() -> void:
 		prereq_names.append(String(state.data.get_tech(String(p)).get("name", p)))
 	var pre_txt := "None" if prereq_names.is_empty() else ", ".join(prereq_names)
 
-	tech_detail_lbl.text = "%s [%s · Age %d]  (%d / %d Insight)\n%s\nPrerequisites: %s" % [
+	var genius_note := ""
+	if req_genius and not done:
+		if needs_genius:
+			genius_note = "\n[LOCKED] REQUIRES GENIUS INSPIRATION: Cannot be researched with ordinary Insight alone — birth a Living Named Genius first!"
+		elif has_genius:
+			genius_note = "\n★ GENIUS INSPIRATION UNLOCKED — A Living Named Genius inspires this Breakthrough!"
+		else:
+			genius_note = "\n★ Requires Inspiration of a Living Named Genius (cannot be researched by Insight alone)."
+
+	tech_detail_lbl.text = "%s [%s · Age %d]  (%d / %d Insight)\n%s\nPrerequisites: %s%s" % [
 		String(t["name"]), String(t["discipline"]), int(t["age"]),
 		cost if done else prog, cost,
 		String(t["description"]),
 		pre_txt,
+		genius_note,
 	]
-	tech_action_btn.visible = avail and not is_active
-	tech_action_btn.text = "Research %s" % String(t["name"])
+	if avail and not is_active:
+		tech_action_btn.visible = true
+		tech_action_btn.disabled = false
+		tech_action_btn.text = "Research %s" % String(t["name"])
+		ThemeFactory.apply_button_style(tech_action_btn, "gold")
+	elif needs_genius:
+		tech_action_btn.visible = true
+		tech_action_btn.disabled = true
+		tech_action_btn.text = "★ Needs Living Genius"
+		ThemeFactory.apply_button_style(tech_action_btn, "stone")
+	else:
+		tech_action_btn.visible = false
 
 
 func _refresh_reformation_modal() -> void:
@@ -1015,12 +1076,14 @@ func _build_ui() -> void:
 
 	pop_label = Label.new()
 	pop_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pop_label.clip_text = true
 	pop_label.add_theme_font_size_override("font_size", 12)
 	pop_label.add_theme_color_override("font_color", Color(0.84, 0.92, 0.80))
 	pop_row.add_child(pop_label)
 
 	auto_staff_btn = Button.new()
 	auto_staff_btn.text = "Auto-Staff"
+	auto_staff_btn.custom_minimum_size = Vector2(106, 0)
 	ThemeFactory.apply_button_style(auto_staff_btn, "emerald")
 	auto_staff_btn.pressed.connect(func(): state.auto_staff_idle())
 	pop_row.add_child(auto_staff_btn)
@@ -1033,17 +1096,19 @@ func _build_ui() -> void:
 
 	research_lbl = Label.new()
 	research_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	research_lbl.clip_text = true
 	research_lbl.add_theme_font_size_override("font_size", 12)
 	research_lbl.add_theme_color_override("font_color", Color(0.55, 0.94, 1.0))
 	res_row.add_child(research_lbl)
 
 	research_bar = ProgressBar.new()
 	research_bar.show_percentage = false
-	research_bar.custom_minimum_size = Vector2(180, 14)
+	research_bar.custom_minimum_size = Vector2(160, 14)
 	res_row.add_child(research_bar)
 
 	open_tree_mini_btn = Button.new()
 	open_tree_mini_btn.text = "Tech Tree ▶"
+	open_tree_mini_btn.custom_minimum_size = Vector2(106, 0)
 	open_tree_mini_btn.add_theme_font_size_override("font_size", 11)
 	ThemeFactory.apply_button_style(open_tree_mini_btn, "emerald")
 	open_tree_mini_btn.pressed.connect(func():

@@ -15,11 +15,13 @@ var sun_light: DirectionalLight3D
 var world_env: WorldEnvironment
 
 var tiles_root: Node3D
+var rivers_root: Node3D
 var buildings_root: Node3D
 var humans_root: Node3D
 
 var tile_nodes: Dictionary = {}      # Vector2i -> {root: Node3D, mesh: MeshInstance3D, mat: ShaderMaterial, water: MeshInstance3D}
 var building_nodes: Dictionary = {}  # Vector2i -> Node3D
+var river_entries: Array = []        # Array of {a: Vector2i, b: Vector2i, mat: ShaderMaterial}
 var human_agents: Array[HumanAgent3D] = []
 
 var selected_hex: Vector2i = Vector2i(999, 999)
@@ -42,6 +44,10 @@ func _ready() -> void:
 	tiles_root = Node3D.new()
 	tiles_root.name = "TilesRoot"
 	add_child(tiles_root)
+
+	rivers_root = Node3D.new()
+	rivers_root.name = "RiversRoot"
+	add_child(rivers_root)
 
 	buildings_root = Node3D.new()
 	buildings_root.name = "BuildingsRoot"
@@ -74,10 +80,13 @@ func rebuild_map(animate_pop: bool = true) -> void:
 		return
 	for ch in tiles_root.get_children():
 		ch.queue_free()
+	for ch in rivers_root.get_children():
+		ch.queue_free()
 	for ch in buildings_root.get_children():
 		ch.queue_free()
 	tile_nodes.clear()
 	building_nodes.clear()
+	river_entries.clear()
 
 	var prism := HexMeshFactory.get_hex_prism_mesh()
 	var idx := 0
@@ -108,7 +117,7 @@ func rebuild_map(animate_pop: bool = true) -> void:
 		body.add_child(shape)
 		hex_root.add_child(body)
 
-		# Biome decorative props (trees, boulders, water)
+		# Biome decorative props (trees, boulders, mountains, dunes, lakes, oceans)
 		var props := HexMeshFactory.create_biome_props(String(t["biome"]), coord.x * 73856093 ^ coord.y * 19349663 ^ state.current_age)
 		props.name = "Props"
 		hex_root.add_child(props)
@@ -128,6 +137,20 @@ func rebuild_map(animate_pop: bool = true) -> void:
 			tw.tween_interval(float(HexMap.hex_distance(coord, Vector2i.ZERO)) * 0.055)
 			tw.tween_property(hex_root, "scale", Vector3.ONE, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		idx += 1
+
+	# Build Civ-style 3D Rivers flowing right along the shared edges BETWEEN hexes!
+	for re in state.hex_map.river_edges:
+		var a: Vector2i = re[0]
+		var b: Vector2i = re[1]
+		if not state.hex_map.tiles.has(a) or not state.hex_map.tiles.has(b):
+			continue
+		var pts := HexMap.get_shared_edge_world_endpoints(a, b, 1.00)
+		var elev_a := float(state.hex_map.tiles[a]["elevation"])
+		var elev_b := float(state.hex_map.tiles[b]["elevation"])
+		var rinfo := HexMeshFactory.create_river_edge_mesh(pts[0], pts[1], elev_a, elev_b)
+		var rnode: Node3D = rinfo["node"]
+		rivers_root.add_child(rnode)
+		river_entries.append({"a": a, "b": b, "mat": rinfo["mat"]})
 
 	# Fit camera distance nicely above the bottom card hand
 	target_cam_distance = 10.6 if state.hex_map.radius <= 2 else 14.0
@@ -172,7 +195,7 @@ func sync_visuals() -> void:
 			bnode.position = Vector3(wp.x, float(t["elevation"]), wp.z)
 			buildings_root.add_child(bnode)
 			building_nodes[coord] = bnode
-			if props != null and String(t["biome"]) != "river" and String(t["biome"]) != "coast":
+			if props != null and String(t["biome"]) != "lake" and String(t["biome"]) != "ocean":
 				props.visible = false
 		else:
 			if props != null:
@@ -183,6 +206,14 @@ func sync_visuals() -> void:
 				cap.position = Vector3(wp.x, float(t["elevation"]), wp.z)
 				buildings_root.add_child(cap)
 				building_nodes[coord] = cap
+
+	# Sync frost onto Civ-style edge river ribbons
+	for re in river_entries:
+		var fa := float(state.hex_map.get_tile(re["a"]).get("frost", 0.0))
+		var fb := float(state.hex_map.get_tile(re["b"]).get("frost", 0.0))
+		var rmat: ShaderMaterial = re["mat"]
+		if rmat != null:
+			rmat.set_shader_parameter("frost_amount", (fa + fb) * 0.5)
 
 	_sync_human_agents()
 	_refresh_tile_highlights()
@@ -264,7 +295,7 @@ func _refresh_tile_highlights() -> void:
 		var strength := 0.0
 
 		if is_struct_preview:
-			var check := state.hex_map.can_place_structure(coord, preview_card)
+			var check := state.hex_map.can_place_structure(coord, preview_card, state.tech_tree.discovered)
 			if check["ok"]:
 				var mode := String(check["mode"])
 				if mode == "stack":
@@ -282,8 +313,14 @@ func _refresh_tile_highlights() -> void:
 				col = Color(1.0, 0.84, 0.36)
 				strength = 0.75
 			elif coord == hovered_hex:
-				col = Color(0.95, 0.96, 1.0)
-				strength = 0.35
+				var hb := String(state.hex_map.get_tile(coord).get("biome", "plains"))
+				var unlock_info := HexMap.get_tile_unlock_info(hb, state.tech_tree.discovered)
+				if not bool(unlock_info["usable"]):
+					col = Color(0.96, 0.56, 0.34) # Warm amber-crimson highlight for locked terrain!
+					strength = 0.52
+				else:
+					col = Color(0.95, 0.96, 1.0)
+					strength = 0.35
 
 		mat.set_shader_parameter("highlight_color", col)
 		mat.set_shader_parameter("highlight_strength", strength)

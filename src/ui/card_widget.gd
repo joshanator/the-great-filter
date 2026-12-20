@@ -186,10 +186,11 @@ func setup(
 		for b in biomes:
 			b_pretty.append(String(b).capitalize())
 		var biome_lbl := Label.new()
-		biome_lbl.text = "Land: " + ("Any" if b_pretty.is_empty() else " · ".join(b_pretty))
+		var fw_suffix := " · ~River/Lake" if bool(card_data.get("requires_freshwater", false)) else ""
+		biome_lbl.text = "Land: " + ("Any" if b_pretty.is_empty() else " · ".join(b_pretty)) + fw_suffix
 		biome_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		biome_lbl.add_theme_font_size_override("font_size", 10)
-		biome_lbl.add_theme_color_override("font_color", Color(0.64, 0.92, 0.72))
+		biome_lbl.add_theme_color_override("font_color", Color(0.56, 0.92, 0.96) if bool(card_data.get("requires_freshwater", false)) else Color(0.64, 0.92, 0.72))
 		body_v.add_child(biome_lbl)
 
 		var slots := int(card_data.get("slots", 0))

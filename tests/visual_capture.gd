@@ -66,6 +66,34 @@ func _run_sequence() -> void:
 		await _wait_frames(8)
 		print("[VERIFY] Finished Shop -> in_shop_phase=%s, shop_modal=%s, peek_banner=%s" % [str(state.in_shop_phase), str(hud.shop_modal.visible), str(hud.peek_banner.visible)])
 
+	# Hover an UNUSABLE locked hex (Mountain or Desert) with no card armed to verify informative hover tooltip + 3D edge rivers/mountains/lakes!
+	for c in state.hex_map.tiles:
+		var b := String(state.hex_map.tiles[c]["biome"])
+		if b == "mountain" or b == "desert":
+			var lock_wp := HexMap.axial_to_world(c)
+			lock_wp.y = float(state.hex_map.tiles[c]["elevation"])
+			_hover_at(world.camera.unproject_position(lock_wp))
+			await _wait_frames(10)
+			print("[VERIFY] Locked terrain hover tooltip (%s): %s" % [b, hud.hover_tooltip_lbl.text.replace("\n", " | ")])
+			await _snap("02c_hover_locked_terrain.png")
+			break
+
+	# Unlock Spoken Language BEFORE spawning a Genius, open Tech Tree & inspect Counting & Tally Sticks to verify purple-gold Genius lock!
+	state.tech_tree.force_unlock("spoken_language", 1)
+	state.state_changed.emit()
+	await _wait_frames(6)
+	var tech_btn_lock := hud.find_child("TechBtn", true, false) as Control
+	if tech_btn_lock != null:
+		_click_at(tech_btn_lock.get_global_rect().get_center())
+		await _wait_frames(8)
+		hud._inspected_tech_id = "counting_tally"
+		hud._refresh_tech_modal()
+		await _wait_frames(8)
+		print("[VERIFY] Tech Tree Genius-locked button: visible=%s disabled=%s text=%s" % [str(hud.tech_action_btn.visible), str(hud.tech_action_btn.disabled), hud.tech_action_btn.text])
+		await _snap("06a_tech_tree_genius_locked.png")
+		hud.tech_modal.visible = false
+		await _wait_frames(4)
+
 	# Give 2 extra Normals & a Living Named Genius so we can visually inspect multi-slot 1/2 -> 2/2 & Tech Tree Eureka!
 	state.population.normal_total = 4
 	state.population.spawn_genius("Engineering")
@@ -84,9 +112,9 @@ func _run_sequence() -> void:
 		var cid := state.deck.hand[s_idx]
 		var cdata := state.data.get_card(cid)
 		var target := Vector2i.ZERO
-		if not state.hex_map.can_place_structure(target, cdata)["ok"]:
+		if not state.hex_map.can_place_structure(target, cdata, state.tech_tree.discovered)["ok"]:
 			for c in state.hex_map.tiles:
-				if state.hex_map.can_place_structure(c, cdata)["ok"]:
+				if state.hex_map.can_place_structure(c, cdata, state.tech_tree.discovered)["ok"]:
 					target = c
 					break
 		# Click card to arm it!
@@ -96,12 +124,12 @@ func _run_sequence() -> void:
 
 		# Hover an INVALID biome hex (if any) to verify red placement explanation tooltip!
 		for c in state.hex_map.tiles:
-			if not state.hex_map.can_place_structure(c, cdata)["ok"]:
+			if not state.hex_map.can_place_structure(c, cdata, state.tech_tree.discovered)["ok"]:
 				var inv_wp := HexMap.axial_to_world(c)
 				inv_wp.y = float(state.hex_map.tiles[c]["elevation"])
 				_hover_at(world.camera.unproject_position(inv_wp))
 				await _wait_frames(8)
-				print("[VERIFY] Invalid hex hover tooltip: " + hud.hover_tooltip_lbl.text)
+				print("[VERIFY] Invalid hex hover tooltip: " + hud.hover_tooltip_lbl.text.replace("\n", " | "))
 				await _snap("02a_hover_invalid.png")
 				break
 
@@ -117,9 +145,9 @@ func _run_sequence() -> void:
 		await _wait_frames(10)
 
 		# Stack a 2nd copy to Lv 2 (2 staffing slots) + build a Hearth nearby
-		state.hex_map.place_structure(target, cdata)
+		state.hex_map.place_structure(target, cdata, state.tech_tree.discovered)
 		var neighbor := state.hex_map.get_neighbors(target)[0]
-		state.hex_map.place_structure(neighbor, state.data.get_card("hearth_fire"))
+		state.hex_map.place_structure(neighbor, state.data.get_card("hearth_fire"), state.tech_tree.discovered)
 		state.state_changed.emit()
 		await _wait_frames(12)
 		await _snap("03_floating_staffing.png")
@@ -135,7 +163,7 @@ func _run_sequence() -> void:
 				print("[VERIFY] Clicked floating ▶ arrow above %s -> staffed now: %d / 2" % [str(target), staffed])
 				await _snap("03b_after_arrow_staff.png")
 
-	# Click Tech Tree button & snap the new Visual Branching Tech Tree!
+	# Click Tech Tree button & snap the new Visual Branching Tech Tree (with Living Genius)!
 	var tech_btn := hud.find_child("TechBtn", true, false) as Control
 	if tech_btn != null:
 		_click_at(tech_btn.get_global_rect().get_center())

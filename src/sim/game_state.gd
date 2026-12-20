@@ -200,7 +200,7 @@ func get_projected_yields() -> Dictionary:
 					val += float(tech_eff["forager_food_bonus"]) * float(maxi(1, filled))
 				if rkey == "food" and String(t["biome"]) == "plains":
 					val += float(tech_eff["plains_food_bonus"])
-				if rkey == "food" and String(t["biome"]) == "river":
+				if rkey == "food" and hex_map.is_freshwater(c):
 					val *= (1.0 + float(tech_eff["river_food_mult"]))
 				if rkey == "food" and float(t.get("frost", 0.0)) >= 0.45:
 					val = maxf(0.0, val - 1.0)
@@ -299,7 +299,7 @@ func can_play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999))
 	var refund_ratio := 0.0
 	var mode := "effect"
 	if String(card.get("type", "")) == "STRUCTURE":
-		var check := hex_map.can_place_structure(target_coord, card)
+		var check := hex_map.can_place_structure(target_coord, card, tech_tree.discovered)
 		if not check["ok"]:
 			return check
 		mode = String(check["mode"])
@@ -332,7 +332,7 @@ func play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999)) -> 
 
 	var ctype := String(card.get("type", ""))
 	if ctype == "STRUCTURE":
-		var place_res := hex_map.place_structure(target_coord, card)
+		var place_res := hex_map.place_structure(target_coord, card, tech_tree.discovered)
 		if not place_res["ok"]:
 			return place_res
 		var verb := "Built" if place_res["mode"] == "build" else ("Upgraded to Lv %d" % int(hex_map.tiles[target_coord]["level"]) if place_res["mode"] == "stack" else "Evolved into")
@@ -415,7 +415,7 @@ func auto_staff_idle() -> int:
 
 
 func select_active_tech(tech_id: String) -> bool:
-	if not tech_tree.set_active_tech(tech_id, current_age):
+	if not tech_tree.set_active_tech(tech_id, current_age, not population.geniuses.is_empty()):
 		return false
 	if int(resources["insight"]) > 0:
 		_apply_accumulated_insight()
@@ -818,6 +818,7 @@ func save_active_run() -> void:
 			"r": int(c.y),
 			"biome": String(t["biome"]),
 			"elevation": float(t["elevation"]),
+			"has_river": bool(t.get("has_river", false)),
 			"building_id": String(t["building_id"]),
 			"level": int(t["level"]),
 			"staffed_normals": int(t["staffed_normals"]),
@@ -827,6 +828,12 @@ func save_active_run() -> void:
 			"frost": float(t["frost"]),
 			"damaged": bool(t.get("damaged", false)),
 		})
+
+	var river_edges_arr: Array = []
+	for re in hex_map.river_edges:
+		var a: Vector2i = re[0]
+		var b: Vector2i = re[1]
+		river_edges_arr.append([int(a.x), int(a.y), int(b.x), int(b.y)])
 
 	var geniuses_arr: Array = []
 	for g in population.geniuses:
@@ -858,6 +865,7 @@ func save_active_run() -> void:
 			"origin_capital_name": hex_map.origin_capital_name,
 			"origin_capital_bonuses": hex_map.origin_capital_bonuses.duplicate(true),
 			"tiles": tiles_arr,
+			"river_edges": river_edges_arr,
 		},
 		"population": {
 			"normal_total": population.normal_total,
@@ -942,12 +950,15 @@ func restore_active_run() -> bool:
 		"warmth": int(ocb_raw.get("warmth", 0)),
 	}
 	hex_map.tiles.clear()
+	hex_map.river_edges.clear()
+	hex_map._river_edge_keys.clear()
 	for td in hm.get("tiles", []):
 		var coord := Vector2i(int(td["q"]), int(td["r"]))
 		hex_map.tiles[coord] = {
 			"coord": coord,
 			"biome": String(td["biome"]),
 			"elevation": float(td["elevation"]),
+			"has_river": bool(td.get("has_river", false)),
 			"building_id": String(td.get("building_id", "")),
 			"level": int(td.get("level", 0)),
 			"staffed_normals": int(td.get("staffed_normals", 0)),
@@ -957,6 +968,9 @@ func restore_active_run() -> bool:
 			"frost": float(td.get("frost", 0.0)),
 			"damaged": bool(td.get("damaged", false)),
 		}
+	for re in hm.get("river_edges", []):
+		if re is Array and re.size() >= 4:
+			hex_map.register_river_edge(Vector2i(int(re[0]), int(re[1])), Vector2i(int(re[2]), int(re[3])))
 
 	# Restore Population
 	var pm: Dictionary = snap.get("population", {})

@@ -32,28 +32,40 @@ func is_discovered(tech_id: String) -> bool:
 	return discovered.has(tech_id)
 
 
-func can_research(tech_id: String, current_age: int) -> bool:
+func can_research_status(tech_id: String, current_age: int, has_genius: bool = true) -> Dictionary:
 	if is_discovered(tech_id):
-		return false
+		return {"ok": false, "needs_genius": false, "reason": "Already discovered"}
 	var t := data.get_tech(tech_id)
-	if t.is_empty() or int(t.get("age", 1)) > current_age:
-		return false
+	if t.is_empty():
+		return {"ok": false, "needs_genius": false, "reason": "Unknown tech"}
+	if int(t.get("age", 1)) > current_age:
+		return {"ok": false, "needs_genius": false, "reason": "Unlocks in Age %d" % int(t.get("age", 1))}
 	for pre in t.get("prereqs", []):
 		if not is_discovered(String(pre)):
-			return false
-	return true
+			return {"ok": false, "needs_genius": false, "reason": "Requires prerequisite: %s" % String(data.get_tech(String(pre)).get("name", pre))}
+	if bool(t.get("requires_genius", false)) and not has_genius:
+		return {
+			"ok": false,
+			"needs_genius": true,
+			"reason": "Requires Inspiration of a Living Named Genius — cannot be researched by ordinary Insight alone!",
+		}
+	return {"ok": true, "needs_genius": false, "reason": ""}
 
 
-func get_available_techs(current_age: int) -> Array:
+func can_research(tech_id: String, current_age: int, has_genius: bool = true) -> bool:
+	return bool(can_research_status(tech_id, current_age, has_genius)["ok"])
+
+
+func get_available_techs(current_age: int, has_genius: bool = false) -> Array:
 	var res: Array = []
 	for t in data.techs:
-		if can_research(String(t["id"]), current_age):
+		if can_research(String(t["id"]), current_age, has_genius):
 			res.append(t)
 	return res
 
 
-func set_active_tech(tech_id: String, current_age: int) -> bool:
-	if not can_research(tech_id, current_age):
+func set_active_tech(tech_id: String, current_age: int, has_genius: bool = true) -> bool:
+	if not can_research(tech_id, current_age, has_genius):
 		return false
 	active_tech_id = tech_id
 	return true
@@ -64,17 +76,14 @@ func set_lead_genius(genius_id: String) -> void:
 
 
 func ensure_active_tech(current_age: int, has_genius: bool = false) -> void:
-	if not active_tech_id.is_empty() and can_research(active_tech_id, current_age):
+	if not active_tech_id.is_empty() and can_research(active_tech_id, current_age, has_genius):
 		return
-	var avail := get_available_techs(current_age)
+	var avail := get_available_techs(current_age, has_genius)
 	for t in avail:
 		if not bool(t.get("requires_genius", false)) or has_genius:
 			active_tech_id = String(t["id"])
 			return
-	if not avail.is_empty():
-		active_tech_id = String(avail[0]["id"])
-	else:
-		active_tech_id = ""
+	active_tech_id = ""
 
 
 func get_genius_insight_contribution(geniuses: Array, polymath_bonus: float = 0.0) -> Dictionary:
@@ -120,21 +129,23 @@ func get_genius_insight_contribution(geniuses: Array, polymath_bonus: float = 0.
 
 
 func add_insight(amount: float, current_age: int, turn_num: int, lead_genius: Dictionary = {}, discipline_match: bool = false) -> Dictionary:
-	ensure_active_tech(current_age, not lead_genius.is_empty())
+	var has_genius := not lead_genius.is_empty()
+	ensure_active_tech(current_age, has_genius)
 	if active_tech_id.is_empty():
 		return {}
 	var t := data.get_tech(active_tech_id)
-	# Breakthrough (★) techs progress 3x faster with a Genius, and can still be researched normally
-	# (or sparked with Eureka bonus if led by a matching Genius!)
+	# Hard gate: Breakthrough (★) techs REQUIRE the inspiration of a Living Named Genius!
+	if bool(t.get("requires_genius", false)) and not has_genius:
+		return {"blocked_needs_genius": true}
 	var speed_mult := 1.0
-	if bool(t.get("requires_genius", false)) and not lead_genius.is_empty():
+	if bool(t.get("requires_genius", false)) and has_genius:
 		speed_mult = 1.5 if discipline_match else 1.25
 	var cur := float(progress.get(active_tech_id, 0.0)) + amount * speed_mult
 	progress[active_tech_id] = cur
 	var cost := float(t.get("insight_cost", 10))
 	if cur >= cost:
 		var by_name := String(lead_genius.get("name", ""))
-		return _complete_tech(active_tech_id, turn_num, by_name, discipline_match and not lead_genius.is_empty())
+		return _complete_tech(active_tech_id, turn_num, by_name, discipline_match and has_genius)
 	return {}
 
 

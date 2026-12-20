@@ -43,6 +43,49 @@ func _init() -> void:
 	_assert(not gs.in_shop_phase, "finish_shop_phase() exits Shop Phase and unlocks Turn Play")
 	_assert(not gs.buy_shop_card(1)["ok"], "Shop is closed for the rest of the turn once addressed")
 
+	# 1b. Civ-Style Edge Rivers, Lakes, Oceans & Tech-Gated Locked Terrain!
+	var has_river_tile := false
+	var mtn_coord := Vector2i(999, 999)
+	var desert_coord := Vector2i(999, 999)
+	var lake_coord := Vector2i(999, 999)
+	var ocean_coord := Vector2i(999, 999)
+	for c in gs.hex_map.tiles:
+		var b := String(gs.hex_map.tiles[c]["biome"])
+		if b == "river":
+			has_river_tile = true
+		elif b == "mountain":
+			mtn_coord = c
+		elif b == "desert":
+			desert_coord = c
+		elif b == "lake":
+			lake_coord = c
+		elif b == "ocean":
+			ocean_coord = c
+	_assert(not has_river_tile, "Civ-style rivers flow BETWEEN hexes (zero 'river' hex tiles exist)")
+	_assert(gs.hex_map.river_edges.size() >= 3, "Generated continuous Civ-style river along hex edges (%d segments)" % gs.hex_map.river_edges.size())
+	_assert(gs.hex_map.is_freshwater(Vector2i.ZERO), "Origin Capital (0,0) borders Fresh Water river edge")
+	_assert(mtn_coord != Vector2i(999, 999) and lake_coord != Vector2i(999, 999) and ocean_coord != Vector2i(999, 999) and desert_coord != Vector2i(999, 999), "Map generated Mountain, Lake, Ocean, and Desert tiles")
+	var gather_card := data.get_card("stone_gatherer")
+	var chk_mtn := gs.hex_map.can_place_structure(mtn_coord, gather_card, gs.tech_tree.discovered)
+	var chk_lake := gs.hex_map.can_place_structure(lake_coord, gather_card, gs.tech_tree.discovered)
+	var chk_ocean := gs.hex_map.can_place_structure(ocean_coord, gather_card, gs.tech_tree.discovered)
+	var chk_desert_locked := gs.hex_map.can_place_structure(desert_coord, gather_card, gs.tech_tree.discovered)
+	_assert(not chk_mtn["ok"] and String(chk_mtn["reason"]).contains("unusable"), "Mountain hex is unusable until Deep Mining (Age 3)")
+	_assert(not chk_lake["ok"] and String(chk_lake["reason"]).contains("unusable"), "Lake hex is unusable until Maritime Engineering (Age 3)")
+	_assert(not chk_ocean["ok"] and String(chk_ocean["reason"]).contains("unusable"), "Ocean hex is unusable until Seafaring (Age 3)")
+	_assert(not chk_desert_locked["ok"] and String(chk_desert_locked["reason"]).contains("Irrigation"), "Desert hex is unusable before Irrigation (Age 2) is discovered")
+	# Discovering Irrigation unlocks Desert hexes while Mountains remain locked!
+	var mock_techs := {"irrigation": true}
+	var chk_desert_unlocked := gs.hex_map.can_place_structure(desert_coord, gather_card, mock_techs)
+	_assert(chk_desert_unlocked["ok"], "Discovering Irrigation (Age 2) unlocks building on Desert hexes!")
+	# Lake grants Fresh Water to adjacent land tiles!
+	var lake_adj_fresh := false
+	for ln in gs.hex_map.get_neighbors(lake_coord):
+		if gs.hex_map.is_freshwater(ln):
+			lake_adj_fresh = true
+			break
+	_assert(lake_adj_fresh, "Inland Lake grants Fresh Water to adjacent hexes")
+
 	# 2. Repeatable basic buildings vs Burning buildings + Vertical Stacking + Era Evolution (50% refund)
 	gs.resources["materials"] = 20
 	gs.deck.hand.clear()
@@ -51,7 +94,7 @@ func _init() -> void:
 	gs.deck.hand.append("river_farmstead")
 	gs.deck.hand.append("hearth_fire")
 	gs.ap = 4
-	var target := Vector2i.ZERO # Plains center hex
+	var target := Vector2i.ZERO # Plains center hex (borders Civ-style river edge!)
 	var r1 := gs.play_card(0, target)
 	_assert(r1["ok"], "Built Forager Camp at origin")
 	_assert(int(gs.hex_map.tiles[target]["level"]) == 1, "Forager Camp is Lv 1")
@@ -92,12 +135,15 @@ func _init() -> void:
 	_assert(spec_confirm["ok"] and bool(spec_confirm.get("downgraded", false)), "Confirmed Specialist downgrade succeeds")
 	_assert(gs.population.specialist_total == 0 and gs.population.normal_total == 3, "Specialist permanently downgraded to Normal (Spec 0, Normal 3)")
 
-	# 4. Living Lead-Researcher Named Genius + Discipline Match EUREKA (NEVER consumed!)
+	# 4. Strict Genius Inspiration Gate + Living Lead-Researcher EUREKA (NEVER consumed!)
 	gs.tech_tree.force_unlock("spoken_language", 1)
+	var locked_status := gs.tech_tree.can_research_status("counting_tally", 1, false)
+	_assert(not bool(locked_status["ok"]) and bool(locked_status["needs_genius"]), "Counting & Tally Sticks is strictly locked without Genius Inspiration")
+	_assert(not gs.select_active_tech("counting_tally"), "Cannot select Genius-gated tech without a Living Named Genius")
 	var g := gs.population.spawn_genius("Math")
 	var gid := String(g["id"])
 	_assert(gs.assign_lead_genius(gid), "Assigned Math Genius as Living Lead Researcher")
-	_assert(gs.select_active_tech("counting_tally"), "Selected Counting & Tally Sticks on Tech Tree")
+	_assert(gs.select_active_tech("counting_tally"), "Selected Counting & Tally Sticks once Living Genius provides Inspiration!")
 	var g_contrib := gs.tech_tree.get_genius_insight_contribution(gs.population.geniuses, 0.0)
 	_assert(int(g_contrib["insight"]) == 8 and bool(g_contrib["discipline_match"]), "Matching Lead Genius generates +8 Insight/turn (Eureka Synergy)")
 	var ap_before := gs.ap

@@ -16,6 +16,8 @@ const AXIAL_DIRS: Array[Vector2i] = [
 var radius: int = 2
 var region_id: String = "east_african_rift"
 var tiles: Dictionary = {} # Vector2i -> Dictionary tile state
+var river_edges: Array = [] # Array of [Vector2i, Vector2i] canonical adjacent hex pairs with a river between them
+var _river_edge_keys: Dictionary = {} # String canonical key -> true
 var origin_capital_bonuses: Dictionary = {"food": 0, "materials": 0, "insight": 0, "warmth": 0}
 var origin_capital_name: String = "Cradle Hearth"
 
@@ -28,6 +30,9 @@ func generate(map_radius: int, region: Dictionary, rng: RandomNumberGenerator, p
 		origin_capital_name = String(region.get("name", "Cradle Hearth"))
 
 	tiles.clear()
+	river_edges.clear()
+	_river_edge_keys.clear()
+
 	var coords: Array[Vector2i] = []
 	for q in range(-radius, radius + 1):
 		var r1: int = maxi(-radius, -q - radius)
@@ -35,28 +40,18 @@ func generate(map_radius: int, region: Dictionary, rng: RandomNumberGenerator, p
 		for r in range(r1, r2 + 1):
 			coords.append(Vector2i(q, r))
 
-	# Carve a scenic winding river path across the valley
-	var river_coords := _carve_river(radius, rng)
 	var weights: Dictionary = region.get("biome_weights", {
-		"plains": 0.35, "forest": 0.25, "river": 0.15, "hills": 0.15, "coast": 0.05, "desert": 0.05
+		"plains": 0.36, "forest": 0.24, "hills": 0.18, "coast": 0.06
 	})
 
+	# Initialize all tiles with playable land biomes first
 	for c in coords:
-		var biome := "plains"
-		if c == Vector2i.ZERO:
-			biome = "plains"
-		elif c in river_coords:
-			biome = "river"
-		elif hex_distance(c, Vector2i.ZERO) == radius and float(weights.get("coast", 0.0)) >= 0.15 and rng.randf() < 0.45:
-			biome = "coast"
-		else:
-			biome = _pick_weighted_biome(weights, rng)
-
-		var elev := _biome_elevation(biome, rng)
+		var biome := "plains" if c == Vector2i.ZERO else _pick_land_biome(weights, rng)
 		tiles[c] = {
 			"coord": c,
 			"biome": biome,
-			"elevation": elev,
+			"elevation": _biome_elevation(biome, rng),
+			"has_river": false,
 			"building_id": "",
 			"level": 0,
 			"staffed_normals": 0,
@@ -67,15 +62,104 @@ func generate(map_radius: int, region: Dictionary, rng: RandomNumberGenerator, p
 			"damaged": false,
 		}
 
-	# Ensure at least 1 forest, 1 hills, and 1 river adjacent to center so Turn 1 always plays smoothly
-	var neighbors := get_neighbors(Vector2i.ZERO)
-	if neighbors.size() >= 3:
-		tiles[neighbors[0]]["biome"] = "river"
-		tiles[neighbors[0]]["elevation"] = 0.05
-		tiles[neighbors[1]]["biome"] = "forest"
-		tiles[neighbors[1]]["elevation"] = 0.22
-		tiles[neighbors[2]]["biome"] = "hills"
-		tiles[neighbors[2]]["elevation"] = 0.52
+	# Reserve core inner neighbors around (0,0) so Turn 1 always has Forest, Hills, and Plains ready
+	var center_neighbors := get_neighbors(Vector2i.ZERO)
+	var reserved: Dictionary = {Vector2i.ZERO: true}
+	if center_neighbors.size() >= 3:
+		_set_tile_biome(center_neighbors[0], "plains", rng)
+		_set_tile_biome(center_neighbors[1], "forest", rng)
+		_set_tile_biome(center_neighbors[2], "hills", rng)
+		reserved[center_neighbors[0]] = true
+		reserved[center_neighbors[1]] = true
+		reserved[center_neighbors[2]] = true
+
+	var scale_mult := 1 if radius <= 2 else 2
+	var ocean_target: int = int(region.get("ocean_count", 2)) * scale_mult
+	var lake_target: int = int(region.get("lake_count", 1)) * scale_mult
+	var mountain_target: int = int(region.get("mountain_count", 2)) * scale_mult
+	var desert_target: int = int(region.get("desert_count", 1)) * scale_mult
+
+	# 1. Place contiguous Ocean hexes along one outer rim arc
+	var outer_ring: Array[Vector2i] = []
+	for c in coords:
+		if hex_distance(c, Vector2i.ZERO) == radius and not reserved.has(c):
+			outer_ring.append(c)
+	var ocean_coords: Array[Vector2i] = []
+	if not outer_ring.is_empty() and ocean_target > 0:
+		var seed_ocean: Vector2i = outer_ring[rng.randi_range(0, outer_ring.size() - 1)]
+		ocean_coords.append(seed_ocean)
+		_set_tile_biome(seed_ocean, "ocean", rng)
+		reserved[seed_ocean] = true
+		while ocean_coords.size() < ocean_target:
+			var candidates: Array[Vector2i] = []
+			for oc in ocean_coords:
+				for n in get_neighbors(oc):
+					if hex_distance(n, Vector2i.ZERO) == radius and not reserved.has(n) and not (n in candidates):
+						candidates.append(n)
+			if candidates.is_empty():
+				break
+			var nxt: Vector2i = candidates[rng.randi_range(0, candidates.size() - 1)]
+			ocean_coords.append(nxt)
+			_set_tile_biome(nxt, "ocean", rng)
+			reserved[nxt] = true
+		# Optionally make 1 adjacent land hex a sandy Coast
+		for oc in ocean_coords:
+			for n in get_neighbors(oc):
+				if not reserved.has(n) and rng.randf() < 0.45:
+					_set_tile_biome(n, "coast", rng)
+					break
+
+	# 2. Place Mountain peaks (preferring outer ring so they dramatically frame the valley)
+	var mtn_pool: Array[Vector2i] = []
+	for c in coords:
+		if not reserved.has(c) and hex_distance(c, Vector2i.ZERO) >= 2:
+			mtn_pool.append(c)
+	_shuffle_coords(mtn_pool, rng)
+	var mtn_placed := 0
+	for c in mtn_pool:
+		if mtn_placed >= mountain_target:
+			break
+		_set_tile_biome(c, "mountain", rng)
+		reserved[c] = true
+		mtn_placed += 1
+
+	# 3. Place Inland Lake hexes (freshwater basins not directly touching ocean)
+	var lake_pool: Array[Vector2i] = []
+	for c in coords:
+		if reserved.has(c):
+			continue
+		var touches_ocean := false
+		for n in get_neighbors(c):
+			if String(tiles[n]["biome"]) == "ocean":
+				touches_ocean = true
+				break
+		if not touches_ocean:
+			lake_pool.append(c)
+	_shuffle_coords(lake_pool, rng)
+	var lake_placed := 0
+	for c in lake_pool:
+		if lake_placed >= lake_target:
+			break
+		_set_tile_biome(c, "lake", rng)
+		reserved[c] = true
+		lake_placed += 1
+
+	# 4. Place Arid Desert hexes (unusable until Age 2 Irrigation!)
+	var desert_pool: Array[Vector2i] = []
+	for c in coords:
+		if not reserved.has(c):
+			desert_pool.append(c)
+	_shuffle_coords(desert_pool, rng)
+	var desert_placed := 0
+	for c in desert_pool:
+		if desert_placed >= desert_target:
+			break
+		_set_tile_biome(c, "desert", rng)
+		reserved[c] = true
+		desert_placed += 1
+
+	# 5. Carve continuous Civ-style Rivers BETWEEN hexes (guaranteed to border Origin Capital (0,0)!)
+	_carve_river_edges(rng)
 
 
 func zoom_out_for_new_age(new_radius: int, region: Dictionary, rng: RandomNumberGenerator, data: DataLoader) -> Dictionary:
@@ -100,8 +184,8 @@ func zoom_out_for_new_age(new_radius: int, region: Dictionary, rng: RandomNumber
 	for k in origin_capital_bonuses:
 		origin_capital_bonuses[k] += int(ceil(float(totals[k]) * 0.25))
 	if built_count > 0:
-		origin_capital_bonuses["food"] = max(origin_capital_bonuses["food"], 2)
-		origin_capital_bonuses["warmth"] = max(origin_capital_bonuses["warmth"], 2)
+		origin_capital_bonuses["food"] = maxi(int(origin_capital_bonuses["food"]), 2)
+		origin_capital_bonuses["warmth"] = maxi(int(origin_capital_bonuses["warmth"]), 2)
 
 	generate(new_radius, region, rng, true)
 	return origin_capital_bonuses.duplicate()
@@ -127,7 +211,7 @@ func get_neighbors(coord: Vector2i) -> Array[Vector2i]:
 static func hex_distance(a: Vector2i, b: Vector2i) -> int:
 	var dq := a.x - b.x
 	var dr := a.y - b.y
-	return (abs(dq) + abs(dq + dr) + abs(dr)) / 2
+	return (absi(dq) + absi(dq + dr) + absi(dr)) / 2
 
 
 static func axial_to_world(coord: Vector2i, hex_size: float = 1.00) -> Vector3:
@@ -137,18 +221,125 @@ static func axial_to_world(coord: Vector2i, hex_size: float = 1.00) -> Vector3:
 	return Vector3(x, 0.0, z)
 
 
-func can_place_structure(coord: Vector2i, card: Dictionary) -> Dictionary:
+static func make_edge_key(a: Vector2i, b: Vector2i) -> String:
+	if a.x < b.x or (a.x == b.x and a.y < b.y):
+		return "%d,%d|%d,%d" % [a.x, a.y, b.x, b.y]
+	return "%d,%d|%d,%d" % [b.x, b.y, a.x, a.y]
+
+
+static func get_shared_edge_world_endpoints(a: Vector2i, b: Vector2i, hex_size: float = 1.00) -> Array[Vector3]:
+	var ca := axial_to_world(a, hex_size)
+	var cb := axial_to_world(b, hex_size)
+	var mid := (ca + cb) * 0.5
+	var ab := cb - ca
+	var perp := Vector3(-ab.z, 0.0, ab.x).normalized()
+	var half_len := hex_size * 0.5
+	return [mid - perp * half_len, mid + perp * half_len]
+
+
+static func get_tile_unlock_info(biome: String, discovered_techs: Dictionary = {}) -> Dictionary:
+	match biome:
+		"mountain":
+			return {
+				"usable": false,
+				"title": "Mountain — UNUSABLE",
+				"requirement": "Requires Deep Mining (Age 3)",
+				"description": "Impassable alpine peaks. Too steep and rocky to build on until industrial Deep Mining.",
+				"passive_note": "",
+			}
+		"desert":
+			if discovered_techs.has("irrigation"):
+				return {
+					"usable": true,
+					"title": "Desert (Irrigated)",
+					"requirement": "Unlocked by Irrigation",
+					"description": "Arid sands reclaimed by Irrigation canals — open for construction.",
+					"passive_note": "",
+				}
+			return {
+				"usable": false,
+				"title": "Desert — UNUSABLE",
+				"requirement": "Requires Irrigation (Age 2 Tech)",
+				"description": "Scorching arid dunes. Unusable until you discover Irrigation (Age 2) to channel water here.",
+				"passive_note": "",
+			}
+		"lake":
+			return {
+				"usable": false,
+				"title": "Freshwater Lake — UNUSABLE",
+				"requirement": "Requires Maritime Engineering (Age 3)",
+				"description": "Inland freshwater basin. Cannot be built on yet, but grants Fresh Water (+1 Food) to adjacent hexes!",
+				"passive_note": "Grants Fresh Water to adjacent hexes",
+			}
+		"ocean":
+			return {
+				"usable": false,
+				"title": "Ocean — UNUSABLE",
+				"requirement": "Requires Seafaring & Navigation (Age 3)",
+				"description": "Deep saltwater sea. Impassable and unusable until Age 3 seafaring technology.",
+				"passive_note": "",
+			}
+		_:
+			return {
+				"usable": true,
+				"title": biome.capitalize(),
+				"requirement": "",
+				"description": "",
+				"passive_note": "",
+			}
+
+
+func is_freshwater(coord: Vector2i) -> bool:
+	if not tiles.has(coord):
+		return false
+	var t: Dictionary = tiles[coord]
+	if bool(t.get("has_river", false)):
+		return true
+	for n in get_neighbors(coord):
+		if String(tiles[n]["biome"]) == "lake":
+			return true
+	return false
+
+
+func has_river_between(a: Vector2i, b: Vector2i) -> bool:
+	return _river_edge_keys.has(make_edge_key(a, b))
+
+
+func register_river_edge(a: Vector2i, b: Vector2i) -> void:
+	var key := make_edge_key(a, b)
+	if _river_edge_keys.has(key):
+		return
+	_river_edge_keys[key] = true
+	if a.x < b.x or (a.x == b.x and a.y < b.y):
+		river_edges.append([a, b])
+	else:
+		river_edges.append([b, a])
+	if tiles.has(a) and not _is_water_biome(String(tiles[a]["biome"])):
+		tiles[a]["has_river"] = true
+	if tiles.has(b) and not _is_water_biome(String(tiles[b]["biome"])):
+		tiles[b]["has_river"] = true
+
+
+func can_place_structure(coord: Vector2i, card: Dictionary, discovered_techs: Dictionary = {}) -> Dictionary:
 	# Returns {ok: bool, mode: "build"|"stack"|"evolve", reason: String, refund_ratio: float}
 	if not tiles.has(coord):
 		return {"ok": false, "mode": "", "reason": "Invalid hex"}
 	var tile: Dictionary = tiles[coord]
 	var cur_biome := String(tile["biome"])
+
+	var unlock_info := get_tile_unlock_info(cur_biome, discovered_techs)
+	if not bool(unlock_info["usable"]):
+		return {"ok": false, "mode": "", "reason": "%s is unusable — %s" % [cur_biome.capitalize(), String(unlock_info["requirement"])]}
+
 	var allowed_biomes: Array = card.get("biomes", [])
 	if not allowed_biomes.is_empty() and not (cur_biome in allowed_biomes):
 		var pretty: Array[String] = []
 		for b in allowed_biomes:
 			pretty.append(String(b).capitalize())
 		return {"ok": false, "mode": "", "reason": "Wrong biome (%s) — requires: %s" % [cur_biome.capitalize(), ", ".join(pretty)]}
+
+	if bool(card.get("requires_freshwater", false)) and not is_freshwater(coord):
+		return {"ok": false, "mode": "", "reason": "Requires Fresh Water (bordering a River edge or Lake)"}
 
 	var existing_id := String(tile["building_id"])
 	var card_id := String(card["id"])
@@ -168,8 +359,8 @@ func can_place_structure(coord: Vector2i, card: Dictionary) -> Dictionary:
 	return {"ok": false, "mode": "", "reason": "Hex occupied by another building (stack matching card or evolve)"}
 
 
-func place_structure(coord: Vector2i, card: Dictionary) -> Dictionary:
-	var check := can_place_structure(coord, card)
+func place_structure(coord: Vector2i, card: Dictionary, discovered_techs: Dictionary = {}) -> Dictionary:
+	var check := can_place_structure(coord, card, discovered_techs)
 	if not check["ok"]:
 		return check
 
@@ -179,11 +370,11 @@ func place_structure(coord: Vector2i, card: Dictionary) -> Dictionary:
 		tile["building_id"] = String(card["id"])
 		tile["level"] = 1
 	elif mode == "stack":
-		tile["level"] = min(3, int(tile["level"]) + 1)
+		tile["level"] = mini(3, int(tile["level"]) + 1)
 	elif mode == "evolve":
 		var prev_level := int(tile["level"])
 		tile["building_id"] = String(card["id"])
-		tile["level"] = max(1, min(2, prev_level)) # Lv 3 carries over as Lv 2 evolved!
+		tile["level"] = maxi(1, mini(2, prev_level)) # Lv 3 carries over as Lv 2 evolved!
 	tile["damaged"] = false
 	return check
 
@@ -214,6 +405,8 @@ func get_building_multiplier(level: int) -> float:
 
 
 func has_adjacent_biome(coord: Vector2i, target_biome: String) -> bool:
+	if target_biome == "river":
+		return is_freshwater(coord)
 	var tile: Dictionary = tiles.get(coord, {})
 	if String(tile.get("biome", "")) == target_biome:
 		return true
@@ -227,43 +420,127 @@ func update_frost_overlay(frost_level: float) -> void:
 	# Northernmost tiles (lower r) freeze first as Ice Age approaches!
 	for c in tiles:
 		var t: Dictionary = tiles[c]
-		var north_factor := clampf((float(-c.y) + float(radius)) / max(1.0, float(radius * 2)), 0.0, 1.0)
+		var north_factor := clampf((float(-c.y) + float(radius)) / maxf(1.0, float(radius * 2)), 0.0, 1.0)
 		t["frost"] = clampf(frost_level * (0.45 + 0.85 * north_factor), 0.0, 1.0)
 
 
-func _carve_river(rad: int, rng: RandomNumberGenerator) -> Array[Vector2i]:
-	var river: Array[Vector2i] = []
-	var cur := Vector2i(rng.randi_range(-1, 1), -rad)
-	river.append(cur)
-	var guard := 0
-	while cur.y < rad and guard < 20:
-		guard += 1
-		var step_choices: Array[Vector2i] = [Vector2i(0, 1), Vector2i(-1, 1)]
-		var next := cur + step_choices[rng.randi_range(0, step_choices.size() - 1)]
-		if hex_distance(next, Vector2i.ZERO) > rad:
-			next = cur + Vector2i(0, 1)
-			if hex_distance(next, Vector2i.ZERO) > rad:
-				next = cur + Vector2i(-1, 1)
-		if hex_distance(next, Vector2i.ZERO) <= rad:
-			cur = next
-			if cur != Vector2i.ZERO:
-				river.append(cur)
-		else:
+func _carve_river_edges(rng: RandomNumberGenerator) -> void:
+	# Build exact vertex graph of interior hex edges so the river meanders continuously vertex-to-vertex
+	var adj: Dictionary = {} # Vector2i quantized_vert -> Array of {to: Vector2i, a: Vector2i, b: Vector2i}
+	var vert_pos: Dictionary = {} # Vector2i -> Vector3
+	var seen_edges: Dictionary = {}
+	var origin_edges: Array = []
+
+	for c in tiles:
+		for n in get_neighbors(c):
+			var ek := make_edge_key(c, n)
+			if seen_edges.has(ek):
+				continue
+			seen_edges[ek] = true
+			var ba := String(tiles[c]["biome"])
+			var bb := String(tiles[n]["biome"])
+			# Skip edges that lie purely between two water tiles
+			if _is_water_biome(ba) and _is_water_biome(bb):
+				continue
+			var pts := get_shared_edge_world_endpoints(c, n, 1.00)
+			var v0 := _quantize_vert(pts[0])
+			var v1 := _quantize_vert(pts[1])
+			vert_pos[v0] = pts[0]
+			vert_pos[v1] = pts[1]
+			if not adj.has(v0):
+				adj[v0] = []
+			if not adj.has(v1):
+				adj[v1] = []
+			adj[v0].append({"to": v1, "a": c, "b": n})
+			adj[v1].append({"to": v0, "a": c, "b": n})
+			if c == Vector2i.ZERO or n == Vector2i.ZERO:
+				origin_edges.append({"v0": v0, "v1": v1, "a": c, "b": n})
+
+	if origin_edges.is_empty():
+		return
+
+	# Seed the river along an edge directly bordering Origin Capital (0,0) so Turn 1 always has Fresh Water!
+	var seed_edge: Dictionary = origin_edges[rng.randi_range(0, origin_edges.size() - 1)]
+	register_river_edge(seed_edge["a"], seed_edge["b"])
+	var v_a: Vector2i = seed_edge["v0"]
+	var v_b: Vector2i = seed_edge["v1"]
+	var visited: Dictionary = {v_a: true, v_b: true}
+
+	var arm_steps := 3 if radius <= 2 else 5
+	# Walk outward from v_a (preferring north/west) and from v_b (preferring south/east)
+	_walk_river_arm(v_a, -1.0, arm_steps, adj, vert_pos, visited, rng)
+	_walk_river_arm(v_b, 1.0, arm_steps, adj, vert_pos, visited, rng)
+
+
+func _walk_river_arm(start_v: Vector2i, prefer_z_dir: float, max_steps: int, adj: Dictionary, vert_pos: Dictionary, visited: Dictionary, rng: RandomNumberGenerator) -> void:
+	var cur := start_v
+	for _s in range(max_steps):
+		var options: Array = adj.get(cur, [])
+		var scored: Array = []
+		var cur_p: Vector3 = vert_pos[cur]
+		for opt in options:
+			var nxt_v: Vector2i = opt["to"]
+			if visited.has(nxt_v):
+				continue
+			var nxt_p: Vector3 = vert_pos[nxt_v]
+			var dz := (nxt_p.z - cur_p.z) * prefer_z_dir
+			var ba := String(tiles[opt["a"]]["biome"])
+			var bb := String(tiles[opt["b"]]["biome"])
+			var score := dz + rng.randf_range(-0.35, 0.35)
+			# Gently attract rivers toward lakes/oceans/mountains for scenic Earth geography!
+			if ba == "lake" or bb == "lake" or ba == "ocean" or bb == "ocean":
+				score += 0.45
+			elif ba == "mountain" or bb == "mountain":
+				score += 0.25 if prefer_z_dir < 0.0 else -0.2
+			scored.append({"opt": opt, "score": score})
+		if scored.is_empty():
 			break
-	return river
+		scored.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return float(x["score"]) > float(y["score"]))
+		var best: Dictionary = scored[0]["opt"]
+		register_river_edge(best["a"], best["b"])
+		cur = best["to"]
+		visited[cur] = true
+		# Stop if this edge just touched a Lake or Ocean (mouth/source of river!)
+		var ba_end := String(tiles[best["a"]]["biome"])
+		var bb_end := String(tiles[best["b"]]["biome"])
+		if _is_water_biome(ba_end) or _is_water_biome(bb_end):
+			break
 
 
-func _pick_weighted_biome(weights: Dictionary, rng: RandomNumberGenerator) -> String:
+static func _quantize_vert(p: Vector3) -> Vector2i:
+	return Vector2i(roundi(p.x * 100.0), roundi(p.z * 100.0))
+
+
+static func _is_water_biome(biome: String) -> bool:
+	return biome == "lake" or biome == "ocean"
+
+
+func _set_tile_biome(coord: Vector2i, biome: String, rng: RandomNumberGenerator) -> void:
+	if not tiles.has(coord):
+		return
+	tiles[coord]["biome"] = biome
+	tiles[coord]["elevation"] = _biome_elevation(biome, rng)
+
+
+func _shuffle_coords(arr: Array[Vector2i], rng: RandomNumberGenerator) -> void:
+	for i in range(arr.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp := arr[i]
+		arr[i] = arr[j]
+		arr[j] = tmp
+
+
+func _pick_land_biome(weights: Dictionary, rng: RandomNumberGenerator) -> String:
+	var land_keys := ["plains", "forest", "hills", "coast"]
 	var total := 0.0
-	for k in weights:
-		if k != "river":
-			total += float(weights[k])
-	var roll: float = rng.randf() * maxf(0.01, total)
+	for k in land_keys:
+		total += float(weights.get(k, 0.0))
+	if total <= 0.001:
+		return "plains"
+	var roll: float = rng.randf() * total
 	var acc := 0.0
-	for k in weights:
-		if k == "river":
-			continue
-		acc += float(weights[k])
+	for k in land_keys:
+		acc += float(weights.get(k, 0.0))
 		if roll <= acc:
 			return String(k)
 	return "plains"
@@ -271,10 +548,12 @@ func _pick_weighted_biome(weights: Dictionary, rng: RandomNumberGenerator) -> St
 
 func _biome_elevation(biome: String, rng: RandomNumberGenerator) -> float:
 	match biome:
-		"coast": return 0.02
-		"river": return 0.06
-		"plains": return 0.16 + rng.randf_range(0.0, 0.05)
-		"desert": return 0.18 + rng.randf_range(0.0, 0.06)
-		"forest": return 0.22 + rng.randf_range(0.0, 0.08)
-		"hills": return 0.45 + rng.randf_range(0.0, 0.18)
+		"ocean": return -0.14
+		"lake": return -0.04
+		"coast": return 0.08
+		"plains": return 0.17 + rng.randf_range(0.0, 0.04)
+		"desert": return 0.19 + rng.randf_range(0.0, 0.05)
+		"forest": return 0.22 + rng.randf_range(0.0, 0.07)
+		"hills": return 0.44 + rng.randf_range(0.0, 0.14)
+		"mountain": return 0.64 + rng.randf_range(0.0, 0.12)
 		_: return 0.18

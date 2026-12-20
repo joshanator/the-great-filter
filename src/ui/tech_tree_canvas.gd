@@ -59,6 +59,7 @@ func rebuild(game_state: GameState, inspected_id: String = "") -> void:
 
 	custom_minimum_size = Vector2(PAD_X * 2.0 + COL_SPACING * 3.0 + NODE_W + 24.0, PAD_Y + ROW_SPACING * 5.0 + 18.0)
 
+	var has_genius := not state.population.geniuses.is_empty()
 	var mods := state.genome.get_modifiers()
 	var g_info := state.tech_tree.get_genius_insight_contribution(state.population.geniuses, float(mods["genius_keep_chance"]))
 	var lead_g: Dictionary = g_info["lead_genius"]
@@ -72,7 +73,10 @@ func rebuild(game_state: GameState, inspected_id: String = "") -> void:
 
 		var age_req := int(t.get("age", 1))
 		var done := state.tech_tree.is_discovered(tid)
-		var avail := state.tech_tree.can_research(tid, state.current_age)
+		var status := state.tech_tree.can_research_status(tid, state.current_age, has_genius)
+		var avail := bool(status["ok"])
+		var needs_genius := bool(status["needs_genius"])
+		var req_genius := bool(t.get("requires_genius", false))
 		var is_active := state.tech_tree.active_tech_id == tid
 		var future_age := age_req > state.current_age
 
@@ -84,6 +88,9 @@ func rebuild(game_state: GameState, inspected_id: String = "") -> void:
 		elif is_active:
 			bg = Color(0.11, 0.21, 0.29, 0.98)
 			border = Color(0.32, 0.90, 1.0, 1.0)
+		elif needs_genius:
+			bg = Color(0.19, 0.11, 0.24, 0.96)
+			border = Color(0.84, 0.54, 1.0, 0.96)
 		elif avail:
 			bg = Color(0.20, 0.17, 0.12, 0.96)
 			border = Color(0.95, 0.78, 0.36, 0.95)
@@ -119,7 +126,7 @@ func rebuild(game_state: GameState, inspected_id: String = "") -> void:
 		var prefix := ""
 		if bool(t.get("keystone", false)):
 			prefix += "◆ "
-		if bool(t.get("requires_genius", false)):
+		if req_genius:
 			prefix += "★ "
 		var title := Label.new()
 		title.text = prefix + String(t["name"])
@@ -127,7 +134,16 @@ func rebuild(game_state: GameState, inspected_id: String = "") -> void:
 		title.clip_text = true
 		title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		title.add_theme_font_size_override("font_size", 12)
-		title.add_theme_color_override("font_color", Color(0.62, 1.0, 0.76) if done else (Color(0.60, 0.96, 1.0) if is_active else (Color(1.0, 0.94, 0.80) if avail else Color(0.64, 0.60, 0.56))))
+		var title_col := Color(0.64, 0.60, 0.56)
+		if done:
+			title_col = Color(0.62, 1.0, 0.76)
+		elif is_active:
+			title_col = Color(0.60, 0.96, 1.0)
+		elif needs_genius:
+			title_col = Color(0.95, 0.80, 1.0)
+		elif avail:
+			title_col = Color(1.0, 0.94, 0.80)
+		title.add_theme_color_override("font_color", title_col)
 		top.add_child(title)
 
 		var meta_row := HBoxContainer.new()
@@ -155,12 +171,15 @@ func rebuild(game_state: GameState, inspected_id: String = "") -> void:
 		elif is_active:
 			stat.text = "ACTIVE %d/%d" % [prog, cost]
 			stat.add_theme_color_override("font_color", Color(0.42, 0.94, 1.0))
+		elif needs_genius:
+			stat.text = "★ GENIUS"
+			stat.add_theme_color_override("font_color", Color(0.95, 0.64, 1.0))
 		elif future_age:
-			stat.text = "AGE %d" % age_req
-			stat.add_theme_color_override("font_color", Color(0.58, 0.54, 0.62))
+			stat.text = "★ AGE %d" % age_req if req_genius else "AGE %d" % age_req
+			stat.add_theme_color_override("font_color", Color(0.74, 0.58, 0.82) if req_genius else Color(0.58, 0.54, 0.62))
 		else:
-			stat.text = "%d/%d Ins" % [prog, cost]
-			stat.add_theme_color_override("font_color", Color(0.92, 0.82, 0.56) if avail else Color(0.55, 0.52, 0.48))
+			stat.text = ("★ %d/%d" if req_genius else "%d/%d Ins") % [prog, cost]
+			stat.add_theme_color_override("font_color", Color(0.92, 0.82, 0.56) if avail else (Color(0.76, 0.58, 0.86) if req_genius else Color(0.55, 0.52, 0.48)))
 		meta_row.add_child(stat)
 
 		# Live Insight Progress Bar right inside every node!
@@ -189,6 +208,8 @@ func _draw() -> void:
 	if state == null:
 		return
 
+	var has_genius := not state.population.geniuses.is_empty()
+
 	# Subtle Age 1 vs Age 2 vertical Era Divider
 	var div_x := PAD_X + COL_SPACING * 1.90
 	draw_line(Vector2(div_x, 8.0), Vector2(div_x, size.y - 8.0), Color(0.86, 0.72, 0.36, 0.32), 2.0)
@@ -196,7 +217,7 @@ func _draw() -> void:
 	var font := ThemeDB.fallback_font
 	if font != null:
 		var k1 := state.tech_tree.count_keystones_for_age(1)
-		draw_string(font, Vector2(PAD_X, 24.0), "AGE 1: DAWN AGE   (◆ Keystones: %d / 2 to unlock Age 2)" % k1, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.88, 0.46))
+		draw_string(font, Vector2(PAD_X, 24.0), "AGE 1: DAWN AGE   (◆ Keystones: %d / 2  ·  ★ Requires Living Genius)" % k1, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.88, 0.46))
 		var age2_col := Color(1.0, 0.88, 0.46) if state.current_age >= 2 else Color(0.62, 0.58, 0.54)
 		var age2_suffix := "" if state.current_age >= 2 else "  [LOCKED UNTIL AGE 2]"
 		draw_string(font, Vector2(div_x + 16.0, 24.0), "AGE 2: AGRARIAN AGE" + age2_suffix, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, age2_col)
@@ -209,7 +230,9 @@ func _draw() -> void:
 		var child_rect: Rect2 = _node_rects[tid]
 		var to_pt := Vector2(child_rect.position.x, child_rect.position.y + child_rect.size.y * 0.5)
 		var child_done := state.tech_tree.is_discovered(tid)
-		var child_avail := state.tech_tree.can_research(tid, state.current_age)
+		var cstat := state.tech_tree.can_research_status(tid, state.current_age, has_genius)
+		var child_avail := bool(cstat["ok"])
+		var child_needs_g := bool(cstat["needs_genius"])
 		var child_active := state.tech_tree.active_tech_id == tid
 
 		for pre in t.get("prereqs", []):
@@ -228,6 +251,9 @@ func _draw() -> void:
 			elif parent_done and child_active:
 				col = Color(0.32, 0.92, 1.0, 0.96)
 				width = 3.2
+			elif parent_done and child_needs_g:
+				col = Color(0.84, 0.52, 1.0, 0.88)
+				width = 2.6
 			elif parent_done and child_avail:
 				col = Color(0.95, 0.78, 0.36, 0.85)
 				width = 2.6

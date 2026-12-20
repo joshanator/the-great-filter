@@ -16,10 +16,12 @@ static func get_biome_color(biome: String) -> Color:
 	match biome:
 		"plains": return Color(0.36, 0.53, 0.20)
 		"forest": return Color(0.20, 0.38, 0.16)
-		"river": return Color(0.24, 0.44, 0.22)
-		"hills": return Color(0.42, 0.39, 0.31)
-		"coast": return Color(0.56, 0.51, 0.34)
-		"desert": return Color(0.66, 0.50, 0.27)
+		"hills": return Color(0.44, 0.40, 0.32)
+		"mountain": return Color(0.31, 0.32, 0.36)
+		"coast": return Color(0.62, 0.55, 0.35)
+		"desert": return Color(0.75, 0.58, 0.30)
+		"lake": return Color(0.14, 0.44, 0.48)
+		"ocean": return Color(0.05, 0.20, 0.38)
 		_: return Color(0.34, 0.50, 0.20)
 
 
@@ -109,26 +111,96 @@ static func create_biome_props(biome: String, seed_val: int) -> Node3D:
 			var dist := rng.randf_range(0.22, 0.50)
 			rock.position = Vector3(cos(ang) * dist, cone.height * 0.45, sin(ang) * dist)
 			root.add_child(rock)
-	elif biome == "river" or biome == "coast":
+	elif biome == "mountain":
+		# Dramatic snow-capped alpine peaks so Mountain hexes read as impassable at a glance!
+		var slate := _flat_mat(Color(0.32, 0.33, 0.38), 0.92)
+		var dark_slate := _flat_mat(Color(0.24, 0.25, 0.30), 0.94)
+		var snow := _flat_mat(Color(0.92, 0.95, 0.99), 0.62)
+		var peaks := [
+			{"pos": Vector3(0.0, 0.0, -0.04), "r": 0.48, "h": 0.96, "mat": slate},
+			{"pos": Vector3(-0.34, 0.0, 0.22), "r": 0.34, "h": 0.64, "mat": dark_slate},
+			{"pos": Vector3(0.32, 0.0, 0.18), "r": 0.32, "h": 0.58, "mat": dark_slate},
+		]
+		for pk in peaks:
+			var r: float = pk["r"]
+			var h: float = pk["h"]
+			var p: Vector3 = pk["pos"]
+			root.add_child(_cone(r, h, pk["mat"], Vector3(p.x, h * 0.48, p.z)))
+			# Crisp snow cap covering top 34% of each mountain spire
+			root.add_child(_cone(r * 0.38, h * 0.36, snow, Vector3(p.x, h * 0.81, p.z)))
+	elif biome == "desert":
+		# Sun-sculpted golden sand dunes + weathered mesa rock
+		var dune_a := _flat_mat(Color(0.82, 0.65, 0.34), 0.95)
+		var dune_b := _flat_mat(Color(0.72, 0.54, 0.26), 0.95)
+		var d1 := MeshInstance3D.new()
+		var s1 := SphereMesh.new()
+		s1.radius = 0.46
+		s1.height = 0.32
+		s1.radial_segments = 7
+		s1.rings = 3
+		d1.mesh = s1
+		d1.material_override = dune_a
+		d1.scale = Vector3(1.15, 0.55, 0.72)
+		d1.position = Vector3(-0.16, 0.05, -0.14)
+		root.add_child(d1)
+
+		var d2 := MeshInstance3D.new()
+		d2.mesh = s1
+		d2.material_override = dune_b
+		d2.scale = Vector3(0.92, 0.48, 0.66)
+		d2.rotation_degrees = Vector3(0.0, 38.0, 0.0)
+		d2.position = Vector3(0.24, 0.04, 0.22)
+		root.add_child(d2)
+
+		var mesa := _flat_mat(Color(0.58, 0.36, 0.22), 0.92)
+		root.add_child(_cone(0.14, 0.22, mesa, Vector3(0.32, 0.11, -0.24)))
+	elif biome == "lake":
+		# Bright turquoise inland freshwater basin framed by shoreline stones & reeds
 		var water := MeshInstance3D.new()
 		var cyl := CylinderMesh.new()
-		cyl.top_radius = 0.88 if biome == "coast" else 0.56
-		cyl.bottom_radius = cyl.top_radius
-		cyl.height = 0.05
+		cyl.top_radius = 0.85
+		cyl.bottom_radius = 0.85
+		cyl.height = 0.06
 		cyl.radial_segments = 6
 		water.mesh = cyl
 		var wmat := ShaderMaterial.new()
 		wmat.shader = WATER_SHADER
+		wmat.set_shader_parameter("shallow_color", Color(0.18, 0.68, 0.76, 0.96))
+		wmat.set_shader_parameter("deep_color", Color(0.07, 0.40, 0.58, 0.98))
+		wmat.set_shader_parameter("foam_color", Color(0.84, 0.96, 1.0, 1.0))
 		water.material_override = wmat
 		water.name = "WaterPlane"
-		water.position = Vector3(0.0, 0.025, 0.0)
+		water.position = Vector3(0.0, 0.04, 0.0)
 		root.add_child(water)
-		if biome == "river":
-			for i in range(3):
-				var a := float(i) * 2.1 + 0.4
-				var bush := _make_pine_tree(0.55)
-				bush.position = Vector3(cos(a) * 0.68, 0.0, sin(a) * 0.68)
-				root.add_child(bush)
+		for i in range(4):
+			var a := float(i) * 1.55 + 0.3
+			var bush := _make_pine_tree(0.42)
+			bush.position = Vector3(cos(a) * 0.74, 0.02, sin(a) * 0.74)
+			root.add_child(bush)
+	elif biome == "ocean":
+		# Deep sapphire coastal ocean tile
+		var water := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.96
+		cyl.bottom_radius = 0.96
+		cyl.height = 0.07
+		cyl.radial_segments = 6
+		water.mesh = cyl
+		var wmat := ShaderMaterial.new()
+		wmat.shader = WATER_SHADER
+		wmat.set_shader_parameter("shallow_color", Color(0.07, 0.34, 0.54, 0.97))
+		wmat.set_shader_parameter("deep_color", Color(0.02, 0.14, 0.30, 0.99))
+		wmat.set_shader_parameter("foam_color", Color(0.72, 0.88, 0.96, 1.0))
+		water.material_override = wmat
+		water.name = "WaterPlane"
+		water.position = Vector3(0.0, 0.045, 0.0)
+		root.add_child(water)
+	elif biome == "coast":
+		# Sandy beach shore with weathered coastal rocks & scrub
+		var rock_mat := _flat_mat(Color(0.48, 0.45, 0.40), 0.92)
+		for i in range(3):
+			var a := float(i) * 2.1 + 0.5
+			root.add_child(_cone(0.14, 0.16, rock_mat, Vector3(cos(a) * 0.52, 0.08, sin(a) * 0.52)))
 	elif biome == "plains":
 		for i in range(4):
 			var tuft := _make_pine_tree(rng.randf_range(0.42, 0.62))
@@ -136,6 +208,58 @@ static func create_biome_props(biome: String, seed_val: int) -> Node3D:
 			tuft.position = Vector3(cos(ang) * 0.65, 0.0, sin(ang) * 0.65)
 			root.add_child(tuft)
 	return root
+
+
+static func create_river_edge_mesh(p0: Vector3, p1: Vector3, elev_a: float, elev_b: float) -> Dictionary:
+	# Renders a crisp Civ-style turquoise river ribbon right along the shared edge between two hexes!
+	var root := Node3D.new()
+	var mid := (p0 + p1) * 0.5
+	var dir := p1 - p0
+	var seg_len := dir.length()
+	var yaw := atan2(dir.x, dir.z)
+
+	# Anchor cleanly on the upper edge of the lower tile so it never floats weirdly over valleys
+	var low_y := minf(elev_a, elev_b)
+	var high_y := maxf(elev_a, elev_b)
+	var surf_y := low_y + 0.042
+	if high_y - low_y <= 0.16:
+		surf_y = high_y + 0.032
+
+	root.position = Vector3(mid.x, surf_y, mid.z)
+	root.rotation.y = yaw
+
+	# Grounded riverbank bed underneath the water ribbon so elevation steps never show gaps
+	var bank_mat := _flat_mat(Color(0.24, 0.38, 0.18), 0.94)
+	var bank := _box(Vector3(0.27, 0.12, seg_len + 0.08), bank_mat, Vector3(0.0, -0.062, 0.0))
+	root.add_child(bank)
+
+	# Animated turquoise water ribbon + rounded corner caps for seamless 60-degree river bends!
+	var wmat := ShaderMaterial.new()
+	wmat.shader = WATER_SHADER
+	wmat.set_shader_parameter("shallow_color", Color(0.18, 0.72, 0.88, 0.98))
+	wmat.set_shader_parameter("deep_color", Color(0.06, 0.42, 0.66, 0.99))
+	wmat.set_shader_parameter("foam_color", Color(0.86, 0.97, 1.0, 1.0))
+
+	var stream := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.19, 0.045, seg_len + 0.03)
+	stream.mesh = bm
+	stream.material_override = wmat
+	root.add_child(stream)
+
+	for end_z in [-seg_len * 0.5, seg_len * 0.5]:
+		var cap := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.10
+		cm.bottom_radius = 0.10
+		cm.height = 0.045
+		cm.radial_segments = 8
+		cap.mesh = cm
+		cap.material_override = wmat
+		cap.position = Vector3(0.0, 0.0, end_z)
+		root.add_child(cap)
+
+	return {"node": root, "mat": wmat}
 
 
 static func create_building_mesh(mesh_type: String, level: int, staffed: bool) -> Node3D:
