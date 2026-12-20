@@ -114,6 +114,7 @@ func start_new_run(chosen_region_id: String = "") -> void:
 	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, true)
 
 	_log("Humanity awakens in %s with %d humans!" % [String(current_region["name"]), start_humans], "info")
+	save_active_run()
 	state_changed.emit()
 
 
@@ -121,6 +122,7 @@ func finish_shop_phase() -> void:
 	if not in_shop_phase:
 		return
 	in_shop_phase = false
+	save_active_run()
 	state_changed.emit()
 
 
@@ -656,6 +658,7 @@ func end_turn() -> void:
 	in_shop_phase = true
 
 	_check_age_ready()
+	save_active_run()
 	state_changed.emit()
 
 
@@ -698,6 +701,7 @@ func complete_reformation(chosen_relic_id: String) -> void:
 
 	_log("Entered %s! Earth map zoomed out to %d hexes (Origin Capital bonuses preserved)." % [String(age_data["name"]), hex_map.tiles.size()], "gold")
 	age_zoomed_out.emit(current_age, cap_bonuses)
+	save_active_run()
 	state_changed.emit()
 
 
@@ -798,11 +802,232 @@ func _check_age_ready() -> void:
 
 func _trigger_extinction(fatal_threat: Dictionary) -> Dictionary:
 	run_active = false
+	save.active_run.clear()
 	last_run_summary = RunScorer.score_and_commit_run(self, fatal_threat, save, steam)
 	_log("EXTINCTION: %s" % String(fatal_threat.get("epitaph", "Humanity perished.")), "danger")
 	run_ended.emit(last_run_summary)
 	state_changed.emit()
 	return last_run_summary
+
+
+func save_active_run() -> void:
+	if not run_active:
+		return
+	var tiles_arr: Array = []
+	for c in hex_map.tiles:
+		var t: Dictionary = hex_map.tiles[c]
+		tiles_arr.append({
+			"q": int(c.x),
+			"r": int(c.y),
+			"biome": String(t["biome"]),
+			"elevation": float(t["elevation"]),
+			"building_id": String(t["building_id"]),
+			"level": int(t["level"]),
+			"staffed_normals": int(t["staffed_normals"]),
+			"staffed_specialists": int(t["staffed_specialists"]),
+			"staffed_genius_id": String(t.get("staffed_genius_id", "")),
+			"is_capital": bool(t["is_capital"]),
+			"frost": float(t["frost"]),
+			"damaged": bool(t.get("damaged", false)),
+		})
+
+	var geniuses_arr: Array = []
+	for g in population.geniuses:
+		var ah: Vector2i = g.get("assigned_hex", Vector2i(999, 999))
+		geniuses_arr.append({
+			"id": String(g["id"]),
+			"name": String(g["name"]),
+			"discipline": String(g["discipline"]),
+			"q": int(ah.x),
+			"r": int(ah.y),
+		})
+
+	save.active_run = {
+		"run_active": true,
+		"awaiting_reformation": awaiting_reformation,
+		"in_shop_phase": in_shop_phase,
+		"turn_number": turn_number,
+		"current_age": current_age,
+		"current_region_id": String(current_region.get("id", "")),
+		"current_region_name": String(current_region.get("name", "Earth")),
+		"resources": resources.duplicate(true),
+		"ap": ap,
+		"max_ap": max_ap,
+		"turn_bonus_warmth": turn_bonus_warmth,
+		"event_log": event_log.duplicate(true),
+		"hex_map": {
+			"radius": hex_map.radius,
+			"region_id": hex_map.region_id,
+			"origin_capital_name": hex_map.origin_capital_name,
+			"origin_capital_bonuses": hex_map.origin_capital_bonuses.duplicate(true),
+			"tiles": tiles_arr,
+		},
+		"population": {
+			"normal_total": population.normal_total,
+			"specialist_total": population.specialist_total,
+			"dependent_total": population.dependent_total,
+			"cohort_scale": population.cohort_scale,
+			"peak_population_actual": population.peak_population_actual,
+			"pop_bank": population.pop_bank,
+			"specialist_downgrades_this_run": population.specialist_downgrades_this_run,
+			"genius_counter": population._genius_counter,
+			"geniuses": geniuses_arr,
+		},
+		"deck": {
+			"draw_pile": Array(deck.draw_pile),
+			"hand": Array(deck.hand),
+			"discard_pile": Array(deck.discard_pile),
+			"exhaust_pile": Array(deck.exhaust_pile),
+			"shop_offers": deck.shop_offers.duplicate(true),
+			"reroll_cost": deck.reroll_cost,
+			"prunes_this_age": deck.prunes_this_age,
+			"hand_size_base": deck.hand_size_base,
+			"reformation_choices": Array(deck.reformation_choices),
+			"free_purges_remaining": deck.free_purges_remaining,
+		},
+		"tech_tree": {
+			"discovered": tech_tree.discovered.duplicate(true),
+			"progress": tech_tree.progress.duplicate(true),
+			"active_tech_id": tech_tree.active_tech_id,
+			"lead_genius_id": tech_tree.lead_genius_id,
+			"breakthrough_count": tech_tree.breakthrough_count,
+			"eureka_count": tech_tree.eureka_count,
+		},
+		"horizon": {
+			"risk_vectors": horizon.risk_vectors.duplicate(true),
+			"active_threats": horizon.active_threats.duplicate(true),
+			"crises_survived": horizon.crises_survived,
+			"filters_averted": horizon.filters_averted,
+			"starvation_turns": horizon.starvation_turns,
+		},
+	}
+	save.save_to_disk()
+
+
+func restore_active_run() -> bool:
+	if not save.has_active_run():
+		return false
+	var snap: Dictionary = save.active_run
+
+	run_active = true
+	awaiting_reformation = bool(snap.get("awaiting_reformation", false))
+	in_shop_phase = bool(snap.get("in_shop_phase", false))
+	turn_number = int(snap.get("turn_number", 1))
+	current_age = int(snap.get("current_age", 1))
+	var reg_id := String(snap.get("current_region_id", ""))
+	current_region = data.get_region(reg_id)
+	if current_region.is_empty() and not data.regions.is_empty():
+		current_region = data.regions[0]
+
+	var res_raw: Dictionary = snap.get("resources", {})
+	resources = {
+		"food": int(res_raw.get("food", 5)),
+		"materials": int(res_raw.get("materials", 4)),
+		"insight": int(res_raw.get("insight", 0)),
+		"warmth": int(res_raw.get("warmth", 0)),
+	}
+	ap = int(snap.get("ap", 3))
+	max_ap = int(snap.get("max_ap", 3))
+	turn_bonus_warmth = int(snap.get("turn_bonus_warmth", 0))
+	event_log = snap.get("event_log", []).duplicate(true)
+	last_run_summary.clear()
+
+	# Restore HexMap
+	var hm: Dictionary = snap.get("hex_map", {})
+	hex_map.radius = int(hm.get("radius", 2))
+	hex_map.region_id = String(hm.get("region_id", reg_id))
+	hex_map.origin_capital_name = String(hm.get("origin_capital_name", "Cradle Hearth"))
+	var ocb_raw: Dictionary = hm.get("origin_capital_bonuses", {})
+	hex_map.origin_capital_bonuses = {
+		"food": int(ocb_raw.get("food", 0)),
+		"materials": int(ocb_raw.get("materials", 0)),
+		"insight": int(ocb_raw.get("insight", 0)),
+		"warmth": int(ocb_raw.get("warmth", 0)),
+	}
+	hex_map.tiles.clear()
+	for td in hm.get("tiles", []):
+		var coord := Vector2i(int(td["q"]), int(td["r"]))
+		hex_map.tiles[coord] = {
+			"coord": coord,
+			"biome": String(td["biome"]),
+			"elevation": float(td["elevation"]),
+			"building_id": String(td.get("building_id", "")),
+			"level": int(td.get("level", 0)),
+			"staffed_normals": int(td.get("staffed_normals", 0)),
+			"staffed_specialists": int(td.get("staffed_specialists", 0)),
+			"staffed_genius_id": String(td.get("staffed_genius_id", "")),
+			"is_capital": bool(td.get("is_capital", false)),
+			"frost": float(td.get("frost", 0.0)),
+			"damaged": bool(td.get("damaged", false)),
+		}
+
+	# Restore Population
+	var pm: Dictionary = snap.get("population", {})
+	population.normal_total = int(pm.get("normal_total", 2))
+	population.specialist_total = int(pm.get("specialist_total", 0))
+	population.dependent_total = int(pm.get("dependent_total", 0))
+	population.cohort_scale = int(pm.get("cohort_scale", 1))
+	population.peak_population_actual = int(pm.get("peak_population_actual", 2))
+	population.pop_bank = float(pm.get("pop_bank", 0.0))
+	population.specialist_downgrades_this_run = int(pm.get("specialist_downgrades_this_run", 0))
+	population._genius_counter = int(pm.get("genius_counter", 0))
+	population.geniuses.clear()
+	for gd in pm.get("geniuses", []):
+		population.geniuses.append({
+			"id": String(gd["id"]),
+			"name": String(gd["name"]),
+			"discipline": String(gd["discipline"]),
+			"assigned_hex": Vector2i(int(gd.get("q", 999)), int(gd.get("r", 999))),
+		})
+
+	# Restore Deck
+	var dm: Dictionary = snap.get("deck", {})
+	deck.draw_pile = _to_string_array(dm.get("draw_pile", []))
+	deck.hand = _to_string_array(dm.get("hand", []))
+	deck.discard_pile = _to_string_array(dm.get("discard_pile", []))
+	deck.exhaust_pile = _to_string_array(dm.get("exhaust_pile", []))
+	deck.shop_offers = dm.get("shop_offers", []).duplicate(true)
+	deck.reroll_cost = int(dm.get("reroll_cost", 2))
+	deck.prunes_this_age = int(dm.get("prunes_this_age", 0))
+	deck.hand_size_base = int(dm.get("hand_size_base", 3))
+	deck.reformation_choices = _to_string_array(dm.get("reformation_choices", []))
+	deck.free_purges_remaining = int(dm.get("free_purges_remaining", 0))
+
+	# Restore TechTree
+	var tt: Dictionary = snap.get("tech_tree", {})
+	tech_tree.discovered = tt.get("discovered", {}).duplicate(true)
+	tech_tree.progress = tt.get("progress", {}).duplicate(true)
+	tech_tree.active_tech_id = String(tt.get("active_tech_id", ""))
+	tech_tree.lead_genius_id = String(tt.get("lead_genius_id", ""))
+	tech_tree.breakthrough_count = int(tt.get("breakthrough_count", 0))
+	tech_tree.eureka_count = int(tt.get("eureka_count", 0))
+
+	# Restore ExtinctionHorizon
+	var hz: Dictionary = snap.get("horizon", {})
+	var rv_raw: Dictionary = hz.get("risk_vectors", {})
+	horizon.risk_vectors = {
+		"eco": int(rv_raw.get("eco", 0)),
+		"bio": int(rv_raw.get("bio", 0)),
+		"soc": int(rv_raw.get("soc", 0)),
+		"hub": int(rv_raw.get("hub", 0)),
+		"geo": int(rv_raw.get("geo", 0)),
+		"cos": int(rv_raw.get("cos", 0)),
+	}
+	horizon.active_threats = hz.get("active_threats", []).duplicate(true)
+	horizon.crises_survived = int(hz.get("crises_survived", 0))
+	horizon.filters_averted = int(hz.get("filters_averted", 0))
+	horizon.starvation_turns = int(hz.get("starvation_turns", 0))
+	hex_map.update_frost_overlay(horizon.get_frost_intensity())
+
+	state_changed.emit()
+	return true
+
+
+func _to_string_array(raw: Array) -> Array[String]:
+	var out: Array[String] = []
+	for item in raw:
+		out.append(String(item))
+	return out
 
 
 func _log(msg: String, severity: String = "info") -> void:

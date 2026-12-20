@@ -10,6 +10,7 @@ extends Control
 ##   - Dramatic Run Summary / Extinction Epitaph overlay transitioning into the 3D DNA Helix!
 
 signal open_genome_requested()
+signal open_home_requested()
 signal card_selected_for_preview(hand_index: int)
 
 var state: GameState
@@ -1280,6 +1281,13 @@ func _build_ui() -> void:
 	ThemeFactory.apply_button_style(genome_btn, "stone")
 	genome_btn.pressed.connect(func(): open_genome_requested.emit())
 	action_strip.add_child(genome_btn)
+
+	var home_btn := Button.new()
+	home_btn.name = "HomeBtn"
+	home_btn.text = "Home / Profiles"
+	ThemeFactory.apply_button_style(home_btn, "stone")
+	home_btn.pressed.connect(func(): open_home_requested.emit())
+	action_strip.add_child(home_btn)
 
 	var hand_center := CenterContainer.new()
 	hand_center.anchor_left = 0.0

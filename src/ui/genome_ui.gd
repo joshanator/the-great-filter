@@ -5,6 +5,7 @@ extends Control
 
 signal next_run_requested(region_id: String)
 signal return_to_game_requested()
+signal open_home_requested()
 
 var genome: GenomeTree
 var data: DataLoader
@@ -350,6 +351,15 @@ func _build_layout() -> void:
 	region_picker.custom_minimum_size = Vector2(210, 42)
 	region_row.add_child(region_picker)
 	launch_box.add_child(region_row)
+
+	var home_btn := Button.new()
+	home_btn.name = "GenomeHomeBtn"
+	home_btn.text = "HOME / PROFILES"
+	home_btn.custom_minimum_size = Vector2(180, 52)
+	home_btn.add_theme_font_size_override("font_size", 15)
+	home_btn.add_theme_stylebox_override("normal", _glass_box(Color(0.14, 0.16, 0.24, 0.94), Color(0.62, 0.72, 0.88, 0.90)))
+	home_btn.pressed.connect(func(): open_home_requested.emit())
+	launch_box.add_child(home_btn)
 
 	return_btn = Button.new()
 	return_btn.name = "ReturnGameBtn"

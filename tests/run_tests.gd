@@ -258,6 +258,48 @@ func _init() -> void:
 	if FileAccess.file_exists("user://test_tgf_bal.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_tgf_bal.json"))
 
+	# 7c. Multi-Profile Save File System & Mid-Run Save/Restore isolation!
+	var pm := ProfileManager.new("user://test_profiles_idx.json", "user://test_profiles_dir", "")
+	pm.load_index()
+	_assert(pm.profiles.size() == 1, "ProfileManager creates default Lineage 1 on fresh boot")
+	var p1_id := String(pm.get_active_profile()["id"])
+	var p2 := pm.create_profile("Hardcore Nomads")
+	var p2_id := String(p2["id"])
+	_assert(pm.profiles.size() == 2 and pm.active_profile_id == p2_id, "Created & activated 2nd save profile (Hardcore Nomads)")
+
+	# Save distinct EP + active run on Profile 2, then verify Profile 1 stays completely isolated!
+	var sm_multi := SaveManager.new(pm.get_save_path(p2_id))
+	sm_multi.load_save()
+	sm_multi.evolution_points = 77
+	var gs_p2 := GameState.new(data, sm_multi, steam, 24680)
+	gs_p2.start_new_run("mesopotamian_bend")
+	gs_p2.finish_shop_phase()
+	gs_p2.resources["food"] = 19
+	gs_p2.resources["materials"] = 14
+	gs_p2.hex_map.place_structure(Vector2i.ZERO, data.get_card("forager_camp"))
+	gs_p2.save_active_run()
+
+	# Switch back to Profile 1 -> must have 0 EP and NO active run!
+	pm.select_profile(p1_id)
+	sm_multi.switch_path(pm.get_save_path(p1_id))
+	_assert(sm_multi.evolution_points == 0 and not sm_multi.has_active_run(), "Profile 1 is 100% isolated from Profile 2 save data!")
+
+	# Switch back to Profile 2 -> restore exact mid-run state!
+	pm.select_profile(p2_id)
+	sm_multi.switch_path(pm.get_save_path(p2_id))
+	var gs_restored := GameState.new(data, sm_multi, steam, 111)
+	_assert(gs_restored.restore_active_run(), "Restored saved mid-run state for Profile 2")
+	_assert(int(gs_restored.resources["food"]) == 19 and int(gs_restored.resources["materials"]) == 14, "Restored exact Food (19) & Materials (14) from profile save")
+	_assert(String(gs_restored.hex_map.tiles[Vector2i.ZERO]["building_id"]) == "forager_camp", "Restored built Forager Camp on hex (0, 0)")
+	_assert(sm_multi.evolution_points == 77, "Restored Profile 2 Evolution Points (77 EP)")
+
+	# Delete Profile 2 -> falls back cleanly to Profile 1
+	_assert(pm.delete_profile(p2_id) and pm.profiles.size() == 1 and pm.active_profile_id == p1_id, "Deleted Profile 2 and fell back cleanly to Profile 1")
+	# Cleanup temp profile test files
+	for fpath in [pm.get_save_path(p1_id), pm.get_save_path(p2_id), "user://test_profiles_idx.json"]:
+		if FileAccess.file_exists(fpath):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(fpath))
+
 	# 8. Smoke-load scenes/main.tscn (verifies all 3D visual scripts, shaders & HUD compile cleanly!)
 	var packed := load("res://scenes/main.tscn")
 	_assert(packed != null, "scenes/main.tscn loaded with zero GDScript or shader parse errors")

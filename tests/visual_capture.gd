@@ -19,10 +19,27 @@ func _ready() -> void:
 
 
 func _run_sequence() -> void:
-	await _wait_frames(35)
+	await _wait_frames(30)
+	var home: HomeScreen = main_scene.home_screen
 	var hud: MainHUD = main_scene.main_hud
 	var world: DioramaWorld = main_scene.diorama_world
 	var state: GameState = main_scene.state
+
+	# 0. Verify boot onto Home Screen + create a 2nd profile so multi-profile manager is visible!
+	print("[VERIFY] Booted onto Home Screen: %s | Profiles: %d" % [str(home.visible), main_scene.profile_mgr.profiles.size()])
+	if main_scene.profile_mgr.profiles.size() < 2:
+		home.new_profile_input.text = "Hardcore Nomads"
+		var create_btn := home.find_child("CreateProfileBtn", true, false) as Control
+		if create_btn != null:
+			_click_at(create_btn.get_global_rect().get_center())
+			await _wait_frames(10)
+	await _snap("00_home_screen.png")
+
+	# Click "START NEW RUN" to launch Turn 1 on the 3D Earth Diorama!
+	var new_run_btn := home.find_child("NewRunBtn", true, false) as Control
+	if new_run_btn != null:
+		_click_at(new_run_btn.get_global_rect().get_center())
+		await _wait_frames(15)
 
 	print("[VERIFY] Turn 1 auto-opened Shop modal: %s" % str(hud.shop_modal.visible))
 	await _snap("01_turn1_shop_auto.png")
@@ -165,6 +182,16 @@ func _run_sequence() -> void:
 		_click_at(ret_btn.get_global_rect().get_center())
 		await _wait_frames(10)
 		print("[VERIFY] Returned to live Diorama after clicking Return: main_hud=%s, run_active=%s" % [str(hud.visible), str(state.run_active)])
+
+	# Click "Home / Profiles" from live game -> verify auto-save & Continue Run button visible!
+	var home_btn := hud.find_child("HomeBtn", true, false) as Control
+	if home_btn != null:
+		_click_at(home_btn.get_global_rect().get_center())
+		await _wait_frames(12)
+		print("[VERIFY] Returned to Home Screen: home=%s | ContinueRunBtn visible=%s (%s)" % [
+			str(home.visible), str(home.continue_btn.visible), home.continue_btn.text
+		])
+		await _snap("09_home_continue.png")
 
 	print("[VERIFY] Visual capture complete -> " + out_dir)
 	get_tree().quit(0)

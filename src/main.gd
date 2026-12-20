@@ -2,9 +2,10 @@ extends Node
 
 ## Top-level entry point for The Great Filter (Milestone 1 — Ages 1–2 Vertical Slice).
 ## Owns ONE shared WorldEnvironment and cleanly switches environments, lights, cameras,
-## and full-screen UIs between the 3D Earth Diorama and the 3D Human Genome Helix!
+## and full-screen UIs between the Home Screen, 3D Earth Diorama, and 3D Human Genome Helix!
 
 var data: DataLoader
+var profile_mgr: ProfileManager
 var save: SaveManager
 var steam: SteamBridge
 var state: GameState
@@ -16,6 +17,7 @@ var cosmic_env: Environment
 var diorama_world: DioramaWorld
 var genome_helix: GenomeHelix3D
 var ui_layer: CanvasLayer
+var home_screen: HomeScreen
 var main_hud: MainHUD
 var genome_ui: GenomeUI
 
@@ -26,7 +28,11 @@ func _ready() -> void:
 		push_error("Failed to load game data catalogs!")
 		return
 
-	save = SaveManager.new()
+	profile_mgr = ProfileManager.new()
+	profile_mgr.load_index()
+	var active_p := profile_mgr.get_active_profile()
+
+	save = SaveManager.new(profile_mgr.get_save_path(String(active_p["id"])))
 	save.load_save()
 	steam = SteamBridge.new()
 	steam.initialize()
@@ -39,6 +45,7 @@ func _ready() -> void:
 	diorama_world = DioramaWorld.new()
 	diorama_world.name = "DioramaWorld"
 	add_child(diorama_world)
+	diorama_world.bind_state(state)
 
 	# 3D Interactive Human Genome Double Helix Scene
 	genome_helix = GenomeHelix3D.new()
@@ -51,24 +58,37 @@ func _ready() -> void:
 	add_child(ui_layer)
 
 	main_hud = MainHUD.new()
+	main_hud.visible = false
 	ui_layer.add_child(main_hud)
+	main_hud.bind(state, diorama_world)
 
 	genome_ui = GenomeUI.new()
 	genome_ui.visible = false
 	ui_layer.add_child(genome_ui)
 	genome_ui.bind(state.genome, data, save, genome_helix)
 
+	home_screen = HomeScreen.new()
+	home_screen.name = "HomeScreen"
+	ui_layer.add_child(home_screen)
+	home_screen.bind(profile_mgr, data)
+
 	# Wire transitions
+	home_screen.continue_run_requested.connect(_continue_saved_run)
+	home_screen.new_run_requested.connect(_start_fresh_run)
+	home_screen.open_genome_requested.connect(_show_genome_screen)
+	home_screen.profile_changed.connect(_on_profile_changed)
+	home_screen.quit_requested.connect(func(): get_tree().quit())
+
 	main_hud.open_genome_requested.connect(_show_genome_screen)
+	main_hud.open_home_requested.connect(_show_home_screen)
 	main_hud.card_selected_for_preview.connect(diorama_world.set_preview_card)
+
 	genome_ui.next_run_requested.connect(_start_run_from_genome)
 	genome_ui.return_to_game_requested.connect(_show_diorama_screen)
+	genome_ui.open_home_requested.connect(_show_home_screen)
 
-	# Start Run 1 immediately on the live 3D Earth Diorama!
-	state.start_new_run()
-	diorama_world.bind_state(state)
-	main_hud.bind(state, diorama_world)
-	_show_diorama_screen()
+	# Boot onto the atmospheric Home Screen & Profile Manager!
+	_show_home_screen()
 
 
 func _build_environments() -> void:
@@ -99,7 +119,7 @@ func _build_environments() -> void:
 	diorama_env.glow_hdr_threshold = 1.15
 	diorama_env.fog_enabled = false
 
-	# 2. Deep Dark Cosmic Space for the Glowing 3D Human Genome Helix!
+	# 2. Deep Dark Cosmic Space for the Glowing 3D Human Genome Helix & Home Screen!
 	cosmic_env = Environment.new()
 	cosmic_env.background_mode = Environment.BG_COLOR
 	cosmic_env.background_color = Color(0.025, 0.04, 0.08)
@@ -114,24 +134,64 @@ func _build_environments() -> void:
 	cosmic_env.glow_hdr_threshold = 0.85
 
 
+func _show_home_screen() -> void:
+	# Persist active run cleanly before returning to Home!
+	if state != null and state.run_active:
+		state.save_active_run()
+	shared_world_env.environment = cosmic_env
+	diorama_world.set_active(false)
+	genome_helix.set_active(true)
+	genome_helix.refresh_node_states()
+	main_hud.visible = false
+	genome_ui.visible = false
+	home_screen.visible = true
+	home_screen.refresh()
+
+
 func _show_diorama_screen() -> void:
 	shared_world_env.environment = diorama_env
 	genome_helix.set_active(false)
 	diorama_world.set_active(true)
-	main_hud.visible = true
+	home_screen.visible = false
 	genome_ui.visible = false
+	main_hud.visible = true
 	main_hud.refresh()
 
 
 func _show_genome_screen() -> void:
+	if state != null and state.run_active:
+		state.save_active_run()
 	shared_world_env.environment = cosmic_env
 	diorama_world.set_active(false)
 	genome_helix.set_active(true)
+	home_screen.visible = false
 	main_hud.visible = false
 	genome_ui.visible = true
 	genome_ui.set_run_active(state.run_active)
 	genome_helix.refresh_node_states()
 	genome_ui.refresh()
+
+
+func _on_profile_changed(profile_id: String) -> void:
+	save.switch_path(profile_mgr.get_save_path(profile_id))
+	state.run_active = false
+	genome_helix.refresh_node_states()
+	genome_ui.refresh()
+	home_screen.refresh()
+
+
+func _continue_saved_run() -> void:
+	if state.restore_active_run():
+		diorama_world.rebuild_map(true)
+		_show_diorama_screen()
+	else:
+		_start_fresh_run()
+
+
+func _start_fresh_run() -> void:
+	state.start_new_run()
+	diorama_world.rebuild_map(true)
+	_show_diorama_screen()
 
 
 func _start_run_from_genome(region_id: String) -> void:
