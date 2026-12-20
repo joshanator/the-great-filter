@@ -1,0 +1,398 @@
+class_name CardArt
+extends Control
+
+## Crisp procedural vector illustration window for every card in The Great Filter.
+## Draws bespoke atmospheric miniature dioramas & iconic emblems with layered skies,
+## terrain silhouettes, firelight glow, and subtle framing — zero external paid assets.
+
+var card_id: String = ""
+var card_type: String = "STRUCTURE"
+var mesh_type: String = ""
+var accent_color: Color = Color(0.88, 0.68, 0.34)
+
+
+func setup(card: Dictionary, accent: Color) -> void:
+	card_id = String(card.get("id", ""))
+	card_type = String(card.get("type", "STRUCTURE"))
+	mesh_type = String(card.get("mesh_type", ""))
+	accent_color = accent
+	custom_minimum_size = Vector2(0, 84)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	queue_redraw()
+
+
+func _draw() -> void:
+	var w := size.x
+	var h := size.y
+	if w < 10.0 or h < 10.0:
+		return
+
+	var key := mesh_type if not mesh_type.is_empty() else card_id
+	# 1. Atmospheric gradient backdrop tailored to the card's mood
+	var sky_top := Color(0.10, 0.16, 0.26)
+	var sky_bot := Color(0.28, 0.24, 0.20)
+	match key:
+		"camp", "farm":
+			sky_top = Color(0.16, 0.30, 0.44)
+			sky_bot = Color(0.68, 0.48, 0.28)
+		"quarry", "stone_house", "granary":
+			sky_top = Color(0.18, 0.22, 0.32)
+			sky_bot = Color(0.50, 0.40, 0.30)
+		"hearth", "warmth_expedition", "relic_first_flame":
+			sky_top = Color(0.06, 0.08, 0.16)
+			sky_bot = Color(0.32, 0.14, 0.10)
+		"cave":
+			sky_top = Color(0.12, 0.18, 0.28)
+			sky_bot = Color(0.34, 0.28, 0.24)
+		"tower", "watchtower", "relic_oracle_bones":
+			sky_top = Color(0.08, 0.14, 0.28)
+			sky_bot = Color(0.26, 0.34, 0.46)
+		"circle", "archive", "spark_of_curiosity":
+			sky_top = Color(0.06, 0.10, 0.22)
+			sky_bot = Color(0.16, 0.26, 0.42)
+		"canal", "rain_ritual_canal":
+			sky_top = Color(0.08, 0.22, 0.36)
+			sky_bot = Color(0.22, 0.48, 0.56)
+		"apothecary":
+			sky_top = Color(0.08, 0.20, 0.18)
+			sky_bot = Color(0.18, 0.38, 0.28)
+		"workshop", "hall":
+			sky_top = Color(0.16, 0.13, 0.18)
+			sky_bot = Color(0.46, 0.28, 0.18)
+		"spear_defense":
+			sky_top = Color(0.18, 0.08, 0.10)
+			sky_bot = Color(0.42, 0.16, 0.12)
+		"burden_famine_panic":
+			sky_top = Color(0.12, 0.07, 0.14)
+			sky_bot = Color(0.28, 0.14, 0.22)
+		_:
+			if card_type == "POLICY":
+				sky_top = Color(0.08, 0.16, 0.28)
+				sky_bot = Color(0.18, 0.34, 0.46)
+			elif card_type == "RELIC":
+				sky_top = Color(0.22, 0.16, 0.08)
+				sky_bot = Color(0.48, 0.34, 0.14)
+
+	_draw_vertical_gradient(Rect2(0, 0, w, h), sky_top, sky_bot, 10)
+
+	# 2. Card-specific miniature vector diorama illustration!
+	match key:
+		"camp":
+			if card_id == "hunting_party":
+				_draw_hunting_party(w, h)
+			else:
+				_draw_forager_camp(w, h)
+		"quarry":
+			_draw_stone_gatherer(w, h)
+		"hearth":
+			_draw_hearth_fire(w, h)
+		"cave":
+			_draw_cave_shelter(w, h)
+		"tower":
+			_draw_watchtower(w, h)
+		"circle":
+			_draw_storyteller_circle(w, h)
+		"workshop":
+			_draw_workshop(w, h)
+		"farm":
+			_draw_river_farm(w, h)
+		"granary":
+			_draw_granary(w, h)
+		"canal":
+			_draw_canal(w, h)
+		"hall":
+			_draw_elder_hall(w, h)
+		"apothecary":
+			_draw_apothecary(w, h)
+		"stone_house":
+			_draw_stone_shelter(w, h)
+		"archive":
+			_draw_archive(w, h)
+		"supply_forage":
+			_draw_supply_cache(w, h)
+		"spark_of_curiosity":
+			_draw_spark_curiosity(w, h)
+		"emergency_rations":
+			_draw_emergency_rations(w, h)
+		"spear_defense":
+			_draw_spear_defense(w, h)
+		"warmth_expedition":
+			_draw_great_bonfire(w, h)
+		"rain_ritual_canal":
+			_draw_reservoir(w, h)
+		"relic_first_flame":
+			_draw_relic_flame(w, h)
+		"relic_fertile_crescent":
+			_draw_relic_crescent(w, h)
+		"relic_oracle_bones":
+			_draw_relic_oracle(w, h)
+		"burden_famine_panic":
+			_draw_burden_famine(w, h)
+		_:
+			_draw_generic_emblem(w, h)
+
+	# 3. Crisp inner vignette & gilded hairline frame
+	draw_rect(Rect2(0.5, 0.5, w - 1.0, h - 1.0), Color(accent_color.r, accent_color.g, accent_color.b, 0.65), false, 1.5)
+	draw_rect(Rect2(2.5, 2.5, w - 5.0, h - 5.0), Color(0.0, 0.0, 0.0, 0.35), false, 1.0)
+
+
+func _draw_vertical_gradient(rect: Rect2, top_col: Color, bot_col: Color, steps: int = 8) -> void:
+	var sh := rect.size.y / float(steps)
+	for i in range(steps):
+		var t := float(i) / float(maxi(1, steps - 1))
+		var col := top_col.lerp(bot_col, t)
+		draw_rect(Rect2(rect.position.x, rect.position.y + sh * i, rect.size.x, sh + 1.0), col, true)
+
+
+func _draw_stars(w: float, h: float, count: int = 9) -> void:
+	var pts := [
+		Vector2(0.12, 0.18), Vector2(0.26, 0.12), Vector2(0.42, 0.22),
+		Vector2(0.68, 0.14), Vector2(0.84, 0.24), Vector2(0.76, 0.34),
+		Vector2(0.18, 0.34), Vector2(0.55, 0.10), Vector2(0.90, 0.12),
+	]
+	for i in range(mini(count, pts.size())):
+		var p := Vector2(pts[i].x * w, pts[i].y * h)
+		draw_circle(p, 1.4 if i % 2 == 0 else 1.0, Color(1.0, 0.96, 0.80, 0.80))
+
+
+func _draw_forager_camp(w: float, h: float) -> void:
+	# Warm sun disk
+	draw_circle(Vector2(w * 0.78, h * 0.26), 13.0, Color(1.0, 0.86, 0.48, 0.85))
+	draw_circle(Vector2(w * 0.78, h * 0.26), 20.0, Color(1.0, 0.78, 0.35, 0.20))
+	# Rolling meadow hills
+	draw_polygon(PackedVector2Array([Vector2(0, h), Vector2(0, h * 0.62), Vector2(w * 0.38, h * 0.48), Vector2(w * 0.72, h * 0.64), Vector2(w, h * 0.56), Vector2(w, h)]), PackedColorArray([Color(0.24, 0.48, 0.26)]))
+	# River ribbon
+	draw_polygon(PackedVector2Array([Vector2(w * 0.60, h * 0.62), Vector2(w * 0.82, h * 0.62), Vector2(w * 0.96, h), Vector2(w * 0.44, h)]), PackedColorArray([Color(0.24, 0.64, 0.82, 0.92)]))
+	# Stylized A-frame hide tent
+	draw_polygon(PackedVector2Array([Vector2(w * 0.22, h * 0.84), Vector2(w * 0.42, h * 0.30), Vector2(w * 0.62, h * 0.84)]), PackedColorArray([Color(0.84, 0.66, 0.40)]))
+	draw_polygon(PackedVector2Array([Vector2(w * 0.42, h * 0.30), Vector2(w * 0.62, h * 0.84), Vector2(w * 0.50, h * 0.84)]), PackedColorArray([Color(0.66, 0.48, 0.26)]))
+	draw_polygon(PackedVector2Array([Vector2(w * 0.37, h * 0.84), Vector2(w * 0.42, h * 0.56), Vector2(w * 0.47, h * 0.84)]), PackedColorArray([Color(0.18, 0.12, 0.08)]))
+	# Pine trees & berry bush
+	draw_polygon(PackedVector2Array([Vector2(w * 0.07, h * 0.76), Vector2(w * 0.15, h * 0.42), Vector2(w * 0.23, h * 0.76)]), PackedColorArray([Color(0.14, 0.36, 0.20)]))
+	draw_circle(Vector2(w * 0.68, h * 0.78), 7.0, Color(0.18, 0.44, 0.22))
+	draw_circle(Vector2(w * 0.66, h * 0.76), 2.0, Color(0.96, 0.32, 0.32))
+	draw_circle(Vector2(w * 0.71, h * 0.79), 2.0, Color(0.96, 0.32, 0.32))
+
+
+func _draw_hunting_party(w: float, h: float) -> void:
+	draw_circle(Vector2(w * 0.22, h * 0.26), 11.0, Color(1.0, 0.62, 0.30, 0.85))
+	draw_polygon(PackedVector2Array([Vector2(0, h), Vector2(0, h * 0.66), Vector2(w * 0.5, h * 0.56), Vector2(w, h * 0.68), Vector2(w, h)]), PackedColorArray([Color(0.28, 0.36, 0.20)]))
+	# Trees + crossed flint spears
+	for tx in [0.12, 0.84]:
+		draw_polygon(PackedVector2Array([Vector2(w * (tx - 0.07), h * 0.76), Vector2(w * tx, h * 0.38), Vector2(w * (tx + 0.07), h * 0.76)]), PackedColorArray([Color(0.14, 0.28, 0.16)]))
+	draw_line(Vector2(w * 0.34, h * 0.86), Vector2(w * 0.64, h * 0.24), Color(0.76, 0.56, 0.34), 3.0, true)
+	draw_line(Vector2(w * 0.66, h * 0.86), Vector2(w * 0.36, h * 0.24), Color(0.76, 0.56, 0.34), 3.0, true)
+	# Flint spearheads
+	draw_polygon(PackedVector2Array([Vector2(w * 0.64, h * 0.24), Vector2(w * 0.68, h * 0.16), Vector2(w * 0.60, h * 0.20)]), PackedColorArray([Color(0.88, 0.90, 0.94)]))
+	draw_polygon(PackedVector2Array([Vector2(w * 0.36, h * 0.24), Vector2(w * 0.32, h * 0.16), Vector2(w * 0.40, h * 0.20)]), PackedColorArray([Color(0.88, 0.90, 0.94)]))
+
+
+func _draw_stone_gatherer(w: float, h: float) -> void:
+	# Mountain ridge backdrop
+	draw_polygon(PackedVector2Array([Vector2(0, h), Vector2(0, h * 0.55), Vector2(w * 0.28, h * 0.26), Vector2(w * 0.56, h * 0.54), Vector2(w * 0.82, h * 0.30), Vector2(w, h * 0.52), Vector2(w, h)]), PackedColorArray([Color(0.38, 0.35, 0.32)]))
+	draw_polygon(PackedVector2Array([Vector2(0, h), Vector2(0, h * 0.72), Vector2(w, h * 0.68), Vector2(w, h)]), PackedColorArray([Color(0.46, 0.40, 0.34)]))
+	# Chiseled boulders in foreground
+	draw_polygon(PackedVector2Array([Vector2(w * 0.24, h * 0.86), Vector2(w * 0.32, h * 0.54), Vector2(w * 0.48, h * 0.50), Vector2(w * 0.54, h * 0.86)]), PackedColorArray([Color(0.68, 0.66, 0.64)]))
+	draw_polygon(PackedVector2Array([Vector2(w * 0.48, h * 0.50), Vector2(w * 0.54, h * 0.86), Vector2(w * 0.68, h * 0.86), Vector2(w * 0.64, h * 0.62)]), PackedColorArray([Color(0.52, 0.50, 0.48)]))
+	draw_polygon(PackedVector2Array([Vector2(w * 0.58, h * 0.88), Vector2(w * 0.66, h * 0.66), Vector2(w * 0.78, h * 0.70), Vector2(w * 0.80, h * 0.88)]), PackedColorArray([Color(0.76, 0.74, 0.70)]))
+	# Timber hammer/pick silhouette
+	draw_line(Vector2(w * 0.36, h * 0.76), Vector2(w * 0.50, h * 0.36), Color(0.58, 0.38, 0.20), 3.0, true)
+	draw_line(Vector2(w * 0.42, h * 0.34), Vector2(w * 0.58, h * 0.40), Color(0.86, 0.88, 0.92), 4.0, true)
+
+
+func _draw_hearth_fire(w: float, h: float) -> void:
+	_draw_stars(w, h, 7)
+	# Dark ground + warm radial firelight glow
+	draw_rect(Rect2(0, h * 0.66, w, h * 0.34), Color(0.16, 0.12, 0.10), true)
+	draw_circle(Vector2(w * 0.50, h * 0.58), 38.0, Color(1.0, 0.52, 0.14, 0.22))
+	draw_circle(Vector2(w * 0.50, h * 0.60), 24.0, Color(1.0, 0.70, 0.22, 0.32))
+	# Stone ring
+	for ox in [-22.0, -11.0, 0.0, 11.0, 22.0]:
+		draw_circle(Vector2(w * 0.50 + ox, h * 0.76 + abs(ox) * 0.12), 5.5, Color(0.46, 0.44, 0.42))
+	# Layered flames
+	draw_polygon(PackedVector2Array([Vector2(w * 0.38, h * 0.74), Vector2(w * 0.46, h * 0.36), Vector2(w * 0.50, h * 0.20), Vector2(w * 0.56, h * 0.40), Vector2(w * 0.62, h * 0.74)]), PackedColorArray([Color(0.98, 0.40, 0.12)]))
+	draw_polygon(PackedVector2Array([Vector2(w * 0.43, h * 0.74), Vector2(w * 0.50, h * 0.32), Vector2(w * 0.57, h * 0.74)]), PackedColorArray([Color(1.0, 0.78, 0.20)]))
+	draw_polygon(PackedVector2Array([Vector2(w * 0.47, h * 0.74), Vector2(w * 0.50, h * 0.50), Vector2(w * 0.53, h * 0.74)]), PackedColorArray([Color(1.0, 0.96, 0.76)]))
+	# Floating sparks
+	for sp in [Vector2(0.44, 0.22), Vector2(0.56, 0.18), Vector2(0.52, 0.10)]:
+		draw_circle(Vector2(w * sp.x, h * sp.y), 1.8, Color(1.0, 0.86, 0.36))
+
+
+func _draw_cave_shelter(w: float, h: float) -> void:
+	draw_polygon(PackedVector2Array([Vector2(0, h), Vector2(0, h * 0.52), Vector2(w * 0.24, h * 0.18), Vector2(w * 0.74, h * 0.22), Vector2(w, h * 0.58), Vector2(w, h)]), PackedColorArray([Color(0.42, 0.38, 0.34)]))
+	# Snow cap highlight
+	draw_polygon(PackedVector2Array([Vector2(w * 0.20, h * 0.26), Vector2(w * 0.24, h * 0.18), Vector2(w * 0.74, h * 0.22), Vector2(w * 0.66, h * 0.28)]), PackedColorArray([Color(0.84, 0.88, 0.92, 0.65)]))
+	# Cave opening with warm amber firelight inside!
+	draw_polygon(PackedVector2Array([Vector2(w * 0.32, h * 0.88), Vector2(w * 0.36, h * 0.48), Vector2(w * 0.50, h * 0.38), Vector2(w * 0.64, h * 0.48), Vector2(w * 0.68, h * 0.88)]), PackedColorArray([Color(0.12, 0.09, 0.08)]))
+	draw_circle(Vector2(w * 0.50, h * 0.74), 16.0, Color(1.0, 0.62, 0.22, 0.45))
+	draw_circle(Vector2(w * 0.50, h * 0.78), 7.0, Color(1.0, 0.86, 0.38, 0.92))
+
+
+func _draw_watchtower(w: float, h: float) -> void:
+	_draw_stars(w, h, 6)
+	draw_polygon(PackedVector2Array([Vector2(0, h), Vector2(0, h * 0.70), Vector2(w * 0.5, h * 0.58), Vector2(w, h * 0.74), Vector2(w, h)]), PackedColorArray([Color(0.24, 0.34, 0.24)]))
+	# Timber tower legs & platform
+	draw_line(Vector2(w * 0.42, h * 0.82), Vector2(w * 0.46, h * 0.26), Color(0.64, 0.44, 0.26), 3.0, true)
+	draw_line(Vector2(w * 0.58, h * 0.82), Vector2(w * 0.54, h * 0.26), Color(0.64, 0.44, 0.26), 3.0, true)
+	draw_line(Vector2(w * 0.44, h * 0.60), Vector2(w * 0.56, h * 0.44), Color(0.54, 0.36, 0.20), 2.0, true)
+	draw_rect(Rect2(w * 0.40, h * 0.24, w * 0.20, h * 0.10), Color(0.76, 0.56, 0.32), true)
+	# Sweeping sightline cone + glowing brazier
+	draw_polygon(PackedVector2Array([Vector2(w * 0.50, h * 0.20), Vector2(w * 0.96, h * 0.08), Vector2(w * 0.96, h * 0.34)]), PackedColorArray([Color(0.65, 0.92, 1.0, 0.22)]))
+	draw_circle(Vector2(w * 0.50, h * 0.20), 5.0, Color(1.0, 0.86, 0.36))
+
+
+func _draw_storyteller_circle(w: float, h: float) -> void:
+	_draw_stars(w, h, 9)
+	draw_rect(Rect2(0, h * 0.68, w, h * 0.32), Color(0.14, 0.22, 0.20), true)
+	# Standing monoliths
+	for mx in [0.22, 0.35, 0.65, 0.78]:
+		draw_rect(Rect2(w * mx - 4.0, h * 0.44, 8.0, h * 0.32), Color(0.56, 0.58, 0.62), true)
+	# Central glowing wisdom orb & fire
+	draw_circle(Vector2(w * 0.50, h * 0.64), 18.0, Color(0.45, 0.84, 1.0, 0.25))
+	draw_circle(Vector2(w * 0.50, h * 0.68), 6.0, Color(1.0, 0.82, 0.34))
+	draw_arc(Vector2(w * 0.50, h * 0.48), 16.0, 0.0, TAU, 24, Color(0.52, 0.88, 1.0, 0.55), 1.5, true)
+
+
+func _draw_workshop(w: float, h: float) -> void:
+	draw_rect(Rect2(0, h * 0.66, w, h * 0.34), Color(0.30, 0.24, 0.20), true)
+	# Kiln / Forge dome
+	draw_circle(Vector2(w * 0.50, h * 0.66), 24.0, Color(0.68, 0.44, 0.28))
+	draw_rect(Rect2(w * 0.26, h * 0.66, w * 0.48, h * 0.24), Color(0.58, 0.36, 0.22), true)
+	draw_circle(Vector2(w * 0.50, h * 0.76), 10.0, Color(1.0, 0.58, 0.16))
+	draw_circle(Vector2(w * 0.50, h * 0.78), 5.0, Color(1.0, 0.90, 0.42))
+
+
+func _draw_river_farm(w: float, h: float) -> void:
+	draw_circle(Vector2(w * 0.80, h * 0.24), 12.0, Color(1.0, 0.88, 0.46, 0.90))
+	draw_rect(Rect2(0, h * 0.52, w, h * 0.48), Color(0.76, 0.62, 0.24), true)
+	# Furrow lines + winding river
+	for fy in [0.60, 0.70, 0.80, 0.90]:
+		draw_line(Vector2(0, h * fy), Vector2(w * 0.55, h * fy), Color(0.58, 0.44, 0.16), 1.5)
+	draw_polygon(PackedVector2Array([Vector2(w * 0.58, h * 0.52), Vector2(w * 0.76, h * 0.52), Vector2(w * 0.92, h), Vector2(w * 0.52, h)]), PackedColorArray([Color(0.22, 0.68, 0.86)]))
+	# Farmhouse
+	draw_rect(Rect2(w * 0.18, h * 0.46, w * 0.24, h * 0.24), Color(0.84, 0.74, 0.58), true)
+	draw_polygon(PackedVector2Array([Vector2(w * 0.14, h * 0.48), Vector2(w * 0.30, h * 0.28), Vector2(w * 0.46, h * 0.48)]), PackedColorArray([Color(0.68, 0.42, 0.20)]))
+
+
+func _draw_granary(w: float, h: float) -> void:
+	draw_rect(Rect2(0, h * 0.68, w, h * 0.32), Color(0.44, 0.36, 0.22), true)
+	for gx in [0.34, 0.62]:
+		draw_circle(Vector2(w * gx, h * 0.42), 14.0, Color(0.82, 0.68, 0.42))
+		draw_rect(Rect2(w * gx - 14.0, h * 0.42, 28.0, h * 0.40), Color(0.76, 0.60, 0.36), true)
+		draw_rect(Rect2(w * gx - 5.0, h * 0.66, 10.0, h * 0.16), Color(0.22, 0.16, 0.10), true)
+
+
+func _draw_canal(w: float, h: float) -> void:
+	draw_rect(Rect2(0, h * 0.54, w, h * 0.46), Color(0.24, 0.50, 0.28), true)
+	draw_polygon(PackedVector2Array([Vector2(w * 0.34, h * 0.40), Vector2(w * 0.66, h * 0.40), Vector2(w * 0.88, h), Vector2(w * 0.12, h)]), PackedColorArray([Color(0.20, 0.72, 0.92)]))
+	draw_line(Vector2(w * 0.34, h * 0.40), Vector2(w * 0.12, h), Color(0.76, 0.72, 0.64), 3.0, true)
+	draw_line(Vector2(w * 0.66, h * 0.40), Vector2(w * 0.88, h), Color(0.76, 0.72, 0.64), 3.0, true)
+
+
+func _draw_elder_hall(w: float, h: float) -> void:
+	draw_rect(Rect2(0, h * 0.68, w, h * 0.32), Color(0.24, 0.22, 0.20), true)
+	draw_rect(Rect2(w * 0.22, h * 0.44, w * 0.56, h * 0.36), Color(0.68, 0.54, 0.38), true)
+	draw_polygon(PackedVector2Array([Vector2(w * 0.16, h * 0.46), Vector2(w * 0.50, h * 0.20), Vector2(w * 0.84, h * 0.46)]), PackedColorArray([Color(0.56, 0.30, 0.18)]))
+	draw_rect(Rect2(w * 0.44, h * 0.58, w * 0.12, h * 0.22), Color(1.0, 0.78, 0.32), true)
+
+
+func _draw_apothecary(w: float, h: float) -> void:
+	draw_circle(Vector2(w * 0.50, h * 0.52), 26.0, Color(0.28, 0.86, 0.56, 0.22))
+	# Glowing green botanical leaf & mortar emblem
+	draw_polygon(PackedVector2Array([Vector2(w * 0.34, h * 0.62), Vector2(w * 0.66, h * 0.62), Vector2(w * 0.58, h * 0.84), Vector2(w * 0.42, h * 0.84)]), PackedColorArray([Color(0.62, 0.58, 0.52)]))
+	draw_polygon(PackedVector2Array([Vector2(w * 0.50, h * 0.60), Vector2(w * 0.38, h * 0.34), Vector2(w * 0.50, h * 0.20), Vector2(w * 0.62, h * 0.34)]), PackedColorArray([Color(0.32, 0.88, 0.54)]))
+	draw_line(Vector2(w * 0.50, h * 0.24), Vector2(w * 0.50, h * 0.62), Color(0.84, 1.0, 0.88), 2.0, true)
+
+
+func _draw_stone_shelter(w: float, h: float) -> void:
+	draw_rect(Rect2(0, h * 0.72, w, h * 0.28), Color(0.34, 0.34, 0.36), true)
+	draw_rect(Rect2(w * 0.24, h * 0.38, w * 0.52, h * 0.44), Color(0.64, 0.64, 0.68), true)
+	draw_polygon(PackedVector2Array([Vector2(w * 0.20, h * 0.40), Vector2(w * 0.50, h * 0.20), Vector2(w * 0.80, h * 0.40)]), PackedColorArray([Color(0.46, 0.48, 0.54)]))
+	draw_rect(Rect2(w * 0.45, h * 0.60, w * 0.10, h * 0.22), Color(0.24, 0.18, 0.14), true)
+	draw_rect(Rect2(w * 0.30, h * 0.50, 10.0, 10.0), Color(1.0, 0.82, 0.36), true)
+	draw_rect(Rect2(w * 0.64, h * 0.50, 10.0, 10.0), Color(1.0, 0.82, 0.36), true)
+
+
+func _draw_archive(w: float, h: float) -> void:
+	_draw_stars(w, h, 8)
+	draw_rect(Rect2(w * 0.24, h * 0.26, w * 0.22, h * 0.56), Color(0.76, 0.60, 0.40), true)
+	draw_rect(Rect2(w * 0.54, h * 0.26, w * 0.22, h * 0.56), Color(0.84, 0.68, 0.46), true)
+	for ly in [0.38, 0.50, 0.62, 0.72]:
+		draw_line(Vector2(w * 0.28, h * ly), Vector2(w * 0.42, h * ly), Color(0.36, 0.24, 0.14), 2.0)
+		draw_line(Vector2(w * 0.58, h * ly), Vector2(w * 0.72, h * ly), Color(0.36, 0.24, 0.14), 2.0)
+
+
+func _draw_supply_cache(w: float, h: float) -> void:
+	draw_circle(Vector2(w * 0.50, h * 0.52), 28.0, Color(0.40, 0.82, 1.0, 0.18))
+	draw_polygon(PackedVector2Array([Vector2(w * 0.32, h * 0.52), Vector2(w * 0.68, h * 0.52), Vector2(w * 0.62, h * 0.82), Vector2(w * 0.38, h * 0.82)]), PackedColorArray([Color(0.78, 0.58, 0.32)]))
+	draw_circle(Vector2(w * 0.44, h * 0.46), 8.0, Color(0.42, 0.82, 0.40))
+	draw_circle(Vector2(w * 0.56, h * 0.46), 8.0, Color(0.76, 0.74, 0.70))
+	draw_circle(Vector2(w * 0.50, h * 0.38), 7.0, Color(0.96, 0.76, 0.28))
+
+
+func _draw_spark_curiosity(w: float, h: float) -> void:
+	_draw_stars(w, h, 8)
+	var c := Vector2(w * 0.50, h * 0.50)
+	draw_circle(c, 26.0, Color(0.38, 0.80, 1.0, 0.22))
+	draw_circle(c, 14.0, Color(0.68, 0.92, 1.0, 0.40))
+	for i in range(8):
+		var a := float(i) * TAU / 8.0
+		var r := 24.0 if i % 2 == 0 else 14.0
+		draw_line(c, c + Vector2(cos(a), sin(a)) * r, Color(1.0, 0.94, 0.58), 2.2, true)
+	draw_circle(c, 6.0, Color(1.0, 0.98, 0.86))
+
+
+func _draw_emergency_rations(w: float, h: float) -> void:
+	draw_circle(Vector2(w * 0.50, h * 0.50), 26.0, Color(0.46, 0.86, 0.52, 0.22))
+	draw_circle(Vector2(w * 0.50, h * 0.58), 16.0, Color(0.82, 0.56, 0.32))
+	draw_rect(Rect2(w * 0.43, h * 0.32, w * 0.14, h * 0.18), Color(0.74, 0.48, 0.26), true)
+	draw_rect(Rect2(w * 0.38, h * 0.28, w * 0.24, 5.0), Color(0.92, 0.74, 0.42), true)
+
+
+func _draw_spear_defense(w: float, h: float) -> void:
+	draw_circle(Vector2(w * 0.50, h * 0.50), 28.0, Color(1.0, 0.36, 0.24, 0.22))
+	draw_line(Vector2(w * 0.26, h * 0.82), Vector2(w * 0.74, h * 0.20), Color(0.88, 0.68, 0.42), 3.2, true)
+	draw_line(Vector2(w * 0.74, h * 0.82), Vector2(w * 0.26, h * 0.20), Color(0.88, 0.68, 0.42), 3.2, true)
+	draw_polygon(PackedVector2Array([Vector2(w * 0.50, h * 0.34), Vector2(w * 0.62, h * 0.50), Vector2(w * 0.50, h * 0.74), Vector2(w * 0.38, h * 0.50)]), PackedColorArray([Color(0.86, 0.32, 0.24)]))
+
+
+func _draw_great_bonfire(w: float, h: float) -> void:
+	draw_circle(Vector2(w * 0.50, h * 0.54), 38.0, Color(1.0, 0.48, 0.14, 0.32))
+	draw_polygon(PackedVector2Array([Vector2(w * 0.28, h * 0.84), Vector2(w * 0.40, h * 0.26), Vector2(w * 0.50, h * 0.10), Vector2(w * 0.60, h * 0.28), Vector2(w * 0.72, h * 0.84)]), PackedColorArray([Color(1.0, 0.38, 0.12)]))
+	draw_polygon(PackedVector2Array([Vector2(w * 0.38, h * 0.84), Vector2(w * 0.50, h * 0.24), Vector2(w * 0.62, h * 0.84)]), PackedColorArray([Color(1.0, 0.82, 0.24)]))
+	draw_polygon(PackedVector2Array([Vector2(w * 0.45, h * 0.84), Vector2(w * 0.50, h * 0.48), Vector2(w * 0.55, h * 0.84)]), PackedColorArray([Color(1.0, 0.98, 0.82)]))
+
+
+func _draw_reservoir(w: float, h: float) -> void:
+	draw_circle(Vector2(w * 0.50, h * 0.52), 28.0, Color(0.28, 0.78, 1.0, 0.28))
+	draw_polygon(PackedVector2Array([Vector2(w * 0.50, h * 0.18), Vector2(w * 0.66, h * 0.58), Vector2(w * 0.50, h * 0.82), Vector2(w * 0.34, h * 0.58)]), PackedColorArray([Color(0.32, 0.82, 1.0)]))
+
+
+func _draw_relic_flame(w: float, h: float) -> void:
+	draw_arc(Vector2(w * 0.50, h * 0.50), 26.0, 0.0, TAU, 28, Color(1.0, 0.86, 0.38, 0.85), 2.0, true)
+	_draw_great_bonfire(w, h)
+
+
+func _draw_relic_crescent(w: float, h: float) -> void:
+	draw_circle(Vector2(w * 0.50, h * 0.50), 26.0, Color(1.0, 0.86, 0.36, 0.22))
+	draw_arc(Vector2(w * 0.50, h * 0.50), 22.0, 0.3, PI * 1.65, 24, Color(1.0, 0.88, 0.40), 5.0, true)
+
+
+func _draw_relic_oracle(w: float, h: float) -> void:
+	_draw_stars(w, h, 9)
+	draw_arc(Vector2(w * 0.50, h * 0.50), 24.0, 0.0, TAU, 24, Color(1.0, 0.86, 0.42, 0.80), 2.0, true)
+	draw_line(Vector2(w * 0.36, h * 0.34), Vector2(w * 0.64, h * 0.66), Color(1.0, 0.94, 0.72), 3.0, true)
+	draw_line(Vector2(w * 0.64, h * 0.34), Vector2(w * 0.36, h * 0.66), Color(1.0, 0.94, 0.72), 3.0, true)
+
+
+func _draw_burden_famine(w: float, h: float) -> void:
+	draw_rect(Rect2(0, h * 0.62, w, h * 0.38), Color(0.24, 0.14, 0.18), true)
+	draw_line(Vector2(w * 0.20, h * 0.66), Vector2(w * 0.38, h * 0.90), Color(0.08, 0.04, 0.08), 2.0)
+	draw_line(Vector2(w * 0.58, h * 0.66), Vector2(w * 0.46, h * 0.92), Color(0.08, 0.04, 0.08), 2.0)
+	draw_line(Vector2(w * 0.76, h * 0.68), Vector2(w * 0.84, h * 0.94), Color(0.08, 0.04, 0.08), 2.0)
+	draw_circle(Vector2(w * 0.50, h * 0.42), 14.0, Color(0.68, 0.30, 0.64, 0.45))
+
+
+func _draw_generic_emblem(w: float, h: float) -> void:
+	draw_circle(Vector2(w * 0.50, h * 0.50), 22.0, Color(accent_color.r, accent_color.g, accent_color.b, 0.28))
+	draw_arc(Vector2(w * 0.50, h * 0.50), 18.0, 0.0, TAU, 24, accent_color, 2.0, true)

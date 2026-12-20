@@ -1224,8 +1224,8 @@ func _build_ui() -> void:
 	hint_panel.anchor_bottom = 1.0
 	hint_panel.offset_left = -410
 	hint_panel.offset_right = 410
-	hint_panel.offset_top = -308
-	hint_panel.offset_bottom = -276
+	hint_panel.offset_top = -344
+	hint_panel.offset_bottom = -314
 	hint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.12, 0.10, 0.09, 0.82), Color(0.72, 0.56, 0.30, 0.65), 14))
 	add_child(hint_panel)
@@ -1244,8 +1244,8 @@ func _build_ui() -> void:
 	action_strip.anchor_bottom = 1.0
 	action_strip.offset_left = 16
 	action_strip.offset_right = -16
-	action_strip.offset_top = -270
-	action_strip.offset_bottom = -228
+	action_strip.offset_top = -308
+	action_strip.offset_bottom = -268
 	action_strip.add_theme_constant_override("separation", 10)
 	add_child(action_strip)
 
@@ -1257,6 +1257,7 @@ func _build_ui() -> void:
 	tech_open_btn = Button.new()
 	tech_open_btn.name = "TechBtn"
 	tech_open_btn.text = "Tech Tree"
+	tech_open_btn.custom_minimum_size = Vector2(106, 34)
 	ThemeFactory.apply_button_style(tech_open_btn, "emerald")
 	tech_open_btn.pressed.connect(func():
 		tech_modal.visible = not tech_modal.visible
@@ -1294,13 +1295,13 @@ func _build_ui() -> void:
 	hand_center.anchor_right = 1.0
 	hand_center.anchor_top = 1.0
 	hand_center.anchor_bottom = 1.0
-	hand_center.offset_top = -224
+	hand_center.offset_top = -266
 	hand_center.offset_bottom = -8
 	hand_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(hand_center)
 
 	hand_box = HBoxContainer.new()
-	hand_box.add_theme_constant_override("separation", 10)
+	hand_box.add_theme_constant_override("separation", 14)
 	hand_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hand_center.add_child(hand_box)
 
@@ -1309,7 +1310,7 @@ func _build_ui() -> void:
 
 func _build_modals() -> void:
 	# Beginning-of-Turn Shop Modal (closable = false; use Peek Map or Done Shopping!)
-	shop_modal = _make_modal("BEGINNING-OF-TURN CARD SHOP & DECK PRUNING", 990, 610, false)
+	shop_modal = _make_modal("BEGINNING-OF-TURN CARD SHOP & DECK PRUNING", 1120, 660, false)
 	var sv: VBoxContainer = shop_modal.get_node("Body")
 
 	shop_wealth_lbl = Label.new()
@@ -1319,7 +1320,7 @@ func _build_modals() -> void:
 
 	shop_grid = GridContainer.new()
 	shop_grid.columns = 5
-	shop_grid.add_theme_constant_override("h_separation", 12)
+	shop_grid.add_theme_constant_override("h_separation", 14)
 	sv.add_child(shop_grid)
 
 	var sbar := HBoxContainer.new()
