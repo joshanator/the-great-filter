@@ -40,6 +40,7 @@ var resources: Dictionary = {
 }
 var ap: int = 3
 var max_ap: int = 3
+var turn_bonus_warmth: int = 0
 
 var event_log: Array = [] # Array of {turn: int, text: String, severity: String}
 var last_run_summary: Dictionary = {}
@@ -70,6 +71,7 @@ func start_new_run(chosen_region_id: String = "") -> void:
 	in_shop_phase = true
 	turn_number = 1
 	current_age = 1
+	turn_bonus_warmth = 0
 	event_log.clear()
 	last_run_summary.clear()
 
@@ -217,6 +219,15 @@ func get_projected_yields() -> Dictionary:
 
 	out["food"] = int(round(float(out["food"]) * (1.0 + float(tech_eff["food_mult"]))))
 	out["insight"] = int(round(float(out["insight"]) * (1.0 + float(tech_eff["insight_mult"]) + float(mods["insight_mult"]))))
+
+	# Apply Active Multi-Turn Cataclysm depletion penalties!
+	var cat := horizon.get_active_cataclysm_modifiers()
+	if int(cat["active_count"]) > 0:
+		out["food"] = int(floor(float(out["food"]) * float(cat["food_yield_mult"])))
+		out["warmth"] = maxi(0, int(out["warmth"]) - int(cat["warmth_penalty"]))
+	out["cataclysm_food_drain"] = int(cat["drain_food"])
+	out["cataclysm_mat_drain"] = int(cat["drain_materials"])
+	out["cataclysm_wealth_drain"] = int(cat["drain_wealth"])
 	return out
 
 
@@ -282,8 +293,13 @@ func play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999)) -> 
 		var cm_res := horizon.apply_countermeasure(card)
 		if cm_res["ok"]:
 			var th_name := String(cm_res["threat"]["name"])
-			if cm_res["action"] == "neutralized":
+			var act := String(cm_res["action"])
+			if act == "neutralized":
 				_log("%s NEUTRALIZED %s!" % [String(card["name"]), th_name], "gold")
+			elif act == "ended_early":
+				_log("%s BROKE %s early — humanity survived the storm!" % [String(card["name"]), th_name], "gold")
+			elif act == "shortened":
+				_log("%s shortened active %s by %d turns!" % [String(card["name"]), th_name, int(cm_res["turns"])], "gold")
 			else:
 				_log("%s pushed back %s by %d turns!" % [String(card["name"]), th_name, int(cm_res["turns"])], "gold")
 		else:
@@ -294,6 +310,8 @@ func play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999)) -> 
 	for k in ["food", "materials", "wealth", "insight", "warmth"]:
 		if eff.has(k):
 			resources[k] = max(0, int(resources.get(k, 0)) + int(eff[k]))
+			if k == "warmth":
+				turn_bonus_warmth += int(eff[k])
 	if eff.has("genius_bonus_insight") and not population.geniuses.is_empty():
 		resources["insight"] += int(eff["genius_bonus_insight"])
 	if eff.has("spawn_normal"):
@@ -443,13 +461,18 @@ func end_turn() -> void:
 	var mods := genome.get_modifiers()
 	var tech_eff := tech_tree.get_aggregate_effects()
 
-	# 1. Harvest staffed hex yields
+	# 1. Harvest staffed hex yields (already includes Active Cataclysm yield slashes!)
 	var yields := get_projected_yields()
+	var cat_food_drain := int(yields.get("cataclysm_food_drain", 0))
+	var cat_mat_drain := int(yields.get("cataclysm_mat_drain", 0))
+	var cat_wealth_drain := int(yields.get("cataclysm_wealth_drain", 0))
+
 	resources["food"] += int(yields["food"])
-	resources["materials"] += int(yields["materials"])
-	resources["wealth"] += int(yields["wealth"])
+	resources["materials"] = maxi(0, int(resources["materials"]) + int(yields["materials"]) - cat_mat_drain)
+	resources["wealth"] = maxi(0, int(resources["wealth"]) + int(yields["wealth"]) - cat_wealth_drain)
 	resources["insight"] += int(yields["insight"])
-	resources["warmth"] = int(yields["warmth"]) + (2 if int(mods["cold_adaptation"]) > 0 else 0)
+	resources["warmth"] = maxi(0, int(yields["warmth"]) + (2 if int(mods["cold_adaptation"]) > 0 else 0) + turn_bonus_warmth)
+	turn_bonus_warmth = 0
 
 	# 1b. Building-driven Specialist conversion (-1 idle Normal -> +1 Specialist/turn!)
 	var spec_converts := int(yields.get("specialist_convert", 0))
@@ -470,16 +493,18 @@ func end_turn() -> void:
 			var lost_n := trained_count - waived_count
 			_log("Training buildings converted -%d idle Normal → +%d Specialist!" % [lost_n, trained_count], "gold")
 
-	# 2. Spend Food upkeep (all humans including Dependents eat!)
+	# 2. Spend Food upkeep + Active Cataclysm food depletion (all humans including Dependents eat!)
 	var upkeep := int(yields["food_upkeep"])
-	resources["food"] -= upkeep
+	resources["food"] -= (upkeep + cat_food_drain)
 	if int(resources["food"]) < 0:
 		resources["food"] = 0
 		var starved := population.apply_casualties(0.25, hex_map, 0)
 		_log("STARVATION! -%d human died of hunger (restore Food > 0 or humanity falls)!" % starved, "danger")
 		deck.inject_burden("burden_famine_panic")
 		if population.is_extinct():
-			_trigger_extinction(data.get_threat("starvation_cascade"))
+			var active_cats := horizon.get_active_cataclysms()
+			var fatal_cause: Dictionary = active_cats[0] if not active_cats.is_empty() else data.get_threat("starvation_cascade")
+			_trigger_extinction(fatal_cause)
 			return
 	horizon.update_starvation(int(resources["food"]))
 
@@ -508,14 +533,25 @@ func end_turn() -> void:
 	if not new_g.is_empty():
 		_log("A Named Genius was born: %s (%s)!" % [String(new_g["name"]), String(new_g["discipline"])], "gold")
 
-	# 5. Tick Extinction Horizon threats!
+	# 5. Tick Extinction Horizon threats & Active Multi-Turn Cataclysms!
 	var ctx := _build_threat_context(mods, tech_eff)
 	var events := horizon.tick_dawn(current_age, ctx)
 	for ev in events:
 		var outcome := String(ev["outcome"])
 		var th: Dictionary = ev["threat"]
-		if outcome == "averted":
+		if outcome == "averted" or outcome == "cataclysm_survived":
 			_log(String(ev["message"]), "gold")
+		elif outcome == "cataclysm_started":
+			_log(String(ev["message"]), "danger")
+		elif outcome == "cataclysm_tick_hold":
+			_log(String(ev["message"]), "warn")
+		elif outcome == "cataclysm_tick_fail":
+			var lost_c := population.apply_casualties(float(ev.get("casualty_ratio", 0.35)), hex_map, 0)
+			deck.inject_burden("burden_famine_panic")
+			_log("%s (-%d humans!)" % [String(ev["message"]), lost_c], "danger")
+			if population.is_extinct():
+				_trigger_extinction(th)
+				return
 		elif outcome == "stage_up":
 			_log(String(ev["message"]), "danger")
 		elif outcome == "survived":
@@ -541,7 +577,12 @@ func end_turn() -> void:
 				return
 		elif outcome == "extinction":
 			population.wipe_all(hex_map)
-			_trigger_extinction(th)
+			var fatal_th: Dictionary = th
+			if String(th.get("id", "")) == "starvation_cascade":
+				var active_cats := horizon.get_active_cataclysms()
+				if not active_cats.is_empty():
+					fatal_th = active_cats[0]
+			_trigger_extinction(fatal_th)
 			return
 
 	# 6. Prepare next Turn — opens Beginning-of-Turn Card Shop!

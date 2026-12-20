@@ -119,6 +119,42 @@ func _init() -> void:
 	_assert(gs.in_shop_phase, "Turn 2 automatically opened Beginning-of-Turn Shop Phase!")
 	_assert(gs.population.specialist_total == 1, "Staffed Elder Hall converted -1 idle Normal -> +1 Specialist on turn end!")
 
+	# 6b. Active Multi-Turn Cataclysm (Ice Age ACTUALLY HAPPENS & depletes stores every turn!)
+	var save_cat := SaveManager.new("user://test_tgf_cat.json")
+	save_cat.reset_all()
+	var gs_cat := GameState.new(data, save_cat, steam, 54321)
+	gs_cat.start_new_run("mesopotamian_bend")
+	gs_cat.finish_shop_phase()
+	# Isolate Early Glacial Snap at ETA 1 so it erupts right on end_turn!
+	gs_cat.horizon.active_threats.clear()
+	var ice_inst := gs_cat.horizon._spawn_threat_instance(data.get_threat("glacial_snap"))
+	ice_inst["true_eta"] = 1
+	gs_cat.resources["food"] = 25
+	gs_cat.resources["materials"] = 10
+	gs_cat.end_turn()
+	_assert(bool(ice_inst.get("active", false)), "Early Glacial Snap erupted into Active Multi-Turn Cataclysm instead of disappearing!")
+	_assert(int(ice_inst.get("turns_remaining", 0)) == 3, "Active Ice Age I lasts 3 full turns")
+	_assert(gs_cat.horizon.get_frost_intensity() == 1.0, "Active Ice Age sets full 3D frost intensity (1.0)")
+	var cat_proj := gs_cat.get_projected_yields()
+	_assert(int(cat_proj["cataclysm_food_drain"]) == 2 and int(cat_proj["cataclysm_mat_drain"]) == 1, "Active Ice Age projects -2 Food/t and -1 Mat/t depletion")
+	# Play Great Bonfire mid-Ice Age -> shortens duration by 2 turns and boosts turn_bonus_warmth!
+	gs_cat.finish_shop_phase()
+	gs_cat.deck.hand.clear()
+	gs_cat.deck.hand.append("warmth_expedition")
+	gs_cat.ap = 3
+	gs_cat.resources["materials"] = 10
+	var food_before_storm_turn := int(gs_cat.resources["food"])
+	var mat_before_storm_turn := int(gs_cat.resources["materials"])
+	var gb_res := gs_cat.play_card(0)
+	_assert(gb_res["ok"] and int(ice_inst.get("turns_remaining", 0)) == 1, "Great Bonfire shortened active Ice Age from 3 -> 1 turn left!")
+	_assert(gs_cat.turn_bonus_warmth == 5, "Great Bonfire granted +5 turn_bonus_warmth for this storm turn")
+	gs_cat.end_turn()
+	_assert(int(gs_cat.resources["food"]) < food_before_storm_turn - 2, "Active Ice Age depleted Food surplus during storm turn")
+	_assert(int(gs_cat.resources["materials"]) == mat_before_storm_turn - 4, "Active Ice Age depleted Materials (-3 card cost -1 storm drain) during storm turn")
+	_assert(gs_cat.horizon.filters_averted >= 1, "Surviving all remaining storm turns breaks the Ice Age and awards Filter survival!")
+	if FileAccess.file_exists("user://test_tgf_cat.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_tgf_cat.json"))
+
 	# 7. Extinction -> Run Scoring -> EP -> 3D Genome Purchase -> Run 2 carries DNA upgrades!
 	var summary := gs.force_trigger_extinction_for_test("glacial_snap")
 	_assert(not gs.run_active, "Run ended cleanly on Extinction")

@@ -128,6 +128,20 @@ func _run_sequence() -> void:
 		hud.tech_modal.visible = false
 		await _wait_frames(4)
 
+	# Trigger an Active Multi-Turn Ice Age Cataclysm to verify frozen 3D map, red depletion banner & Active Horizon card!
+	for th in state.horizon.active_threats:
+		if String(th["id"]) == "glacial_snap":
+			th["active"] = true
+			th["true_eta"] = 0
+			th["turns_remaining"] = 3
+			th["duration_total"] = 3
+			break
+	state.hex_map.update_frost_overlay(state.horizon.get_frost_intensity())
+	state.state_changed.emit()
+	await _wait_frames(12)
+	print("[VERIFY] Active Ice Age banner visible: %s | text: %s" % [str(hud.cataclysm_banner.visible), hud.cataclysm_lbl.text])
+	await _snap("07_active_ice_age.png")
+
 	# Click 3D Genome Helix button -> verify "◀ RETURN TO GAME (ESC)" -> click it to return!
 	var genome_btn := hud.find_child("GenomeBtn", true, false) as Control
 	if genome_btn != null:

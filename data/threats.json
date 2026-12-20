@@ -44,14 +44,21 @@
       "vector": "geo",
       "severity": "FILTER",
       "is_great_filter": true,
-      "eta_min": 7,
-      "eta_max": 10,
+      "eta_min": 6,
+      "eta_max": 9,
       "base_weight": 18,
       "vector_weights": {"geo": 2},
-      "threshold": {"type": "resource", "key": "warmth", "per_pop": 1.5, "min_flat": 7},
-      "counter_hint": "Need >= 7 Warmth (1.5/pop) via Hearths, Shelters & Tailored Clothing, or delay with Great Bonfire!",
+      "threshold": {"type": "resource", "key": "warmth", "per_pop": 1.2, "min_flat": 5},
+      "active_event": {
+        "duration": 3,
+        "food_yield_mult": 0.50,
+        "drain": {"food": 2, "materials": 1},
+        "fail_casualty_ratio": 0.35,
+        "summary": "Food -50% · -2 Food/t · -1 Mat/t · Need Warmth >= 5 (1.2/pop)/t"
+      },
+      "counter_hint": "LASTS 3 TURNS: Food -50%, -2 Food/t, -1 Mat/t, & Warmth >= 5 (1.2/pop) each turn! Stockpile surplus or delay/shorten with Great Bonfire.",
       "visual_tag": "frost",
-      "epitaph": "A sudden glacial advance encased the cradle of humanity in eternal ice.",
+      "epitaph": "A brutal multi-turn glacial advance drained humanity's stores and froze the cradle of life.",
       "archive_ep": 30
     },
     {
@@ -117,15 +124,22 @@
       "age_min": 2,
       "age_max": 2,
       "vector": "eco",
-      "severity": "CASCADE",
+      "severity": "FILTER",
       "eta_min": 5,
       "eta_max": 8,
       "base_weight": 12,
       "vector_weights": {"eco": 5},
       "threshold": {"type": "defense", "key": "megadrought", "amount": 4},
-      "counter_hint": "Reach Drought Defense >= 4 (Granaries + Irrigation Canals) or play Emergency Reservoir!",
+      "active_event": {
+        "duration": 4,
+        "food_yield_mult": 0.40,
+        "drain": {"food": 3},
+        "fail_casualty_ratio": 0.25,
+        "summary": "Food -60% · -3 Food/t · Drought Def >= 4 prevents drought casualties"
+      },
+      "counter_hint": "LASTS 4 TURNS: Food -60% & -3 Food/t! Stockpile Food + Granaries/Irrigation (Def >= 4) or shorten with Emergency Reservoir.",
       "visual_tag": "drought",
-      "epitaph": "Decades without rain turned the fertile basin into lifeless dust.",
+      "epitaph": "Relentless drought parched every field and emptied humanity's granaries.",
       "archive_ep": 40
     },
     {
@@ -140,10 +154,17 @@
       "eta_max": 11,
       "base_weight": 16,
       "vector_weights": {"geo": 3},
-      "threshold": {"type": "resource", "key": "warmth", "per_pop": 2.0, "min_flat": 18},
-      "counter_hint": "Need >= 18 Warmth (2.0/pop) via Stone Shelters, Hearths & Weaving, or delay with Great Bonfire!",
+      "threshold": {"type": "resource", "key": "warmth", "per_pop": 1.6, "min_flat": 12},
+      "active_event": {
+        "duration": 4,
+        "food_yield_mult": 0.35,
+        "drain": {"food": 4, "materials": 2},
+        "fail_casualty_ratio": 0.40,
+        "summary": "Food -65% · -4 Food/t · -2 Mat/t · Need Warmth >= 12 (1.6/pop)/t"
+      },
+      "counter_hint": "LASTS 4 TURNS: Food -65%, -4 Food/t, -2 Mat/t, & Warmth >= 12 (1.6/pop) every turn! Build huge reserves before it strikes!",
       "visual_tag": "frost",
-      "epitaph": "Kilometer-thick glaciers swallowed the Neolithic heartland.",
+      "epitaph": "Kilometer-thick glaciers exhausted every reserve and swallowed the Neolithic heartland.",
       "archive_ep": 50
     },
     {
@@ -160,9 +181,17 @@
       "base_weight": 9,
       "vector_weights": {"geo": 4},
       "threshold": {"type": "defense", "key": "supervolcano", "amount": 5},
-      "counter_hint": "Need Volcanic Defense >= 5 (stacked Stone Shelters & Granaries) before ash winter hits!",
+      "active_event": {
+        "duration": 5,
+        "food_yield_mult": 0.30,
+        "warmth_penalty": 3,
+        "drain": {"food": 3, "materials": 2},
+        "fail_casualty_ratio": 0.25,
+        "summary": "Food -70% · -3 Warmth · -3 Food/t · -2 Mat/t · Volcanic Def >= 5"
+      },
+      "counter_hint": "LASTS 5 TURNS (Volcanic Winter): Food -70%, -3 Warmth, -3 Food/t, -2 Mat/t! Stack Stone Shelters & Granaries (Def >= 5)!",
       "visual_tag": "ash",
-      "epitaph": "A supervolcanic eruption plunged Earth into a decade-long volcanic winter.",
+      "epitaph": "A supervolcanic eruption plunged Earth into a multi-turn volcanic winter that starved the world.",
       "archive_ep": 65
     },
     {
@@ -177,11 +206,16 @@
       "base_weight": 9,
       "vector_weights": {"bio": 5},
       "threshold": {"type": "defense", "key": "zoonotic_plague", "amount": 3},
-      "casualty_ratio": 0.65,
-      "food_drain": 4,
-      "counter_hint": "Staff an Herb Apothecary (Specialist) or unlock Adaptive Immunity DNA — Failure kills 65%!",
+      "active_event": {
+        "duration": 3,
+        "food_yield_mult": 0.75,
+        "drain": {"food": 2, "wealth": 1},
+        "fail_casualty_ratio": 0.30,
+        "summary": "Food -25% · -2 Food/t · -1 Wealth/t · Plague Def >= 3 stops deaths"
+      },
+      "counter_hint": "LASTS 3 TURNS: Food -25%, -2 Food/t, -1 Wealth/t; kills 30%/turn unless Plague Def >= 3 (Herb Apothecary)!",
       "visual_tag": "plague",
-      "epitaph": "A virulent pathogen leapt from domesticated herds and swept every village.",
+      "epitaph": "A relentless multi-turn pathogen leapt from domesticated herds and swept every village.",
       "archive_ep": 40
     },
     {

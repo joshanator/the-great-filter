@@ -104,13 +104,59 @@ func update_starvation(food_after_upkeep: int) -> void:
 				active_threats.remove_at(i)
 
 
+func get_active_cataclysms() -> Array:
+	var out: Array = []
+	for inst in active_threats:
+		if bool(inst.get("active", false)):
+			out.append(inst)
+	return out
+
+
+func get_active_cataclysm_modifiers() -> Dictionary:
+	var food_mult := 1.0
+	var warmth_pen := 0
+	var d_food := 0
+	var d_mat := 0
+	var d_wealth := 0
+	var count := 0
+	for inst in active_threats:
+		if not bool(inst.get("active", false)):
+			continue
+		count += 1
+		var ae: Dictionary = inst.get("active_event", {})
+		food_mult *= float(ae.get("food_yield_mult", 1.0))
+		warmth_pen += int(ae.get("warmth_penalty", 0))
+		var dr: Dictionary = ae.get("drain", {})
+		d_food += int(dr.get("food", 0))
+		d_mat += int(dr.get("materials", 0))
+		d_wealth += int(dr.get("wealth", 0))
+	return {
+		"active_count": count,
+		"food_yield_mult": clampf(food_mult, 0.15, 1.0),
+		"warmth_penalty": warmth_pen,
+		"drain_food": d_food,
+		"drain_materials": d_mat,
+		"drain_wealth": d_wealth,
+	}
+
+
 func get_display_window(inst: Dictionary, clarity: float) -> Dictionary:
+	if bool(inst.get("active", false)):
+		var rem := int(inst.get("turns_remaining", 1))
+		return {
+			"hidden": false,
+			"active": true,
+			"label": String(inst["name"]),
+			"eta_text": "ACTIVE · %d TURN%s LEFT" % [rem, "S" if rem != 1 else ""],
+		}
+
 	# Higher clarity shrinks uncertainty error bars down to exact ETA!
 	var true_eta := int(inst["true_eta"])
 	var hidden_thresh := float(inst.get("hidden_until_clarity", 0.0))
 	if hidden_thresh > 0.0 and clarity < hidden_thresh and true_eta > 4:
 		return {
 			"hidden": true,
+			"active": false,
 			"label": "[?] Unknown Geologic Anomaly",
 			"eta_text": "ETA: %d–%d turns" % [max(1, true_eta - 4), true_eta + 5],
 		}
@@ -122,6 +168,7 @@ func get_display_window(inst: Dictionary, clarity: float) -> Dictionary:
 	var eta_str := "%d turns" % true_eta if spread == 0 else "%d–%d turns" % [lo, hi]
 	return {
 		"hidden": false,
+		"active": false,
 		"label": String(inst["name"]),
 		"eta_text": "ETA: " + eta_str,
 	}
@@ -130,7 +177,7 @@ func get_display_window(inst: Dictionary, clarity: float) -> Dictionary:
 func get_urgent_threats() -> Array:
 	var res: Array = []
 	for inst in active_threats:
-		if int(inst["true_eta"]) <= 5:
+		if bool(inst.get("active", false)) or int(inst["true_eta"]) <= 5:
 			res.append(inst)
 	return res
 
@@ -151,6 +198,18 @@ func apply_countermeasure(card: Dictionary) -> Dictionary:
 				else:
 					crises_survived += 1
 				return {"ok": true, "action": "neutralized", "threat": removed}
+			elif bool(inst.get("active", false)):
+				var cut := maxi(1, delay_turns - 1)
+				inst["turns_remaining"] = int(inst.get("turns_remaining", 1)) - cut
+				if int(inst["turns_remaining"]) <= 0:
+					var finished := inst
+					active_threats.remove_at(i)
+					if String(finished["severity"]) == "FILTER":
+						filters_averted += 1
+					else:
+						crises_survived += 1
+					return {"ok": true, "action": "ended_early", "threat": finished, "turns": cut}
+				return {"ok": true, "action": "shortened", "threat": inst, "turns": cut}
 			else:
 				inst["true_eta"] = int(inst["true_eta"]) + delay_turns
 				return {"ok": true, "action": "delayed", "threat": inst, "turns": delay_turns}
@@ -158,13 +217,59 @@ func apply_countermeasure(card: Dictionary) -> Dictionary:
 
 
 func tick_dawn(current_age: int, context: Dictionary) -> Array:
-	# Ticks all active threats down and resolves any that reach ETA <= 0.
-	# Returns array of resolution events: {threat, outcome: "averted"|"survived"|"stage_up"|"extinction", casualties, message}
+	# Ticks all active threats down:
+	# - Active multi-turn cataclysms evaluate their per-turn threshold check & countdown turns_remaining!
+	# - Approaching threats with active_event ERUPT into active multi-turn cataclysms at ETA <= 0!
+	# - Approaching 1-turn threats resolve immediately at ETA <= 0!
 	var events: Array = []
 	var to_remove: Array[int] = []
 
 	for i in range(active_threats.size()):
 		var inst: Dictionary = active_threats[i]
+		if bool(inst.get("active", false)):
+			var ae: Dictionary = inst.get("active_event", {})
+			var passed := _check_threshold(inst, context)
+			inst["turns_remaining"] = int(inst.get("turns_remaining", 1)) - 1
+			var rem := int(inst["turns_remaining"])
+
+			if not passed:
+				var base_ratio := float(ae.get("fail_casualty_ratio", 0.35))
+				var resist := 0.0
+				if String(inst.get("visual_tag", "")) == "frost":
+					resist = float(context.get("cold_resistance", 0.0))
+				elif String(inst.get("vector", "")) == "bio":
+					resist = float(context.get("bio_resistance", 0.0))
+				else:
+					resist = float(context.get("disaster_resistance", 0.0))
+				var final_ratio := clampf(base_ratio * (1.0 - resist), 0.12, 0.75)
+				events.append({
+					"threat": inst,
+					"outcome": "cataclysm_tick_fail",
+					"casualty_ratio": final_ratio,
+					"turns_remaining": rem,
+					"message": "%s rages! Unmet survival threshold claims lives!" % String(inst["name"]),
+				})
+			else:
+				events.append({
+					"threat": inst,
+					"outcome": "cataclysm_tick_hold",
+					"turns_remaining": rem,
+					"message": "%s rages (%d turn%s left) — shelter held, stores depleted!" % [String(inst["name"]), maxi(0, rem), "s" if rem != 1 else ""],
+				})
+
+			if rem <= 0:
+				to_remove.append(i)
+				if String(inst["severity"]) == "FILTER":
+					filters_averted += 1
+				else:
+					crises_survived += 1
+				events.append({
+					"threat": inst,
+					"outcome": "cataclysm_survived",
+					"message": "THE STORM BREAKS! Humanity endured %s!" % String(inst["name"]),
+				})
+			continue
+
 		var tick_amt := 1
 		# Choice-driven acceleration: high matching risk vector can speed up cascades!
 		var vec := String(inst.get("vector", "geo"))
@@ -173,10 +278,24 @@ func tick_dawn(current_age: int, context: Dictionary) -> Array:
 		inst["true_eta"] = int(inst["true_eta"]) - tick_amt
 
 		if int(inst["true_eta"]) <= 0:
-			var resolution := _resolve_threat(inst, context)
-			events.append(resolution)
-			if String(resolution["outcome"]) != "stage_up":
-				to_remove.append(i)
+			if inst.has("active_event"):
+				var ae: Dictionary = inst["active_event"]
+				var dur := int(ae.get("duration", 3))
+				inst["active"] = true
+				inst["true_eta"] = 0
+				inst["turns_remaining"] = dur
+				inst["duration_total"] = dur
+				events.append({
+					"threat": inst,
+					"outcome": "cataclysm_started",
+					"duration": dur,
+					"message": "⚠ %s HAS BEGUN! (%d turns: %s)" % [String(inst["name"]), dur, String(ae.get("summary", "Severe depletion!"))],
+				})
+			else:
+				var resolution := _resolve_threat(inst, context)
+				events.append(resolution)
+				if String(resolution["outcome"]) != "stage_up":
+					to_remove.append(i)
 
 	to_remove.reverse()
 	for idx in to_remove:
@@ -195,9 +314,11 @@ func get_frost_intensity() -> float:
 	var best := 0.0
 	for inst in active_threats:
 		if String(inst.get("visual_tag", "")) == "frost":
+			if bool(inst.get("active", false)):
+				return 1.0
 			var eta := float(inst["true_eta"])
 			if eta <= 7.0:
-				best = maxf(best, clampf((8.0 - eta) / 7.0, 0.12, 1.0))
+				best = maxf(best, clampf((8.0 - eta) / 7.0, 0.12, 0.85))
 	return best
 
 
@@ -205,8 +326,10 @@ func get_ash_intensity() -> float:
 	var best := 0.0
 	for inst in active_threats:
 		if String(inst.get("visual_tag", "")) == "ash":
+			if bool(inst.get("active", false)):
+				return 1.0
 			var eta := float(inst["true_eta"])
-			best = maxf(best, clampf(1.0 - (eta / 14.0), 0.1, 1.0))
+			best = maxf(best, clampf(1.0 - (eta / 14.0), 0.1, 0.85))
 	return best
 
 
@@ -336,6 +459,9 @@ func _spawn_threat_instance(th: Dictionary) -> Dictionary:
 	inst["true_eta"] = true_eta
 	inst["base_spread"] = maxi(1, int(ceil(float(eta_hi - eta_lo) * 0.6)))
 	inst["stage"] = 1
+	inst["active"] = false
+	inst["turns_remaining"] = 0
+	inst["duration_total"] = 0
 	active_threats.append(inst)
 	return inst
 

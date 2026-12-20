@@ -44,6 +44,8 @@ var toast_panel: PanelContainer
 var toast_lbl: Label
 var _toast_timer: float = 0.0
 var peek_banner: PanelContainer
+var cataclysm_banner: PanelContainer
+var cataclysm_lbl: Label
 
 # Right Horizon panel
 var threats_box: VBoxContainer
@@ -186,15 +188,26 @@ func refresh() -> void:
 	]
 
 	var proj := state.get_projected_yields()
-	var net_food := int(proj["food"]) - int(proj["food_upkeep"])
+	var net_food := int(proj["food"]) - int(proj["food_upkeep"]) - int(proj.get("cataclysm_food_drain", 0))
+	var net_mat := int(proj["materials"]) - int(proj.get("cataclysm_mat_drain", 0))
+	var net_wealth := int(proj["wealth"]) - int(proj.get("cataclysm_wealth_drain", 0))
 	var food_sign := "+" if net_food >= 0 else ""
-	resource_label.text = "Food: %d (%s%d)   |   Mat: %d (+%d)   |   Wealth: %d (+%d)   |   Warmth: %d (%d/t)   |   Insight: +%d/turn" % [
+	var mat_sign := "+" if net_mat >= 0 else ""
+	var wealth_sign := "+" if net_wealth >= 0 else ""
+	var mods := state.genome.get_modifiers()
+	var proj_warmth := maxi(0, int(proj["warmth"]) + (2 if int(mods["cold_adaptation"]) > 0 else 0) + state.turn_bonus_warmth)
+	resource_label.text = "Food: %d (%s%d)   |   Mat: %d (%s%d)   |   Wealth: %d (%s%d)   |   Warmth: %d (%d/t)   |   Insight: +%d/turn" % [
 		int(state.resources["food"]), food_sign, net_food,
-		int(state.resources["materials"]), int(proj["materials"]),
-		int(state.resources["wealth"]), int(proj["wealth"]),
-		int(state.resources["warmth"]), int(proj["warmth"]),
+		int(state.resources["materials"]), mat_sign, net_mat,
+		int(state.resources["wealth"]), wealth_sign, net_wealth,
+		int(state.resources["warmth"]), proj_warmth,
 		int(proj["insight"]),
 	]
+	var active_cats := state.horizon.get_active_cataclysms()
+	if not active_cats.is_empty() and (net_food < 0 or net_mat < 0):
+		resource_label.add_theme_color_override("font_color", Color(1.0, 0.56, 0.48))
+	else:
+		resource_label.add_theme_color_override("font_color", Color(0.96, 0.92, 0.84))
 	ap_label.text = "AP: %d / %d" % [state.ap, state.max_ap]
 
 	var idle_n := state.population.get_idle_normals(state.hex_map)
@@ -226,6 +239,21 @@ func refresh() -> void:
 	var locked_by_shop := state.in_shop_phase and state.run_active and not state.awaiting_reformation
 	shop_modal.visible = locked_by_shop and not shop_peeking
 	peek_banner.visible = locked_by_shop and shop_peeking
+
+	# Show dramatic Active Cataclysm Alert Banner whenever a multi-turn extinction event is raging!
+	if cataclysm_banner != null:
+		var show_cat := (not active_cats.is_empty()) and state.run_active and not shop_modal.visible and not tech_modal.visible and not reform_modal.visible and not summary_modal.visible
+		cataclysm_banner.visible = show_cat
+		if show_cat:
+			var top_offset := 214.0 if peek_banner.visible else 156.0
+			cataclysm_banner.offset_top = top_offset
+			cataclysm_banner.offset_bottom = top_offset + 52.0
+			var parts: Array[String] = []
+			for cinst in active_cats:
+				var rem := int(cinst.get("turns_remaining", 1))
+				var summ := String(cinst.get("active_event", {}).get("summary", "Severe depletion!"))
+				parts.append("%s [%d TURN%s LEFT] — %s" % [String(cinst["name"]).to_upper(), rem, "S" if rem != 1 else "", summ])
+			cataclysm_lbl.text = "⚠ ACTIVE CATACLYSM:  " + "   |   ".join(parts)
 
 	auto_staff_btn.disabled = locked_by_shop
 	end_turn_btn.disabled = locked_by_shop
@@ -383,12 +411,26 @@ func _refresh_horizon() -> void:
 	for ch in threats_box.get_children():
 		ch.queue_free()
 	var clarity := state.get_horizon_clarity()
+	# Show actively raging Cataclysms first!
+	var ordered: Array = []
 	for inst in state.horizon.active_threats:
+		if bool(inst.get("active", false)):
+			ordered.append(inst)
+	for inst in state.horizon.active_threats:
+		if not bool(inst.get("active", false)):
+			ordered.append(inst)
+
+	for inst in ordered:
 		var win := state.horizon.get_display_window(inst, clarity)
+		var is_active := bool(win.get("active", false))
 		var row := PanelContainer.new()
 		var sev := String(inst["severity"])
-		var border := Color(0.96, 0.32, 0.25) if sev == "FILTER" else (Color(0.98, 0.68, 0.24) if sev == "CASCADE" else Color(0.86, 0.56, 0.32))
-		row.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.18, 0.11, 0.10, 0.92), border, 6))
+		var border := Color(1.0, 0.25, 0.22) if is_active else (Color(0.96, 0.32, 0.25) if sev == "FILTER" else (Color(0.98, 0.68, 0.24) if sev == "CASCADE" else Color(0.86, 0.56, 0.32)))
+		var bg := Color(0.32, 0.08, 0.10, 0.96) if is_active else Color(0.18, 0.11, 0.10, 0.92)
+		if is_active and String(inst.get("visual_tag", "")) == "frost":
+			border = Color(0.45, 0.86, 1.0)
+			bg = Color(0.10, 0.20, 0.30, 0.96)
+		row.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(bg, border, 6))
 		row.tooltip_text = String(inst.get("counter_hint", ""))
 		threats_box.add_child(row)
 
@@ -398,14 +440,14 @@ func _refresh_horizon() -> void:
 
 		var top := HBoxContainer.new()
 		rv.add_child(top)
-		var badge := "[%s]" % sev
-		if sev == "CASCADE":
+		var badge := "⚡ ACTIVE" if is_active else ("[%s]" % sev)
+		if not is_active and sev == "CASCADE":
 			badge = "[CASCADE %d/3]" % int(inst.get("stage", 1))
 		var title := Label.new()
 		title.text = "%s %s" % [badge, String(win["label"])]
 		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		title.add_theme_font_size_override("font_size", 12)
-		title.add_theme_color_override("font_color", Color(1.0, 0.90, 0.78))
+		title.add_theme_color_override("font_color", Color(1.0, 0.96, 0.88) if is_active else Color(1.0, 0.90, 0.78))
 		top.add_child(title)
 
 		var eta := Label.new()
@@ -417,15 +459,24 @@ func _refresh_horizon() -> void:
 		var bar := ProgressBar.new()
 		bar.show_percentage = false
 		bar.custom_minimum_size = Vector2(0, 7)
-		bar.max_value = 12.0
-		bar.value = clampf(12.0 - float(inst["true_eta"]), 1.0, 12.0)
+		if is_active:
+			var dur_tot := maxi(1, int(inst.get("duration_total", 3)))
+			bar.max_value = float(dur_tot)
+			bar.value = float(maxi(0, int(inst.get("turns_remaining", 1))))
+		else:
+			bar.max_value = 12.0
+			bar.value = clampf(12.0 - float(inst["true_eta"]), 1.0, 12.0)
 		rv.add_child(bar)
 
 		var hint := Label.new()
-		hint.text = String(inst.get("counter_hint", "")) if not bool(win["hidden"]) else "Build Watchtower / Calendar to identify!"
+		if is_active:
+			hint.text = "DEPLETING NOW: " + String(inst.get("active_event", {}).get("summary", String(inst.get("counter_hint", ""))))
+			hint.add_theme_color_override("font_color", Color(1.0, 0.84, 0.72))
+		else:
+			hint.text = String(inst.get("counter_hint", "")) if not bool(win["hidden"]) else "Build Watchtower / Calendar to identify!"
+			hint.add_theme_color_override("font_color", Color(0.82, 0.76, 0.68))
 		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		hint.add_theme_font_size_override("font_size", 10)
-		hint.add_theme_color_override("font_color", Color(0.82, 0.76, 0.68))
 		rv.add_child(hint)
 
 	var rv_dict := state.horizon.risk_vectors
@@ -1027,6 +1078,27 @@ func _build_ui() -> void:
 		state.finish_shop_phase()
 	)
 	ph.add_child(peek_done_btn)
+
+	# Active Multi-Turn Cataclysm Alert Banner (shown whenever Ice Age / Megadrought / Supervolcano is actively raging!)
+	cataclysm_banner = PanelContainer.new()
+	cataclysm_banner.name = "CataclysmBanner"
+	cataclysm_banner.visible = false
+	cataclysm_banner.anchor_left = 0.0
+	cataclysm_banner.anchor_right = 1.0
+	cataclysm_banner.offset_left = 352
+	cataclysm_banner.offset_right = -472
+	cataclysm_banner.offset_top = 156
+	cataclysm_banner.offset_bottom = 212
+	cataclysm_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cataclysm_banner.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.28, 0.08, 0.11, 0.96), Color(1.0, 0.36, 0.30, 1.0), 10))
+	add_child(cataclysm_banner)
+	cataclysm_lbl = Label.new()
+	cataclysm_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cataclysm_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	cataclysm_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	cataclysm_lbl.add_theme_font_size_override("font_size", 12)
+	cataclysm_lbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.86))
+	cataclysm_banner.add_child(cataclysm_lbl)
 
 	# 2. Top-Right Extinction Horizon Radar
 	var horizon_panel := PanelContainer.new()
