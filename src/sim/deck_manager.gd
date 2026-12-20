@@ -11,10 +11,13 @@ var hand: Array[String] = []
 var discard_pile: Array[String] = []
 var exhaust_pile: Array[String] = []
 
+const BASE_MAX_HAND_SIZE: int = 5
+
 var shop_offers: Array = []          # Array of {card_id: String, cost: Dictionary, frozen: bool, sold: bool}
 var reroll_cost: int = 2
 var prunes_this_age: int = 0
 var hand_size_base: int = 3
+var max_hand_size: int = BASE_MAX_HAND_SIZE
 
 var reformation_choices: Array[String] = []
 var free_purges_remaining: int = 0
@@ -39,10 +42,15 @@ func reset(starter_cards: Array, bonus_hand_size: int = 0) -> void:
 	prunes_this_age = 0
 	reroll_cost = 2
 	hand_size_base = 3 + bonus_hand_size
+	max_hand_size = BASE_MAX_HAND_SIZE + bonus_hand_size
 
 	for cid in starter_cards:
 		draw_pile.append(String(cid))
 	_shuffle_array(draw_pile)
+
+
+func get_max_hand_size(extra_bonus: int = 0) -> int:
+	return maxi(hand_size_base, max_hand_size + extra_bonus)
 
 
 func draw_opening_hand() -> void:
@@ -56,7 +64,8 @@ func draw_opening_hand() -> void:
 
 
 func draw_hand(extra_hand_size: int = 0, prioritize_innate: bool = false) -> void:
-	var target := hand_size_base + extra_hand_size
+	var cap := get_max_hand_size(extra_hand_size)
+	var target := mini(cap, hand_size_base + extra_hand_size)
 	if prioritize_innate:
 		# Move Innate cards to the front of draw_pile
 		var innate_list: Array[String] = []
@@ -69,23 +78,27 @@ func draw_hand(extra_hand_size: int = 0, prioritize_innate: bool = false) -> voi
 				rest.append(cid)
 		draw_pile = innate_list + rest
 	while hand.size() < target:
-		if not draw_one():
+		if not draw_one(cap):
 			break
 
 
-func draw_cards(count: int) -> int:
+func draw_cards(count: int, max_cap: int = -1) -> int:
+	var cap := max_cap if max_cap > 0 else max_hand_size
 	var drawn := 0
 	for _i in range(count):
-		if hand.size() >= 9:
+		if hand.size() >= cap:
 			break
-		if draw_one():
+		if draw_one(cap):
 			drawn += 1
 		else:
 			break
 	return drawn
 
 
-func draw_one() -> bool:
+func draw_one(max_cap: int = -1) -> bool:
+	var cap := max_cap if max_cap > 0 else max_hand_size
+	if hand.size() >= cap:
+		return false
 	if draw_pile.is_empty():
 		if not _reshuffle_discard_into_draw():
 			return false
@@ -143,11 +156,13 @@ func end_turn_discard() -> void:
 	hand = retained
 
 
-func add_card_to_hand(card_id: String) -> void:
-	if hand.size() < 9:
+func add_card_to_hand(card_id: String, max_cap: int = -1) -> bool:
+	var cap := max_cap if max_cap > 0 else max_hand_size
+	if hand.size() < cap:
 		hand.append(card_id)
-	else:
-		discard_pile.append(card_id)
+		return true
+	discard_pile.append(card_id)
+	return false
 
 
 func add_card_to_discard(card_id: String) -> void:

@@ -361,6 +361,7 @@ func _init() -> void:
 	# 7e. Deck Pile Reshuffle Signal (Discard -> Draw when Draw empties!)
 	var reshuffle_counts: Array = []
 	gs_hop.deck_reshuffled.connect(func(cnt: int): reshuffle_counts.append(cnt))
+	gs_hop.deck.hand = ["forager_camp"]
 	gs_hop.deck.draw_pile = ["forager_camp"]
 	gs_hop.deck.discard_pile = ["stone_gatherer", "supply_forage", "spark_of_curiosity"]
 	gs_hop.deck.draw_one() # pops last card -> auto-reshuffles 3 discard cards into draw!
@@ -471,6 +472,37 @@ func _init() -> void:
 	_assert(int(c2_counts["relic"]) > 0, "Age 2 shop can roll rare Relic jackpots (%d seen across 120 shops)" % int(c2_counts["relic"]))
 	_assert(float(c2_counts["rare"]) / 480.0 > float(c1_counts["rare"]) / 240.0,
 		"Age 2 shop rolls significantly higher Rare rate than Age 1 (Age 2 R:%d vs Age 1 R:%d)" % [c2_counts["rare"], c1_counts["rare"]])
+
+	# 7h. Max Hand Size Enforcement & Ancestral Memory DNA Scaling
+	var fresh_save_cap := SaveManager.new("user://test_max_hand_save.json")
+	var gs_cap := GameState.new(data, fresh_save_cap, steam, 54321)
+	gs_cap.start_new_run("east_african_rift")
+	_assert(gs_cap.get_max_hand_size() == 5, "Default Max Hand Size is 5 cards")
+	# Drawing 10 cards stops cleanly at 5 and leaves remaining cards in Draw pile
+	var drawn_cap := gs_cap.deck.draw_cards(10, gs_cap.get_max_hand_size())
+	_assert(drawn_cap == 2 and gs_cap.deck.hand.size() == 5 and gs_cap.deck.draw_pile.size() == 5,
+		"Drawing stops strictly at Max Hand Size (5/5) while preserving Draw pile")
+	# Buying a card in Shop while at 5/5 routes it cleanly to Discard pile
+	gs_cap.resources["food"] = 20
+	gs_cap.resources["materials"] = 20
+	var disc_before := gs_cap.deck.discard_pile.size()
+	var full_buy := gs_cap.buy_shop_card(0)
+	_assert(full_buy["ok"] and bool(full_buy.get("to_discard", false)) and gs_cap.deck.hand.size() == 5 and gs_cap.deck.discard_pile.size() == disc_before + 1,
+		"Buying a Shop card at Max Hand Size (5/5) routes it cleanly to Discard pile")
+	# Playing Supply Cache (Draw 2) while at 5/5 removes it first (4/5) then draws 1 card up to 5/5!
+	gs_cap.finish_shop_phase()
+	gs_cap.deck.hand[0] = "supply_forage"
+	var draw_before_play := gs_cap.deck.draw_pile.size()
+	var sc_res := gs_cap.play_card(0)
+	_assert(sc_res["ok"] and gs_cap.deck.hand.size() == 5 and gs_cap.deck.draw_pile.size() == draw_before_play - 1,
+		"Playing Draw-2 card at Max Hand Size frees its slot and caps draw cleanly at 5/5")
+	# Ancestral Memory DNA Rank 1 raises Max Hand Size from 5 -> 6!
+	fresh_save_cap.evolution_points = 100
+	gs_cap.genome.purchase("ancestral_memory")
+	gs_cap.start_new_run("east_african_rift")
+	_assert(gs_cap.get_max_hand_size() == 6, "Ancestral Memory DNA Rank 1 raises Max Hand Size to 6 cards")
+	if FileAccess.file_exists("user://test_max_hand_save.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_max_hand_save.json"))
 
 	# 8. Smoke-load scenes/main.tscn (verifies all 3D visual scripts, shaders & HUD compile cleanly!)
 	var packed := load("res://scenes/main.tscn")

@@ -272,6 +272,7 @@ func _run_sequence() -> void:
 		await _wait_frames(4)
 
 	# Trigger real Discard -> Draw reshuffle when Draw pile empties and capture mid-flight card animation!
+	state.deck.hand = state.deck.hand.slice(0, mini(3, state.deck.hand.size()))
 	state.deck.draw_pile = ["forager_camp"]
 	state.deck.discard_pile = ["stone_gatherer", "supply_forage", "spark_of_curiosity", "forager_camp", "emergency_rations"]
 	state.state_changed.emit()

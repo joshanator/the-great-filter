@@ -601,7 +601,11 @@ func _refresh_hand() -> void:
 		hand_box.add_child(cw)
 
 	var turn_draw := state.get_turn_draw_count()
-	deck_counts_lbl.text = "Hand: %d · +%d/t" % [state.deck.hand.size(), turn_draw]
+	var max_h := state.get_max_hand_size()
+	var hand_full := state.deck.hand.size() >= max_h
+	deck_counts_lbl.text = "Hand: %d/%d%s · +%d/t" % [state.deck.hand.size(), max_h, " FULL" if hand_full else "", turn_draw]
+	deck_counts_lbl.tooltip_text = "Max Hand Size: %d cards. Cards drafted when full go to your Discard pile; extra draws wait in your Draw pile.\nUpgrade Ancestral Memory in the 3D Genome Helix to raise Max Hand Size!" % max_h
+	deck_counts_lbl.add_theme_color_override("font_color", Color(1.0, 0.72, 0.34) if hand_full else Color(0.92, 0.88, 0.78))
 	if deck_view_btn != null:
 		deck_view_btn.text = "Deck (%d)" % state.deck.get_all_deck_cards().size()
 	if draw_pile_btn != null:
@@ -950,9 +954,12 @@ func _on_hex_clicked(coord: Vector2i) -> void:
 
 
 func _refresh_shop_modal() -> void:
+	var max_h := state.get_max_hand_size()
+	var hand_full := state.deck.hand.size() >= max_h
 	if shop_wealth_lbl != null:
-		shop_wealth_lbl.text = "AGE %d · TURN %d SHOP  ·  Stockpile: %d Food  ·  %d Mat  (Draft with Food/Materials, Reroll, Prune, or Skip)" % [
-			state.current_age, state.turn_number, int(state.resources["food"]), int(state.resources["materials"])
+		shop_wealth_lbl.text = "AGE %d · TURN %d SHOP  ·  Stockpile: %d Food  ·  %d Mat  ·  Hand: %d/%d%s" % [
+			state.current_age, state.turn_number, int(state.resources["food"]), int(state.resources["materials"]),
+			state.deck.hand.size(), max_h, " (FULL → Discard)" if hand_full else ""
 		]
 	if shop_odds_row != null:
 		for ch in shop_odds_row.get_children():
@@ -1009,7 +1016,8 @@ func _refresh_shop_modal() -> void:
 		box.add_child(cw)
 
 		var buy := Button.new()
-		buy.text = "SOLD" if bool(offer["sold"]) else "Buy (%s)" % DeckManager.format_cost(cost_dict)
+		var cost_label := DeckManager.format_cost(cost_dict)
+		buy.text = "SOLD" if bool(offer["sold"]) else ("Buy (%s · → Discard)" % cost_label if hand_full else "Buy (%s)" % cost_label)
 		buy.disabled = bool(offer["sold"]) or not state.can_afford(cost_dict)
 		ThemeFactory.apply_button_style(buy, "gold")
 		buy.pressed.connect(func():

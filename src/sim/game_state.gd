@@ -303,6 +303,11 @@ func get_turn_draw_count() -> int:
 	return total
 
 
+func get_max_hand_size() -> int:
+	var tech_eff := tech_tree.get_aggregate_effects()
+	return deck.get_max_hand_size(int(tech_eff["hand_size_bonus"]))
+
+
 func can_play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999)) -> Dictionary:
 	if not run_active or awaiting_reformation:
 		return {"ok": false, "reason": "Cannot play right now"}
@@ -436,14 +441,18 @@ func play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999)) -> 
 		resources["insight"] += int(eff["genius_bonus_insight"])
 	if eff.has("spawn_normal"):
 		population.normal_total += int(eff["spawn_normal"])
+	# Remove played card from hand BEFORE drawing so draw cards played at Max Hand Size can use the freed slot!
+	deck.play_from_hand(hand_index)
+
 	if eff.has("draw"):
-		for _i in range(int(eff["draw"])):
-			deck.draw_one()
+		var want_draw := int(eff["draw"])
+		var max_h := get_max_hand_size()
+		var drawn := deck.draw_cards(want_draw, max_h)
+		if drawn < want_draw and deck.hand.size() >= max_h:
+			_log("Hand full (%d/%d) — drew %d/%d card%s." % [deck.hand.size(), max_h, drawn, want_draw, "s" if want_draw != 1 else ""], "warn")
 
 	# Apply Risk Footprint to 6-Vector Risk Engine!
 	horizon.add_risk(card.get("risk", {}))
-
-	deck.play_from_hand(hand_index)
 
 	# Feed any instant insight straight into active research
 	if int(resources["insight"]) > 0 and not tech_tree.active_tech_id.is_empty():
@@ -525,11 +534,15 @@ func buy_shop_card(slot_idx: int) -> Dictionary:
 		resources[rk] = int(resources.get(rk, 0)) - int(cost[rk])
 	offer["sold"] = true
 	offer["frozen"] = false
-	deck.add_card_to_hand(String(offer["card_id"]))
+	var max_h := get_max_hand_size()
+	var to_hand := deck.add_card_to_hand(String(offer["card_id"]), max_h)
 	var card := data.get_card(String(offer["card_id"]))
-	_log("Drafted %s into your hand (-%s)." % [String(card["name"]), DeckManager.format_cost(cost)], "info")
+	if to_hand:
+		_log("Drafted %s into your hand (-%s)." % [String(card["name"]), DeckManager.format_cost(cost)], "info")
+	else:
+		_log("Hand full (%d/%d) — Drafted %s into your Discard pile (-%s)!" % [deck.hand.size(), max_h, String(card["name"]), DeckManager.format_cost(cost)], "warn")
 	state_changed.emit()
-	return {"ok": true}
+	return {"ok": true, "to_discard": not to_hand}
 
 
 func reroll_shop() -> Dictionary:
@@ -726,7 +739,10 @@ func end_turn() -> void:
 	ap = max_ap
 	var turn_draw := get_turn_draw_count()
 	if turn_draw > 0:
-		deck.draw_cards(turn_draw)
+		var max_h := get_max_hand_size()
+		var drawn := deck.draw_cards(turn_draw, max_h)
+		if drawn < turn_draw and deck.hand.size() >= max_h:
+			_log("Hand full (%d/%d) — skipped %d card draw%s!" % [deck.hand.size(), max_h, turn_draw - drawn, "s" if (turn_draw - drawn) != 1 else ""], "warn")
 	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, true)
 	hex_map.update_frost_overlay(horizon.get_frost_intensity())
 	in_shop_phase = true
@@ -749,9 +765,9 @@ func complete_reformation(chosen_relic_id: String) -> void:
 	if not awaiting_reformation:
 		return
 	if not chosen_relic_id.is_empty():
-		deck.add_card_to_hand(chosen_relic_id)
+		var to_hand := deck.add_card_to_hand(chosen_relic_id, get_max_hand_size())
 		var card := data.get_card(chosen_relic_id)
-		_log("Drafted Age Relic into your hand: %s!" % String(card.get("name", chosen_relic_id)), "gold")
+		_log("Drafted Age Relic into your %s: %s!" % ["hand" if to_hand else "Discard pile (hand full)", String(card.get("name", chosen_relic_id))], "gold")
 
 	current_age += 1
 	awaiting_reformation = false
@@ -828,10 +844,11 @@ func debug_jump_to_age(target_age: int) -> bool:
 		population.normal_total = maxi(population.normal_total, 5)
 		resources["food"] = maxi(int(resources["food"]), 12)
 		resources["materials"] = maxi(int(resources["materials"]), 12)
-		# Give a couple Age 2 signature cards in hand if room so you can immediately test Age 2 builds!
+		# Give a couple Age 2 signature cards in hand if room (respecting Max Hand Size!)
+		var max_h := get_max_hand_size()
 		for bonus_cid in ["river_farmstead", "elder_hall"]:
-			if deck.hand.size() < 6 and not (bonus_cid in deck.hand):
-				deck.add_card_to_hand(bonus_cid)
+			if deck.hand.size() < max_h and not (bonus_cid in deck.hand):
+				deck.add_card_to_hand(bonus_cid, max_h)
 
 	horizon.reset(current_region)
 	horizon.seed_age_threats(current_age)
@@ -1057,6 +1074,7 @@ func save_active_run() -> void:
 			"reroll_cost": deck.reroll_cost,
 			"prunes_this_age": deck.prunes_this_age,
 			"hand_size_base": deck.hand_size_base,
+			"max_hand_size": deck.max_hand_size,
 			"reformation_choices": Array(deck.reformation_choices),
 			"free_purges_remaining": deck.free_purges_remaining,
 		},
@@ -1173,6 +1191,7 @@ func restore_active_run() -> bool:
 	deck.reroll_cost = int(dm.get("reroll_cost", 2))
 	deck.prunes_this_age = int(dm.get("prunes_this_age", 0))
 	deck.hand_size_base = int(dm.get("hand_size_base", 3))
+	deck.max_hand_size = int(dm.get("max_hand_size", DeckManager.BASE_MAX_HAND_SIZE + maxi(0, deck.hand_size_base - 3)))
 	deck.reformation_choices = _to_string_array(dm.get("reformation_choices", []))
 	deck.free_purges_remaining = int(dm.get("free_purges_remaining", 0))
 
