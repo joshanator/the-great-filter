@@ -5,10 +5,37 @@ extends Control
 ## Draws bespoke atmospheric miniature dioramas & iconic emblems with layered skies,
 ## terrain silhouettes, firelight glow, and subtle framing — zero external paid assets.
 
+static var _tex_cache: Dictionary = {}
+
 var card_id: String = ""
 var card_type: String = "STRUCTURE"
 var mesh_type: String = ""
 var accent_color: Color = Color(0.88, 0.68, 0.34)
+var _art_tex: Texture2D = null
+
+
+static func _get_card_texture(cid: String) -> Texture2D:
+	if cid.is_empty():
+		return null
+	if _tex_cache.has(cid):
+		return _tex_cache[cid] as Texture2D
+	var tex: Texture2D = null
+	for ext: String in [".jpg", ".png"]:
+		var res_path := "res://assets/cards/%s%s" % [cid, ext]
+		var abs_path := ProjectSettings.globalize_path(res_path)
+		if FileAccess.file_exists(abs_path):
+			var img := Image.new()
+			if img.load(abs_path) == OK:
+				img.generate_mipmaps()
+				tex = ImageTexture.create_from_image(img)
+				break
+		if ResourceLoader.exists(res_path):
+			var loaded := ResourceLoader.load(res_path)
+			if loaded is Texture2D:
+				tex = loaded as Texture2D
+				break
+	_tex_cache[cid] = tex
+	return tex
 
 
 func setup(card: Dictionary, accent: Color) -> void:
@@ -16,7 +43,9 @@ func setup(card: Dictionary, accent: Color) -> void:
 	card_type = String(card.get("type", "STRUCTURE"))
 	mesh_type = String(card.get("mesh_type", ""))
 	accent_color = accent
-	custom_minimum_size = Vector2(0, 84)
+	_art_tex = _get_card_texture(card_id)
+	custom_minimum_size = Vector2(0, 94)
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	queue_redraw()
 
@@ -27,8 +56,29 @@ func _draw() -> void:
 	if w < 10.0 or h < 10.0:
 		return
 
+	if _art_tex != null:
+		# Aspect-covered centered crop so the painterly 16:9 illustration fills cleanly with zero distortion
+		var tsz := _art_tex.get_size()
+		var target_aspect := w / h
+		var src_aspect := tsz.x / maxf(1.0, tsz.y)
+		var src_rect := Rect2(Vector2.ZERO, tsz)
+		if src_aspect > target_aspect:
+			var crop_w := tsz.y * target_aspect
+			src_rect = Rect2((tsz.x - crop_w) * 0.5, 0.0, crop_w, tsz.y)
+		else:
+			var crop_h := tsz.x / target_aspect
+			src_rect = Rect2(0.0, (tsz.y - crop_h) * 0.5, tsz.x, crop_h)
+		draw_texture_rect_region(_art_tex, Rect2(0.0, 0.0, w, h), src_rect, Color.WHITE)
+		# Subtle vignette shadows along top & bottom edges for collectible-card depth
+		_draw_vertical_gradient(Rect2(0.0, 0.0, w, 12.0), Color(0.0, 0.0, 0.0, 0.34), Color(0.0, 0.0, 0.0, 0.0), 4)
+		_draw_vertical_gradient(Rect2(0.0, h - 14.0, w, 14.0), Color(0.0, 0.0, 0.0, 0.0), Color(0.0, 0.0, 0.0, 0.42), 4)
+		# Crisp gilded hairline frame & inner bezel
+		draw_rect(Rect2(0.5, 0.5, w - 1.0, h - 1.0), Color(accent_color.r, accent_color.g, accent_color.b, 0.78), false, 1.5)
+		draw_rect(Rect2(2.5, 2.5, w - 5.0, h - 5.0), Color(0.0, 0.0, 0.0, 0.38), false, 1.0)
+		return
+
 	var key := mesh_type if not mesh_type.is_empty() else card_id
-	# 1. Atmospheric gradient backdrop tailored to the card's mood
+	# 1. Atmospheric gradient backdrop tailored to the card's mood (fallback if no image asset)
 	var sky_top := Color(0.10, 0.16, 0.26)
 	var sky_bot := Color(0.28, 0.24, 0.20)
 	match key:
