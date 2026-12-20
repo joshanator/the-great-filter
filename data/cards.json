@@ -24,14 +24,14 @@
       "biomes": ["plains", "forest", "river"],
       "slot_type": "normal",
       "slots": 1,
-      "yields": {"food": 3},
+      "yields": {"food": 2},
       "adjacency_bonus": {"biome": "river", "resource": "food", "amount": 1},
       "stackable": true,
       "lv3_perk": "+1 Food on turn end",
       "chain": "sustenance",
       "mesh_type": "camp",
       "risk": {},
-      "description": "Staff with 1 Normal human for +3 Food (+1 if on/by River). Stackable to Lv 3."
+      "description": "Staff with 1 Normal for +2 Food (+1 on/by River). Stackable to Lv 3."
     },
     {
       "id": "stone_gatherer",
@@ -45,14 +45,14 @@
       "biomes": ["hills", "plains", "forest", "desert"],
       "slot_type": "normal",
       "slots": 1,
-      "yields": {"materials": 3},
+      "yields": {"materials": 2},
       "adjacency_bonus": {"biome": "hills", "resource": "materials", "amount": 1},
       "stackable": true,
       "lv3_perk": "+1 Wealth per turn",
       "chain": "industry",
       "mesh_type": "quarry",
       "risk": {},
-      "description": "Staff with 1 Normal human for +3 Materials (+1 on Hills). Stackable to Lv 3."
+      "description": "Staff with 1 Normal for +2 Materials (+1 on Hills). Stackable to Lv 3."
     },
     {
       "id": "hearth_fire",
@@ -66,13 +66,13 @@
       "biomes": ["plains", "forest", "river", "hills", "coast"],
       "slot_type": "normal",
       "slots": 1,
-      "yields": {"warmth": 3, "food": 1},
+      "yields": {"warmth": 2},
       "stackable": true,
       "lv3_perk": "+15% Fertility growth",
       "chain": "energy",
       "mesh_type": "hearth",
       "risk": {"eco": 1},
-      "description": "Staff with 1 Normal for +3 Warmth & +1 Food. Key defense against Ice Age frost."
+      "description": "Staff with 1 Normal for +2 Warmth. Essential defense against Ice Age frost."
     },
     {
       "id": "cave_shelter",
@@ -87,14 +87,14 @@
       "slot_type": "none",
       "slots": 0,
       "yields": {},
-      "housing": 4,
+      "housing": 3,
       "warmth_passive": 1,
       "stackable": true,
       "lv3_perk": "-20% Disaster casualties",
       "chain": "shelter",
       "mesh_type": "cave",
       "risk": {},
-      "description": "Unstaffed. Adds +4 Population Cap and +1 passive Warmth."
+      "description": "Unstaffed. Adds +3 Population Cap and +1 passive Warmth."
     },
     {
       "id": "barter_trail",

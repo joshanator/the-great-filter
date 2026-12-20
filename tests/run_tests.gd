@@ -69,7 +69,7 @@ func _init() -> void:
 	var dep_res := gs.assign_human(target, "dependent", false)
 	_assert(not dep_res["ok"], "Dependents cannot be allocated in Ages 1-2")
 	var upkeep_with_dep := gs.population.get_food_upkeep(0.0)
-	_assert(upkeep_with_dep == 4, "All 4 humans (2 Normal + 1 Spec + 1 Dependent) consume Food upkeep")
+	_assert(upkeep_with_dep == 6, "All 4 humans (2 Normal + 1 Spec + 1 Dependent) consume 6 Food upkeep (1.5/human)")
 
 	# Unassign normal from origin, try assigning Specialist to Normal slot -> requires confirm!
 	gs.unassign_human(target)
@@ -136,6 +136,20 @@ func _init() -> void:
 	var gs2 := GameState.new(data, save2, steam, 67890)
 	gs2.start_new_run()
 	_assert(gs2.deck.hand.size() == 6, "Run 2 inherits Ancestral Memory (+1 Hand Size -> 6 cards!)")
+
+	# 7b. Balance sanity check: Unprepared Run 1 (0 DNA) MUST perish quickly!
+	var save_bal := SaveManager.new("user://test_tgf_bal.json")
+	save_bal.reset_all()
+	var gs_bal := GameState.new(data, save_bal, steam, 9999)
+	gs_bal.start_new_run("east_african_rift")
+	var bal_turns := 0
+	while gs_bal.run_active and bal_turns < 12:
+		gs_bal.finish_shop_phase()
+		gs_bal.end_turn()
+		bal_turns += 1
+	_assert(not gs_bal.run_active and bal_turns <= 6, "Unprepared Run 1 dies within 6 turns (died on turn %d to %s)" % [bal_turns, String(gs_bal.last_run_summary.get("fatal_threat_name", "?"))])
+	if FileAccess.file_exists("user://test_tgf_bal.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_tgf_bal.json"))
 
 	# 8. Smoke-load scenes/main.tscn (verifies all 3D visual scripts, shaders & HUD compile cleanly!)
 	var packed := load("res://scenes/main.tscn")

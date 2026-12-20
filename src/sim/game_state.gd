@@ -89,11 +89,11 @@ func start_new_run(chosen_region_id: String = "") -> void:
 	horizon.reset(current_region)
 
 	resources = {
-		"food": 6 + int(current_region.get("start_bonus", {}).get("food", 0)),
-		"materials": 5 + int(current_region.get("start_bonus", {}).get("materials", 0)),
-		"wealth": 3 + int(current_region.get("start_bonus", {}).get("wealth", 0)) + int(mods["starting_wealth"]),
+		"food": 4 + int(current_region.get("start_bonus", {}).get("food", 0)) / 2,
+		"materials": 3 + int(current_region.get("start_bonus", {}).get("materials", 0)) / 2,
+		"wealth": 2 + int(current_region.get("start_bonus", {}).get("wealth", 0)) / 2 + int(mods["starting_wealth"]),
 		"insight": 0,
-		"warmth": 2 + int(current_region.get("start_bonus", {}).get("warmth", 0)) + (2 if int(mods["cold_adaptation"]) > 0 else 0),
+		"warmth": (2 if int(mods["cold_adaptation"]) > 0 else 0),
 	}
 
 	# Gold Bridge: Prometheus Gene starts with Controlled Fire discovered!
@@ -197,6 +197,8 @@ func get_projected_yields() -> Dictionary:
 					val += float(tech_eff["plains_food_bonus"])
 				if rkey == "food" and String(t["biome"]) == "river":
 					val *= (1.0 + float(tech_eff["river_food_mult"]))
+				if rkey == "food" and float(t.get("frost", 0.0)) >= 0.45:
+					val = maxf(0.0, val - 1.0)
 				out[rkey] += int(round(val))
 
 		var adj: Dictionary = card.get("adjacency_bonus", {})
@@ -473,8 +475,12 @@ func end_turn() -> void:
 	resources["food"] -= upkeep
 	if int(resources["food"]) < 0:
 		resources["food"] = 0
-		_log("Food shortage! Starvation looms if Food stays at 0.", "danger")
+		var starved := population.apply_casualties(0.25, hex_map, 0)
+		_log("STARVATION! -%d human died of hunger (restore Food > 0 or humanity falls)!" % starved, "danger")
 		deck.inject_burden("burden_famine_panic")
+		if population.is_extinct():
+			_trigger_extinction(data.get_threat("starvation_cascade"))
+			return
 	horizon.update_starvation(int(resources["food"]))
 
 	# 3. Apply accumulated Insight to active Historical Achievement
@@ -513,8 +519,23 @@ func end_turn() -> void:
 		elif outcome == "stage_up":
 			_log(String(ev["message"]), "danger")
 		elif outcome == "survived":
-			var lost := population.apply_casualties(float(ev.get("casualty_ratio", 0.4)), hex_map, 0)
-			_log("%s (-%d humans)" % [String(ev["message"]), lost], "danger")
+			var lost := population.apply_casualties(float(ev.get("casualty_ratio", 0.55)), hex_map, 0)
+			var drain := int(ev.get("food_drain", 0))
+			if drain > 0:
+				resources["food"] = maxi(0, int(resources["food"]) - drain)
+			var razed_name := ""
+			if bool(ev.get("destroys_building", false)):
+				var built := hex_map.get_built_tiles()
+				if not built.is_empty():
+					var victim: Dictionary = built[rng.randi_range(0, built.size() - 1)]
+					razed_name = String(data.get_card(String(victim["building_id"])).get("name", "Building"))
+					victim["building_id"] = ""
+					victim["level"] = 0
+					victim["staffed_normals"] = 0
+					victim["staffed_specialists"] = 0
+			deck.inject_burden("burden_famine_panic")
+			var extra := (" · Razed %s!" % razed_name) if not razed_name.is_empty() else ""
+			_log("%s (-%d humans%s)" % [String(ev["message"]), lost, extra], "danger")
 			if population.is_extinct():
 				_trigger_extinction(th)
 				return

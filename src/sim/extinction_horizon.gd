@@ -182,9 +182,11 @@ func tick_dawn(current_age: int, context: Dictionary) -> Array:
 	for idx in to_remove:
 		active_threats.remove_at(idx)
 
-	# Keep Horizon lively: spawn a fresh threat if under 2 active
-	if active_threats.size() < 2:
-		spawn_next_weighted_threat(current_age)
+	# Keep Horizon relentless: maintain 2 threats early and 3 active threats once pressure builds!
+	var desired_slots := 3 if (crises_survived + filters_averted) >= 1 else 2
+	while active_threats.size() < desired_slots:
+		if spawn_next_weighted_threat(current_age).is_empty():
+			break
 
 	return events
 
@@ -204,7 +206,7 @@ func get_ash_intensity() -> float:
 	for inst in active_threats:
 		if String(inst.get("visual_tag", "")) == "ash":
 			var eta := float(inst["true_eta"])
-			best = max(best, clampf(1.0 - (eta / 14.0), 0.1, 1.0))
+			best = maxf(best, clampf(1.0 - (eta / 14.0), 0.1, 1.0))
 	return best
 
 
@@ -235,7 +237,7 @@ func _resolve_threat(inst: Dictionary, ctx: Dictionary) -> Dictionary:
 		var stage := int(inst.get("stage", 1))
 		if stage < 3:
 			inst["stage"] = stage + 1
-			inst["true_eta"] = 4
+			inst["true_eta"] = 3
 			return {
 				"threat": inst,
 				"outcome": "stage_up",
@@ -258,18 +260,20 @@ func _resolve_threat(inst: Dictionary, ctx: Dictionary) -> Dictionary:
 			"message": String(inst.get("epitaph", "A Great Filter ended humanity.")),
 		}
 
-	# CRISIS: severe casualties cushioned by resistances
-	var base_ratio := float(inst.get("casualty_ratio", 0.40))
+	# CRISIS: severe casualties + collateral damage (razes a building, drains Food, injects Burden!)
+	var base_ratio := float(inst.get("casualty_ratio", 0.55))
 	var resist := float(ctx.get("disaster_resistance", 0.0))
 	if String(inst.get("vector", "")) == "bio":
 		resist += float(ctx.get("bio_resistance", 0.0))
-	var final_ratio := clampf(base_ratio * (1.0 - resist), 0.10, 0.85)
+	var final_ratio := clampf(base_ratio * (1.0 - resist), 0.15, 0.90)
 	crises_survived += 1
 	return {
 		"threat": inst,
 		"outcome": "survived",
 		"casualty_ratio": final_ratio,
-		"message": "%s struck hard! Heavy casualties inflicted." % String(inst["name"]),
+		"destroys_building": bool(inst.get("destroys_building", false)),
+		"food_drain": int(inst.get("food_drain", 0)),
+		"message": "%s struck hard! Heavy casualties and devastation!" % String(inst["name"]),
 	}
 
 
@@ -277,6 +281,7 @@ func _check_threshold(inst: Dictionary, ctx: Dictionary) -> bool:
 	var thresh: Dictionary = inst.get("threshold", {})
 	if thresh.is_empty():
 		return false
+	var esc_mult := 1.0 + float(filters_averted) * 0.35
 	var ttype := String(thresh.get("type", ""))
 	if ttype == "resource":
 		var key := String(thresh.get("key", "warmth"))
@@ -284,18 +289,18 @@ func _check_threshold(inst: Dictionary, ctx: Dictionary) -> bool:
 		var per_pop := float(thresh.get("per_pop", 0.0))
 		var min_flat := float(thresh.get("min_flat", 0.0))
 		var pop := float(ctx.get("total_tokens", 2))
-		var needed: float = maxf(min_flat, ceil(pop * per_pop))
+		var needed: float = maxf(min_flat, ceil(pop * per_pop)) * esc_mult
 		if key == "warmth":
-			needed *= (1.0 - clampf(float(ctx.get("cold_resistance", 0.0)), 0.0, 0.70))
+			needed *= (1.0 - clampf(float(ctx.get("cold_resistance", 0.0)), 0.0, 0.65))
 		return have >= needed
 	elif ttype == "defense":
 		var dkey := String(thresh.get("key", ""))
 		var defenses: Dictionary = ctx.get("defenses", {})
 		return int(defenses.get(dkey, 0)) >= int(thresh.get("amount", 1))
 	elif ttype == "population":
-		return int(ctx.get("total_tokens", 0)) >= int(thresh.get("min_pop", 6))
+		return int(ctx.get("total_tokens", 0)) >= int(thresh.get("min_pop", 7))
 	elif ttype == "biome_diversity":
-		return int(ctx.get("built_biomes", 0)) >= int(thresh.get("min_biomes", 2))
+		return int(ctx.get("built_biomes", 0)) >= int(thresh.get("min_biomes", 3))
 	elif ttype == "tech":
 		var discovered: Dictionary = ctx.get("discovered_techs", {})
 		return discovered.has(String(thresh.get("tech_id", "")))

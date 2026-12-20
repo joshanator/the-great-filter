@@ -71,9 +71,9 @@ func get_idle_specialists(hex_map: HexMap) -> int:
 
 
 func get_food_upkeep(food_upkeep_mult: float) -> int:
-	# Every human token (Normal, Specialist, Dependent) consumes 1 Food base; Geniuses consume 1.
-	var raw := float(normal_total + specialist_total + dependent_total + geniuses.size())
-	var adjusted: float = raw * maxf(0.35, 1.0 + food_upkeep_mult)
+	# Every human token (Normal, Specialist, Dependent, Genius) consumes 1.5 Food base!
+	var raw := float(normal_total + specialist_total + dependent_total + geniuses.size()) * 1.5
+	var adjusted: float = raw * maxf(0.45, 1.0 + food_upkeep_mult)
 	return maxi(1, int(ceil(adjusted)))
 
 
@@ -245,9 +245,9 @@ func process_growth(food_surplus: int, hex_map: HexMap, growth_mult: float, depe
 	growth_progress += gain
 	if growth_progress >= growth_threshold:
 		growth_progress -= growth_threshold
-		# Chance of a Dependent vs Normal birth (approx 22% base, reduced by herbalism/DNA)
-		var dep_chance := clampf(0.22 * (1.0 - dependent_reduction), 0.04, 0.35)
-		if normal_total >= 3 and rng.randf() < dep_chance:
+		# Chance of a Dependent vs Normal birth (28% base, reduced by Herbalism / Sturdy Constitution DNA)
+		var dep_chance := clampf(0.28 * (1.0 - dependent_reduction), 0.05, 0.40)
+		if normal_total >= 2 and rng.randf() < dep_chance:
 			dependent_total += 1
 			result["born_dependent"] = 1
 		else:
