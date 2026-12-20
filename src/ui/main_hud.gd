@@ -157,6 +157,7 @@ func bind(game_state: GameState, world: DioramaWorld) -> void:
 	state.tech_discovered.connect(_on_tech_discovered)
 	state.first_dependent_born.connect(_on_first_dependent_born)
 	state.deck_reshuffled.connect(_on_deck_reshuffled)
+	state.tile_event_triggered.connect(_on_tile_event_triggered)
 	state.run_ended.connect(_on_run_ended)
 	diorama.hex_clicked.connect(_on_hex_clicked)
 	diorama.hex_hovered.connect(_on_hex_hovered)
@@ -173,7 +174,9 @@ func _process(delta: float) -> void:
 	if not visible or diorama == null or diorama.camera == null or hex_overlays_layer == null:
 		return
 	var dep_open := dependent_modal != null and dependent_modal.visible
-	var modal_open := dep_open or shop_modal.visible or tech_modal.visible or reform_modal.visible or summary_modal.visible
+	var deck_open := deck_modal != null and deck_modal.visible
+	var dev_open := dev_panel != null and dev_panel.visible
+	var modal_open := dep_open or deck_open or dev_open or shop_modal.visible or tech_modal.visible or reform_modal.visible or summary_modal.visible
 	hex_overlays_layer.visible = not modal_open
 	if modal_open:
 		if hover_tooltip_panel != null:
@@ -181,6 +184,7 @@ func _process(delta: float) -> void:
 		return
 
 	var cam := diorama.camera
+	var tip_showing := hover_tooltip_panel != null and hover_tooltip_panel.visible
 	for coord in hex_overlay_widgets:
 		var entry: Dictionary = hex_overlay_widgets[coord]
 		var panel: PanelContainer = entry["panel"]
@@ -189,6 +193,13 @@ func _process(delta: float) -> void:
 			panel.visible = false
 			continue
 		var screen_pt := cam.unproject_position(wp)
+		var is_feat := bool(entry.get("is_feature", false))
+		var under_top := screen_pt.y < 164.0 and screen_pt.x < 1140.0
+		var under_horizon := screen_pt.x > size.x - 455.0 and screen_pt.y < 410.0
+		var under_bottom := screen_pt.y > size.y - 235.0
+		if under_top or under_horizon or under_bottom or (is_feat and tip_showing and coord == hovered_hex):
+			panel.visible = false
+			continue
 		panel.visible = true
 		panel.position = screen_pt - Vector2(panel.size.x * 0.5, panel.size.y)
 
@@ -361,6 +372,38 @@ func _rebuild_hex_staffing_overlays() -> void:
 		var t: Dictionary = state.hex_map.tiles[coord]
 		var bid := String(t["building_id"])
 		if bid.is_empty():
+			var fid := String(t.get("feature", ""))
+			if not fid.is_empty():
+				var finfo := HexMap.get_feature_info(fid)
+				var is_danger := bool(finfo.get("dangerous", false))
+				var fpill := PanelContainer.new()
+				fpill.name = "FeatureBadge_%d_%d" % [coord.x, coord.y]
+				fpill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				var fbg := Color(0.32, 0.07, 0.08, 0.94) if is_danger else Color(0.08, 0.19, 0.12, 0.90)
+				var fbd := Color(1.0, 0.28, 0.22, 1.0) if is_danger else Color(0.42, 0.92, 0.56, 0.92)
+				var fsb := ThemeFactory.stone_panel(fbg, fbd, 8)
+				fsb.content_margin_left = 6
+				fsb.content_margin_right = 6
+				fsb.content_margin_top = 2
+				fsb.content_margin_bottom = 2
+				fpill.add_theme_stylebox_override("panel", fsb)
+				hex_overlays_layer.add_child(fpill)
+
+				var flbl := Label.new()
+				flbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				flbl.add_theme_font_size_override("font_size", 10)
+				if is_danger:
+					var risk_pct := int(round(HexMap.get_danger_fail_chance(fid, state.tech_tree.discovered) * 100.0))
+					flbl.text = "⚠ DANGER %d%%" % risk_pct
+					flbl.add_theme_color_override("font_color", Color(1.0, 0.86, 0.70))
+				else:
+					flbl.text = "★ %s" % String(finfo.get("short_tag", "Resource"))
+					flbl.add_theme_color_override("font_color", Color(0.76, 1.0, 0.82))
+				fpill.add_child(flbl)
+
+				var fwp := HexMap.axial_to_world(coord)
+				fwp.y = float(t["elevation"]) + (0.64 if is_danger else 0.54)
+				hex_overlay_widgets[coord] = {"panel": fpill, "world_pos": fwp, "is_feature": true}
 			continue
 		var card := state.data.get_card(bid)
 		var lvl := int(t["level"])
@@ -600,12 +643,16 @@ func _refresh_hover_tooltip() -> void:
 	var biome := String(t["biome"])
 	var bname := biome.capitalize()
 	var bid := String(t["building_id"])
+	var fid := String(t.get("feature", ""))
+	var finfo := HexMap.get_feature_info(fid) if not fid.is_empty() else {}
+	var is_danger := bool(finfo.get("dangerous", false))
 	var unlock_info := HexMap.get_tile_unlock_info(biome, state.tech_tree.discovered)
 	var usable := bool(unlock_info["usable"])
 	var fresh := state.hex_map.is_freshwater(hovered_hex)
 
 	if armed_card_index >= 0 and armed_card_index < state.deck.hand.size():
 		var card := state.data.get_card(state.deck.hand[armed_card_index])
+		var cid := String(card.get("id", ""))
 		var chk := state.can_play_card(armed_card_index, hovered_hex)
 		var border := Color(0.96, 0.34, 0.30)
 		var bg := Color(0.24, 0.10, 0.10, 0.96)
@@ -619,7 +666,15 @@ func _refresh_hover_tooltip() -> void:
 				cost_parts.append("%d %s" % [amt, String(rk).capitalize()])
 			var cost_str := ", ".join(cost_parts)
 			var fw_tag := "  ·  ~ Fresh Water" if fresh else ""
-			if mode == "stack":
+			if is_danger and bid.is_empty():
+				var risk_pct := int(round(HexMap.get_danger_fail_chance(fid, state.tech_tree.discovered, cid) * 100.0))
+				var pstr := HexMap.format_payout(finfo.get("immediate_payout", {}))
+				border = Color(1.0, 0.32, 0.20)
+				bg = Color(0.28, 0.08, 0.08, 0.97)
+				txt = "⚠ RISKY BUILD: %s on %s (%s)  [%s]\n%d%% AMBUSH RISK: Card BURNED (no build) & -1 Human!  |  Conquest Payout: %s" % [
+					String(card["name"]), String(finfo["name"]), bname, cost_str, risk_pct, pstr
+				]
+			elif mode == "stack":
 				border = Color(1.0, 0.85, 0.25)
 				bg = Color(0.24, 0.19, 0.09, 0.96)
 				txt = "▲ STACK %s → Lv %d (+1 Slot)  [%s]" % [String(card["name"]), int(t["level"]) + 1, cost_str]
@@ -627,6 +682,13 @@ func _refresh_hover_tooltip() -> void:
 				border = Color(0.32, 0.92, 1.0)
 				bg = Color(0.09, 0.20, 0.26, 0.96)
 				txt = "⚡ EVOLVE → %s (-50%% Refund!)  [%s]" % [String(card["name"]), cost_str]
+			elif not finfo.is_empty():
+				var pstr := HexMap.format_payout(finfo.get("immediate_payout", {}))
+				border = Color(0.42, 0.98, 0.62)
+				bg = Color(0.09, 0.23, 0.14, 0.97)
+				txt = "✓ BUILD %s on %s · ★ %s%s  [%s]\nBounty: %s (+%s immediately!)" % [
+					String(card["name"]), bname, String(finfo["name"]), fw_tag, cost_str, String(finfo["short_tag"]), pstr.trim_prefix("+")
+				]
 			else:
 				border = Color(0.38, 0.96, 0.62)
 				bg = Color(0.10, 0.22, 0.14, 0.96)
@@ -639,7 +701,7 @@ func _refresh_hover_tooltip() -> void:
 			txt = "✕ %s" % String(chk.get("reason", "Cannot build here"))
 		hover_tooltip_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(bg, border, 8))
 		hover_tooltip_lbl.text = txt
-		hover_tooltip_lbl.add_theme_color_override("font_color", Color(1.0, 0.96, 0.88) if chk["ok"] else (Color(1.0, 0.86, 0.68) if not usable else Color(1.0, 0.72, 0.68)))
+		hover_tooltip_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.72) if (chk["ok"] and is_danger) else (Color(1.0, 0.96, 0.88) if chk["ok"] else (Color(1.0, 0.86, 0.68) if not usable else Color(1.0, 0.72, 0.68))))
 		hover_tooltip_panel.visible = true
 		hover_tooltip_panel.reset_size()
 	else:
@@ -653,6 +715,31 @@ func _refresh_hover_tooltip() -> void:
 			hover_tooltip_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.22, 0.11, 0.08, 0.96), Color(0.98, 0.56, 0.28, 0.96), 8))
 			hover_tooltip_lbl.text = txt
 			hover_tooltip_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.72))
+			hover_tooltip_panel.visible = true
+			hover_tooltip_panel.reset_size()
+		elif is_danger:
+			var risk_pct := int(round(HexMap.get_danger_fail_chance(fid, state.tech_tree.discovered) * 100.0))
+			var pstr := HexMap.format_payout(finfo.get("immediate_payout", {}))
+			var mit_name := String(finfo.get("mitigate_tech_name", "Spears"))
+			var mit_pct := int(round(float(finfo.get("mitigate_chance", 0.15)) * 100.0))
+			var txt := "⚠ DANGER: %s (%s)  ·  %d%% Ambush Risk\nBuilding Risk: Card BURNED (no benefit) & -1 Human  |  Conquest Payout: %s\nTip: Research %s to lower risk to %d%% (or build Hunting Party)" % [
+				String(finfo["name"]), bname, risk_pct, pstr, mit_name, mit_pct
+			]
+			hover_tooltip_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.26, 0.08, 0.09, 0.97), Color(1.0, 0.28, 0.24, 1.0), 8))
+			hover_tooltip_lbl.text = txt
+			hover_tooltip_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.76))
+			hover_tooltip_panel.visible = true
+			hover_tooltip_panel.reset_size()
+		elif not finfo.is_empty():
+			var fw_tag := "  ·  ~ Fresh Water" if fresh else ""
+			var bldg_tag := ""
+			if not bid.is_empty():
+				var c := state.data.get_card(bid)
+				bldg_tag = "  ·  %s Lv %d" % [String(c["name"]), int(t["level"])]
+			var txt := "★ %s (%s)%s%s\n%s" % [String(finfo["name"]), bname, fw_tag, bldg_tag, String(finfo["summary"])]
+			hover_tooltip_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.09, 0.19, 0.12, 0.95), Color(0.42, 0.94, 0.58, 0.95), 8))
+			hover_tooltip_lbl.text = txt
+			hover_tooltip_lbl.add_theme_color_override("font_color", Color(0.86, 1.0, 0.88))
 			hover_tooltip_panel.visible = true
 			hover_tooltip_panel.reset_size()
 		else:
@@ -684,13 +771,16 @@ func _refresh_hex_inspector() -> void:
 	var t := state.hex_map.get_tile(selected_hex)
 	var biome := String(t["biome"])
 	var bid := String(t["building_id"])
+	var fid := String(t.get("feature", ""))
+	var finfo := HexMap.get_feature_info(fid) if not fid.is_empty() else {}
+	var is_danger := bool(finfo.get("dangerous", false))
 	var unlock_info := HexMap.get_tile_unlock_info(biome, state.tech_tree.discovered)
 	var fresh := state.hex_map.is_freshwater(selected_hex)
 
 	hex_title_lbl.text = "%s Hex (%d, %d)%s%s" % [
 		biome.capitalize(),
 		selected_hex.x, selected_hex.y,
-		"  ★ CAPITAL" if bool(t.get("is_capital", false)) else "",
+		"  ★ CAPITAL" if bool(t.get("is_capital", false)) else ("  ⚠ DANGER" if is_danger else ""),
 		"  ~ RIVER/LAKE" if fresh else "",
 	]
 
@@ -705,12 +795,22 @@ func _refresh_hex_inspector() -> void:
 				String(unlock_info["description"]),
 			]
 			return
+		if is_danger:
+			var risk_pct := int(round(HexMap.get_danger_fail_chance(fid, state.tech_tree.discovered) * 100.0))
+			var pstr := HexMap.format_payout(finfo.get("immediate_payout", {}))
+			hex_info_lbl.text = "⚠ %s (%d%% Ambush Risk)\nFailure: Card BURNED (no build) & -1 Human!\nConquest Payout: %s" % [
+				String(finfo["name"]), risk_pct, pstr
+			]
+			return
+		var feat_txt := ""
+		if not finfo.is_empty():
+			feat_txt = "\n★ %s: %s" % [String(finfo["name"]), String(finfo["summary"])]
 		var cap_txt := ""
 		if bool(t.get("is_capital", false)) and state.current_age >= 2:
 			cap_txt = "\nOrigin Capital Passive: " + str(state.hex_map.origin_capital_bonuses)
 		var fw_txt := "\n~ Fresh Water edge: +1 Food for Forager Camps; unlocks River Farmstead & Irrigation." if fresh else ""
-		hex_info_lbl.text = "Empty %s terrain (Frost: %d%%). Select a Structure card to build here.%s%s" % [
-			biome, int(round(float(t.get("frost", 0.0)) * 100.0)), fw_txt, cap_txt
+		hex_info_lbl.text = "Empty %s terrain (Frost: %d%%). Select a Structure card to build here.%s%s%s" % [
+			biome, int(round(float(t.get("frost", 0.0)) * 100.0)), feat_txt, fw_txt, cap_txt
 		]
 		return
 
@@ -718,11 +818,13 @@ func _refresh_hex_inspector() -> void:
 	var max_slots := state.population.get_max_slots_for_tile(t, card)
 	var filled := int(t["staffed_normals"]) + int(t["staffed_specialists"])
 	var slot_type := String(card.get("slot_type", "none"))
-	hex_info_lbl.text = "%s (Lv %d / 3)\nStaffed: %d / %d (%s)\n%s" % [
+	var bonus_line := ("\n★ Tile Bounty: %s (%s)" % [String(finfo["name"]), String(finfo["short_tag"])]) if (not finfo.is_empty() and not is_danger) else ""
+	hex_info_lbl.text = "%s (Lv %d / 3)\nStaffed: %d / %d (%s)%s\n%s" % [
 		String(card["name"]),
 		int(t["level"]),
 		filled, max_slots,
 		slot_type.capitalize() if max_slots > 0 else "Unstaffed",
+		bonus_line,
 		String(card.get("description", "")),
 	]
 
@@ -778,10 +880,27 @@ func _refresh_log() -> void:
 func _on_tech_discovered(tech: Dictionary, eureka: bool, by_name: String) -> void:
 	if toast_panel == null:
 		return
-	var msg := "✨ DISCOVERED: %s — %s" % [String(tech["name"]).to_upper(), String(tech.get("description", ""))]
+	toast_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.11, 0.22, 0.16, 0.96), Color(0.45, 0.96, 0.68, 1.0), 10))
+	var msg := "★ DISCOVERED: %s — %s" % [String(tech["name"]).to_upper(), String(tech.get("description", ""))]
 	if eureka and not by_name.is_empty():
 		msg = "⚡ EUREKA (%s)! %s (+3 Food, +2 Mat, +1 AP)" % [by_name, String(tech["name"]).to_upper()]
 	toast_lbl.text = msg
+	toast_panel.visible = true
+	_toast_timer = 5.0
+
+
+func _on_tile_event_triggered(title: String, message: String, severity: String) -> void:
+	if toast_panel == null:
+		return
+	if severity == "danger":
+		toast_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.30, 0.08, 0.09, 0.97), Color(1.0, 0.30, 0.24, 1.0), 10))
+		toast_lbl.text = "⚠ %s  —  %s" % [title, message]
+	elif severity == "gold":
+		toast_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.24, 0.18, 0.08, 0.97), Color(1.0, 0.84, 0.32, 1.0), 10))
+		toast_lbl.text = "★ %s  —  %s" % [title, message]
+	else:
+		toast_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.10, 0.22, 0.14, 0.96), Color(0.45, 0.94, 0.62, 1.0), 10))
+		toast_lbl.text = "★ %s  —  %s" % [title, message]
 	toast_panel.visible = true
 	_toast_timer = 5.0
 

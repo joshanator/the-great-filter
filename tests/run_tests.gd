@@ -367,6 +367,75 @@ func _init() -> void:
 	_assert(reshuffle_counts.size() == 1 and int(reshuffle_counts[0]) == 3, "Emptying Draw pile auto-reshuffled 3 Discard cards back into Draw & emitted deck_reshuffled(3)!")
 	_assert(gs_hop.deck.draw_pile.size() == 3 and gs_hop.deck.discard_pile.is_empty(), "Draw pile now holds the 3 reshuffled cards and Discard pile is empty")
 
+	# 7f. Bountiful Resource Tiles (Animals, Food, Flint) & Dangerous Fauna (Ambush vs Conquest Payout!)
+	var gs_feat := GameState.new(data, save, steam, 88888)
+	gs_feat.start_new_run("east_african_rift")
+	gs_feat.finish_shop_phase()
+	var bounty_coord := Vector2i(999, 999)
+	var danger_coord := Vector2i(999, 999)
+	var bounty_count := 0
+	var danger_count := 0
+	for c in gs_feat.hex_map.tiles:
+		var fid := String(gs_feat.hex_map.tiles[c].get("feature", ""))
+		if fid.is_empty():
+			continue
+		if HexMap.is_dangerous_feature(fid):
+			danger_count += 1
+			if danger_coord == Vector2i(999, 999):
+				danger_coord = c
+		else:
+			bounty_count += 1
+			if fid == "wild_game":
+				bounty_coord = c
+	_assert(bounty_count >= 3 and danger_count >= 2, "Map generated bountiful resource tiles (%d) and dangerous fauna tiles (%d)" % [bounty_count, danger_count])
+	_assert(String(gs_feat.hex_map.tiles[Vector2i.ZERO].get("feature", "")).is_empty(), "Origin Capital (0,0) stays safe and free of hazards")
+
+	# Test Bountiful Wild Herd tile: immediate Food payout + permanent +2 Food/turn bonus!
+	if bounty_coord != Vector2i(999, 999):
+		gs_feat.hex_map.tiles[bounty_coord]["biome"] = "plains"
+		gs_feat.deck.hand = ["forager_camp"]
+		gs_feat.ap = 3
+		var food_before := int(gs_feat.resources["food"])
+		var bres := gs_feat.play_card(0, bounty_coord)
+		_assert(bres["ok"] and int(gs_feat.resources["food"]) >= food_before + 2, "Settling Wild Herd granted +2 immediate Food payout!")
+		var byields := gs_feat.get_projected_yields()
+		_assert(int(byields["food"]) >= 4, "Staffed Forager Camp on Wild Herd yields permanent +2 Food/t bonus (%d Food/t)" % int(byields["food"]))
+
+	# Test Dangerous Fauna Ambush (Card BURNED with no building + -1 Human!) AND Conquest (Immediate Payout + Cleared!)
+	gs_feat.hex_map.tiles[danger_coord]["biome"] = "plains"
+	gs_feat.hex_map.tiles[danger_coord]["building_id"] = ""
+	gs_feat.hex_map.tiles[danger_coord]["feature"] = "apex_predators"
+	gs_feat.hex_map.tiles[danger_coord]["feature_claimed"] = false
+	var saw_ambush := false
+	var saw_conquest := false
+	for attempt in range(40):
+		if saw_ambush and saw_conquest:
+			break
+		gs_feat.hex_map.tiles[danger_coord]["building_id"] = ""
+		gs_feat.hex_map.tiles[danger_coord]["level"] = 0
+		gs_feat.hex_map.tiles[danger_coord]["staffed_normals"] = 0
+		gs_feat.hex_map.tiles[danger_coord]["feature"] = "apex_predators"
+		gs_feat.hex_map.tiles[danger_coord]["feature_claimed"] = false
+		gs_feat.population.normal_total = 4
+		gs_feat.resources["food"] = 0
+		gs_feat.resources["materials"] = 0
+		gs_feat.deck.hand = ["forager_camp"]
+		gs_feat.deck.exhaust_pile.clear()
+		gs_feat.ap = 3
+		var dres := gs_feat.play_card(0, danger_coord)
+		if bool(dres.get("ambushed", false)):
+			saw_ambush = (String(gs_feat.hex_map.tiles[danger_coord]["building_id"]).is_empty()
+				and ("forager_camp" in gs_feat.deck.exhaust_pile)
+				and gs_feat.population.normal_total == 3)
+		elif bool(dres.get("conquered", false)):
+			saw_conquest = (String(gs_feat.hex_map.tiles[danger_coord]["building_id"]) == "forager_camp"
+				and String(gs_feat.hex_map.tiles[danger_coord]["feature"]).is_empty()
+				and int(gs_feat.resources["food"]) >= 5 and int(gs_feat.resources["materials"]) >= 3)
+	_assert(saw_ambush, "Dangerous Fauna Ambush burned repeatable card with NO building and killed -1 Human!")
+	_assert(saw_conquest, "Conquering Dangerous Fauna cleared hazard, built structure, and paid immediate +5 Food / +3 Mat trophy payout!")
+	# Tech mitigation check: Spears lowers Apex Predator risk from 35% -> 15%
+	_assert(HexMap.get_danger_fail_chance("apex_predators", {"tracking_spears": true}) < HexMap.get_danger_fail_chance("apex_predators", {}), "Spears tech significantly lowers Apex Predator ambush risk")
+
 	# 8. Smoke-load scenes/main.tscn (verifies all 3D visual scripts, shaders & HUD compile cleanly!)
 	var packed := load("res://scenes/main.tscn")
 	_assert(packed != null, "scenes/main.tscn loaded with zero GDScript or shader parse errors")

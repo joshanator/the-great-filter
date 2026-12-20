@@ -353,6 +353,161 @@ static func create_capital_monument() -> Node3D:
 	return root
 
 
+static func create_feature_mesh(feature_id: String) -> Node3D:
+	var root := Node3D.new()
+	match feature_id:
+		"wild_game":
+			# 3 stylized grazing deer / antelope standing in the meadow!
+			var coat := _flat_mat(Color(0.76, 0.55, 0.32), 0.88)
+			var belly := _flat_mat(Color(0.92, 0.86, 0.74), 0.90)
+			var antler := _flat_mat(Color(0.32, 0.22, 0.14), 0.90)
+			var offsets := [
+				{"p": Vector3(-0.20, 0.0, 0.12), "y": 0.4, "s": 1.05, "ant": true},
+				{"p": Vector3(0.22, 0.0, -0.08), "y": 2.3, "s": 0.90, "ant": false},
+				{"p": Vector3(0.04, 0.0, 0.28), "y": -1.1, "s": 0.80, "ant": false},
+			]
+			for d in offsets:
+				var animal := Node3D.new()
+				animal.position = d["p"]
+				animal.rotation.y = float(d["y"])
+				animal.scale = Vector3.ONE * float(d["s"])
+				animal.add_child(_box(Vector3(0.12, 0.10, 0.24), coat, Vector3(0.0, 0.14, 0.0)))
+				animal.add_child(_box(Vector3(0.04, 0.12, 0.04), coat, Vector3(-0.04, 0.06, 0.08)))
+				animal.add_child(_box(Vector3(0.04, 0.12, 0.04), coat, Vector3(0.04, 0.06, 0.08)))
+				animal.add_child(_box(Vector3(0.04, 0.12, 0.04), coat, Vector3(-0.04, 0.06, -0.08)))
+				animal.add_child(_box(Vector3(0.04, 0.12, 0.04), coat, Vector3(0.04, 0.06, -0.08)))
+				animal.add_child(_box(Vector3(0.07, 0.13, 0.07), coat, Vector3(0.0, 0.23, 0.10)))
+				animal.add_child(_box(Vector3(0.08, 0.07, 0.11), coat, Vector3(0.0, 0.28, 0.14)))
+				animal.add_child(_box(Vector3(0.05, 0.05, 0.05), belly, Vector3(0.0, 0.16, -0.13)))
+				if bool(d["ant"]):
+					animal.add_child(_box(Vector3(0.12, 0.08, 0.02), antler, Vector3(0.0, 0.35, 0.12)))
+				root.add_child(animal)
+		"wild_berries":
+			# Lush emerald bushes bursting with ruby-red & golden berries!
+			var bush_mat := _flat_mat(Color(0.14, 0.44, 0.18), 0.90)
+			var berry_red := _emissive_mat(Color(0.95, 0.18, 0.26), 0.65)
+			var berry_gold := _emissive_mat(Color(1.0, 0.78, 0.22), 0.55)
+			var spots := [Vector3(-0.22, 0.11, -0.12), Vector3(0.20, 0.12, 0.08), Vector3(-0.04, 0.10, 0.26)]
+			for idx in range(spots.size()):
+				var sp: Vector3 = spots[idx]
+				var b := MeshInstance3D.new()
+				var sph := SphereMesh.new()
+				sph.radius = 0.20
+				sph.height = 0.30
+				sph.radial_segments = 7
+				sph.rings = 4
+				b.mesh = sph
+				b.material_override = bush_mat
+				b.position = sp
+				root.add_child(b)
+				for k in range(4):
+					var a := float(k) * 1.57 + float(idx) * 0.6
+					var dot := MeshInstance3D.new()
+					var bs := SphereMesh.new()
+					bs.radius = 0.045
+					bs.height = 0.09
+					bs.radial_segments = 6
+					bs.rings = 3
+					dot.mesh = bs
+					dot.material_override = berry_red if (k % 2 == 0) else berry_gold
+					dot.position = sp + Vector3(cos(a) * 0.16, 0.08, sin(a) * 0.16)
+					root.add_child(dot)
+		"flint_deposit":
+			# Glossy obsidian & amber-flint crystal shards
+			var flint_dark := _flat_mat(Color(0.16, 0.20, 0.26), 0.28, 0.35)
+			var flint_shine := _emissive_mat(Color(0.45, 0.62, 0.78), 0.45)
+			root.add_child(_cone(0.18, 0.44, flint_dark, Vector3(0.0, 0.22, 0.0)))
+			var s1 := _cone(0.13, 0.34, flint_shine, Vector3(-0.20, 0.16, 0.14))
+			s1.rotation_degrees = Vector3(14, 20, 18)
+			root.add_child(s1)
+			var s2 := _cone(0.14, 0.32, flint_dark, Vector3(0.22, 0.15, -0.10))
+			s2.rotation_degrees = Vector3(-16, -15, -18)
+			root.add_child(s2)
+		"medicinal_herbs":
+			# Glowing emerald-gold botanical glade
+			var leaf := _flat_mat(Color(0.16, 0.56, 0.34), 0.85)
+			var bloom := _emissive_mat(Color(0.36, 0.96, 0.72), 0.9)
+			var gold_bloom := _emissive_mat(Color(1.0, 0.88, 0.38), 0.85)
+			for i in range(5):
+				var a := float(i) * (TAU / 5.0)
+				var p := Vector3(cos(a) * 0.28, 0.0, sin(a) * 0.28)
+				root.add_child(_cone(0.12, 0.18, leaf, p + Vector3(0.0, 0.09, 0.0)))
+				root.add_child(_box(Vector3(0.07, 0.07, 0.07), bloom if (i % 2 == 0) else gold_bloom, p + Vector3(0.0, 0.21, 0.0)))
+		"apex_predators":
+			# Fierce crouching sabertooth beasts with glowing crimson eyes + subtle bone/crimson danger markers!
+			var fur := _flat_mat(Color(0.24, 0.14, 0.10), 0.86)
+			var mane := _flat_mat(Color(0.14, 0.08, 0.07), 0.90)
+			var eye := _emissive_mat(Color(1.0, 0.22, 0.14), 2.4)
+			var bone := _flat_mat(Color(0.92, 0.88, 0.78), 0.80)
+			var lair := _flat_mat(Color(0.32, 0.12, 0.10), 0.94)
+			var warn_glow := _emissive_mat(Color(0.96, 0.22, 0.16), 0.95)
+			root.add_child(_cyl(0.36, 0.02, lair, Vector3(0.0, 0.012, 0.0)))
+			for m_i in range(6):
+				var ma := float(m_i) * (TAU / 6.0) + 0.25
+				var mp := Vector3(cos(ma) * 0.56, 0.06, sin(ma) * 0.56)
+				root.add_child(_cone(0.045, 0.12, bone if (m_i % 2 == 0) else warn_glow, mp))
+			for idx in range(2):
+				var cat := Node3D.new()
+				cat.position = Vector3(-0.18 if idx == 0 else 0.22, 0.0, 0.10 if idx == 0 else -0.14)
+				cat.rotation.y = 0.7 if idx == 0 else -2.1
+				cat.add_child(_box(Vector3(0.16, 0.13, 0.32), fur, Vector3(0.0, 0.15, 0.0)))
+				cat.add_child(_box(Vector3(0.19, 0.16, 0.16), mane, Vector3(0.0, 0.21, 0.16)))
+				cat.add_child(_box(Vector3(0.04, 0.04, 0.04), eye, Vector3(-0.05, 0.24, 0.24)))
+				cat.add_child(_box(Vector3(0.04, 0.04, 0.04), eye, Vector3(0.05, 0.24, 0.24)))
+				cat.add_child(_box(Vector3(0.03, 0.07, 0.03), bone, Vector3(-0.04, 0.16, 0.25)))
+				cat.add_child(_box(Vector3(0.03, 0.07, 0.03), bone, Vector3(0.04, 0.16, 0.25)))
+				cat.add_child(_box(Vector3(0.05, 0.13, 0.05), fur, Vector3(-0.06, 0.06, 0.11)))
+				cat.add_child(_box(Vector3(0.05, 0.13, 0.05), fur, Vector3(0.06, 0.06, 0.11)))
+				cat.add_child(_box(Vector3(0.05, 0.13, 0.05), fur, Vector3(-0.06, 0.06, -0.11)))
+				cat.add_child(_box(Vector3(0.05, 0.13, 0.05), fur, Vector3(0.06, 0.06, -0.11)))
+				root.add_child(cat)
+		"mammoth_herd":
+			# Massive shaggy bull mammoth with sweeping bright ivory tusks + trampled ground & crimson markers!
+			var shaggy := _flat_mat(Color(0.28, 0.18, 0.12), 0.92)
+			var ivory := _flat_mat(Color(0.97, 0.94, 0.84), 0.45)
+			var eye := _emissive_mat(Color(1.0, 0.26, 0.14), 2.0)
+			var dirt := _flat_mat(Color(0.36, 0.22, 0.14), 0.95)
+			var warn_glow := _emissive_mat(Color(0.96, 0.26, 0.16), 0.95)
+			root.add_child(_cyl(0.40, 0.02, dirt, Vector3(0.0, 0.012, 0.0)))
+			for m_i in range(6):
+				var ma := float(m_i) * (TAU / 6.0)
+				var mp := Vector3(cos(ma) * 0.58, 0.05, sin(ma) * 0.58)
+				root.add_child(_box(Vector3(0.06, 0.10, 0.06), warn_glow, mp))
+			var mam := Node3D.new()
+			mam.rotation.y = 0.55
+			mam.add_child(_box(Vector3(0.32, 0.30, 0.46), shaggy, Vector3(0.0, 0.30, -0.02)))
+			mam.add_child(_box(Vector3(0.26, 0.26, 0.24), shaggy, Vector3(0.0, 0.36, 0.24)))
+			mam.add_child(_box(Vector3(0.09, 0.26, 0.09), shaggy, Vector3(0.0, 0.20, 0.38)))
+			for lx in [-0.11, 0.11]:
+				for lz in [-0.15, 0.14]:
+					mam.add_child(_box(Vector3(0.09, 0.20, 0.09), shaggy, Vector3(lx, 0.10, lz)))
+			for side in [-1.0, 1.0]:
+				var tusk := _cone(0.04, 0.34, ivory, Vector3(side * 0.13, 0.26, 0.42))
+				tusk.rotation_degrees = Vector3(58, side * 16, 0)
+				mam.add_child(tusk)
+				mam.add_child(_box(Vector3(0.04, 0.04, 0.04), eye, Vector3(side * 0.11, 0.40, 0.34)))
+			root.add_child(mam)
+		"venomous_wilds":
+			# Coiled venomous vipers & glowing acid-lime spore pods over a dark marshy bog pool!
+			var toxic := _emissive_mat(Color(0.58, 0.96, 0.20), 1.35)
+			var viper := _flat_mat(Color(0.14, 0.32, 0.13), 0.65)
+			var bog := _flat_mat(Color(0.13, 0.28, 0.12), 0.42)
+			var amber_warn := _emissive_mat(Color(0.96, 0.34, 0.14), 0.90)
+			root.add_child(_cyl(0.42, 0.02, bog, Vector3(0.0, 0.012, 0.0)))
+			for m_i in range(6):
+				var ma := float(m_i) * (TAU / 6.0) + 0.30
+				var mp := Vector3(cos(ma) * 0.54, 0.045, sin(ma) * 0.54)
+				root.add_child(_box(Vector3(0.055, 0.08, 0.055), amber_warn if (m_i % 2 == 0) else toxic, mp))
+			for i in range(4):
+				var a := float(i) * 1.57 + 0.35
+				var p := Vector3(cos(a) * 0.24, 0.0, sin(a) * 0.24)
+				root.add_child(_cone(0.10, 0.26, viper, p + Vector3(0.0, 0.13, 0.0)))
+				root.add_child(_box(Vector3(0.08, 0.08, 0.08), toxic, p + Vector3(0.0, 0.28, 0.0)))
+			root.add_child(_cone(0.14, 0.34, viper, Vector3(0.0, 0.17, 0.0)))
+			root.add_child(_box(Vector3(0.11, 0.11, 0.11), toxic, Vector3(0.0, 0.36, 0.0)))
+	return root
+
+
 static func _make_pine_tree(scale_val: float) -> Node3D:
 	var t := Node3D.new()
 	t.add_child(_cyl(0.045, 0.16, _flat_mat(Color(0.30, 0.19, 0.10), 0.92), Vector3(0.0, 0.08, 0.0)))

@@ -11,6 +11,7 @@ signal age_transition_ready(next_age: int)
 signal age_zoomed_out(new_age: int, capital_bonuses: Dictionary)
 signal first_dependent_born()
 signal deck_reshuffled(card_count: int)
+signal tile_event_triggered(title: String, message: String, severity: String)
 signal run_ended(summary: Dictionary)
 
 var data: DataLoader
@@ -230,6 +231,17 @@ func get_projected_yields() -> Dictionary:
 			elif bid == "river_farmstead":
 				out["food"] += 2
 
+		# Permanent bonus yields from Bountiful Resource features (Wild Herd, Berry Grove, Flint Vein, Herbs)!
+		var fid := String(t.get("feature", ""))
+		if not fid.is_empty() and not HexMap.is_dangerous_feature(fid):
+			var finfo := HexMap.get_feature_info(fid)
+			var fyields: Dictionary = finfo.get("yields", {})
+			for frk in fyields:
+				if out.has(frk):
+					out[frk] += int(fyields[frk])
+			if float(finfo.get("mortality_reduction", 0.0)) > 0.0:
+				out["mortality_reduction"] = float(out["mortality_reduction"]) + float(finfo["mortality_reduction"])
+
 	out["food"] = int(round(float(out["food"]) * (1.0 + float(tech_eff["food_mult"]))))
 	out["insight"] = int(round(float(out["insight"]) * (1.0 + float(tech_eff["insight_mult"]) + float(mods["insight_mult"]))))
 
@@ -339,12 +351,60 @@ func play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999)) -> 
 		resources[rk] = int(resources.get(rk, 0)) - needed
 
 	var ctype := String(card.get("type", ""))
+	var conquest_outcome := ""
 	if ctype == "STRUCTURE":
+		var target_tile: Dictionary = hex_map.get_tile(target_coord)
+		var fid := String(target_tile.get("feature", ""))
+		var was_empty := String(target_tile.get("building_id", "")).is_empty()
+
+		# Dangerous Fauna Tile Check: Risk of Ambush (card BURNED with no building + population loss) vs Conquest Payout!
+		if was_empty and HexMap.is_dangerous_feature(fid):
+			var finfo := HexMap.get_feature_info(fid)
+			var fname := String(finfo.get("name", "Dangerous Fauna"))
+			var fail_chance := HexMap.get_danger_fail_chance(fid, tech_tree.discovered, cid)
+			if rng.randf() < fail_chance:
+				# AMBUSH! Card is forced-BURNED with zero building constructed, plus population loss!
+				deck.burn_from_hand(hand_index)
+				var lost := population.apply_casualties(0.01, hex_map, 0)
+				var loss_txt := " & -%d Human lost" % lost if lost > 0 else ""
+				var msg := "%s was BURNED with no benefit%s!" % [String(card["name"]), loss_txt]
+				_log("⚠ AMBUSH at %s (%d,%d)! %s" % [fname, target_coord.x, target_coord.y, msg], "danger")
+				tile_event_triggered.emit("AMBUSH AT %s!" % fname.to_upper(), msg, "danger")
+				if population.is_extinct():
+					_trigger_extinction(data.get_threat("predator_surge"))
+					return {"ok": true, "ambushed": true, "lost_humans": lost, "card": card}
+				save_active_run()
+				state_changed.emit()
+				return {"ok": true, "ambushed": true, "lost_humans": lost, "card": card}
+			else:
+				conquest_outcome = "conquered"
+
 		var place_res := hex_map.place_structure(target_coord, card, tech_tree.discovered)
 		if not place_res["ok"]:
 			return place_res
 		var verb := "Built" if place_res["mode"] == "build" else ("Upgraded to Lv %d" % int(hex_map.tiles[target_coord]["level"]) if place_res["mode"] == "stack" else "Evolved into")
 		_log("%s %s at (%d, %d)" % [verb, String(card["name"]), target_coord.x, target_coord.y], "info")
+
+		if conquest_outcome == "conquered":
+			var finfo := HexMap.get_feature_info(fid)
+			var fname := String(finfo.get("name", "Dangerous Fauna"))
+			var payout: Dictionary = finfo.get("immediate_payout", {})
+			_grant_resource_payout(payout)
+			target_tile["feature"] = ""
+			target_tile["feature_claimed"] = true
+			var pstr := HexMap.format_payout(payout)
+			_log("★ CONQUERED %s! Claimed immediate payout: %s!" % [fname, pstr], "gold")
+			tile_event_triggered.emit("CONQUERED %s!" % fname.to_upper(), "Built %s & claimed %s!" % [String(card["name"]), pstr], "gold")
+		elif not fid.is_empty() and not HexMap.is_dangerous_feature(fid) and not bool(target_tile.get("feature_claimed", false)):
+			var finfo := HexMap.get_feature_info(fid)
+			var fname := String(finfo.get("name", "Resource"))
+			var payout: Dictionary = finfo.get("immediate_payout", {})
+			_grant_resource_payout(payout)
+			target_tile["feature_claimed"] = true
+			var pstr := HexMap.format_payout(payout)
+			_log("★ Settled %s! Harvested %s (+ permanent %s)." % [fname, pstr, String(finfo.get("short_tag", ""))], "good")
+			tile_event_triggered.emit("SETTLED %s" % fname.to_upper(), "Harvested %s + permanent %s!" % [pstr, String(finfo.get("short_tag", ""))], "good")
+
 		# Auto-staff if idle Normal human available and slot is empty normal slot!
 		if String(card.get("slot_type", "none")) == "normal" and int(hex_map.tiles[target_coord]["staffed_normals"]) == 0 and population.get_idle_normals(hex_map) > 0:
 			population.assign_to_hex(hex_map, target_coord, "normal", false)
@@ -390,7 +450,16 @@ func play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999)) -> 
 		_apply_accumulated_insight()
 
 	state_changed.emit()
-	return {"ok": true, "card": card}
+	return {"ok": true, "conquered": conquest_outcome == "conquered", "card": card}
+
+
+func _grant_resource_payout(payout: Dictionary) -> void:
+	for k in ["food", "materials", "insight", "warmth"]:
+		if payout.has(k):
+			var amt := int(payout[k])
+			resources[k] = maxi(0, int(resources.get(k, 0)) + amt)
+			if k == "warmth" and amt > 0:
+				turn_bonus_warmth += amt
 
 
 func assign_human(coord: Vector2i, human_class: String, allow_downgrade: bool = false) -> Dictionary:
@@ -918,6 +987,8 @@ func save_active_run() -> void:
 			"biome": String(t["biome"]),
 			"elevation": float(t["elevation"]),
 			"has_river": bool(t.get("has_river", false)),
+			"feature": String(t.get("feature", "")),
+			"feature_claimed": bool(t.get("feature_claimed", false)),
 			"building_id": String(t["building_id"]),
 			"level": int(t["level"]),
 			"staffed_normals": int(t["staffed_normals"]),
@@ -1058,6 +1129,8 @@ func restore_active_run() -> bool:
 			"biome": String(td["biome"]),
 			"elevation": float(td["elevation"]),
 			"has_river": bool(td.get("has_river", false)),
+			"feature": String(td.get("feature", "")),
+			"feature_claimed": bool(td.get("feature_claimed", false)),
 			"building_id": String(td.get("building_id", "")),
 			"level": int(td.get("level", 0)),
 			"staffed_normals": int(td.get("staffed_normals", 0)),

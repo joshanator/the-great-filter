@@ -122,6 +122,15 @@ func play_from_hand(hand_index: int) -> String:
 	return cid
 
 
+func burn_from_hand(hand_index: int) -> String:
+	if hand_index < 0 or hand_index >= hand.size():
+		return ""
+	var cid: String = hand[hand_index]
+	hand.remove_at(hand_index)
+	exhaust_pile.append(cid)
+	return cid
+
+
 func end_turn_discard() -> void:
 	# Kept only for explicit Age transition reset; normal turns do NOT discard or replenish hand!
 	var retained: Array[String] = []

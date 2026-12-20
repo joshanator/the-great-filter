@@ -16,10 +16,12 @@ var world_env: WorldEnvironment
 
 var tiles_root: Node3D
 var rivers_root: Node3D
+var features_root: Node3D
 var buildings_root: Node3D
 var humans_root: Node3D
 
 var tile_nodes: Dictionary = {}      # Vector2i -> {root: Node3D, mesh: MeshInstance3D, mat: ShaderMaterial, water: MeshInstance3D}
+var feature_nodes: Dictionary = {}   # Vector2i -> {node: Node3D, fid: String, built: bool}
 var building_nodes: Dictionary = {}  # Vector2i -> Node3D
 var river_entries: Array = []        # Array of {a: Vector2i, b: Vector2i, mat: ShaderMaterial}
 var human_agents: Array[HumanAgent3D] = []
@@ -54,6 +56,10 @@ func _ready() -> void:
 	rivers_root.name = "RiversRoot"
 	add_child(rivers_root)
 
+	features_root = Node3D.new()
+	features_root.name = "FeaturesRoot"
+	add_child(features_root)
+
 	buildings_root = Node3D.new()
 	buildings_root.name = "BuildingsRoot"
 	add_child(buildings_root)
@@ -87,9 +93,12 @@ func rebuild_map(animate_pop: bool = true) -> void:
 		ch.queue_free()
 	for ch in rivers_root.get_children():
 		ch.queue_free()
+	for ch in features_root.get_children():
+		ch.queue_free()
 	for ch in buildings_root.get_children():
 		ch.queue_free()
 	tile_nodes.clear()
+	feature_nodes.clear()
 	building_nodes.clear()
 	river_entries.clear()
 
@@ -169,7 +178,7 @@ func sync_visuals() -> void:
 
 	var ash_lvl := state.horizon.get_ash_intensity()
 
-	# 1. Update frost/ash shaders & 3D buildings per hex
+	# 1. Update frost/ash shaders, 3D tile features (wildlife/food/dangers) & buildings per hex
 	for coord in state.hex_map.tiles:
 		if not tile_nodes.has(coord):
 			continue
@@ -184,14 +193,35 @@ func sync_visuals() -> void:
 			if wmat != null:
 				wmat.set_shader_parameter("frost_amount", frost)
 
+		# Sync 3D Bountiful Resource / Dangerous Fauna prop on this hex
+		var fid := String(t.get("feature", ""))
+		var bid := String(t["building_id"])
+		var has_bldg := not bid.is_empty()
+		if feature_nodes.has(coord):
+			var existing: Dictionary = feature_nodes[coord]
+			if String(existing["fid"]) != fid or bool(existing["built"]) != has_bldg:
+				if is_instance_valid(existing["node"]):
+					existing["node"].queue_free()
+				feature_nodes.erase(coord)
+		if not fid.is_empty() and not feature_nodes.has(coord):
+			var fnode := HexMeshFactory.create_feature_mesh(fid)
+			var fwp := HexMap.axial_to_world(coord)
+			if has_bldg:
+				# Tuck settled bountiful resource neatly at the hex corner so it stays visible beside the building!
+				fnode.position = Vector3(fwp.x + 0.44, float(t["elevation"]), fwp.z + 0.34)
+				fnode.scale = Vector3.ONE * 0.58
+			else:
+				fnode.position = Vector3(fwp.x, float(t["elevation"]), fwp.z)
+			features_root.add_child(fnode)
+			feature_nodes[coord] = {"node": fnode, "fid": fid, "built": has_bldg}
+
 		# Rebuild building mesh for this hex
 		if building_nodes.has(coord) and is_instance_valid(building_nodes[coord]):
 			building_nodes[coord].queue_free()
 			building_nodes.erase(coord)
 
-		var bid := String(t["building_id"])
 		var props: Node3D = tn["props"]
-		if not bid.is_empty():
+		if has_bldg:
 			var card := state.data.get_card(bid)
 			var max_slots := state.population.get_max_slots_for_tile(t, card)
 			var staffed := (max_slots <= 0) or ((int(t["staffed_normals"]) + int(t["staffed_specialists"])) > 0)
@@ -204,7 +234,8 @@ func sync_visuals() -> void:
 				props.visible = false
 		else:
 			if props != null:
-				props.visible = true
+				# Keep hex center clear on featured tiles so wildlife/predators read unmistakably!
+				props.visible = fid.is_empty() or String(t["biome"]) == "forest" or String(t["biome"]) == "hills"
 			if bool(t.get("is_capital", false)) and state.current_age >= 2:
 				var cap := HexMeshFactory.create_capital_monument()
 				var wp := HexMap.axial_to_world(coord)
@@ -296,6 +327,9 @@ func _refresh_tile_highlights() -> void:
 
 	for coord in tile_nodes:
 		var mat: ShaderMaterial = tile_nodes[coord]["mat"]
+		var t: Dictionary = state.hex_map.get_tile(coord)
+		var fid := String(t.get("feature", ""))
+		var is_danger := HexMap.is_dangerous_feature(fid)
 		var col := Color(1.0, 0.9, 0.45)
 		var strength := 0.0
 
@@ -303,29 +337,44 @@ func _refresh_tile_highlights() -> void:
 			var check := state.hex_map.can_place_structure(coord, preview_card, state.tech_tree.discovered)
 			if check["ok"]:
 				var mode := String(check["mode"])
-				if mode == "stack":
+				if is_danger:
+					col = Color(1.0, 0.32, 0.14) # Fiery orange-red = Risky Dangerous Conquest!
+					strength = 0.95 if coord == hovered_hex else 0.64
+				elif mode == "stack":
 					col = Color(1.0, 0.84, 0.22) # Gold = Stack Level Up!
+					strength = 0.95 if coord == hovered_hex else 0.62
 				elif mode == "evolve":
 					col = Color(0.28, 0.90, 1.0) # Cyan = Era Evolve!
+					strength = 0.95 if coord == hovered_hex else 0.62
 				else:
-					col = Color(0.42, 1.0, 0.78) # Luminous Mint = Build!
-				strength = 0.95 if coord == hovered_hex else 0.62
+					col = Color(0.42, 1.0, 0.78) # Luminous Mint = Safe Build!
+					strength = 0.95 if coord == hovered_hex else 0.62
 			elif coord == hovered_hex:
 				col = Color(0.95, 0.28, 0.25)
 				strength = 0.65
 		else:
 			if coord == selected_hex:
-				col = Color(1.0, 0.84, 0.36)
-				strength = 0.75
+				col = Color(1.0, 0.36, 0.22) if is_danger else Color(1.0, 0.84, 0.36)
+				strength = 0.78
 			elif coord == hovered_hex:
-				var hb := String(state.hex_map.get_tile(coord).get("biome", "plains"))
+				var hb := String(t.get("biome", "plains"))
 				var unlock_info := HexMap.get_tile_unlock_info(hb, state.tech_tree.discovered)
-				if not bool(unlock_info["usable"]):
+				if is_danger:
+					col = Color(1.0, 0.24, 0.18)
+					strength = 0.72
+				elif not bool(unlock_info["usable"]):
 					col = Color(0.96, 0.56, 0.34) # Warm amber-crimson highlight for locked terrain!
 					strength = 0.52
+				elif not fid.is_empty():
+					col = Color(0.48, 0.96, 0.62) # Bountiful natural resource highlight!
+					strength = 0.48
 				else:
 					col = Color(0.95, 0.96, 1.0)
 					strength = 0.35
+			elif is_danger:
+				# Permanent subtle crimson threat rim so Dangerous Fauna tiles stand out across the valley!
+				col = Color(0.96, 0.20, 0.16)
+				strength = 0.34
 
 		mat.set_shader_parameter("highlight_color", col)
 		mat.set_shader_parameter("highlight_strength", strength)

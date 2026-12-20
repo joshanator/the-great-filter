@@ -52,6 +52,8 @@ func generate(map_radius: int, region: Dictionary, rng: RandomNumberGenerator, p
 			"biome": biome,
 			"elevation": _biome_elevation(biome, rng),
 			"has_river": false,
+			"feature": "",
+			"feature_claimed": false,
 			"building_id": "",
 			"level": 0,
 			"staffed_normals": 0,
@@ -160,6 +162,9 @@ func generate(map_radius: int, region: Dictionary, rng: RandomNumberGenerator, p
 
 	# 5. Carve continuous Civ-style Rivers BETWEEN hexes (guaranteed to border Origin Capital (0,0)!)
 	_carve_river_edges(rng)
+
+	# 6. Populate Bountiful Natural Resources (Wild Herds, Berry Groves, Flint Veins, Herbs) & Dangerous Fauna!
+	_populate_tile_features(center_neighbors, rng)
 
 
 func zoom_out_for_new_age(new_radius: int, region: Dictionary, rng: RandomNumberGenerator, data: DataLoader) -> Dictionary:
@@ -557,3 +562,194 @@ func _biome_elevation(biome: String, rng: RandomNumberGenerator) -> float:
 		"hills": return 0.44 + rng.randf_range(0.0, 0.14)
 		"mountain": return 0.64 + rng.randf_range(0.0, 0.12)
 		_: return 0.18
+
+
+static func get_feature_info(feature_id: String) -> Dictionary:
+	match feature_id:
+		"wild_game":
+			return {
+				"id": "wild_game",
+				"name": "Wild Herd",
+				"dangerous": false,
+				"short_tag": "+2 Food/t",
+				"yields": {"food": 2},
+				"immediate_payout": {"food": 2},
+				"mortality_reduction": 0.0,
+				"summary": "Grazing deer & antelope. +2 Food/turn when built on (+2 Food immediately).",
+			}
+		"wild_berries":
+			return {
+				"id": "wild_berries",
+				"name": "Berry & Fruit Grove",
+				"dangerous": false,
+				"short_tag": "+1 Food, +1 Ins/t",
+				"yields": {"food": 1, "insight": 1},
+				"immediate_payout": {"food": 2},
+				"mortality_reduction": 0.0,
+				"summary": "Lush wild fruit bushes. +1 Food & +1 Insight/turn when built on (+2 Food immediately).",
+			}
+		"flint_deposit":
+			return {
+				"id": "flint_deposit",
+				"name": "Rich Flint Vein",
+				"dangerous": false,
+				"short_tag": "+2 Mat/t",
+				"yields": {"materials": 2},
+				"immediate_payout": {"materials": 2},
+				"mortality_reduction": 0.0,
+				"summary": "Exposed obsidian & flint nodules. +2 Materials/turn when built on (+2 Mat immediately).",
+			}
+		"medicinal_herbs":
+			return {
+				"id": "medicinal_herbs",
+				"name": "Wild Herb Glade",
+				"dangerous": false,
+				"short_tag": "+1 Ins, -0.15 Mort",
+				"yields": {"insight": 1},
+				"immediate_payout": {"insight": 2},
+				"mortality_reduction": 0.15,
+				"summary": "Healing botanical glade. +1 Insight/turn & -0.15/t Mortality when built on (+2 Insight immediately).",
+			}
+		"apex_predators":
+			return {
+				"id": "apex_predators",
+				"name": "Apex Predator Den",
+				"dangerous": true,
+				"short_tag": "⚠ DANGER",
+				"base_fail_chance": 0.35,
+				"mitigate_tech": "tracking_spears",
+				"mitigate_tech_name": "Spears",
+				"mitigate_chance": 0.15,
+				"hunter_chance": 0.10,
+				"immediate_payout": {"food": 5, "materials": 3, "warmth": 2, "insight": 3},
+				"summary": "Stalking sabertooths & apex beasts! Building risks Ambush (Card BURNED with no build & -1 Human). Conquering pays +5 Food, +3 Mat, +2 Warmth, +3 Insight!",
+			}
+		"mammoth_herd":
+			return {
+				"id": "mammoth_herd",
+				"name": "Bull Mammoth Territory",
+				"dangerous": true,
+				"short_tag": "⚠ DANGER",
+				"base_fail_chance": 0.40,
+				"mitigate_tech": "tracking_spears",
+				"mitigate_tech_name": "Spears",
+				"mitigate_chance": 0.15,
+				"hunter_chance": 0.10,
+				"immediate_payout": {"food": 8, "materials": 4, "warmth": 3},
+				"summary": "Towering tusked mammoths! Building risks Stampede (Card BURNED with no build & -1 Human). Conquering pays +8 Food, +4 Mat, +3 Warmth!",
+			}
+		"venomous_wilds":
+			return {
+				"id": "venomous_wilds",
+				"name": "Venomous Viper Nest",
+				"dangerous": true,
+				"short_tag": "⚠ DANGER",
+				"base_fail_chance": 0.30,
+				"mitigate_tech": "early_herbalism",
+				"mitigate_tech_name": "Plant Remedies",
+				"mitigate_chance": 0.12,
+				"hunter_chance": 0.18,
+				"immediate_payout": {"insight": 6, "food": 3, "materials": 3},
+				"summary": "Deadly serpents & toxic spores! Building risks Envenomation (Card BURNED with no build & -1 Human). Conquering pays +6 Insight, +3 Food, +3 Mat!",
+			}
+		_:
+			return {}
+
+
+static func is_dangerous_feature(feature_id: String) -> bool:
+	var info := get_feature_info(feature_id)
+	return bool(info.get("dangerous", false))
+
+
+static func get_danger_fail_chance(feature_id: String, discovered_techs: Dictionary = {}, card_id: String = "") -> float:
+	var info := get_feature_info(feature_id)
+	if not bool(info.get("dangerous", false)):
+		return 0.0
+	var chance := float(info.get("base_fail_chance", 0.35))
+	var mit_tech := String(info.get("mitigate_tech", ""))
+	if not mit_tech.is_empty() and discovered_techs.has(mit_tech):
+		chance = minf(chance, float(info.get("mitigate_chance", 0.15)))
+	if card_id == "hunting_party":
+		chance = minf(chance, float(info.get("hunter_chance", 0.10)))
+	return chance
+
+
+static func format_payout(payout: Dictionary) -> String:
+	var parts: Array[String] = []
+	for k: String in ["food", "materials", "warmth", "insight"]:
+		if int(payout.get(k, 0)) > 0:
+			var label: String = "Mat" if k == "materials" else k.capitalize()
+			parts.append("+%d %s" % [int(payout[k]), label])
+	return ", ".join(parts)
+
+
+func _populate_tile_features(center_neighbors: Array[Vector2i], rng: RandomNumberGenerator) -> void:
+	# Keep Origin Capital (0,0) clean & safe; keep first 2 Turn-1 neighbors free of dangerous fauna!
+	var safe_no_danger: Dictionary = {Vector2i.ZERO: true}
+	if center_neighbors.size() >= 2:
+		safe_no_danger[center_neighbors[0]] = true
+		safe_no_danger[center_neighbors[1]] = true
+
+	var scale_mult := 1 if radius <= 2 else 2
+	var usable_land: Array[Vector2i] = []
+	for c in tiles:
+		if c == Vector2i.ZERO:
+			continue
+		var b := String(tiles[c]["biome"])
+		if b == "plains" or b == "forest" or b == "hills" or b == "coast":
+			usable_land.append(c)
+	_shuffle_coords(usable_land, rng)
+
+	# 1. Place Bountiful Resource Tiles (Animals, Food Groves, Flint Veins, Herb Glades)
+	var resource_order: Array[String] = ["wild_game", "wild_berries", "flint_deposit", "medicinal_herbs"]
+	if scale_mult >= 2:
+		resource_order.append_array(["wild_game", "wild_berries", "flint_deposit"])
+	for fid in resource_order:
+		var chosen := Vector2i(999, 999)
+		for c in usable_land:
+			if not String(tiles[c]["feature"]).is_empty():
+				continue
+			var b := String(tiles[c]["biome"])
+			if fid == "wild_game" and (b == "plains" or b == "forest"):
+				chosen = c
+				break
+			elif fid == "wild_berries" and (b == "forest" or b == "plains"):
+				chosen = c
+				break
+			elif fid == "flint_deposit" and (b == "hills" or b == "coast" or b == "plains"):
+				chosen = c
+				break
+			elif fid == "medicinal_herbs" and (b == "forest" or b == "plains"):
+				chosen = c
+				break
+		if chosen != Vector2i(999, 999):
+			tiles[chosen]["feature"] = fid
+
+	# 2. Place Dangerous Fauna Tiles (Apex Predator Den, Bull Mammoth Territory, Venomous Viper Nest)
+	var danger_order: Array[String] = ["apex_predators", "mammoth_herd"]
+	if rng.randf() < 0.5:
+		danger_order = ["apex_predators", "venomous_wilds"]
+	if scale_mult >= 2:
+		danger_order = ["apex_predators", "mammoth_herd", "venomous_wilds", "apex_predators"]
+	for dfid in danger_order:
+		var chosen := Vector2i(999, 999)
+		for c in usable_land:
+			if safe_no_danger.has(c) or not String(tiles[c]["feature"]).is_empty():
+				continue
+			var b := String(tiles[c]["biome"])
+			if dfid == "mammoth_herd" and (b == "plains" or b == "hills"):
+				chosen = c
+				break
+			elif dfid == "venomous_wilds" and (b == "forest" or b == "coast" or b == "plains"):
+				chosen = c
+				break
+			elif dfid == "apex_predators":
+				chosen = c
+				break
+		if chosen == Vector2i(999, 999):
+			for c in usable_land:
+				if not safe_no_danger.has(c) and String(tiles[c]["feature"]).is_empty():
+					chosen = c
+					break
+		if chosen != Vector2i(999, 999):
+			tiles[chosen]["feature"] = dfid

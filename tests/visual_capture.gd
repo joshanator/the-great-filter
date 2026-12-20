@@ -66,6 +66,24 @@ func _run_sequence() -> void:
 		await _wait_frames(8)
 		print("[VERIFY] Finished Shop -> in_shop_phase=%s, shop_modal=%s, peek_banner=%s" % [str(state.in_shop_phase), str(hud.shop_modal.visible), str(hud.peek_banner.visible)])
 
+	# Hover an unconquered DANGEROUS FAUNA tile to verify 3D beasts, floating DANGER % & resource badges, and crimson risk/payout tooltip!
+	var orig_focus: Vector3 = world.cam_focus
+	for c in state.hex_map.tiles:
+		var fid := String(state.hex_map.tiles[c].get("feature", ""))
+		if HexMap.is_dangerous_feature(fid):
+			var dwp := HexMap.axial_to_world(c)
+			dwp.y = float(state.hex_map.tiles[c]["elevation"])
+			# Pan camera slightly so northern edge danger hexes sit cleanly below TopBar
+			world.cam_focus = Vector3(dwp.x * 0.60, -0.35, dwp.z * 0.65)
+			await _wait_frames(8)
+			_hover_at(world.camera.unproject_position(dwp))
+			await _wait_frames(10)
+			print("[VERIFY] Dangerous fauna hover tooltip (%s): %s" % [fid, hud.hover_tooltip_lbl.text.replace("\n", " | ")])
+			await _snap("02d_hover_dangerous_fauna.png")
+			world.cam_focus = orig_focus
+			await _wait_frames(6)
+			break
+
 	# Hover an UNUSABLE locked hex (Mountain or Desert) with no card armed to verify informative hover tooltip + 3D edge rivers/mountains/lakes!
 	for c in state.hex_map.tiles:
 		var b := String(state.hex_map.tiles[c]["biome"])
