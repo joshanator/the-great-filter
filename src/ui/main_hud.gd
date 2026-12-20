@@ -532,11 +532,14 @@ func _refresh_hand() -> void:
 		cw.card_clicked.connect(_on_card_clicked)
 		hand_box.add_child(cw)
 
-	deck_counts_lbl.text = "Draw: %d  |  Discard: %d  |  Burned: %d  |  Deck: %d" % [
-		state.deck.draw_pile.size(), state.deck.discard_pile.size(), state.deck.exhaust_pile.size(), state.deck.get_all_deck_cards().size()
+	var turn_draw := state.get_turn_draw_count()
+	deck_counts_lbl.text = "Hand: %d  |  Draw/t: +%d  |  Draw: %d  |  Discard: %d  |  Burned: %d" % [
+		state.deck.hand.size(), turn_draw, state.deck.draw_pile.size(), state.deck.discard_pile.size(), state.deck.exhaust_pile.size()
 	]
 	if state.in_shop_phase:
 		hint_lbl.text = "SHOP PHASE (PEEKING MAP) — Inspect freely; finish the Beginning-of-Turn Shop above to unlock actions!"
+	elif state.deck.hand.is_empty():
+		hint_lbl.text = "Hand empty (no auto-draw) — End Turn to harvest & buy cards in Shop, or unlock Spoken Language (+1 Draw/t)!"
 	elif armed_card_index >= 0 and armed_card_index < state.deck.hand.size():
 		var ac := state.data.get_card(state.deck.hand[armed_card_index])
 		var b_list: Array[String] = []

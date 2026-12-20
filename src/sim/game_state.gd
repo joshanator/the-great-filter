@@ -265,6 +265,21 @@ func can_afford(cost: Dictionary) -> bool:
 	return true
 
 
+func get_turn_draw_count() -> int:
+	# Hand does NOT replenish automatically each turn unless a Tech or staffed Building grants +Draw/turn!
+	var tech_eff := tech_tree.get_aggregate_effects()
+	var total := int(tech_eff["draw_per_turn"])
+	for c in hex_map.tiles:
+		var t: Dictionary = hex_map.tiles[c]
+		var bid := String(t["building_id"])
+		if bid.is_empty():
+			continue
+		var card := data.get_card(bid)
+		if card.has("draw_per_turn") and _is_tile_staffed(t, card):
+			total += int(card["draw_per_turn"])
+	return total
+
+
 func can_play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999)) -> Dictionary:
 	if not run_active or awaiting_reformation:
 		return {"ok": false, "reason": "Cannot play right now"}
@@ -430,9 +445,9 @@ func buy_shop_card(slot_idx: int) -> Dictionary:
 		resources[rk] = int(resources.get(rk, 0)) - int(cost[rk])
 	offer["sold"] = true
 	offer["frozen"] = false
-	deck.add_card_to_discard(String(offer["card_id"]))
+	deck.add_card_to_hand(String(offer["card_id"]))
 	var card := data.get_card(String(offer["card_id"]))
-	_log("Drafted %s into your deck (-%s)." % [String(card["name"]), DeckManager.format_cost(cost)], "info")
+	_log("Drafted %s into your hand (-%s)." % [String(card["name"]), DeckManager.format_cost(cost)], "info")
 	state_changed.emit()
 	return {"ok": true}
 
@@ -630,11 +645,12 @@ func end_turn() -> void:
 			_trigger_extinction(fatal_th)
 			return
 
-	# 6. Prepare next Turn — opens Beginning-of-Turn Card Shop!
+	# 6. Prepare next Turn — Hand does NOT discard or replenish unless an effect grants +Draw/turn!
 	turn_number += 1
-	deck.end_turn_discard()
 	ap = max_ap
-	deck.draw_hand(int(tech_eff["hand_size_bonus"]), false)
+	var turn_draw := get_turn_draw_count()
+	if turn_draw > 0:
+		deck.draw_cards(turn_draw)
 	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, true)
 	hex_map.update_frost_overlay(horizon.get_frost_intensity())
 	in_shop_phase = true
@@ -656,9 +672,9 @@ func complete_reformation(chosen_relic_id: String) -> void:
 	if not awaiting_reformation:
 		return
 	if not chosen_relic_id.is_empty():
-		deck.add_card_to_discard(chosen_relic_id)
+		deck.add_card_to_hand(chosen_relic_id)
 		var card := data.get_card(chosen_relic_id)
-		_log("Drafted Age Relic: %s!" % String(card.get("name", chosen_relic_id)), "gold")
+		_log("Drafted Age Relic into your hand: %s!" % String(card.get("name", chosen_relic_id)), "gold")
 
 	current_age += 1
 	awaiting_reformation = false
@@ -671,12 +687,11 @@ func complete_reformation(chosen_relic_id: String) -> void:
 	var cap_bonuses := hex_map.zoom_out_for_new_age(new_radius, current_region, rng, data)
 	population.promote_cohort_scale(new_scale)
 
-	# Seed new Age threats & refresh shop/hand
+	# Seed new Age threats & refresh shop (top up hand to opening hand size for the new Age!)
 	horizon.seed_age_threats(current_age)
 	hex_map.update_frost_overlay(horizon.get_frost_intensity())
 	var mods := genome.get_modifiers()
 	var tech_eff := tech_tree.get_aggregate_effects()
-	deck.end_turn_discard()
 	deck.draw_hand(int(tech_eff["hand_size_bonus"]), true)
 	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, true)
 	tech_tree.ensure_active_tech(current_age)

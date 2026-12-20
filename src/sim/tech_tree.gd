@@ -166,6 +166,7 @@ func get_aggregate_effects() -> Dictionary:
 		"hearth_warmth_bonus": 0,
 		"gatherer_materials_bonus": 0,
 		"hand_size_bonus": 0,
+		"draw_per_turn": 0,
 		"forager_food_bonus": 0,
 		"cold_resistance": 0.0,
 		"passive_warmth": 0,

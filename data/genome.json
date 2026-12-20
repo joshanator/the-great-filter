@@ -161,7 +161,7 @@
       "prereqs": [],
       "effect_type": "hand_size_bonus",
       "values": [1, 2],
-      "description": "+1 / +2 permanent Starting Hand Size (draw 6 or 7 cards every turn!)."
+      "description": "+1 / +2 permanent Starting Hand Size (start with 4 or 5 cards instead of 3!)."
     },
     {
       "id": "selective_tradition",

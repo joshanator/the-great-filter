@@ -28,7 +28,7 @@ func _init() -> void:
 	# 1. Start state & Beginning-of-Turn Shop Phase lock!
 	_assert(gs.hex_map.tiles.size() == 19, "Age 1 Dawn Valley has 19 hexes")
 	_assert(gs.population.normal_total == 2, "Starts with 2 Normal humans (Adam & Eve)")
-	_assert(gs.deck.hand.size() == 5, "Opening hand draws 5 cards")
+	_assert(gs.deck.hand.size() == 3, "Opening hand starts at 3 cards")
 	_assert(gs.horizon.active_threats.size() >= 2, "Extinction Horizon seeded with >= 2 threats")
 	_assert(gs.in_shop_phase, "Turn 1 begins in Beginning-of-Turn Shop Phase")
 	_assert(not gs.can_play_card(0, Vector2i.ZERO)["ok"], "Playing cards is blocked until Shop Phase is finished")
@@ -36,7 +36,7 @@ func _init() -> void:
 	gs.resources["food"] = 20
 	gs.resources["materials"] = 20
 	var buy_res := gs.buy_shop_card(0)
-	_assert(buy_res["ok"], "Bought card during Beginning-of-Turn Shop Phase using Food/Materials")
+	_assert(buy_res["ok"] and gs.deck.hand.size() == 4, "Bought card during Beginning-of-Turn Shop Phase using Food/Materials -> added to hand (3 -> 4)")
 	gs.finish_shop_phase()
 	_assert(not gs.in_shop_phase, "finish_shop_phase() exits Shop Phase and unlocks Turn Play")
 	_assert(not gs.buy_shop_card(1)["ok"], "Shop is closed for the rest of the turn once addressed")
@@ -206,6 +206,23 @@ func _init() -> void:
 		gs_cat.finish_shop_phase()
 		gs_cat.end_turn()
 	_assert(int(dep_fired[0]) == fired_before, "Subsequent Dependent births do not re-trigger first-time tutorial popup")
+
+	# 6e. Hand does NOT replenish on end_turn unless an effect allows it!
+	var gs_hand := GameState.new(data, save_cat, steam, 77777)
+	gs_hand.start_new_run("mesopotamian_bend")
+	gs_hand.horizon.active_threats.clear()
+	gs_hand.resources["food"] = 30
+	gs_hand.finish_shop_phase()
+	_assert(gs_hand.deck.hand.size() == 3, "Fresh run starts with exactly 3 cards in hand")
+	gs_hand.deck.hand.resize(1) # Simulate playing 2 cards -> 1 card left
+	gs_hand.end_turn()
+	_assert(gs_hand.deck.hand.size() == 1, "Hand did NOT discard or auto-replenish on end_turn (still 1 card, Draw/t = 0)")
+	# Unlock Spoken Language (+1 Draw/turn effect!) -> now end_turn draws +1 card!
+	gs_hand.tech_tree.force_unlock("spoken_language", 1)
+	_assert(gs_hand.get_turn_draw_count() == 1, "Spoken Language tech enables +1 Draw/turn effect")
+	gs_hand.finish_shop_phase()
+	gs_hand.end_turn()
+	_assert(gs_hand.deck.hand.size() == 2, "With Spoken Language (+1 Draw/t), end_turn drew +1 card (1 -> 2)!")
 	if FileAccess.file_exists("user://test_tgf_cat.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_tgf_cat.json"))
 
@@ -225,7 +242,7 @@ func _init() -> void:
 	save2.load_save()
 	var gs2 := GameState.new(data, save2, steam, 67890)
 	gs2.start_new_run()
-	_assert(gs2.deck.hand.size() == 6, "Run 2 inherits Ancestral Memory (+1 Hand Size -> 6 cards!)")
+	_assert(gs2.deck.hand.size() == 4, "Run 2 inherits Ancestral Memory (+1 Starting Hand Size -> 4 cards!)")
 
 	# 7b. Balance sanity check: Unprepared Run 1 (0 DNA) MUST perish quickly!
 	var save_bal := SaveManager.new("user://test_tgf_bal.json")

@@ -44,8 +44,8 @@
       "keystone": true,
       "prereqs": [],
       "unlocks_cards": ["storyteller_circle"],
-      "effects": {"hand_size_bonus": 1},
-      "description": "+1 permanent Hand Size this run! Unlocks Storyteller Circle."
+      "effects": {"draw_per_turn": 1},
+      "description": "Draw +1 card every turn! Unlocks Storyteller Circle."
     },
     {
       "id": "foraging_lore",

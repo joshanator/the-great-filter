@@ -9,10 +9,10 @@ var hand: Array[String] = []
 var discard_pile: Array[String] = []
 var exhaust_pile: Array[String] = []
 
-var shop_offers: Array = []          # Array of {card_id: String, cost: int, frozen: bool, sold: bool}
+var shop_offers: Array = []          # Array of {card_id: String, cost: Dictionary, frozen: bool, sold: bool}
 var reroll_cost: int = 2
 var prunes_this_age: int = 0
-var hand_size_base: int = 5
+var hand_size_base: int = 3
 
 var reformation_choices: Array[String] = []
 var free_purges_remaining: int = 0
@@ -36,7 +36,7 @@ func reset(starter_cards: Array, bonus_hand_size: int = 0) -> void:
 	free_purges_remaining = 0
 	prunes_this_age = 0
 	reroll_cost = 2
-	hand_size_base = 5 + bonus_hand_size
+	hand_size_base = 3 + bonus_hand_size
 
 	for cid in starter_cards:
 		draw_pile.append(String(cid))
@@ -61,6 +61,18 @@ func draw_hand(extra_hand_size: int = 0, prioritize_innate: bool = false) -> voi
 			break
 
 
+func draw_cards(count: int) -> int:
+	var drawn := 0
+	for _i in range(count):
+		if hand.size() >= 9:
+			break
+		if draw_one():
+			drawn += 1
+		else:
+			break
+	return drawn
+
+
 func draw_one() -> bool:
 	if draw_pile.is_empty():
 		if discard_pile.is_empty():
@@ -83,12 +95,13 @@ func play_from_hand(hand_index: int) -> String:
 	if "exhaust" in keywords:
 		exhaust_pile.append(cid)
 	else:
-		# Persistent building cards & cycling policies go to discard!
+		# Repeatable cards & cycling policies go to discard!
 		discard_pile.append(cid)
 	return cid
 
 
 func end_turn_discard() -> void:
+	# Kept only for explicit Age transition reset; normal turns do NOT discard or replenish hand!
 	var retained: Array[String] = []
 	for cid in hand:
 		var card := data.get_card(cid)
@@ -97,6 +110,13 @@ func end_turn_discard() -> void:
 		else:
 			discard_pile.append(cid)
 	hand = retained
+
+
+func add_card_to_hand(card_id: String) -> void:
+	if hand.size() < 9:
+		hand.append(card_id)
+	else:
+		discard_pile.append(card_id)
 
 
 func add_card_to_discard(card_id: String) -> void:

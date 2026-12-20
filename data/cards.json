@@ -108,9 +108,9 @@
       "shop_cost": {"materials": 2},
       "ap_cost": 1,
       "resource_cost": {},
-      "effect": {"food": 2, "materials": 2, "draw": 1},
+      "effect": {"food": 2, "materials": 2, "draw": 2},
       "risk": {},
-      "description": "Gain +2 Food, +2 Materials, and draw 1 card."
+      "description": "Gain +2 Food, +2 Materials, and draw 2 cards."
     },
     {
       "id": "spark_of_curiosity",
@@ -121,9 +121,9 @@
       "shop_cost": {"food": 2},
       "ap_cost": 1,
       "resource_cost": {},
-      "effect": {"insight": 4, "genius_bonus_insight": 4},
+      "effect": {"insight": 4, "genius_bonus_insight": 4, "draw": 1},
       "risk": {},
-      "description": "Gain +4 Insight (+4 bonus if you currently have a Named Genius)."
+      "description": "Gain +4 Insight (+4 with a Named Genius) and draw 1 card."
     },
     {
       "id": "hunting_party",
@@ -183,12 +183,13 @@
       "slot_type": "normal",
       "slots": 1,
       "yields": {"insight": 4, "food": 1},
+      "draw_per_turn": 1,
       "genius_chance_bonus": 0.15,
       "stackable": true,
       "chain": "knowledge",
       "mesh_type": "circle",
       "risk": {},
-      "description": "Burns on build. +4 Insight, +1 Food, and +15% Genius spawn chance each birth."
+      "description": "Burns on build. +4 Insight, +1 Food, Draw +1 card/turn, & +15% Genius chance."
     },
     {
       "id": "flint_workshop",
@@ -417,12 +418,13 @@
       "slot_type": "specialist",
       "slots": 1,
       "yields": {"insight": 10},
+      "draw_per_turn": 1,
       "genius_chance_bonus": 0.20,
       "stackable": true,
       "chain": "knowledge",
       "mesh_type": "archive",
       "risk": {},
-      "description": "Burns on build. Requires 1 Specialist. +10 Insight and +20% Genius spawn chance!"
+      "description": "Burns on build. 1 Specialist: +10 Insight, Draw +1 card/turn, & +20% Genius chance!"
     },
     {
       "id": "warmth_expedition",
@@ -466,9 +468,9 @@
       "ap_cost": 0,
       "resource_cost": {},
       "keywords": ["innate"],
-      "effect": {"warmth": 4, "insight": 3, "draw": 1},
+      "effect": {"warmth": 4, "insight": 3, "draw": 2},
       "risk": {},
-      "description": "Relic (Innate, 0 AP). Gain +4 Warmth, +3 Insight, and draw 1 card."
+      "description": "Relic (Innate, 0 AP). Gain +4 Warmth, +3 Insight, and draw 2 cards."
     },
     {
       "id": "relic_fertile_crescent",
