@@ -31,10 +31,10 @@ var turn_number: int = 1
 var current_age: int = 1
 var current_region: Dictionary = {}
 
-# Resources (Food, Materials, Insight, Warmth — plus Humans!)
+# Resources (All start at 0 outside of Population!)
 var resources: Dictionary = {
-	"food": 5,
-	"materials": 4,
+	"food": 0,
+	"materials": 0,
 	"insight": 0,
 	"warmth": 0,
 }
@@ -90,18 +90,17 @@ func start_new_run(chosen_region_id: String = "") -> void:
 	tech_tree.reset()
 	horizon.reset(current_region)
 
-	var stockpile := int(mods["starting_stockpile"])
+	# All resources start strictly at 0 — only your starting humans exist!
 	resources = {
-		"food": 5 + int(current_region.get("start_bonus", {}).get("food", 0)) / 2 + (2 if stockpile > 0 else 0),
-		"materials": 4 + int(current_region.get("start_bonus", {}).get("materials", 0)) / 2 + stockpile,
+		"food": 0,
+		"materials": 0,
 		"insight": 0,
-		"warmth": (2 if int(mods["cold_adaptation"]) > 0 else 0),
+		"warmth": 0,
 	}
 
 	# Gold Bridge: Prometheus Gene starts with Controlled Fire discovered!
 	if int(mods["start_with_fire"]) > 0:
 		tech_tree.force_unlock("controlled_fire", 0)
-		resources["warmth"] += 2
 		_log("Prometheus Gene active: Controlled Fire unlocked at Dawn!", "gold")
 
 	tech_tree.ensure_active_tech(current_age)
@@ -110,10 +109,10 @@ func start_new_run(chosen_region_id: String = "") -> void:
 
 	max_ap = 3
 	ap = max_ap
-	deck.draw_hand(0, true)
+	deck.draw_opening_hand()
 	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, true)
 
-	_log("Humanity awakens in %s with %d humans!" % [String(current_region["name"]), start_humans], "info")
+	_log("Humanity awakens in %s with %d humans and bare hands (0 resources)!" % [String(current_region["name"]), start_humans], "info")
 	save_active_run()
 	state_changed.emit()
 
@@ -145,7 +144,7 @@ func get_projected_yields() -> Dictionary:
 	var mods := genome.get_modifiers()
 	var tech_eff := tech_tree.get_aggregate_effects()
 	var out := {
-		"food": int(hex_map.origin_capital_bonuses.get("food", 0)) + int(tech_eff["passive_food"]),
+		"food": int(hex_map.origin_capital_bonuses.get("food", 0)) + int(tech_eff["passive_food"]) + (1 if int(mods["starting_stockpile"]) > 0 else 0),
 		"materials": int(hex_map.origin_capital_bonuses.get("materials", 0)) + int(tech_eff["passive_materials"]) + (1 if int(mods["physical_fortitude"]) > 0 else 0) + (1 if int(mods["starting_stockpile"]) > 0 else 0),
 		"insight": int(hex_map.origin_capital_bonuses.get("insight", 0)),
 		"warmth": int(hex_map.origin_capital_bonuses.get("warmth", 0)) + int(tech_eff["passive_warmth"]),
@@ -208,10 +207,12 @@ func get_projected_yields() -> Dictionary:
 				out[rkey] += int(round(val))
 
 		var adj: Dictionary = card.get("adjacency_bonus", {})
-		if not adj.is_empty() and hex_map.has_adjacent_biome(c, String(adj["biome"])):
-			var ar := String(adj["resource"])
-			if out.has(ar):
-				out[ar] += int(adj["amount"])
+		if not adj.is_empty():
+			var ab := String(adj["biome"])
+			if String(t["biome"]) == ab or hex_map.has_adjacent_biome(c, ab):
+				var ar := String(adj["resource"])
+				if out.has(ar):
+					out[ar] += int(adj["amount"])
 
 		if lvl >= 3 and (max_slots <= 0 or filled >= max_slots):
 			if bid == "forager_camp":
@@ -547,17 +548,13 @@ func end_turn() -> void:
 	# 2. Spend Food upkeep + Active Cataclysm food depletion (all humans including Dependents eat!)
 	var upkeep := int(yields["food_upkeep"])
 	resources["food"] -= (upkeep + cat_food_drain)
+	var starved_this_turn := false
 	if int(resources["food"]) < 0:
+		starved_this_turn = true
 		resources["food"] = 0
-		var starved := population.apply_casualties(0.25, hex_map, 0)
-		_log("STARVATION! -%d human died of hunger (restore Food > 0 or humanity falls)!" % starved, "danger")
+		_log("STARVATION! Food exhausted — Mortality spikes sharply & Famine Panic added to deck!", "danger")
 		deck.inject_burden("burden_famine_panic")
-		if population.is_extinct():
-			var active_cats := horizon.get_active_cataclysms()
-			var fatal_cause: Dictionary = active_cats[0] if not active_cats.is_empty() else data.get_threat("starvation_cascade")
-			_trigger_extinction(fatal_cause)
-			return
-	horizon.update_starvation(int(resources["food"]))
+	horizon.update_starvation(int(resources["food"]), starved_this_turn)
 
 	# 3. Apply accumulated Insight to active Historical Achievement
 	_apply_accumulated_insight()
@@ -588,10 +585,10 @@ func end_turn() -> void:
 	if not new_g.is_empty():
 		_log("A Named Genius was born: %s (%s)!" % [String(new_g["name"]), String(new_g["discipline"])], "gold")
 	if int(demo_res["died_mortality"]) > 0:
-		_log("MORTALITY! -%d human perished (net Pop rate %.1f/turn — build Shelters, Warmth, or Medicine)!" % [int(demo_res["died_mortality"]), float(demo["net"])], "danger")
+		_log("MORTALITY! -%d human perished (net Pop rate %.1f/turn — build Food, Shelters, Warmth, or Medicine)!" % [int(demo_res["died_mortality"]), float(demo["net"])], "danger")
 		if population.is_extinct():
 			var active_cats := horizon.get_active_cataclysms()
-			var fatal_cause: Dictionary = active_cats[0] if not active_cats.is_empty() else data.get_threat("genetic_bottleneck")
+			var fatal_cause: Dictionary = active_cats[0] if not active_cats.is_empty() else (data.get_threat("starvation_cascade") if starved_this_turn else data.get_threat("genetic_bottleneck"))
 			_trigger_extinction(fatal_cause)
 			return
 

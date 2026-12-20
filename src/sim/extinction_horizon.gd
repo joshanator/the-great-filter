@@ -88,15 +88,15 @@ func spawn_next_weighted_threat(age_id: int) -> Dictionary:
 	return _spawn_threat_instance(picked)
 
 
-func update_starvation(food_after_upkeep: int) -> void:
-	if food_after_upkeep <= 0:
+func update_starvation(food_after_upkeep: int, starved_this_turn: bool = false) -> void:
+	if starved_this_turn or food_after_upkeep < 0:
 		starvation_turns += 1
 		if not _has_active_threat("starvation_cascade"):
 			var th := data.get_threat("starvation_cascade")
 			if not th.is_empty():
 				var inst := _spawn_threat_instance(th)
 				inst["true_eta"] = 2
-	else:
+	elif food_after_upkeep > 0:
 		starvation_turns = 0
 		# Remove starvation threat if food recovered!
 		for i in range(active_threats.size() - 1, -1, -1):

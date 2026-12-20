@@ -29,7 +29,7 @@
       "prereqs": ["efficient_metabolism"],
       "effect_type": "cold_adaptation",
       "values": [1],
-      "description": "+2 starting Warmth and -30% casualties from Glacial Snaps & Ice Ages."
+      "description": "+2 passive Warmth/turn and -30% casualties from Glacial Snaps & Ice Ages."
     },
     {
       "id": "physical_fortitude",
@@ -129,15 +129,15 @@
     },
     {
       "id": "ancestral_stockpile",
-      "name": "Ancestral Stockpile",
+      "name": "Resourceful Instincts",
       "strand": "demographics",
       "tier": 3,
       "max_rank": 1,
       "costs": [30],
       "prereqs": ["sturdy_constitution"],
       "effect_type": "starting_stockpile",
-      "values": [3],
-      "description": "+3 starting Materials, +2 starting Food, and +1 passive Materials/turn from your Origin Capital."
+      "values": [1],
+      "description": "+1 passive Food/turn and +1 passive Materials/turn from your Origin Capital."
     },
     {
       "id": "polymath_lineage",
@@ -209,7 +209,7 @@
       "prereqs": ["cold_adaptation", "spark_of_genius"],
       "effect_type": "start_with_fire",
       "values": [1],
-      "description": "GOLD BRIDGE: Start every run with Controlled Fire already discovered & +2 Warmth!"
+      "description": "GOLD BRIDGE: Start every run with Controlled Fire already discovered (+1 Warmth per Hearth)!"
     },
     {
       "id": "edens_blessing",

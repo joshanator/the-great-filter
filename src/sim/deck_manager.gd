@@ -43,6 +43,16 @@ func reset(starter_cards: Array, bonus_hand_size: int = 0) -> void:
 	_shuffle_array(draw_pile)
 
 
+func draw_opening_hand() -> void:
+	# Ensure Turn 1 at 0 Food / 0 Materials always starts with playable bare-hands gatherers!
+	for req_id in ["stone_gatherer", "forager_camp"]:
+		var idx := draw_pile.find(req_id)
+		if idx > 0:
+			draw_pile.remove_at(idx)
+			draw_pile.push_front(req_id)
+	draw_hand(0, true)
+
+
 func draw_hand(extra_hand_size: int = 0, prioritize_innate: bool = false) -> void:
 	var target := hand_size_base + extra_hand_size
 	if prioritize_innate:

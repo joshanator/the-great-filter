@@ -259,7 +259,7 @@ func project_demographics(
 		extra_mort += 0.55
 	if plague_or_ash:
 		extra_mort += 0.50
-	if projected_food_after_upkeep <= 0:
+	if projected_food_after_upkeep < 0:
 		extra_mort += 0.75
 
 	var mortality := base_mort + extra_mort

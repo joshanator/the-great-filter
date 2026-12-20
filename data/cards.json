@@ -20,7 +20,7 @@
       "rarity": "common",
       "shop_cost": {"materials": 2},
       "ap_cost": 1,
-      "resource_cost": {"materials": 2},
+      "resource_cost": {},
       "biomes": ["plains", "forest", "river"],
       "slot_type": "normal",
       "slots": 1,
@@ -31,7 +31,7 @@
       "chain": "sustenance",
       "mesh_type": "camp",
       "risk": {},
-      "description": "Repeatable. Staff with 1 Normal for +2 Food (+1 on/by River). Stackable to Lv 3."
+      "description": "Free (0 Mat). Repeatable. Staff with 1 Normal for +2 Food (+1 on/by River). Stackable to Lv 3."
     },
     {
       "id": "stone_gatherer",
@@ -41,7 +41,7 @@
       "rarity": "common",
       "shop_cost": {"food": 2},
       "ap_cost": 1,
-      "resource_cost": {"materials": 1},
+      "resource_cost": {},
       "biomes": ["hills", "plains", "forest", "desert"],
       "slot_type": "normal",
       "slots": 1,
@@ -52,7 +52,7 @@
       "chain": "industry",
       "mesh_type": "quarry",
       "risk": {},
-      "description": "Repeatable. Staff with 1 Normal for +2 Materials (+1 on Hills). Stackable to Lv 3."
+      "description": "Free (0 Mat). Repeatable. Staff with 1 Normal for +2 Materials (+1 on Hills). Stackable to Lv 3."
     },
     {
       "id": "hearth_fire",
@@ -62,7 +62,7 @@
       "rarity": "common",
       "shop_cost": {"materials": 2},
       "ap_cost": 1,
-      "resource_cost": {"materials": 2},
+      "resource_cost": {"materials": 1},
       "keywords": ["exhaust"],
       "biomes": ["plains", "forest", "river", "hills", "coast"],
       "slot_type": "normal",

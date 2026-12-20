@@ -28,7 +28,9 @@ func _init() -> void:
 	# 1. Start state & Beginning-of-Turn Shop Phase lock!
 	_assert(gs.hex_map.tiles.size() == 19, "Age 1 Dawn Valley has 19 hexes")
 	_assert(gs.population.normal_total == 2, "Starts with 2 Normal humans (Adam & Eve)")
+	_assert(int(gs.resources["food"]) == 0 and int(gs.resources["materials"]) == 0 and int(gs.resources["insight"]) == 0 and int(gs.resources["warmth"]) == 0, "All resources start strictly at 0 outside of Population!")
 	_assert(gs.deck.hand.size() == 3, "Opening hand starts at 3 cards")
+	_assert(("forager_camp" in gs.deck.hand) and ("stone_gatherer" in gs.deck.hand), "Opening hand guarantees bare-hands Forager Camp & Stone Gatherer (0 Mat)")
 	_assert(gs.horizon.active_threats.size() >= 2, "Extinction Horizon seeded with >= 2 threats")
 	_assert(gs.in_shop_phase, "Turn 1 begins in Beginning-of-Turn Shop Phase")
 	_assert(not gs.can_play_card(0, Vector2i.ZERO)["ok"], "Playing cards is blocked until Shop Phase is finished")
