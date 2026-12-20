@@ -177,8 +177,21 @@ func sync_visuals() -> void:
 		return
 
 	var ash_lvl := state.horizon.get_ash_intensity()
+	var agrarian_on := state.is_agrarian_mechanics_active()
+	var irrigated_hexes: Dictionary = state.hex_map.get_irrigated_hexes() if agrarian_on else {}
 
-	# 1. Update frost/ash shaders, 3D tile features (wildlife/food/dangers) & buildings per hex
+	# Subtle seasonal sunlight mood in Age 2+ (Spring fresh, Summer golden, Autumn amber, Winter crisp cool)
+	if sun_light != null:
+		if agrarian_on:
+			match state.season_index:
+				0: sun_light.light_color = Color(1.0, 0.97, 0.90)
+				1: sun_light.light_color = Color(1.0, 0.93, 0.78)
+				2: sun_light.light_color = Color(1.0, 0.84, 0.66)
+				_: sun_light.light_color = Color(0.84, 0.91, 1.0)
+		else:
+			sun_light.light_color = Color(1.0, 0.95, 0.86)
+
+	# 1. Update frost/ash/soil/irrigation shaders, 3D tile features (wildlife/food/dangers) & buildings per hex
 	for coord in state.hex_map.tiles:
 		if not tile_nodes.has(coord):
 			continue
@@ -188,6 +201,16 @@ func sync_visuals() -> void:
 		var frost := float(t.get("frost", 0.0))
 		mat.set_shader_parameter("frost_amount", frost)
 		mat.set_shader_parameter("ash_amount", ash_lvl)
+		if agrarian_on:
+			var b := String(t["biome"])
+			var is_land := (b != "ocean" and b != "lake" and b != "mountain")
+			var soil_lvl := int(t.get("soil", 3))
+			var depl := clampf((2.0 - float(soil_lvl)) * 0.48, 0.0, 0.90) if (is_land and b != "desert") else 0.0
+			mat.set_shader_parameter("soil_depletion", depl)
+			mat.set_shader_parameter("irrigated_lush", 0.72 if (is_land and irrigated_hexes.has(coord)) else 0.0)
+		else:
+			mat.set_shader_parameter("soil_depletion", 0.0)
+			mat.set_shader_parameter("irrigated_lush", 0.0)
 		if tn["water"] != null:
 			var wmat: ShaderMaterial = tn["water"].material_override
 			if wmat != null:

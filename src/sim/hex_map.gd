@@ -61,6 +61,7 @@ func generate(map_radius: int, region: Dictionary, rng: RandomNumberGenerator, p
 			"staffed_genius_id": "",
 			"is_capital": c == Vector2i.ZERO,
 			"frost": 0.0,
+			"soil": 1 if biome == "desert" else 3,
 			"damaged": false,
 		}
 
@@ -294,7 +295,7 @@ static func get_tile_unlock_info(biome: String, discovered_techs: Dictionary = {
 			}
 
 
-func is_freshwater(coord: Vector2i) -> bool:
+func is_natural_freshwater(coord: Vector2i) -> bool:
 	if not tiles.has(coord):
 		return false
 	var t: Dictionary = tiles[coord]
@@ -304,6 +305,105 @@ func is_freshwater(coord: Vector2i) -> bool:
 		if String(tiles[n]["biome"]) == "lake":
 			return true
 	return false
+
+
+func get_irrigated_hexes() -> Dictionary:
+	# BFS from Irrigation Canals connected to natural Fresh Water (rivers/lakes):
+	# connected canals chain Fresh Water & Rich Soil (3/3) outward to all 6 neighbors (and further canals!).
+	var connected_canals: Dictionary = {}
+	var queue: Array[Vector2i] = []
+	for c in tiles:
+		if String(tiles[c].get("building_id", "")) == "irrigation_canal" and is_natural_freshwater(c):
+			connected_canals[c] = true
+			queue.append(c)
+
+	while not queue.is_empty():
+		var cur: Vector2i = queue.pop_front()
+		for n in get_neighbors(cur):
+			if not connected_canals.has(n) and String(tiles[n].get("building_id", "")) == "irrigation_canal":
+				connected_canals[n] = true
+				queue.append(n)
+
+	var irrigated: Dictionary = {}
+	for cc in connected_canals:
+		irrigated[cc] = true
+		for n in get_neighbors(cc):
+			if not _is_water_biome(String(tiles[n]["biome"])):
+				irrigated[n] = true
+	return irrigated
+
+
+func is_canal_irrigated(coord: Vector2i) -> bool:
+	return get_irrigated_hexes().has(coord)
+
+
+func is_freshwater(coord: Vector2i) -> bool:
+	if not tiles.has(coord):
+		return false
+	if is_natural_freshwater(coord):
+		return true
+	return is_canal_irrigated(coord)
+
+
+static func get_soil_info(soil_level: int) -> Dictionary:
+	match clampi(soil_level, 0, 3):
+		3:
+			return {"level": 3, "label": "Rich", "food_delta": 1, "color": Color(0.46, 0.94, 0.56)}
+		2:
+			return {"level": 2, "label": "Worked", "food_delta": 0, "color": Color(0.92, 0.84, 0.50)}
+		1:
+			return {"level": 1, "label": "Depleted", "food_delta": -2, "color": Color(0.98, 0.62, 0.30)}
+		_:
+			return {"level": 0, "label": "Exhausted", "food_delta": -3, "color": Color(0.96, 0.38, 0.34)}
+
+
+static func is_soil_farming_building(building_id: String) -> bool:
+	return building_id == "river_farmstead" or building_id == "forager_camp"
+
+
+func sync_irrigation_soil() -> void:
+	var irr := get_irrigated_hexes()
+	for c in irr:
+		if tiles.has(c):
+			tiles[c]["soil"] = 3
+
+
+func update_soil_fertility(soil_recovery_bonus: int = 0) -> Dictionary:
+	# Age 2+ Agrarian Soil Cycle:
+	# - Canal-irrigated hexes stay Rich (3/3).
+	# - Natural River/Lake farms resist full exhaustion (floor 2/3 Worked).
+	# - Dryland staffed farms deplete -1/turn down to 0/3 Exhausted.
+	# - Fallow (unstaffed or non-farm) hexes recover +(1 + bonus)/turn!
+	var irr := get_irrigated_hexes()
+	var depleted_coords: Array[Vector2i] = []
+	var recovered_coords: Array[Vector2i] = []
+	for c in tiles:
+		var t: Dictionary = tiles[c]
+		var biome := String(t["biome"])
+		if biome == "ocean" or biome == "lake" or biome == "mountain":
+			continue
+		var cur_soil := int(t.get("soil", 1 if biome == "desert" else 3))
+		var bid := String(t.get("building_id", ""))
+		var staffed := (int(t.get("staffed_normals", 0)) + int(t.get("staffed_specialists", 0))) > 0
+
+		if irr.has(c):
+			if cur_soil < 3:
+				t["soil"] = 3
+				recovered_coords.append(c)
+			else:
+				t["soil"] = 3
+		elif is_soil_farming_building(bid) and staffed:
+			var floor_soil := 2 if is_natural_freshwater(c) else 0
+			var next_soil := maxi(floor_soil, cur_soil - 1)
+			t["soil"] = next_soil
+			if next_soil < cur_soil and next_soil <= 1:
+				depleted_coords.append(c)
+		else:
+			var max_soil := 1 if biome == "desert" else 3
+			if cur_soil < max_soil:
+				t["soil"] = mini(max_soil, cur_soil + 1 + soil_recovery_bonus)
+				recovered_coords.append(c)
+	return {"depleted": depleted_coords, "recovered": recovered_coords}
 
 
 func has_river_between(a: Vector2i, b: Vector2i) -> bool:
@@ -344,7 +444,7 @@ func can_place_structure(coord: Vector2i, card: Dictionary, discovered_techs: Di
 		return {"ok": false, "mode": "", "reason": "Wrong biome (%s) — requires: %s" % [cur_biome.capitalize(), ", ".join(pretty)]}
 
 	if bool(card.get("requires_freshwater", false)) and not is_freshwater(coord):
-		return {"ok": false, "mode": "", "reason": "Requires Fresh Water (bordering a River edge or Lake)"}
+		return {"ok": false, "mode": "", "reason": "Requires Fresh Water (River edge, Lake, or adjacent Irrigation Canal)"}
 
 	var existing_id := String(tile["building_id"])
 	var card_id := String(card["id"])
@@ -381,6 +481,8 @@ func place_structure(coord: Vector2i, card: Dictionary, discovered_techs: Dictio
 		tile["building_id"] = String(card["id"])
 		tile["level"] = maxi(1, mini(2, prev_level)) # Lv 3 carries over as Lv 2 evolved!
 	tile["damaged"] = false
+	if String(card["id"]) == "irrigation_canal":
+		sync_irrigation_soil()
 	return check
 
 
@@ -525,6 +627,7 @@ func _set_tile_biome(coord: Vector2i, biome: String, rng: RandomNumberGenerator)
 		return
 	tiles[coord]["biome"] = biome
 	tiles[coord]["elevation"] = _biome_elevation(biome, rng)
+	tiles[coord]["soil"] = 1 if biome == "desert" else 3
 
 
 func _shuffle_coords(arr: Array[Vector2i], rng: RandomNumberGenerator) -> void:

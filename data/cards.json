@@ -283,12 +283,13 @@
       "slot_type": "none",
       "slots": 0,
       "yields": {"food": 2},
+      "food_storage_cap": 12,
       "threat_defense": {"megadrought": 2, "supervolcano": 1},
       "stackable": true,
       "chain": "shelter",
       "mesh_type": "granary",
       "risk": {},
-      "description": "Burns on build. Unstaffed: +2 passive Food/turn and buffers Megadrought & Volcanic Winter."
+      "description": "Burns on build. Unstaffed: +12 Food Storage Cap/Lv, +2 Food/t, prevents spoilage & buffers Drought."
     },
     {
       "id": "irrigation_canal",
@@ -303,6 +304,7 @@
       "keywords": ["exhaust"],
       "biomes": ["plains", "desert"],
       "requires_freshwater": true,
+      "irrigates_neighbors": true,
       "slot_type": "normal",
       "slots": 1,
       "yields": {"food": 5, "materials": 2},
@@ -311,7 +313,7 @@
       "chain": "sustenance",
       "mesh_type": "canal",
       "risk": {"eco": -1},
-      "description": "Burns on build. Needs River/Lake edge. +5 Food, +2 Mat, lowers Eco-Risk, counters Megadrought."
+      "description": "Burns on build. Needs Fresh Water. Chains Fresh Water & Rich Soil (3/3) to ALL 6 neighbors! +5 Food, +2 Mat."
     },
     {
       "id": "pottery_kiln",
@@ -328,11 +330,12 @@
       "slot_type": "normal",
       "slots": 1,
       "yields": {"materials": 4, "food": 2},
+      "food_storage_cap": 4,
       "stackable": true,
       "chain": "commerce",
       "mesh_type": "workshop",
       "risk": {},
-      "description": "Burns on build. +4 Materials and +2 preserved Food/turn to fuel your Shop & builds."
+      "description": "Burns on build. +4 Food Storage Cap/Lv, +4 Materials & +2 preserved Food/turn."
     },
     {
       "id": "elder_hall",

@@ -26,11 +26,14 @@ var deck: DeckManager
 var tech_tree: TechTree
 var horizon: ExtinctionHorizon
 
+const BASE_FOOD_STORAGE_CAP: int = 18
+
 var run_active: bool = false
 var awaiting_reformation: bool = false
 var in_shop_phase: bool = false
 var turn_number: int = 1
 var current_age: int = 1
+var season_index: int = 0 # 0=Spring, 1=Summer, 2=Autumn, 3=Winter (active in Age 2+)
 var current_region: Dictionary = {}
 
 # Resources (All start at 0 outside of Population!)
@@ -73,6 +76,126 @@ func _init(loader: DataLoader, save_mgr: SaveManager, steam_bridge: SteamBridge,
 	horizon = ExtinctionHorizon.new(data, rng)
 
 
+func is_agrarian_mechanics_active() -> bool:
+	return current_age >= 2
+
+
+func get_season_info(idx_override: int = -1) -> Dictionary:
+	var idx := season_index if idx_override < 0 else (idx_override % 4)
+	match idx:
+		0:
+			return {
+				"index": 0,
+				"id": "spring",
+				"name": "Spring",
+				"short": "SPRING",
+				"icon": "◆",
+				"food_mult": 1.0,
+				"bonus_materials": 1,
+				"warmth_delta": 0,
+				"growth_mult": 1.25,
+				"spoil_rate": 0.35,
+				"frost_floor": 0.0,
+				"effect_short": "+25% Growth · +1 Mat",
+				"summary": "Sowing Season: +25% Pop Growth & +1 Mat/t. Excess Food above Storage Cap spoils 35%.",
+				"color": Color(0.54, 0.98, 0.66),
+				"bg": Color(0.08, 0.22, 0.14, 0.94),
+				"border": Color(0.38, 0.88, 0.56, 0.88),
+			}
+		1:
+			return {
+				"index": 1,
+				"id": "summer",
+				"name": "Summer",
+				"short": "SUMMER",
+				"icon": "★",
+				"food_mult": 1.20,
+				"bonus_materials": 0,
+				"warmth_delta": 0,
+				"growth_mult": 1.0,
+				"spoil_rate": 0.50,
+				"frost_floor": 0.0,
+				"effect_short": "+20% Food · 50% Spoil",
+				"summary": "High Sun: +20% Food yield, but Heat spoils 50% of Food above your Granary Storage Cap!",
+				"color": Color(1.0, 0.88, 0.42),
+				"bg": Color(0.24, 0.18, 0.06, 0.94),
+				"border": Color(0.96, 0.80, 0.34, 0.90),
+			}
+		2:
+			return {
+				"index": 2,
+				"id": "autumn",
+				"name": "Autumn",
+				"short": "AUTUMN",
+				"icon": "▲",
+				"food_mult": 1.35,
+				"bonus_materials": 0,
+				"warmth_delta": 0,
+				"growth_mult": 1.0,
+				"spoil_rate": 0.35,
+				"frost_floor": 0.0,
+				"effect_short": "+35% Harvest!",
+				"summary": "Harvest Boom: +35% Food yield! Fill your Granaries before Winter slashes harvests.",
+				"color": Color(1.0, 0.66, 0.34),
+				"bg": Color(0.26, 0.13, 0.06, 0.94),
+				"border": Color(0.96, 0.58, 0.28, 0.90),
+			}
+		_:
+			return {
+				"index": 3,
+				"id": "winter",
+				"name": "Winter",
+				"short": "WINTER",
+				"icon": "◇",
+				"food_mult": 0.60,
+				"bonus_materials": 0,
+				"warmth_delta": -2,
+				"growth_mult": 0.80,
+				"spoil_rate": 0.0,
+				"frost_floor": 0.26,
+				"effect_short": "-40% Food · -2 Warmth",
+				"summary": "Lean Frost: -40% Food & -2 Warmth (0% Spoilage). Live on Granaries & shift labor to Industry/Insight!",
+				"color": Color(0.68, 0.90, 1.0),
+				"bg": Color(0.08, 0.16, 0.26, 0.95),
+				"border": Color(0.46, 0.82, 1.0, 0.92),
+			}
+
+
+func get_food_storage_cap() -> int:
+	if current_age < 2:
+		return -1
+	var tech_eff := tech_tree.get_aggregate_effects()
+	var cap := BASE_FOOD_STORAGE_CAP + int(tech_eff.get("food_storage_cap", 0))
+	for c in hex_map.tiles:
+		var t: Dictionary = hex_map.tiles[c]
+		var bid := String(t["building_id"])
+		if bid.is_empty():
+			continue
+		var card := data.get_card(bid)
+		if card.has("food_storage_cap"):
+			cap += int(card["food_storage_cap"]) * int(t["level"])
+	return cap
+
+
+func calculate_projected_spoilage(food_after_upkeep: int) -> int:
+	if current_age < 2:
+		return 0
+	var cap := get_food_storage_cap()
+	if cap < 0 or food_after_upkeep <= cap:
+		return 0
+	var rate := float(get_season_info()["spoil_rate"])
+	if rate <= 0.0:
+		return 0
+	return maxi(1, int(ceil(float(food_after_upkeep - cap) * rate)))
+
+
+func get_effective_frost_intensity() -> float:
+	var f := horizon.get_frost_intensity()
+	if current_age >= 2:
+		f = maxf(f, float(get_season_info()["frost_floor"]))
+	return f
+
+
 func start_new_run(chosen_region_id: String = "") -> void:
 	var mods := genome.get_modifiers()
 	run_active = true
@@ -80,6 +203,7 @@ func start_new_run(chosen_region_id: String = "") -> void:
 	in_shop_phase = true
 	turn_number = 1
 	current_age = 1
+	season_index = 0
 	turn_bonus_warmth = 0
 	event_log.clear()
 	last_run_summary.clear()
@@ -114,7 +238,7 @@ func start_new_run(chosen_region_id: String = "") -> void:
 
 	tech_tree.ensure_active_tech(current_age)
 	horizon.seed_age_threats(current_age)
-	hex_map.update_frost_overlay(horizon.get_frost_intensity())
+	hex_map.update_frost_overlay(get_effective_frost_intensity())
 
 	max_ap = 3
 	ap = max_ap
@@ -205,6 +329,9 @@ func get_projected_yields() -> Dictionary:
 					val += float(tech_eff["forager_food_bonus"]) * float(maxi(1, filled))
 				if rkey == "food" and String(t["biome"]) == "plains":
 					val += float(tech_eff["plains_food_bonus"])
+				if rkey == "food" and current_age >= 2 and HexMap.is_soil_farming_building(bid):
+					var soil_info := HexMap.get_soil_info(int(t.get("soil", 3)))
+					val = maxf(1.0, val + float(soil_info["food_delta"]))
 				if rkey == "food" and hex_map.is_freshwater(c):
 					val *= (1.0 + float(tech_eff["river_food_mult"]))
 				if rkey == "food" and float(t.get("frost", 0.0)) >= 0.45:
@@ -241,6 +368,16 @@ func get_projected_yields() -> Dictionary:
 	out["food"] = int(round(float(out["food"]) * (1.0 + float(tech_eff["food_mult"]))))
 	out["insight"] = int(round(float(out["insight"]) * (1.0 + float(tech_eff["insight_mult"]) + float(mods["insight_mult"]))))
 
+	# Apply Age 2+ Seasonal Modifiers (Spring/Summer/Autumn/Winter)
+	var season_growth_mult := 1.0
+	if current_age >= 2:
+		var sinfo := get_season_info()
+		out["materials"] += int(sinfo["bonus_materials"])
+		out["food"] = int(round(float(out["food"]) * float(sinfo["food_mult"])))
+		out["warmth"] = maxi(0, int(out["warmth"]) + int(sinfo["warmth_delta"]))
+		season_growth_mult = float(sinfo["growth_mult"])
+	out["season_growth_mult"] = season_growth_mult
+
 	# Apply Active Multi-Turn Cataclysm depletion penalties!
 	var cat := horizon.get_active_cataclysm_modifiers()
 	if int(cat["active_count"]) > 0:
@@ -248,6 +385,11 @@ func get_projected_yields() -> Dictionary:
 		out["warmth"] = maxi(0, int(out["warmth"]) - int(cat["warmth_penalty"]))
 	out["cataclysm_food_drain"] = int(cat["drain_food"])
 	out["cataclysm_mat_drain"] = int(cat["drain_materials"])
+
+	# Age 2+ Granary Food Storage Cap & Spoilage projection
+	var food_after_upkeep := maxi(0, int(resources["food"]) + int(out["food"]) - int(out["food_upkeep"]) - int(out["cataclysm_food_drain"]))
+	out["food_storage_cap"] = get_food_storage_cap()
+	out["projected_spoilage"] = calculate_projected_spoilage(food_after_upkeep)
 	return out
 
 
@@ -259,7 +401,7 @@ func get_projected_demographics(yields_override: Dictionary = {}) -> Dictionary:
 	var cold_exposure := false
 	var plague_or_ash := false
 	var needed_warmth := maxi(4, int(ceil(float(population.get_total_tokens()) * 1.2)))
-	if horizon.get_frost_intensity() >= 0.65 and proj_warmth < needed_warmth:
+	if get_effective_frost_intensity() >= 0.65 and proj_warmth < needed_warmth:
 		cold_exposure = true
 	for inst in horizon.get_active_cataclysms():
 		var vtag := String(inst.get("visual_tag", ""))
@@ -270,7 +412,7 @@ func get_projected_demographics(yields_override: Dictionary = {}) -> Dictionary:
 	return population.project_demographics(
 		food_after,
 		hex_map,
-		float(mods["growth_mult"]),
+		float(mods["growth_mult"]) * float(yields.get("season_growth_mult", 1.0)),
 		float(yields.get("mortality_reduction", 0.0)),
 		cold_exposure,
 		plague_or_ash
@@ -689,6 +831,13 @@ func end_turn() -> void:
 		resources["food"] = 0
 		_log("STARVATION! Food exhausted — Mortality spikes sharply & Famine Panic added to deck!", "danger")
 		deck.inject_burden("burden_famine_panic")
+	elif current_age >= 2:
+		# Age 2+ Granary Storage Cap & Seasonal Spoilage!
+		var spoiled := calculate_projected_spoilage(int(resources["food"]))
+		if spoiled > 0:
+			var sname := String(get_season_info()["name"])
+			resources["food"] = maxi(0, int(resources["food"]) - spoiled)
+			_log("%s Spoilage: -%d Food lost above Storage Cap (%d)! Build Granaries or Pottery." % [sname, spoiled, get_food_storage_cap()], "warn")
 	horizon.update_starvation(int(resources["food"]), starved_this_turn)
 
 	# 3. Apply accumulated Insight to active Historical Achievement
@@ -781,6 +930,15 @@ func end_turn() -> void:
 
 	# 6. Prepare next Turn — Hand does NOT discard or replenish unless an effect grants +Draw/turn!
 	turn_number += 1
+	if current_age >= 2:
+		var soil_res := hex_map.update_soil_fertility(int(tech_eff.get("soil_recovery_bonus", 0)))
+		var dep_list: Array = soil_res.get("depleted", [])
+		if not dep_list.is_empty():
+			_log("Soil depleted on %d dryland farm%s! Rotate fallow or build an Irrigation Canal." % [dep_list.size(), "" if dep_list.size() == 1 else "s"], "warn")
+		season_index = (season_index + 1) % 4
+		var next_s := get_season_info()
+		_log("Season turned to %s (%s)." % [String(next_s["name"]), String(next_s["effect_short"])], "info")
+
 	ap = max_ap
 	var turn_draw := get_turn_draw_count()
 	if turn_draw > 0:
@@ -789,7 +947,7 @@ func end_turn() -> void:
 		if drawn < turn_draw and deck.hand.size() >= max_h:
 			_log("Hand full (%d/%d) — skipped %d card draw%s!" % [deck.hand.size(), max_h, turn_draw - drawn, "s" if (turn_draw - drawn) != 1 else ""], "warn")
 	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, true)
-	hex_map.update_frost_overlay(horizon.get_frost_intensity())
+	hex_map.update_frost_overlay(get_effective_frost_intensity())
 	in_shop_phase = true
 
 	_check_age_ready()
@@ -815,6 +973,7 @@ func complete_reformation(chosen_relic_id: String) -> void:
 		_log("Drafted Age Relic into your %s: %s!" % ["hand" if to_hand else "Discard pile (hand full)", String(card.get("name", chosen_relic_id))], "gold")
 
 	current_age += 1
+	season_index = 0
 	awaiting_reformation = false
 	var age_data := data.get_age(current_age)
 	var new_radius := int(age_data.get("map_radius", 3))
@@ -827,7 +986,7 @@ func complete_reformation(chosen_relic_id: String) -> void:
 
 	# Seed new Age threats & refresh shop (top up hand to opening hand size for the new Age!)
 	horizon.seed_age_threats(current_age)
-	hex_map.update_frost_overlay(horizon.get_frost_intensity())
+	hex_map.update_frost_overlay(get_effective_frost_intensity())
 	var mods := genome.get_modifiers()
 	var tech_eff := tech_tree.get_aggregate_effects()
 	deck.draw_hand(int(tech_eff["hand_size_bonus"]), true)
@@ -835,6 +994,8 @@ func complete_reformation(chosen_relic_id: String) -> void:
 	tech_tree.ensure_active_tech(current_age)
 
 	_log("Entered %s! Earth map zoomed out to %d hexes (Origin Capital bonuses preserved)." % [String(age_data["name"]), hex_map.tiles.size()], "gold")
+	if current_age == 2:
+		_log("NEW AGE 2 MECHANICS: 4-Turn Seasons, Granary Storage Cap (%d Food), & Soil Fertility / Irrigation Chaining!" % get_food_storage_cap(), "gold")
 	age_zoomed_out.emit(current_age, cap_bonuses)
 	save_active_run()
 	state_changed.emit()
@@ -858,6 +1019,7 @@ func debug_jump_to_age(target_age: int) -> bool:
 	awaiting_reformation = false
 	in_shop_phase = false
 	current_age = target_age
+	season_index = 0
 
 	# Sync age-appropriate tech prerequisites so the target Age is immediately playable
 	if target_age >= 2:
@@ -897,7 +1059,7 @@ func debug_jump_to_age(target_age: int) -> bool:
 
 	horizon.reset(current_region)
 	horizon.seed_age_threats(current_age)
-	hex_map.update_frost_overlay(horizon.get_frost_intensity())
+	hex_map.update_frost_overlay(get_effective_frost_intensity())
 
 	var mods := genome.get_modifiers()
 	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, true)
@@ -936,6 +1098,17 @@ func debug_unlock_irrigation() -> void:
 		if not tech_tree.is_discovered(tid):
 			tech_tree.force_unlock(tid, turn_number)
 	_log("[DEV] Unlocked Irrigation — Desert hexes are now buildable!", "gold")
+	save_active_run()
+	state_changed.emit()
+
+
+func debug_cycle_season() -> void:
+	if current_age < 2:
+		return
+	season_index = (season_index + 1) % 4
+	hex_map.update_frost_overlay(get_effective_frost_intensity())
+	var sinfo := get_season_info()
+	_log("[DEV] Cycled Season to %s (%s)." % [String(sinfo["name"]), String(sinfo["effect_short"])], "gold")
 	save_active_run()
 	state_changed.emit()
 
@@ -1063,6 +1236,7 @@ func save_active_run() -> void:
 			"staffed_genius_id": String(t.get("staffed_genius_id", "")),
 			"is_capital": bool(t["is_capital"]),
 			"frost": float(t["frost"]),
+			"soil": int(t.get("soil", 3)),
 			"damaged": bool(t.get("damaged", false)),
 		})
 
@@ -1089,6 +1263,7 @@ func save_active_run() -> void:
 		"in_shop_phase": in_shop_phase,
 		"turn_number": turn_number,
 		"current_age": current_age,
+		"season_index": season_index,
 		"current_region_id": String(current_region.get("id", "")),
 		"current_region_name": String(current_region.get("name", "Earth")),
 		"resources": resources.duplicate(true),
@@ -1159,6 +1334,7 @@ func restore_active_run() -> bool:
 	in_shop_phase = bool(snap.get("in_shop_phase", false))
 	turn_number = int(snap.get("turn_number", 1))
 	current_age = int(snap.get("current_age", 1))
+	season_index = int(snap.get("season_index", 0)) % 4
 	var reg_id := String(snap.get("current_region_id", ""))
 	current_region = data.get_region(reg_id)
 	if current_region.is_empty() and not data.regions.is_empty():
@@ -1194,9 +1370,10 @@ func restore_active_run() -> bool:
 	hex_map._river_edge_keys.clear()
 	for td in hm.get("tiles", []):
 		var coord := Vector2i(int(td["q"]), int(td["r"]))
+		var b_str := String(td["biome"])
 		hex_map.tiles[coord] = {
 			"coord": coord,
-			"biome": String(td["biome"]),
+			"biome": b_str,
 			"elevation": float(td["elevation"]),
 			"has_river": bool(td.get("has_river", false)),
 			"feature": String(td.get("feature", "")),
@@ -1208,6 +1385,7 @@ func restore_active_run() -> bool:
 			"staffed_genius_id": String(td.get("staffed_genius_id", "")),
 			"is_capital": bool(td.get("is_capital", false)),
 			"frost": float(td.get("frost", 0.0)),
+			"soil": int(td.get("soil", 1 if b_str == "desert" else 3)),
 			"damaged": bool(td.get("damaged", false)),
 		}
 	for re in hm.get("river_edges", []):
@@ -1273,7 +1451,7 @@ func restore_active_run() -> bool:
 	horizon.crises_survived = int(hz.get("crises_survived", 0))
 	horizon.filters_averted = int(hz.get("filters_averted", 0))
 	horizon.starvation_turns = int(hz.get("starvation_turns", 0))
-	hex_map.update_frost_overlay(horizon.get_frost_intensity())
+	hex_map.update_frost_overlay(get_effective_frost_intensity())
 
 	state_changed.emit()
 	return true

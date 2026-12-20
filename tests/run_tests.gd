@@ -512,6 +512,124 @@ func _init() -> void:
 	if FileAccess.file_exists("user://test_max_hand_save.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_max_hand_save.json"))
 
+	# 7i. Age 2 Signature Mechanics: Seasons, Granary Storage Cap/Spoilage, Soil Fertility & Irrigation Chaining
+	var fresh_save_agr := SaveManager.new("user://test_agrarian_save.json")
+	var gs_agr := GameState.new(data, fresh_save_agr, steam, 77777)
+	gs_agr.start_new_run("mesopotamia_fertile_crescent")
+	_assert(not gs_agr.is_agrarian_mechanics_active() and gs_agr.get_food_storage_cap() == -1,
+		"Age 1 keeps agrarian Seasons & Food Storage Cap inactive (primal baseline loop)")
+
+	gs_agr.debug_jump_to_age(2)
+	_assert(gs_agr.is_agrarian_mechanics_active() and gs_agr.season_index == 0,
+		"Entering Age 2 activates Agrarian mechanics starting in Spring (season 0)")
+	_assert(gs_agr.get_food_storage_cap() == GameState.BASE_FOOD_STORAGE_CAP,
+		"Age 2 starts with base Granary Food Storage Cap (%d)" % GameState.BASE_FOOD_STORAGE_CAP)
+
+	# Verify Pottery (+8) & Granary (+12) raise Storage Cap
+	gs_agr.tech_tree.force_unlock("pottery_storage", 1)
+	_assert(gs_agr.get_food_storage_cap() == GameState.BASE_FOOD_STORAGE_CAP + 8,
+		"Pottery tech raises Food Storage Cap by +8 (%d)" % gs_agr.get_food_storage_cap())
+	var gran_hex := Vector2i(999, 999)
+	for c in gs_agr.hex_map.tiles:
+		if c != Vector2i.ZERO and String(gs_agr.hex_map.tiles[c]["biome"]) == "plains" and String(gs_agr.hex_map.tiles[c]["feature"]).is_empty():
+			gran_hex = c
+			break
+	gs_agr.hex_map.place_structure(gran_hex, data.get_card("granary"), gs_agr.tech_tree.discovered)
+	_assert(gs_agr.get_food_storage_cap() == GameState.BASE_FOOD_STORAGE_CAP + 8 + 12,
+		"Built Lv 1 Granary adds +12 Food Storage Cap (%d)" % gs_agr.get_food_storage_cap())
+
+	# Verify Season Modifiers: Summer (+20% Food, 50% spoilage), Autumn (+35% Food), Winter (-40% Food, -2 Warmth, 0% spoilage, frost)
+	gs_agr.hex_map.tiles[Vector2i.ZERO]["building_id"] = "forager_camp"
+	gs_agr.hex_map.tiles[Vector2i.ZERO]["level"] = 2
+	gs_agr.hex_map.tiles[Vector2i.ZERO]["staffed_normals"] = 2
+	gs_agr.horizon.active_threats.clear()
+	gs_agr.season_index = 0
+	var y_spr := gs_agr.get_projected_yields()
+	gs_agr.season_index = 1
+	var y_sum := gs_agr.get_projected_yields()
+	gs_agr.season_index = 2
+	var y_aut := gs_agr.get_projected_yields()
+	gs_agr.season_index = 3
+	var y_win := gs_agr.get_projected_yields()
+	_assert(int(y_aut["food"]) > int(y_sum["food"]) and int(y_sum["food"]) > int(y_spr["food"]) and int(y_spr["food"]) > int(y_win["food"]),
+		"Seasons scale Food yields properly (Aut:%d > Sum:%d > Spr:%d > Win:%d)" % [y_aut["food"], y_sum["food"], y_spr["food"], y_win["food"]])
+	_assert(int(y_spr["materials"]) == int(y_sum["materials"]) + 1, "Spring grants +1 renewal Materials/t")
+	_assert(int(y_win["warmth"]) == maxi(0, int(y_spr["warmth"]) - 2), "Winter reduces effective Warmth by -2")
+	_assert(gs_agr.get_effective_frost_intensity() >= 0.25, "Winter adds seasonal frost dust to 3D diorama")
+
+	# Verify Summer 50% spoilage vs Winter 0% spoilage above cap
+	var cap_now := gs_agr.get_food_storage_cap()
+	gs_agr.season_index = 1
+	_assert(gs_agr.calculate_projected_spoilage(cap_now + 10) == 5, "Summer spoils 50%% of Food above Storage Cap (+10 -> -5)")
+	gs_agr.season_index = 3
+	_assert(gs_agr.calculate_projected_spoilage(cap_now + 10) == 0, "Winter naturally freezes grain (0%% spoilage above Storage Cap)")
+
+	# Verify Soil Fertility Exhaustion on dryland farms & Fallow Recovery (+2/t with Domestication!)
+	var dry_hex := Vector2i(999, 999)
+	for c in gs_agr.hex_map.tiles:
+		var t: Dictionary = gs_agr.hex_map.tiles[c]
+		if String(t["building_id"]).is_empty() and String(t["biome"]) == "plains" and not gs_agr.hex_map.is_freshwater(c):
+			dry_hex = c
+			break
+	if dry_hex != Vector2i(999, 999):
+		gs_agr.hex_map.tiles[dry_hex]["building_id"] = "forager_camp"
+		gs_agr.hex_map.tiles[dry_hex]["level"] = 1
+		gs_agr.hex_map.tiles[dry_hex]["staffed_normals"] = 1
+		gs_agr.hex_map.tiles[dry_hex]["soil"] = 3
+		gs_agr.hex_map.update_soil_fertility(0)
+		_assert(int(gs_agr.hex_map.tiles[dry_hex]["soil"]) == 2, "Staffed dryland farm depletes Soil 3 -> 2 after 1 turn")
+		gs_agr.hex_map.update_soil_fertility(0)
+		_assert(int(gs_agr.hex_map.tiles[dry_hex]["soil"]) == 1, "Continuous dryland farming depletes Soil 2 -> 1 (Depleted)")
+		# Unstaff (Fallow) + Domestication recovers +2 Soil/turn (1 -> 3 Rich!)
+		gs_agr.hex_map.tiles[dry_hex]["staffed_normals"] = 0
+		gs_agr.hex_map.update_soil_fertility(1)
+		_assert(int(gs_agr.hex_map.tiles[dry_hex]["soil"]) == 3, "Leaving dryland farm Fallow with Domestication recovers Soil 1 -> 3 (Rich)")
+
+	# Verify Irrigation Canal chains Fresh Water & permanent Rich Soil (3/3) to dry inland neighbor!
+	gs_agr.tech_tree.force_unlock("irrigation", 2)
+	var canal_hex := Vector2i(999, 999)
+	var dry_nbr := Vector2i(999, 999)
+	for c in gs_agr.hex_map.tiles:
+		var t: Dictionary = gs_agr.hex_map.tiles[c]
+		if not String(t["building_id"]).is_empty() or not (String(t["biome"]) in ["plains", "desert"]):
+			continue
+		if not gs_agr.hex_map.is_natural_freshwater(c):
+			continue
+		for n in gs_agr.hex_map.get_neighbors(c):
+			var nt: Dictionary = gs_agr.hex_map.tiles[n]
+			if String(nt["building_id"]).is_empty() and (String(nt["biome"]) in ["plains", "desert"]) and not gs_agr.hex_map.is_natural_freshwater(n):
+				canal_hex = c
+				dry_nbr = n
+				break
+		if canal_hex != Vector2i(999, 999):
+			break
+	if canal_hex != Vector2i(999, 999) and dry_nbr != Vector2i(999, 999):
+		gs_agr.hex_map.tiles[dry_nbr]["soil"] = 1
+		var before_fw := gs_agr.hex_map.is_freshwater(dry_nbr)
+		gs_agr.hex_map.place_structure(canal_hex, data.get_card("irrigation_canal"), gs_agr.tech_tree.discovered)
+		_assert((not before_fw) and gs_agr.hex_map.is_freshwater(dry_nbr) and gs_agr.hex_map.is_canal_irrigated(dry_nbr),
+			"Irrigation Canal chains Fresh Water outward to dry inland neighbor %s!" % str(dry_nbr))
+		_assert(int(gs_agr.hex_map.tiles[dry_nbr]["soil"]) == 3,
+			"Canal-irrigated neighbor immediately blooms to Rich Soil (3/3)")
+		var can_farm := gs_agr.hex_map.can_place_structure(dry_nbr, data.get_card("river_farmstead"), gs_agr.tech_tree.discovered)
+		_assert(bool(can_farm["ok"]), "River Farmstead can now be built on dry inland hex via chained Irrigation Canal!")
+
+	# Verify end_turn advances Season (Spring -> Summer) & Save/Load persists season_index + soil
+	gs_agr.season_index = 0
+	gs_agr.resources["food"] = 10
+	gs_agr.in_shop_phase = false
+	gs_agr.end_turn()
+	_assert(gs_agr.season_index == 1, "end_turn() rotates Age 2 Season cleanly (Spring 0 -> Summer 1)")
+	if dry_hex != Vector2i(999, 999):
+		gs_agr.hex_map.tiles[dry_hex]["soil"] = 1
+	gs_agr.save_active_run()
+	var gs_agr_reload := GameState.new(data, fresh_save_agr, steam, 77777)
+	gs_agr_reload.restore_active_run()
+	_assert(gs_agr_reload.season_index == 1 and (dry_hex == Vector2i(999, 999) or int(gs_agr_reload.hex_map.tiles[dry_hex]["soil"]) == 1),
+		"Save/Load restores exact Age 2 season_index and per-hex Soil Fertility")
+	if FileAccess.file_exists("user://test_agrarian_save.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_agrarian_save.json"))
+
 	# 8. Smoke-load scenes/main.tscn (verifies all 3D visual scripts, shaders & HUD compile cleanly!)
 	var packed := load("res://scenes/main.tscn")
 	_assert(packed != null, "scenes/main.tscn loaded with zero GDScript or shader parse errors")

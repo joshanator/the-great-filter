@@ -150,8 +150,8 @@
       "keystone": true,
       "prereqs": ["controlled_fire"],
       "unlocks_cards": ["granary", "pottery_kiln"],
-      "effects": {"passive_food": 1},
-      "description": "Kiln-fired clay vessels to preserve grain and water. Unlocks Granary & Pottery Kiln; +1 Food/t."
+      "effects": {"passive_food": 1, "food_storage_cap": 8},
+      "description": "Kiln-fired clay vessels to preserve grain across Winter. +8 Food Storage Cap, +1 Food/t; unlocks Granary & Pottery Kiln."
     },
     {
       "id": "animal_domestication",
@@ -163,8 +163,8 @@
       "keystone": true,
       "prereqs": ["tracking_spears"],
       "unlocks_cards": [],
-      "effects": {"plains_food_bonus": 2},
-      "description": "Taming wild goats, sheep, and cattle for steady herds. +2 Food from staffed Plains structures."
+      "effects": {"plains_food_bonus": 2, "soil_recovery_bonus": 1},
+      "description": "Taming herds for meat and manure. +2 Food on Plains & fallow hexes recover Soil 2x faster (+2/t)."
     },
     {
       "id": "irrigation",
@@ -177,7 +177,7 @@
       "prereqs": ["agriculture"],
       "unlocks_cards": ["irrigation_canal"],
       "effects": {"river_food_mult": 0.50, "unlock_desert": true},
-      "description": "Channeling river water across dry plains. Unlocks Irrigation Canal & Desert building; +50% Fresh Water Food."
+      "description": "Channeling river water inland via Irrigation Canals (which chain Fresh Water & Rich Soil to neighbors!). Unlocks Desert building & +50% Fresh Water Food."
     },
     {
       "id": "weaving_looms",

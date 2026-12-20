@@ -223,6 +223,8 @@ func get_aggregate_effects() -> Dictionary:
 		"unlock_specialist_training": false,
 		"passive_materials": 0,
 		"disaster_resistance": 0.0,
+		"food_storage_cap": 0,
+		"soil_recovery_bonus": 0,
 	}
 	for tid in discovered:
 		var t := data.get_tech(tid)

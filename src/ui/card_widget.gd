@@ -191,7 +191,7 @@ func setup(
 		for b in biomes:
 			b_pretty.append(String(b).capitalize())
 		var biome_lbl := Label.new()
-		var fw_suffix := " · ~River/Lake" if bool(card_data.get("requires_freshwater", false)) else ""
+		var fw_suffix := " · ~Water/Canal" if bool(card_data.get("requires_freshwater", false)) else ""
 		biome_lbl.text = "Land: " + ("Any" if b_pretty.is_empty() else " · ".join(b_pretty)) + fw_suffix
 		biome_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		biome_lbl.add_theme_font_size_override("font_size", 10)
@@ -295,6 +295,10 @@ func _populate_stat_chips(flow: HFlowContainer) -> void:
 
 	if card_data.has("housing"):
 		flow.add_child(_make_pill("+%d Pop Cap" % int(card_data["housing"]), Color(0.24, 0.20, 0.10), Color(1.0, 0.88, 0.44)))
+	if card_data.has("food_storage_cap"):
+		flow.add_child(_make_pill("+%d Food Cap" % int(card_data["food_storage_cap"]), Color(0.20, 0.22, 0.08), Color(0.96, 0.90, 0.44)))
+	if bool(card_data.get("irrigates_neighbors", false)):
+		flow.add_child(_make_pill("~Chains Water", Color(0.08, 0.22, 0.28), Color(0.46, 0.94, 1.0)))
 	if card_data.has("warmth_passive"):
 		flow.add_child(_make_pill("+%d Warmth" % int(card_data["warmth_passive"]), Color(0.32, 0.17, 0.08), Color(1.0, 0.74, 0.38)))
 	if card_data.has("mortality_reduction"):

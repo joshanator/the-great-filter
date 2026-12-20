@@ -258,6 +258,30 @@ func _run_sequence() -> void:
 	state.finish_shop_phase()
 	await _wait_frames(6)
 
+	# Verify Age 2 Agrarian Mechanics visually: Season Pill (Autumn/Summer), Food Storage Cap + Spoilage, Canal Irrigation & Soil Depletion!
+	state.debug_unlock_irrigation()
+	state.season_index = 1 # Summer (50% Spoilage, golden light)
+	state.resources["food"] = 24 # Over base 18 cap -> triggers amber spoilage warning in Top Bar!
+	for c in state.hex_map.tiles:
+		var t: Dictionary = state.hex_map.tiles[c]
+		if c != Vector2i.ZERO and String(t["building_id"]).is_empty() and String(t["biome"]) == "plains":
+			if state.hex_map.is_natural_freshwater(c):
+				state.hex_map.place_structure(c, state.data.get_card("irrigation_canal"), state.tech_tree.discovered)
+				break
+	for c in state.hex_map.tiles:
+		var t: Dictionary = state.hex_map.tiles[c]
+		if c != Vector2i.ZERO and String(t["building_id"]).is_empty() and String(t["biome"]) == "plains" and not state.hex_map.is_freshwater(c):
+			t["soil"] = 1 # Parched depleted soil!
+			hud.selected_hex = c
+			world.select_hex(c)
+			break
+	state.state_changed.emit()
+	await _wait_frames(12)
+	print("[VERIFY] Age 2 Agrarian HUD -> SeasonPill visible=%s (%s) | FoodCap=%d" % [
+		str(hud.season_pill.visible), hud.season_lbl.text, state.get_food_storage_cap()
+	])
+	await _snap("10c_age2_agrarian.png")
+
 	# Verify Left-Click-and-Drag smoothly pans the 3D map!
 	var focus_before := world.cam_focus
 	await _drag_left(Vector2(760, 420), Vector2(540, 310), 10)

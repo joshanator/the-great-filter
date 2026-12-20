@@ -32,6 +32,8 @@ var hover_tooltip_lbl: Label
 # Top bar labels, stat chips & Active Research strip
 var age_badge_lbl: Label
 var turn_badge_lbl: Label
+var season_pill: PanelContainer
+var season_lbl: Label
 var age_label: Label
 var top_stats_row: HBoxContainer
 var resource_label: Label
@@ -236,6 +238,15 @@ func refresh() -> void:
 		age_badge_lbl.text = "AGE %d · %s" % [state.current_age, String(age_data.get("name", "Dawn Age")).to_upper()]
 	if turn_badge_lbl != null:
 		turn_badge_lbl.text = "TURN %d" % state.turn_number
+	if season_pill != null:
+		var agr_on := state.is_agrarian_mechanics_active()
+		season_pill.visible = agr_on
+		if agr_on:
+			var sinfo := state.get_season_info()
+			season_pill.add_theme_stylebox_override("panel", ThemeFactory.pill_box(sinfo["bg"] as Color, sinfo["border"] as Color, 6, 9, 3))
+			season_lbl.text = "%s %s · %s" % [String(sinfo["icon"]), String(sinfo["short"]), String(sinfo["effect_short"])]
+			season_lbl.add_theme_color_override("font_color", sinfo["color"] as Color)
+			season_pill.tooltip_text = "AGE 2 SEASON CYCLE (Spring → Summer → Autumn → Winter)\n%s" % String(sinfo["summary"])
 	age_label.text = "%s  ·  %s" % [
 		String(state.current_region.get("name", "Earth")),
 		String(age_data.get("cohort_label", "1x")),
@@ -255,6 +266,8 @@ func refresh() -> void:
 	var mods := state.genome.get_modifiers()
 	var proj_warmth := maxi(0, int(proj["warmth"]) + (2 if int(mods["cold_adaptation"]) > 0 else 0) + state.turn_bonus_warmth)
 	var active_cats := state.horizon.get_active_cataclysms()
+	var food_cap := int(proj.get("food_storage_cap", -1))
+	var proj_spoil := int(proj.get("projected_spoilage", 0))
 
 	var idle_n := state.population.get_idle_normals(state.hex_map)
 	var idle_s := state.population.get_idle_specialists(state.hex_map)
@@ -272,16 +285,26 @@ func refresh() -> void:
 			ch.queue_free()
 
 		var food_danger := net_food < 0 and int(state.resources["food"]) + net_food <= 0
-		var food_chip := ThemeFactory.make_chip(
-			"FOOD  %d (%s%d)" % [int(state.resources["food"]), food_sign, net_food],
-			Color(0.28, 0.09, 0.10, 0.94) if food_danger else Color(0.08, 0.21, 0.14, 0.92),
-			Color(1.0, 0.36, 0.32, 0.95) if food_danger else Color(0.36, 0.88, 0.56, 0.85),
-			Color(1.0, 0.72, 0.68) if food_danger else Color(0.76, 1.0, 0.84),
-			12, 9, 4
-		)
-		food_chip.tooltip_text = "Food Stockpile: %d  |  Harvest: +%d/t  |  Upkeep: -%d/t%s" % [
+		var food_spoiling := (not food_danger) and proj_spoil > 0
+		var food_txt := "FOOD  %d (%s%d)" % [int(state.resources["food"]), food_sign, net_food]
+		if food_cap >= 0:
+			food_txt = "FOOD  %d/%d (%s%d%s)" % [
+				int(state.resources["food"]), food_cap, food_sign, net_food,
+				" · -%d spoil" % proj_spoil if proj_spoil > 0 else ""
+			]
+		var food_bg := Color(0.28, 0.09, 0.10, 0.94) if food_danger else (Color(0.26, 0.17, 0.07, 0.94) if food_spoiling else Color(0.08, 0.21, 0.14, 0.92))
+		var food_bd := Color(1.0, 0.36, 0.32, 0.95) if food_danger else (Color(0.98, 0.66, 0.26, 0.94) if food_spoiling else Color(0.36, 0.88, 0.56, 0.85))
+		var food_fg := Color(1.0, 0.72, 0.68) if food_danger else (Color(1.0, 0.86, 0.54) if food_spoiling else Color(0.76, 1.0, 0.84))
+		var food_chip := ThemeFactory.make_chip(food_txt, food_bg, food_bd, food_fg, 12, 9, 4)
+		var cap_tip := ""
+		if food_cap >= 0:
+			cap_tip = "\nGranary Storage Cap: %d / %d (build Granaries +12/Lv or research Pottery +8)" % [int(state.resources["food"]), food_cap]
+			if proj_spoil > 0:
+				cap_tip += "\n⚠ Projected Spoilage: -%d Food above cap at end of turn!" % proj_spoil
+		food_chip.tooltip_text = "Food Stockpile: %d  |  Harvest: +%d/t  |  Upkeep: -%d/t%s%s" % [
 			int(state.resources["food"]), int(proj["food"]), int(proj["food_upkeep"]),
-			("  |  Cataclysm Drain: -%d/t" % int(proj.get("cataclysm_food_drain", 0))) if int(proj.get("cataclysm_food_drain", 0)) > 0 else ""
+			("  |  Cataclysm Drain: -%d/t" % int(proj.get("cataclysm_food_drain", 0))) if int(proj.get("cataclysm_food_drain", 0)) > 0 else "",
+			cap_tip,
 		]
 		top_stats_row.add_child(food_chip)
 
@@ -881,9 +904,17 @@ func _refresh_hover_tooltip() -> void:
 			hover_tooltip_panel.visible = true
 			hover_tooltip_panel.reset_size()
 		else:
+			var canal_irr := state.hex_map.is_canal_irrigated(hovered_hex)
 			var txt := "%s Hex" % bname
-			if fresh:
+			if canal_irr:
+				txt += "  ·  ~ Canal Irrigated (Fresh Water & Rich Soil)"
+			elif fresh:
 				txt += "  ·  ~ Fresh Water (River/Lake +1 Food)"
+			if state.is_agrarian_mechanics_active() and biome != "ocean" and biome != "lake" and biome != "mountain":
+				var sinfo := HexMap.get_soil_info(int(t.get("soil", 3)))
+				var fd := int(sinfo["food_delta"])
+				var fd_str := ("+%d" % fd) if fd > 0 else ("%d" % fd)
+				txt += "  ·  Soil: %s %d/3 (%s Food)" % [String(sinfo["label"]), int(sinfo["level"]), fd_str]
 			if not bid.is_empty():
 				var c := state.data.get_card(bid)
 				txt += "  ·  %s Lv %d" % [String(c["name"]), int(t["level"])]
@@ -913,14 +944,25 @@ func _refresh_hex_inspector() -> void:
 	var finfo := HexMap.get_feature_info(fid) if not fid.is_empty() else {}
 	var is_danger := bool(finfo.get("dangerous", false))
 	var unlock_info := HexMap.get_tile_unlock_info(biome, state.tech_tree.discovered)
+	var canal_irr := state.hex_map.is_canal_irrigated(selected_hex)
 	var fresh := state.hex_map.is_freshwater(selected_hex)
 
+	var water_badge := "  ~ CANAL" if canal_irr else ("  ~ RIVER/LAKE" if fresh else "")
 	hex_title_lbl.text = "%s Hex (%d, %d)%s%s" % [
 		biome.capitalize(),
 		selected_hex.x, selected_hex.y,
 		"  ★ CAPITAL" if bool(t.get("is_capital", false)) else ("  ⚠ DANGER" if is_danger else ""),
-		"  ~ RIVER/LAKE" if fresh else "",
+		water_badge,
 	]
+
+	var soil_line := ""
+	if state.is_agrarian_mechanics_active() and biome != "ocean" and biome != "lake" and biome != "mountain":
+		var sinfo := HexMap.get_soil_info(int(t.get("soil", 3)))
+		var fd := int(sinfo["food_delta"])
+		var fd_str := ("+%d Food" % fd) if fd > 0 else ("%d Food" % fd if fd < 0 else "normal")
+		soil_line = "\nSoil Fertility: %s (%d/3 · %s)" % [String(sinfo["label"]), int(sinfo["level"]), fd_str]
+		if int(sinfo["level"]) <= 1:
+			soil_line += " — Unstaff to recover or chain Irrigation Canal!"
 
 	for ch in hex_staff_box.get_children():
 		ch.queue_free()
@@ -946,9 +988,9 @@ func _refresh_hex_inspector() -> void:
 		var cap_txt := ""
 		if bool(t.get("is_capital", false)) and state.current_age >= 2:
 			cap_txt = "\nOrigin Capital Passive: " + str(state.hex_map.origin_capital_bonuses)
-		var fw_txt := "\n~ Fresh Water edge: +1 Food for Forager Camps; unlocks River Farmstead & Irrigation." if fresh else ""
-		hex_info_lbl.text = "Empty %s terrain (Frost: %d%%). Select a Structure card to build here.%s%s%s" % [
-			biome, int(round(float(t.get("frost", 0.0)) * 100.0)), feat_txt, fw_txt, cap_txt
+		var fw_txt := "\n~ Canal Irrigated: Chained Fresh Water & permanent Rich Soil (3/3)!" if canal_irr else ("\n~ Fresh Water edge: +1 Food for Forager Camps; unlocks River Farmstead & Irrigation." if fresh else "")
+		hex_info_lbl.text = "Empty %s terrain (Frost: %d%%). Select a Structure card to build here.%s%s%s%s" % [
+			biome, int(round(float(t.get("frost", 0.0)) * 100.0)), soil_line, feat_txt, fw_txt, cap_txt
 		]
 		return
 
@@ -957,11 +999,12 @@ func _refresh_hex_inspector() -> void:
 	var filled := int(t["staffed_normals"]) + int(t["staffed_specialists"])
 	var slot_type := String(card.get("slot_type", "none"))
 	var bonus_line := ("\n★ Tile Bounty: %s (%s)" % [String(finfo["name"]), String(finfo["short_tag"])]) if (not finfo.is_empty() and not is_danger) else ""
-	hex_info_lbl.text = "%s (Lv %d / 3)\nStaffed: %d / %d (%s)%s\n%s" % [
+	hex_info_lbl.text = "%s (Lv %d / 3)\nStaffed: %d / %d (%s)%s%s\n%s" % [
 		String(card["name"]),
 		int(t["level"]),
 		filled, max_slots,
 		slot_type.capitalize() if max_slots > 0 else "Unstaffed",
+		soil_line,
 		bonus_line,
 		String(card.get("description", "")),
 	]
@@ -1450,6 +1493,12 @@ func _build_ui() -> void:
 	var turn_pill := ThemeFactory.make_chip("TURN 1", Color(0.16, 0.14, 0.12, 0.94), Color(0.58, 0.50, 0.36, 0.85), Color(0.96, 0.92, 0.82), 12, 9, 3)
 	turn_badge_lbl = turn_pill.get_node("Label") as Label
 	row1.add_child(turn_pill)
+
+	season_pill = ThemeFactory.make_chip("◆ SPRING · +25% Growth", Color(0.08, 0.22, 0.14, 0.94), Color(0.38, 0.88, 0.56, 0.88), Color(0.54, 0.98, 0.66), 11, 9, 3)
+	season_pill.name = "SeasonPill"
+	season_pill.visible = false
+	season_lbl = season_pill.get_node("Label") as Label
+	row1.add_child(season_pill)
 
 	age_label = Label.new()
 	age_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2109,8 +2158,8 @@ func _build_modals() -> void:
 	dev_panel.anchor_bottom = 0.5
 	dev_panel.offset_left = -210
 	dev_panel.offset_right = 210
-	dev_panel.offset_top = -195
-	dev_panel.offset_bottom = 165
+	dev_panel.offset_top = -205
+	dev_panel.offset_bottom = 202
 	dev_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.10, 0.11, 0.14, 0.97), Color(0.54, 0.78, 0.98, 0.96), 10))
 	add_child(dev_panel)
 
@@ -2166,6 +2215,13 @@ func _build_modals() -> void:
 	ThemeFactory.apply_button_style(btn_irr, "stone")
 	btn_irr.pressed.connect(func(): state.debug_unlock_irrigation())
 	dev_v.add_child(btn_irr)
+
+	var btn_season := Button.new()
+	btn_season.name = "DevSeasonBtn"
+	btn_season.text = "Cycle Season (Age 2+: Spr→Sum→Aut→Win)"
+	ThemeFactory.apply_button_style(btn_season, "stone")
+	btn_season.pressed.connect(func(): state.debug_cycle_season())
+	dev_v.add_child(btn_season)
 
 	var btn_shop := Button.new()
 	btn_shop.text = "Re-Open Current Age Shop"
