@@ -28,7 +28,6 @@ var age_label: Label
 var resource_label: Label
 var ap_label: Label
 var pop_label: Label
-var train_spec_btn: Button
 var advance_age_btn: Button
 var research_lbl: Label
 var research_bar: ProgressBar
@@ -156,23 +155,20 @@ func refresh() -> void:
 	var idle_n := state.population.get_idle_normals(state.hex_map)
 	var idle_s := state.population.get_idle_specialists(state.hex_map)
 	var cap := state.population.get_housing_cap(state.hex_map)
-	pop_label.text = "Pop: %d/%d (%d actual)  ·  Normal: %d (%d idle)  ·  Spec: %d (%d idle)  ·  Geniuses: %d  ·  Dependents: %d (Food only)" % [
+	var spec_rate := int(proj.get("specialist_convert", 0))
+	var spec_rate_txt := " [+%d/t]" % spec_rate if spec_rate > 0 else ""
+	pop_label.text = "Pop: %d/%d (%d actual)  ·  Normal: %d (%d idle)  ·  Spec: %d (%d idle)%s  ·  Geniuses: %d  ·  Dependents: %d (Food only)" % [
 		state.population.normal_total + state.population.specialist_total + state.population.dependent_total,
 		cap,
 		state.population.get_actual_population(),
 		state.population.normal_total, idle_n,
-		state.population.specialist_total, idle_s,
+		state.population.specialist_total, idle_s, spec_rate_txt,
 		state.population.geniuses.size(),
 		state.population.dependent_total,
 	]
 
 	# Update clear Active Research progress bar right in the top HUD!
 	_refresh_research_strip(int(proj["insight"]))
-
-	var train_chk := state.can_train_specialist()
-	train_spec_btn.disabled = not train_chk["ok"]
-	train_spec_btn.tooltip_text = String(train_chk.get("reason", "Train 1 Normal into Specialist"))
-	train_spec_btn.text = "Train Specialist (%d W)" % state.get_specialist_training_cost()
 
 	var can_adv := state.tech_tree.can_advance_age(state.current_age)
 	advance_age_btn.visible = can_adv and not state.awaiting_reformation
@@ -781,12 +777,6 @@ func _build_ui() -> void:
 	ThemeFactory.apply_button_style(auto_btn, "emerald")
 	auto_btn.pressed.connect(func(): state.auto_staff_idle())
 	pop_row.add_child(auto_btn)
-
-	train_spec_btn = Button.new()
-	train_spec_btn.text = "Train Specialist"
-	ThemeFactory.apply_button_style(train_spec_btn, "gold")
-	train_spec_btn.pressed.connect(func(): state.train_specialist())
-	pop_row.add_child(train_spec_btn)
 
 	# Dedicated Active Research Bar so Insight's purpose is 100% obvious at a glance!
 	var res_row := HBoxContainer.new()

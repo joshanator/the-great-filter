@@ -138,6 +138,7 @@ func get_projected_yields() -> Dictionary:
 		"insight": int(hex_map.origin_capital_bonuses.get("insight", 0)),
 		"warmth": int(hex_map.origin_capital_bonuses.get("warmth", 0)) + int(tech_eff["passive_warmth"]),
 		"food_upkeep": population.get_food_upkeep(float(mods["food_upkeep_mult"])),
+		"specialist_convert": 0,
 	}
 
 	# Living Named Geniuses actively lead your Tech Tree research (never burned!)
@@ -160,6 +161,9 @@ func get_projected_yields() -> Dictionary:
 		# Unstaffed buildings with 0 workers produce nothing (except passive 0-slot structures!)
 		if max_slots > 0 and filled <= 0:
 			continue
+
+		if card.has("specialist_convert_per_turn"):
+			out["specialist_convert"] += int(card["specialist_convert_per_turn"]) * maxi(1, filled)
 
 		# Proportional per-worker output + Full-Crew Synergy Bonus (+20% when fully staffed on Lv2+)!
 		var mult := 1.0
@@ -321,43 +325,6 @@ func auto_staff_idle() -> int:
 	return count
 
 
-func get_specialist_training_cost() -> int:
-	var mods := genome.get_modifiers()
-	return max(1, int(ceil(3.0 * (1.0 + float(mods["specialist_cost_mult"])))))
-
-
-func can_train_specialist() -> Dictionary:
-	var has_hall := false
-	for c in hex_map.tiles:
-		var t: Dictionary = hex_map.tiles[c]
-		var bid := String(t["building_id"])
-		if bid.is_empty():
-			continue
-		var card := data.get_card(bid)
-		if bool(card.get("trains_specialists", false)) and _is_tile_staffed(t, card):
-			has_hall = true
-			break
-	if not has_hall:
-		return {"ok": false, "reason": "Build & staff a Village Elder Hall first"}
-	if population.get_idle_normals(hex_map) <= 0:
-		return {"ok": false, "reason": "Need 1 idle Normal human to train"}
-	var cost := get_specialist_training_cost()
-	if int(resources["wealth"]) < cost:
-		return {"ok": false, "reason": "Need %d Wealth" % cost}
-	return {"ok": true, "cost": cost}
-
-
-func train_specialist() -> Dictionary:
-	var check := can_train_specialist()
-	if not check["ok"]:
-		return check
-	resources["wealth"] -= int(check["cost"])
-	population.train_specialist(hex_map)
-	_log("Trained a Normal human into a Specialist! (-%d Wealth)" % int(check["cost"]), "gold")
-	state_changed.emit()
-	return {"ok": true}
-
-
 func select_active_tech(tech_id: String) -> bool:
 	if not tech_tree.set_active_tech(tech_id, current_age):
 		return false
@@ -456,6 +423,25 @@ func end_turn() -> void:
 	resources["wealth"] += int(yields["wealth"])
 	resources["insight"] += int(yields["insight"])
 	resources["warmth"] = int(yields["warmth"]) + (2 if int(mods["cold_adaptation"]) > 0 else 0)
+
+	# 1b. Building-driven Specialist conversion (-1 idle Normal -> +1 Specialist/turn!)
+	var spec_converts := int(yields.get("specialist_convert", 0))
+	if spec_converts > 0:
+		var trained_count := 0
+		var waived_count := 0
+		var keep_chance := float(mods["specialist_keep_normal_chance"])
+		for _i in range(spec_converts):
+			if population.get_idle_normals(hex_map) <= 0:
+				break
+			if keep_chance > 0.0 and rng.randf() < keep_chance:
+				population.specialist_total += 1
+				waived_count += 1
+			else:
+				population.train_specialist(hex_map)
+			trained_count += 1
+		if trained_count > 0:
+			var lost_n := trained_count - waived_count
+			_log("Training buildings converted -%d idle Normal → +%d Specialist!" % [lost_n, trained_count], "gold")
 
 	# 2. Spend Food upkeep (all humans including Dependents eat!)
 	var upkeep := int(yields["food_upkeep"])

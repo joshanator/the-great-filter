@@ -99,9 +99,9 @@
       "max_rank": 1,
       "costs": [45],
       "prereqs": ["pattern_recognition"],
-      "effect_type": "specialist_cost_mult",
-      "values": [-0.35],
-      "description": "Reduces Wealth cost to train Normal humans into Specialists by 35%."
+      "effect_type": "specialist_keep_normal_chance",
+      "values": [0.50],
+      "description": "50% chance Specialist buildings (Elder Hall, etc.) create +1 Specialist WITHOUT consuming -1 Normal!"
     },
     {
       "id": "fertile_lineage",

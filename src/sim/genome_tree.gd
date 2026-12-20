@@ -80,7 +80,7 @@ func get_modifiers() -> Dictionary:
 		"insight_mult": 0.0,
 		"genius_chance_bonus": 0.0,
 		"horizon_clarity": 0.0,
-		"specialist_cost_mult": 0.0,
+		"specialist_keep_normal_chance": 0.0,
 		"growth_mult": 0.0,
 		"dependent_reduction": 0.0,
 		"starting_wealth": 0,

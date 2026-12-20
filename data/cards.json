@@ -335,12 +335,12 @@
       "slot_type": "normal",
       "slots": 1,
       "yields": {"insight": 5, "wealth": 2},
-      "trains_specialists": true,
+      "specialist_convert_per_turn": 1,
       "stackable": true,
       "chain": "knowledge",
       "mesh_type": "hall",
       "risk": {"soc": -1},
-      "description": "Evolves Storyteller Circle. +5 Insight, +2 Wealth, and allows training Specialists!"
+      "description": "Evolves Storyteller Circle. +5 Insight, +2 Wealth, and converts -1 idle Normal → +1 Specialist/turn while staffed!"
     },
     {
       "id": "herb_apothecary",

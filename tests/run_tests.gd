@@ -99,12 +99,20 @@ func _init() -> void:
 	_assert(gs.population.cohort_scale == 10, "Population promoted to 10x Clan Cohort scale")
 	_assert(int(gs.hex_map.origin_capital_bonuses["food"]) >= 2, "Origin Capital inherited Age 1 passive bonuses")
 
-	# 6. Choice-driven Risk Engine + Shop + Multi-turn simulation
+	# 6. Building-driven Specialist conversion (-1 idle Normal -> +1 Specialist/turn) + Shop + Multi-turn
 	gs.resources["wealth"] = 20
+	gs.resources["food"] = 25
 	var buy_res := gs.buy_shop_card(0)
 	_assert(buy_res["ok"], "Bought card from per-turn Wealth Shop")
+	# Place & staff a Village Elder Hall on center Plains hex with idle Normals available
+	gs.population.normal_total = 4
+	gs.population.specialist_total = 0
+	gs.hex_map.place_structure(Vector2i.ZERO, data.get_card("elder_hall"))
+	gs.assign_human(Vector2i.ZERO, "normal", false) # 1 Normal staffing Elder Hall, 3 idle Normals
+	_assert(int(gs.get_projected_yields()["specialist_convert"]) == 1, "Staffed Elder Hall projects +1 Specialist/turn conversion")
 	gs.end_turn()
 	_assert(gs.turn_number == 2, "Turn advanced cleanly through Harvest, Upkeep, Growth & Horizon tick")
+	_assert(gs.population.specialist_total == 1, "Staffed Elder Hall converted -1 idle Normal -> +1 Specialist on turn end!")
 
 	# 7. Extinction -> Run Scoring -> EP -> 3D Genome Purchase -> Run 2 carries DNA upgrades!
 	var summary := gs.force_trigger_extinction_for_test("glacial_snap")
