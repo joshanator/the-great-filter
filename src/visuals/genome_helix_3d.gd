@@ -14,6 +14,7 @@ var data: DataLoader
 
 var camera: Camera3D
 var world_env: WorldEnvironment
+var helix_tilt: Node3D
 var helix_pivot: Node3D
 var stardust_root: Node3D
 
@@ -32,9 +33,12 @@ var _wave_timer: float = 0.0
 
 func _ready() -> void:
 	_setup_cosmic_environment()
+	helix_tilt = Node3D.new()
+	helix_tilt.rotation_degrees = Vector3(0.0, 0.0, -24.0) # Iconic diagonal floating helix!
+	add_child(helix_tilt)
+
 	helix_pivot = Node3D.new()
-	helix_pivot.rotation_degrees = Vector3(0.0, 0.0, -24.0) # Iconic diagonal floating helix!
-	add_child(helix_pivot)
+	helix_tilt.add_child(helix_pivot)
 
 	stardust_root = Node3D.new()
 	add_child(stardust_root)
@@ -133,12 +137,12 @@ func _build_helix() -> void:
 	var start_y := -float(total_nodes) * spacing * 0.45
 
 	# Build smooth glowing twin sugar-phosphate backbone beads/segments
-	var steps := total_nodes * 4 + 8
+	var steps := total_nodes * 4 + 9
 	var backbone_mat_a := _make_glass_mat(Color(0.32, 0.72, 0.98, 0.46), 0.85)
 	var backbone_mat_b := _make_glass_mat(Color(0.86, 0.68, 0.34, 0.46), 0.85)
 	for i in range(steps):
-		var t := float(i) / 4.0
-		var y := start_y + (t - 1.0) * spacing
+		var t := float(i) / 4.0 - 1.0
+		var y := start_y + t * spacing
 		var ang := t * twist_per_step
 		var pos_a := Vector3(cos(ang) * radius, y, sin(ang) * radius)
 		var pos_b := Vector3(cos(ang + PI) * radius, y, sin(ang + PI) * radius)
@@ -152,24 +156,27 @@ func _build_helix() -> void:
 		var strand := String(node["strand"])
 		var base_col: Color = strand_colors.get(strand, Color.CYAN)
 
-		var y := start_y + float(idx) * spacing
-		var ang := float(idx) * twist_per_step
+		var t := float(idx)
+		var y := start_y + t * spacing
+		var ang := t * twist_per_step
 		var pos_a := Vector3(cos(ang) * radius, y, sin(ang) * radius)
 		var pos_b := Vector3(cos(ang + PI) * radius, y, sin(ang + PI) * radius)
 
 		var mat := _make_glass_mat(base_col, 1.1)
 
 		var rung_root := Node3D.new()
-		rung_root.position = Vector3(0.0, y, 0.0)
-		rung_root.rotation.y = -ang
+		rung_root.position = (pos_a + pos_b) * 0.5
+		var x_axis := (pos_a - pos_b).normalized()
+		var z_axis := x_axis.cross(Vector3.UP).normalized()
+		rung_root.basis = Basis(x_axis, Vector3.UP, z_axis)
 		helix_pivot.add_child(rung_root)
 
-		# Horizontal nucleotide base-pair bridge cylinder
+		# Horizontal nucleotide base-pair bridge cylinder spanning cleanly between both outer backbone spheres
 		var rung := MeshInstance3D.new()
 		var cyl := CylinderMesh.new()
 		cyl.top_radius = 0.075 if strand == "keystone" else 0.055
 		cyl.bottom_radius = cyl.top_radius
-		cyl.height = radius * 2.0
+		cyl.height = pos_a.distance_to(pos_b) - 0.08
 		rung.mesh = cyl
 		rung.rotation_degrees = Vector3(0.0, 0.0, 90.0)
 		rung.material_override = mat
