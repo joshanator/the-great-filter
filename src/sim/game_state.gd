@@ -162,10 +162,6 @@ func get_projected_yields() -> Dictionary:
 		"mortality_reduction": float(tech_eff["mortality_reduction"]) + float(mods["dependent_reduction"]) * 0.5,
 	}
 
-	# Living Named Geniuses actively lead your Tech Tree research (never burned!)
-	var g_contrib := tech_tree.get_genius_insight_contribution(population.geniuses, float(mods["genius_keep_chance"]))
-	out["insight"] += int(g_contrib["insight"])
-
 	for c in hex_map.tiles:
 		var t: Dictionary = hex_map.tiles[c]
 		var bid := String(t["building_id"])
@@ -501,7 +497,7 @@ func auto_staff_idle() -> int:
 
 
 func select_active_tech(tech_id: String) -> bool:
-	if not tech_tree.set_active_tech(tech_id, current_age, not population.geniuses.is_empty()):
+	if not tech_tree.set_active_tech(tech_id, current_age):
 		return false
 	if int(resources["insight"]) > 0:
 		_apply_accumulated_insight()
@@ -509,14 +505,63 @@ func select_active_tech(tech_id: String) -> bool:
 	return true
 
 
-func assign_lead_genius(genius_id: String) -> bool:
+func spend_genius_on_tech(genius_id: String, tech_id: String) -> Dictionary:
+	if not run_active or awaiting_reformation:
+		return {"ok": false, "reason": "Cannot spend a Genius right now"}
+	var wall_chk := tech_tree.can_spend_genius_on_wall(tech_id, current_age)
+	if not bool(wall_chk["ok"]):
+		return wall_chk
+	var g_obj := {}
 	for g in population.geniuses:
 		if String(g["id"]) == genius_id:
-			tech_tree.set_lead_genius(genius_id)
-			_log("%s (%s) is now leading Tech Tree research!" % [String(g["name"]), String(g["discipline"])], "gold")
-			state_changed.emit()
-			return true
-	return false
+			g_obj = g
+			break
+	if g_obj.is_empty():
+		return {"ok": false, "reason": "Genius not found"}
+
+	var t := data.get_tech(tech_id)
+	var is_match := String(g_obj.get("discipline", "")) == String(t.get("discipline", ""))
+	var ticks := 2 if is_match else 1
+	var mods := genome.get_modifiers()
+	var cons := population.consume_genius(genius_id, float(mods["genius_keep_chance"]))
+	var gname := String(g_obj["name"])
+	var kept := bool(cons.get("kept", false))
+
+	var strike := tech_tree.strike_breakthrough_wall(tech_id, gname, ticks, is_match)
+	var wp := int(strike["wall_progress"])
+	var wt := int(strike["wall_total"])
+	var inspired_now := bool(strike["inspired_now"])
+	var kept_txt := " (Survived via Collective Genius!)" if kept else ""
+
+	if inspired_now:
+		ap += 1
+		tech_tree.progress[tech_id] = float(tech_tree.progress.get(tech_id, 0.0)) + 4.0
+		tech_tree.set_active_tech(tech_id, current_age)
+		var eureka_tag := " ⚡EUREKA!" if is_match else ""
+		var msg := "%s struck +%d%s — shattered %s's Breakthrough Wall (%d/%d)! +1 AP & +4 Insight%s" % [
+			gname, int(strike["ticks"]), eureka_tag, String(t["name"]), wp, wt, kept_txt
+		]
+		_log("★ INSPIRATION HIT! " + msg, "gold")
+		tile_event_triggered.emit("INSPIRATION HIT: %s!" % String(t["name"]), msg, "gold")
+		if int(resources["insight"]) > 0:
+			_apply_accumulated_insight()
+	else:
+		var msg := "%s chipped +%d off %s's Breakthrough Wall (%d/%d — %d more needed for Inspiration)%s" % [
+			gname, int(strike["ticks"]), String(t["name"]), wp, wt, wt - wp, kept_txt
+		]
+		_log("★ " + msg, "info")
+		tile_event_triggered.emit("BREAKTHROUGH WALL (%d/%d)" % [wp, wt], msg, "good")
+
+	state_changed.emit()
+	return {
+		"ok": true,
+		"wall_progress": wp,
+		"wall_total": wt,
+		"ticks": int(strike["ticks"]),
+		"inspired_now": inspired_now,
+		"eureka": is_match,
+		"kept": kept,
+	}
 
 
 func buy_shop_card(slot_idx: int) -> Dictionary:
@@ -856,7 +901,7 @@ func debug_jump_to_age(target_age: int) -> bool:
 
 	var mods := genome.get_modifiers()
 	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, true)
-	tech_tree.ensure_active_tech(current_age, not population.geniuses.is_empty())
+	tech_tree.ensure_active_tech(current_age)
 	ap = max_ap
 
 	_log("[DEV] Hopped to Age %d: %s (%d hexes · %s)!" % [
@@ -899,21 +944,13 @@ func _apply_accumulated_insight() -> void:
 	var avail := float(resources["insight"])
 	if avail <= 0.0:
 		return
-	var mods := genome.get_modifiers()
-	var g_info := tech_tree.get_genius_insight_contribution(population.geniuses, float(mods["genius_keep_chance"]))
-	var lead_g: Dictionary = g_info["lead_genius"]
-	var is_match := bool(g_info["discipline_match"])
-
-	tech_tree.ensure_active_tech(current_age, not lead_g.is_empty())
+	tech_tree.ensure_active_tech(current_age)
 	if tech_tree.active_tech_id.is_empty():
 		return
 
 	var guard := 0
 	while avail > 0.0 and not tech_tree.active_tech_id.is_empty() and guard < 4:
 		guard += 1
-		var g_step := tech_tree.get_genius_insight_contribution(population.geniuses, float(mods["genius_keep_chance"]))
-		var step_lead: Dictionary = g_step["lead_genius"]
-		var step_match := bool(g_step["discipline_match"])
 		var active := data.get_tech(tech_tree.active_tech_id)
 		var cur_prog := float(tech_tree.progress.get(tech_tree.active_tech_id, 0.0))
 		var needed: float = maxf(0.0, float(active.get("insight_cost", 10)) - cur_prog)
@@ -922,14 +959,14 @@ func _apply_accumulated_insight() -> void:
 			break
 		avail -= spend
 		resources["insight"] = maxi(0, int(floor(avail)))
-		var res := tech_tree.add_insight(spend, current_age, turn_number, step_lead, step_match)
+		var res := tech_tree.add_insight(spend, current_age, turn_number)
 		if res.has("completed_tech"):
 			var t: Dictionary = res["completed_tech"]
 			var eureka := bool(res.get("eureka", false))
 			var by_name := String(res.get("discovered_by", ""))
 			var msg := "Discovered %s!" % String(t["name"])
 			if not by_name.is_empty():
-				msg += " (Led by %s)" % by_name
+				msg += " (Inspired by %s)" % by_name
 			if eureka:
 				resources["food"] += 3
 				resources["materials"] += 2
@@ -938,7 +975,9 @@ func _apply_accumulated_insight() -> void:
 			_log(msg, "gold")
 			tech_discovered.emit(t, eureka, by_name)
 			_check_age_ready()
-			tech_tree.ensure_active_tech(current_age, not step_lead.is_empty())
+			tech_tree.ensure_active_tech(current_age)
+		else:
+			break
 
 
 func _build_threat_context(mods: Dictionary, tech_eff: Dictionary) -> Dictionary:
@@ -1082,7 +1121,9 @@ func save_active_run() -> void:
 			"discovered": tech_tree.discovered.duplicate(true),
 			"progress": tech_tree.progress.duplicate(true),
 			"active_tech_id": tech_tree.active_tech_id,
-			"lead_genius_id": tech_tree.lead_genius_id,
+			"wall_progress": tech_tree.wall_progress.duplicate(true),
+			"wall_contributors": tech_tree.wall_contributors.duplicate(true),
+			"wall_eureka": tech_tree.wall_eureka.duplicate(true),
 			"breakthrough_count": tech_tree.breakthrough_count,
 			"eureka_count": tech_tree.eureka_count,
 		},
@@ -1200,7 +1241,9 @@ func restore_active_run() -> bool:
 	tech_tree.discovered = tt.get("discovered", {}).duplicate(true)
 	tech_tree.progress = tt.get("progress", {}).duplicate(true)
 	tech_tree.active_tech_id = String(tt.get("active_tech_id", ""))
-	tech_tree.lead_genius_id = String(tt.get("lead_genius_id", ""))
+	tech_tree.wall_progress = tt.get("wall_progress", {}).duplicate(true)
+	tech_tree.wall_contributors = tt.get("wall_contributors", {}).duplicate(true)
+	tech_tree.wall_eureka = tt.get("wall_eureka", {}).duplicate(true)
 	tech_tree.breakthrough_count = int(tt.get("breakthrough_count", 0))
 	tech_tree.eureka_count = int(tt.get("eureka_count", 0))
 

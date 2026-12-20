@@ -181,12 +181,17 @@ func _run_sequence() -> void:
 				print("[VERIFY] Clicked floating ▶ arrow above %s -> staffed now: %d / 2" % [str(target), staffed])
 				await _snap("03b_after_arrow_staff.png")
 
-	# Click Tech Tree button & snap the new Visual Branching Tech Tree (with Living Genius)!
+	# Click Tech Tree button & snap Breakthrough Wall (1/2 chipped + spendable Math Genius ready for EUREKA!)
 	var tech_btn := hud.find_child("TechBtn", true, false) as Control
 	if tech_btn != null:
+		state.tech_tree.strike_breakthrough_wall("counting_tally", "Imhotep", 1, false)
+		state.population.spawn_genius("Math")
 		_click_at(tech_btn.get_global_rect().get_center())
-		await _wait_frames(10)
-		print("[VERIFY] Visual Branching Tech Tree visible: %s" % str(hud.tech_modal.visible))
+		await _wait_frames(8)
+		hud._inspected_tech_id = "counting_tally"
+		hud._refresh_tech_modal()
+		await _wait_frames(8)
+		print("[VERIFY] Visual Branching Tech Tree visible: %s | Wall action btn: %s" % [str(hud.tech_modal.visible), hud.tech_action_btn.text])
 		await _snap("06_tech_tree.png")
 		hud.tech_modal.visible = false
 		await _wait_frames(4)

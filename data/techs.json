@@ -93,11 +93,12 @@
       "discipline": "Society",
       "insight_cost": 12,
       "requires_genius": true,
+      "genius_wall": 2,
       "keystone": false,
       "prereqs": ["spoken_language"],
       "unlocks_cards": [],
       "effects": {"passive_materials": 2, "genius_chance": 0.25},
-      "description": "★ Genius Breakthrough. Ochre paintings & symbolic thought. +2 Materials/t & +25% Genius spawn chance."
+      "description": "★ Genius Breakthrough (Wall: 2). Ochre paintings & symbolic thought. +2 Materials/t & +25% Genius spawn chance."
     },
     {
       "id": "counting_tally",
@@ -106,11 +107,12 @@
       "discipline": "Math",
       "insight_cost": 12,
       "requires_genius": true,
+      "genius_wall": 2,
       "keystone": false,
       "prereqs": ["spoken_language"],
       "unlocks_cards": [],
       "effects": {"insight_mult": 0.20, "horizon_clarity": 0.20},
-      "description": "★ Genius Breakthrough. Notched bone tallies & early numbers. +20% Insight & +20% Horizon clarity."
+      "description": "★ Genius Breakthrough (Wall: 2). Notched bone tallies & early numbers. +20% Insight & +20% Horizon clarity."
     },
     {
       "id": "early_herbalism",
@@ -210,11 +212,12 @@
       "discipline": "Math",
       "insight_cost": 20,
       "requires_genius": true,
+      "genius_wall": 3,
       "keystone": false,
       "prereqs": ["counting_tally"],
       "unlocks_cards": [],
       "effects": {"horizon_clarity": 0.30},
-      "description": "★ Genius Breakthrough. Tracking solstices and flood seasons. +30% Extinction Horizon ETA clarity."
+      "description": "★ Genius Breakthrough (Wall: 3). Tracking solstices and flood seasons. +30% Extinction Horizon ETA clarity."
     },
     {
       "id": "copper_smelting",
@@ -223,11 +226,12 @@
       "discipline": "Engineering",
       "insight_cost": 22,
       "requires_genius": true,
+      "genius_wall": 3,
       "keystone": false,
       "prereqs": ["controlled_fire", "pottery_storage"],
       "unlocks_cards": [],
       "effects": {"passive_materials": 3},
-      "description": "★ Genius Breakthrough. Extracting molten copper from ore in hot kilns. +3 Materials/t (bridge to Bronze Age)."
+      "description": "★ Genius Breakthrough (Wall: 3). Extracting molten copper from ore in hot kilns. +3 Materials/t (bridge to Bronze Age)."
     },
     {
       "id": "masonry_shelter",

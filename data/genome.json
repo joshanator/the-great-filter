@@ -149,7 +149,7 @@
       "prereqs": ["ancestral_stockpile"],
       "effect_type": "genius_keep_chance",
       "values": [0.50],
-      "description": "Living Named Geniuses generate +50% more Insight when leading Tech Tree research!"
+      "description": "50% chance a Named Genius survives after being spent to chip away a Tech Breakthrough Wall!"
     },
     {
       "id": "ancestral_memory",

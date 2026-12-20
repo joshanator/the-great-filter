@@ -135,24 +135,32 @@ func _init() -> void:
 	_assert(spec_confirm["ok"] and bool(spec_confirm.get("downgraded", false)), "Confirmed Specialist downgrade succeeds")
 	_assert(gs.population.specialist_total == 0 and gs.population.normal_total == 3, "Specialist permanently downgraded to Normal (Spec 0, Normal 3)")
 
-	# 4. Strict Genius Inspiration Gate + Living Lead-Researcher EUREKA (NEVER consumed!)
+	# 4. Genius Breakthrough Wall (Spend Geniuses to chip away wall until Inspiration hits!)
 	gs.tech_tree.force_unlock("spoken_language", 1)
-	var locked_status := gs.tech_tree.can_research_status("counting_tally", 1, false)
-	_assert(not bool(locked_status["ok"]) and bool(locked_status["needs_genius"]), "Counting & Tally Sticks is strictly locked without Genius Inspiration")
-	_assert(not gs.select_active_tech("counting_tally"), "Cannot select Genius-gated tech without a Living Named Genius")
-	var g := gs.population.spawn_genius("Math")
-	var gid := String(g["id"])
-	_assert(gs.assign_lead_genius(gid), "Assigned Math Genius as Living Lead Researcher")
-	_assert(gs.select_active_tech("counting_tally"), "Selected Counting & Tally Sticks once Living Genius provides Inspiration!")
-	var g_contrib := gs.tech_tree.get_genius_insight_contribution(gs.population.geniuses, 0.0)
-	_assert(int(g_contrib["insight"]) == 8 and bool(g_contrib["discipline_match"]), "Matching Lead Genius generates +8 Insight/turn (Eureka Synergy)")
+	var locked_status := gs.tech_tree.can_research_status("counting_tally", 1)
+	_assert(not bool(locked_status["ok"]) and bool(locked_status["needs_genius"]) and int(locked_status["wall_total"]) == 2,
+		"Counting is sealed behind a 2-tick Genius Breakthrough Wall before Inspiration")
+	_assert(not gs.select_active_tech("counting_tally"), "Cannot research Counting with Insight before its Breakthrough Wall is broken")
+	# Spend an off-discipline Genius (Engineering) -> consumes Genius & chips 0/2 -> 1/2 (still walled!)
+	var g_eng := gs.population.spawn_genius("Engineering")
+	var chip1 := gs.spend_genius_on_tech(String(g_eng["id"]), "counting_tally")
+	_assert(bool(chip1["ok"]) and int(chip1["wall_progress"]) == 1 and not bool(chip1["inspired_now"]) and gs.population.geniuses.is_empty(),
+		"Spending off-discipline Genius consumes them and chips Breakthrough Wall (0/2 -> 1/2)")
+	_assert(not gs.select_active_tech("counting_tally"), "Still cannot research Counting at 1/2 Wall before Inspiration hits")
+	# Spend a discipline-matched Math Genius -> EUREKA strike shatters wall (2/2), hits Inspiration (+1 AP, +4 starter Insight), and unlocks research!
+	var g_math := gs.population.spawn_genius("Math")
 	var ap_before := gs.ap
+	var chip2 := gs.spend_genius_on_tech(String(g_math["id"]), "counting_tally")
+	_assert(bool(chip2["ok"]) and bool(chip2["inspired_now"]) and bool(chip2["eureka"]) and gs.population.geniuses.is_empty(),
+		"Spending Math Genius shattered Breakthrough Wall (2/2) -> INSPIRATION HIT & Genius consumed!")
+	_assert(gs.ap == ap_before + 1 and gs.tech_tree.active_tech_id == "counting_tally",
+		"Hitting Inspiration awarded +1 AP and unlocked Counting for Insight research")
 	gs.resources["insight"] = 20
-	gs.select_active_tech("counting_tally") # triggers immediate Insight application!
-	_assert(gs.tech_tree.is_discovered("counting_tally"), "Insight completed Counting & Tally Sticks on the Tech Tree")
-	_assert(gs.ap == ap_before + 1, "Discipline-matched Lead Genius triggered EUREKA bonus (+1 AP)")
-	_assert(gs.population.geniuses.size() == 1, "Living Genius stays alive after discovery (never burned!)")
-	_assert(String(gs.tech_tree.discovered["counting_tally"]["discovered_by"]) == String(g["name"]), "Chronicle engraved Lead Genius name")
+	gs.select_active_tech("counting_tally") # finishes remaining Insight!
+	_assert(gs.tech_tree.is_discovered("counting_tally"), "Insight completed Inspired Counting on the Tech Tree")
+	var engraved := String(gs.tech_tree.discovered["counting_tally"]["discovered_by"])
+	_assert(String(g_eng["name"]) in engraved and String(g_math["name"]) in engraved,
+		"Chronicle engraved both contributing Geniuses (%s)" % engraved)
 
 	# 5. 2-of-3 Keystone Age Advancement + Age 2 Map Zoom-Out (19 -> 37 hexes) + Cohort 10x!
 	gs.tech_tree.force_unlock("controlled_fire", 1)

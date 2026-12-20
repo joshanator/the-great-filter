@@ -2,13 +2,15 @@ class_name TechTree
 extends RefCounted
 
 ## Manages the Branching Historical Tech Tree, Insight progress,
-## Living Lead-Researcher Geniuses (with Discipline Synergy & Eureka bonuses — never consumed!),
+## Genius Breakthrough Walls (spend Geniuses to chip away walls until Inspiration hits!),
 ## and 2-of-3 Keystone Age Advancement.
 
 var discovered: Dictionary = {}          # tech_id -> {turn: int, discovered_by: String, eureka: bool}
 var active_tech_id: String = ""
-var lead_genius_id: String = ""          # Optional living Named Genius currently leading active research
 var progress: Dictionary = {}            # tech_id -> float accumulated insight
+var wall_progress: Dictionary = {}       # tech_id -> int breakthroughs chipped so far
+var wall_contributors: Dictionary = {}   # tech_id -> Array[String] Genius names who struck this wall
+var wall_eureka: Dictionary = {}         # tech_id -> bool whether a discipline-matched Eureka struck this wall
 var eureka_count: int = 0
 var breakthrough_count: int = 0
 
@@ -22,8 +24,10 @@ func _init(loader: DataLoader) -> void:
 func reset() -> void:
 	discovered.clear()
 	active_tech_id = ""
-	lead_genius_id = ""
 	progress.clear()
+	wall_progress.clear()
+	wall_contributors.clear()
+	wall_eureka.clear()
 	eureka_count = 0
 	breakthrough_count = 0
 
@@ -32,7 +36,71 @@ func is_discovered(tech_id: String) -> bool:
 	return discovered.has(tech_id)
 
 
-func can_research_status(tech_id: String, current_age: int, has_genius: bool = true) -> Dictionary:
+func get_genius_wall(tech_id: String) -> int:
+	var t := data.get_tech(tech_id)
+	if t.is_empty() or not bool(t.get("requires_genius", false)):
+		return 0
+	return maxi(1, int(t.get("genius_wall", 2)))
+
+
+func get_wall_progress(tech_id: String) -> int:
+	return int(wall_progress.get(tech_id, 0))
+
+
+func is_inspired(tech_id: String) -> bool:
+	if is_discovered(tech_id):
+		return true
+	var wt := get_genius_wall(tech_id)
+	if wt <= 0:
+		return true
+	return get_wall_progress(tech_id) >= wt
+
+
+func can_spend_genius_on_wall(tech_id: String, current_age: int) -> Dictionary:
+	if is_discovered(tech_id):
+		return {"ok": false, "reason": "Already discovered"}
+	var t := data.get_tech(tech_id)
+	if t.is_empty():
+		return {"ok": false, "reason": "Unknown tech"}
+	var wt := get_genius_wall(tech_id)
+	if wt <= 0:
+		return {"ok": false, "reason": "This tech has no Genius Breakthrough Wall"}
+	if int(t.get("age", 1)) > current_age:
+		return {"ok": false, "reason": "Unlocks in Age %d" % int(t.get("age", 1))}
+	for pre in t.get("prereqs", []):
+		if not is_discovered(String(pre)):
+			return {"ok": false, "reason": "Requires prerequisite: %s" % String(data.get_tech(String(pre)).get("name", pre))}
+	if is_inspired(tech_id):
+		return {"ok": false, "reason": "Breakthrough Wall already shattered — Inspiration hit!"}
+	return {"ok": true, "wall_progress": get_wall_progress(tech_id), "wall_total": wt}
+
+
+func strike_breakthrough_wall(tech_id: String, genius_name: String, ticks: int, is_match: bool) -> Dictionary:
+	var wt := get_genius_wall(tech_id)
+	if wt <= 0:
+		return {"ok": false, "reason": "No Breakthrough Wall on this tech"}
+	var prev := get_wall_progress(tech_id)
+	var now_prog := mini(wt, prev + maxi(1, ticks))
+	wall_progress[tech_id] = now_prog
+	var contribs: Array = wall_contributors.get(tech_id, [])
+	if not genius_name.is_empty() and not (genius_name in contribs):
+		contribs.append(genius_name)
+	wall_contributors[tech_id] = contribs
+	if is_match:
+		wall_eureka[tech_id] = true
+		eureka_count += 1
+	var inspired_now := prev < wt and now_prog >= wt
+	return {
+		"ok": true,
+		"wall_progress": now_prog,
+		"wall_total": wt,
+		"ticks": now_prog - prev,
+		"inspired_now": inspired_now,
+		"eureka": is_match,
+	}
+
+
+func can_research_status(tech_id: String, current_age: int) -> Dictionary:
 	if is_discovered(tech_id):
 		return {"ok": false, "needs_genius": false, "reason": "Already discovered"}
 	var t := data.get_tech(tech_id)
@@ -43,115 +111,76 @@ func can_research_status(tech_id: String, current_age: int, has_genius: bool = t
 	for pre in t.get("prereqs", []):
 		if not is_discovered(String(pre)):
 			return {"ok": false, "needs_genius": false, "reason": "Requires prerequisite: %s" % String(data.get_tech(String(pre)).get("name", pre))}
-	if bool(t.get("requires_genius", false)) and not has_genius:
+	var wt := get_genius_wall(tech_id)
+	if wt > 0 and not is_inspired(tech_id):
+		var wp := get_wall_progress(tech_id)
 		return {
 			"ok": false,
 			"needs_genius": true,
-			"reason": "Requires Inspiration of a Living Named Genius — cannot be researched by ordinary Insight alone!",
+			"wall_progress": wp,
+			"wall_total": wt,
+			"reason": "Breakthrough Wall (%d/%d) — Spend Geniuses on this tech until Inspiration is hit!" % [wp, wt],
 		}
-	return {"ok": true, "needs_genius": false, "reason": ""}
+	return {"ok": true, "needs_genius": false, "inspired": wt > 0, "reason": ""}
 
 
-func can_research(tech_id: String, current_age: int, has_genius: bool = true) -> bool:
-	return bool(can_research_status(tech_id, current_age, has_genius)["ok"])
+func can_research(tech_id: String, current_age: int) -> bool:
+	return bool(can_research_status(tech_id, current_age)["ok"])
 
 
-func get_available_techs(current_age: int, has_genius: bool = false) -> Array:
+func get_available_techs(current_age: int) -> Array:
 	var res: Array = []
 	for t in data.techs:
-		if can_research(String(t["id"]), current_age, has_genius):
+		if can_research(String(t["id"]), current_age):
 			res.append(t)
 	return res
 
 
-func set_active_tech(tech_id: String, current_age: int, has_genius: bool = true) -> bool:
-	if not can_research(tech_id, current_age, has_genius):
+func set_active_tech(tech_id: String, current_age: int) -> bool:
+	if not can_research(tech_id, current_age):
 		return false
 	active_tech_id = tech_id
 	return true
 
 
-func set_lead_genius(genius_id: String) -> void:
-	lead_genius_id = genius_id
-
-
-func ensure_active_tech(current_age: int, has_genius: bool = false) -> void:
-	if not active_tech_id.is_empty() and can_research(active_tech_id, current_age, has_genius):
+func ensure_active_tech(current_age: int) -> void:
+	if not active_tech_id.is_empty() and can_research(active_tech_id, current_age):
 		return
-	var avail := get_available_techs(current_age, has_genius)
-	for t in avail:
-		if not bool(t.get("requires_genius", false)) or has_genius:
-			active_tech_id = String(t["id"])
-			return
+	var avail := get_available_techs(current_age)
+	if not avail.is_empty():
+		active_tech_id = String(avail[0]["id"])
+		return
 	active_tech_id = ""
 
 
-func get_genius_insight_contribution(geniuses: Array, polymath_bonus: float = 0.0) -> Dictionary:
-	# Living Geniuses passively generate Insight every turn AND supercharge your Active Research!
-	# - Lead Genius on Active Tech: +4 Insight (+8 on Discipline Match = EUREKA SYNERGY!)
-	# - Other Living Geniuses: +3 Insight each
-	var total_insight := 0
-	var lead_obj := {}
-	var discipline_match := false
-	var active_t := data.get_tech(active_tech_id)
-
-	if not geniuses.is_empty():
-		# Auto-pick best matching Genius as Lead if none explicitly assigned
-		var found_lead := false
-		for g in geniuses:
-			if String(g["id"]) == lead_genius_id:
-				lead_obj = g
-				found_lead = true
-				break
-		if not found_lead:
-			lead_obj = geniuses[0]
-			if not active_t.is_empty():
-				for g in geniuses:
-					if String(g["discipline"]) == String(active_t.get("discipline", "")):
-						lead_obj = g
-						break
-			lead_genius_id = String(lead_obj["id"])
-
-	for g in geniuses:
-		if not lead_obj.is_empty() and String(g["id"]) == String(lead_obj["id"]):
-			var is_match := (not active_t.is_empty()) and (String(g["discipline"]) == String(active_t.get("discipline", "")))
-			discipline_match = is_match
-			var base_g := 8 if is_match else 4
-			total_insight += int(round(float(base_g) * (1.0 + polymath_bonus)))
-		else:
-			total_insight += 3
-
-	return {
-		"insight": total_insight,
-		"lead_genius": lead_obj,
-		"discipline_match": discipline_match,
-	}
-
-
-func add_insight(amount: float, current_age: int, turn_num: int, lead_genius: Dictionary = {}, discipline_match: bool = false) -> Dictionary:
-	var has_genius := not lead_genius.is_empty()
-	ensure_active_tech(current_age, has_genius)
+func add_insight(amount: float, current_age: int, turn_num: int) -> Dictionary:
+	ensure_active_tech(current_age)
 	if active_tech_id.is_empty():
 		return {}
 	var t := data.get_tech(active_tech_id)
-	# Hard gate: Breakthrough (★) techs REQUIRE the inspiration of a Living Named Genius!
-	if bool(t.get("requires_genius", false)) and not has_genius:
+	# Hard gate: Breakthrough (★) techs cannot be researched until their Breakthrough Wall is broken (Inspiration hit)!
+	if not is_inspired(active_tech_id):
 		return {"blocked_needs_genius": true}
-	var speed_mult := 1.0
-	if bool(t.get("requires_genius", false)) and has_genius:
-		speed_mult = 1.5 if discipline_match else 1.25
-	var cur := float(progress.get(active_tech_id, 0.0)) + amount * speed_mult
+	var cur := float(progress.get(active_tech_id, 0.0)) + amount
 	progress[active_tech_id] = cur
 	var cost := float(t.get("insight_cost", 10))
 	if cur >= cost:
-		var by_name := String(lead_genius.get("name", ""))
-		return _complete_tech(active_tech_id, turn_num, by_name, discipline_match and has_genius)
+		var contribs: Array = wall_contributors.get(active_tech_id, [])
+		var by_parts: Array[String] = []
+		for cname in contribs:
+			by_parts.append(String(cname))
+		var by_name := ", ".join(by_parts)
+		var had_eureka := bool(wall_eureka.get(active_tech_id, false))
+		return _complete_tech(active_tech_id, turn_num, by_name, had_eureka)
 	return {}
 
 
 func force_unlock(tech_id: String, turn_num: int = 0) -> Dictionary:
 	if is_discovered(tech_id):
 		return {}
+	var wt := get_genius_wall(tech_id)
+	if wt > 0:
+		wall_progress[tech_id] = wt
 	return _complete_tech(tech_id, turn_num, "Ancestral Genome", false)
 
 
@@ -217,8 +246,6 @@ func _complete_tech(tech_id: String, turn_num: int, by_name: String, eureka: boo
 	}
 	if bool(t.get("requires_genius", false)):
 		breakthrough_count += 1
-	if eureka:
-		eureka_count += 1
 	if active_tech_id == tech_id:
 		active_tech_id = ""
 	return {"completed_tech": t, "eureka": eureka, "discovered_by": by_name}

@@ -348,14 +348,10 @@ func _refresh_research_strip(insight_per_turn: int) -> void:
 	var t := state.data.get_tech(tid)
 	var cost := float(t.get("insight_cost", 10))
 	var prog := float(state.tech_tree.progress.get(tid, 0.0))
-	var mods := state.genome.get_modifiers()
-	var g_info := state.tech_tree.get_genius_insight_contribution(state.population.geniuses, float(mods["genius_keep_chance"]))
-	var lead_txt := ""
-	if not (g_info["lead_genius"] as Dictionary).is_empty():
-		var lg: Dictionary = g_info["lead_genius"]
-		lead_txt = "  ·  Lead: ★ %s%s" % [String(lg["name"]), " ⚡EUREKA!" if bool(g_info["discipline_match"]) else ""]
+	var g_cnt := state.population.geniuses.size()
+	var g_txt := "  ·  ★ %d Genius ready!" % g_cnt if g_cnt > 0 else ""
 	research_lbl.text = "🔬 Researching: %s  [%d / %d Insight · +%d/turn]%s   (Age Keystones: %d/2)" % [
-		String(t["name"]), int(floor(prog)), int(cost), insight_per_turn, lead_txt, k_cur
+		String(t["name"]), int(floor(prog)), int(cost), insight_per_turn, g_txt, k_cur
 	]
 	research_bar.max_value = cost
 	research_bar.value = prog
@@ -1057,65 +1053,83 @@ func _refresh_shop_modal() -> void:
 
 
 func _refresh_tech_modal() -> void:
-	for ch in genius_strip.get_children():
-		ch.queue_free()
-
-	if state.population.geniuses.is_empty():
-		var nl := Label.new()
-		nl.text = "Living Geniuses: None yet — Build Storyteller Circles / Archives or unlock Spark of Genius DNA. ★ Breakthrough techs CANNOT be researched without a Living Genius's inspiration!"
-		nl.add_theme_font_size_override("font_size", 12)
-		nl.add_theme_color_override("font_color", Color(0.92, 0.78, 0.98))
-		genius_strip.add_child(nl)
-	else:
-		var lbl := Label.new()
-		lbl.text = "Lead Researcher (Living Geniuses — Click to Assign):"
-		lbl.add_theme_font_size_override("font_size", 12)
-		lbl.add_theme_color_override("font_color", Color(0.95, 0.88, 0.65))
-		genius_strip.add_child(lbl)
-
-		var active_t := state.data.get_tech(state.tech_tree.active_tech_id)
-		var active_disc := String(active_t.get("discipline", ""))
-		for g in state.population.geniuses:
-			var gid := String(g["id"])
-			var is_lead := state.tech_tree.lead_genius_id == gid
-			var is_match := (not active_disc.is_empty()) and (String(g["discipline"]) == active_disc)
-			var gb := Button.new()
-			gb.text = "★ %s [%s]%s%s" % [
-				String(g["name"]),
-				String(g["discipline"]),
-				" · LEADING" if is_lead else "",
-				" ⚡+8/t EUREKA!" if is_match else " (+4/t)",
-			]
-			ThemeFactory.apply_button_style(gb, "gold" if is_lead else "stone")
-			gb.pressed.connect(func():
-				state.assign_lead_genius(gid)
-				_refresh_tech_modal()
-			)
-			genius_strip.add_child(gb)
-
 	if _inspected_tech_id.is_empty():
 		_inspected_tech_id = state.tech_tree.active_tech_id
 	if _inspected_tech_id.is_empty() and not state.data.techs.is_empty():
 		_inspected_tech_id = String(state.data.techs[0]["id"])
 
+	for ch in genius_strip.get_children():
+		ch.queue_free()
+
+	var insp_t := state.data.get_tech(_inspected_tech_id)
+	var insp_disc := String(insp_t.get("discipline", ""))
+	var wall_chk := state.tech_tree.can_spend_genius_on_wall(_inspected_tech_id, state.current_age)
+	var can_spend_here := bool(wall_chk["ok"])
+
+	if state.population.geniuses.is_empty():
+		var nl := Label.new()
+		nl.text = "Living Geniuses: 0 — Build Storyteller Circles / Archives or Spark of Genius DNA. Spend Geniuses on ★ Breakthrough Walls until Inspiration hits!"
+		nl.add_theme_font_size_override("font_size", 12)
+		nl.add_theme_color_override("font_color", Color(0.92, 0.78, 0.98))
+		genius_strip.add_child(nl)
+	else:
+		var lbl := Label.new()
+		lbl.text = ("Spend Genius on %s Wall:" % String(insp_t.get("name", ""))) if can_spend_here else "Living Geniuses (select an unlocked ★ Breakthrough tech to spend):"
+		lbl.add_theme_font_size_override("font_size", 12)
+		lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.48) if can_spend_here else Color(0.90, 0.84, 0.74))
+		genius_strip.add_child(lbl)
+
+		for g in state.population.geniuses:
+			var gid := String(g["id"])
+			var is_match := can_spend_here and (not insp_disc.is_empty()) and (String(g["discipline"]) == insp_disc)
+			var gb := Button.new()
+			if can_spend_here:
+				gb.text = "Spend ★ %s [%s] (%s)" % [
+					String(g["name"]),
+					String(g["discipline"]),
+					"⚡+2 Wall EUREKA!" if is_match else "+1 Wall",
+				]
+			else:
+				gb.text = "★ %s [%s]" % [String(g["name"]), String(g["discipline"])]
+			gb.disabled = not can_spend_here
+			ThemeFactory.apply_button_style(gb, "gold" if is_match else ("emerald" if can_spend_here else "stone"))
+			gb.pressed.connect(func():
+				state.spend_genius_on_tech(gid, _inspected_tech_id)
+				_refresh_tech_modal()
+			)
+			genius_strip.add_child(gb)
+
 	tech_canvas.rebuild(state, _inspected_tech_id)
 	_refresh_tech_detail_footer()
+
+
+func _pick_best_genius_for_tech(tech_id: String) -> Dictionary:
+	if state.population.geniuses.is_empty():
+		return {}
+	var t := state.data.get_tech(tech_id)
+	var disc := String(t.get("discipline", ""))
+	for g in state.population.geniuses:
+		if String(g.get("discipline", "")) == disc:
+			return g
+	return state.population.geniuses[0]
 
 
 func _refresh_tech_detail_footer() -> void:
 	var t := state.data.get_tech(_inspected_tech_id)
 	if t.is_empty():
-		tech_detail_lbl.text = "Click any node on the Tech Tree to inspect or set as Active Research. Insight fills your Active Tech every turn."
+		tech_detail_lbl.text = "Click any node on the Tech Tree to inspect or set as Active Research. Spend Living Geniuses on ★ Breakthrough Walls until Inspiration hits!"
 		tech_action_btn.visible = false
 		return
 
 	var tid := String(t["id"])
-	var has_genius := not state.population.geniuses.is_empty()
 	var done := state.tech_tree.is_discovered(tid)
-	var status := state.tech_tree.can_research_status(tid, state.current_age, has_genius)
+	var status := state.tech_tree.can_research_status(tid, state.current_age)
 	var avail := bool(status["ok"])
 	var needs_genius := bool(status["needs_genius"])
 	var req_genius := bool(t.get("requires_genius", false))
+	var wall_total := state.tech_tree.get_genius_wall(tid)
+	var wall_prog := state.tech_tree.get_wall_progress(tid)
+	var inspired := state.tech_tree.is_inspired(tid)
 	var is_active := state.tech_tree.active_tech_id == tid
 	var cost := int(t.get("insight_cost", 10))
 	var prog := int(floor(float(state.tech_tree.progress.get(tid, 0.0))))
@@ -1127,12 +1141,24 @@ func _refresh_tech_detail_footer() -> void:
 
 	var genius_note := ""
 	if req_genius and not done:
+		var pips := ""
+		for pi in range(wall_total):
+			pips += "■" if pi < wall_prog else "□"
+		var contribs: Array = state.tech_tree.wall_contributors.get(tid, [])
+		var c_parts: Array[String] = []
+		for cname in contribs:
+			c_parts.append(String(cname))
+		var contrib_txt := (" · Chipped by: " + ", ".join(c_parts)) if not c_parts.is_empty() else ""
 		if needs_genius:
-			genius_note = "\n[LOCKED] REQUIRES GENIUS INSPIRATION: Cannot be researched with ordinary Insight alone — birth a Living Named Genius first!"
-		elif has_genius:
-			genius_note = "\n★ GENIUS INSPIRATION UNLOCKED — A Living Named Genius inspires this Breakthrough!"
+			genius_note = "\n[BREAKTHROUGH WALL %s %d/%d]%s — Spend Geniuses (+1 Wall, or ⚡+2 EUREKA on %s match) until Inspiration hits!" % [
+				pips, wall_prog, wall_total, contrib_txt, String(t["discipline"])
+			]
+		elif inspired:
+			genius_note = "\n★ INSPIRATION HIT! (%s %d/%d)%s — Breakthrough Wall shattered; open for normal Insight research!" % [
+				pips, wall_prog, wall_total, contrib_txt
+			]
 		else:
-			genius_note = "\n★ Requires Inspiration of a Living Named Genius (cannot be researched by Insight alone)."
+			genius_note = "\n★ Breakthrough Wall (%s %d/%d) — Unlock prerequisites first, then spend Geniuses to hit Inspiration." % [pips, wall_prog, wall_total]
 
 	tech_detail_lbl.text = "%s [%s · Age %d]  (%d / %d Insight)\n%s\nPrerequisites: %s%s" % [
 		String(t["name"]), String(t["discipline"]), int(t["age"]),
@@ -1148,9 +1174,16 @@ func _refresh_tech_detail_footer() -> void:
 		ThemeFactory.apply_button_style(tech_action_btn, "gold")
 	elif needs_genius:
 		tech_action_btn.visible = true
-		tech_action_btn.disabled = true
-		tech_action_btn.text = "★ Needs Living Genius"
-		ThemeFactory.apply_button_style(tech_action_btn, "stone")
+		var best_g := _pick_best_genius_for_tech(tid)
+		if best_g.is_empty():
+			tech_action_btn.disabled = true
+			tech_action_btn.text = "★ Wall %d/%d (Need Genius)" % [wall_prog, wall_total]
+			ThemeFactory.apply_button_style(tech_action_btn, "stone")
+		else:
+			var is_m := String(best_g.get("discipline", "")) == String(t.get("discipline", ""))
+			tech_action_btn.disabled = false
+			tech_action_btn.text = "⚡ Spend %s (+2 Wall)" % String(best_g["name"]) if is_m else "★ Spend %s (+1 Wall)" % String(best_g["name"])
+			ThemeFactory.apply_button_style(tech_action_btn, "gold" if is_m else "emerald")
 	else:
 		tech_action_btn.visible = false
 
@@ -1731,12 +1764,19 @@ func _build_modals() -> void:
 	dh.add_child(tech_detail_lbl)
 
 	tech_action_btn = Button.new()
-	tech_action_btn.custom_minimum_size = Vector2(180, 42)
+	tech_action_btn.custom_minimum_size = Vector2(225, 42)
 	ThemeFactory.apply_button_style(tech_action_btn, "gold")
 	tech_action_btn.pressed.connect(func():
-		if not _inspected_tech_id.is_empty():
+		if _inspected_tech_id.is_empty():
+			return
+		var wall_chk := state.tech_tree.can_spend_genius_on_wall(_inspected_tech_id, state.current_age)
+		if bool(wall_chk["ok"]):
+			var best_g := _pick_best_genius_for_tech(_inspected_tech_id)
+			if not best_g.is_empty():
+				state.spend_genius_on_tech(String(best_g["id"]), _inspected_tech_id)
+		else:
 			state.select_active_tech(_inspected_tech_id)
-			_refresh_tech_modal()
+		_refresh_tech_modal()
 	)
 	dh.add_child(tech_action_btn)
 
