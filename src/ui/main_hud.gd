@@ -17,11 +17,14 @@ var diorama: DioramaWorld
 
 var armed_card_index: int = -1
 var selected_hex: Vector2i = Vector2i(999, 999)
+var hovered_hex: Vector2i = Vector2i(999, 999)
 var _pending_downgrade_hex: Vector2i = Vector2i(999, 999)
 
-# Floating over-hex 3D-to-2D staffing widgets
+# Floating over-hex 3D-to-2D staffing widgets + live hover placement tooltip
 var hex_overlays_layer: Control
 var hex_overlay_widgets: Dictionary = {} # Vector2i -> {panel: PanelContainer, world_pos: Vector3}
+var hover_tooltip_panel: PanelContainer
+var hover_tooltip_lbl: Label
 
 # Top bar labels & Active Research strip
 var age_label: Label
@@ -83,6 +86,23 @@ func _ready() -> void:
 	_build_ui()
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if event is InputEventKey:
+		var ke := event as InputEventKey
+		if ke.pressed and not ke.echo and ke.keycode == KEY_ESCAPE:
+			if shop_modal.visible:
+				shop_modal.visible = false
+			elif tech_modal.visible:
+				tech_modal.visible = false
+			elif armed_card_index >= 0:
+				armed_card_index = -1
+				card_selected_for_preview.emit(-1)
+				_refresh_hand()
+				_refresh_hover_tooltip()
+
+
 func _sync_viewport_size() -> void:
 	var vp := get_viewport()
 	if vp != null:
@@ -97,6 +117,7 @@ func bind(game_state: GameState, world: DioramaWorld) -> void:
 	state.tech_discovered.connect(_on_tech_discovered)
 	state.run_ended.connect(_on_run_ended)
 	diorama.hex_clicked.connect(_on_hex_clicked)
+	diorama.hex_hovered.connect(_on_hex_hovered)
 	refresh()
 
 
@@ -112,6 +133,8 @@ func _process(delta: float) -> void:
 	var modal_open := shop_modal.visible or tech_modal.visible or reform_modal.visible or summary_modal.visible
 	hex_overlays_layer.visible = not modal_open
 	if modal_open:
+		if hover_tooltip_panel != null:
+			hover_tooltip_panel.visible = false
 		return
 
 	var cam := diorama.camera
@@ -125,6 +148,19 @@ func _process(delta: float) -> void:
 		var screen_pt := cam.unproject_position(wp)
 		panel.visible = true
 		panel.position = screen_pt - Vector2(panel.size.x * 0.5, panel.size.y)
+
+	# Keep live placement/biome hover tooltip anchored cleanly above the hovered 3D hex!
+	if hover_tooltip_panel != null and hover_tooltip_panel.visible and state != null and state.hex_map.has_tile(hovered_hex):
+		var ht := state.hex_map.get_tile(hovered_hex)
+		var hwp := HexMap.axial_to_world(hovered_hex)
+		hwp.y = float(ht["elevation"]) + (1.35 if not String(ht["building_id"]).is_empty() else 0.55)
+		if cam.is_position_behind(hwp):
+			hover_tooltip_panel.visible = false
+		else:
+			var spt := cam.unproject_position(hwp)
+			var clamped_x := clampf(spt.x - hover_tooltip_panel.size.x * 0.5, 16.0, size.x - hover_tooltip_panel.size.x - 16.0)
+			var clamped_y := clampf(spt.y - hover_tooltip_panel.size.y - 6.0, 155.0, size.y - 340.0)
+			hover_tooltip_panel.position = Vector2(clamped_x, clamped_y)
 
 
 func refresh() -> void:
@@ -384,11 +420,18 @@ func _refresh_hand() -> void:
 		var cid := state.deck.hand[i]
 		var card := state.data.get_card(cid)
 		var is_struct := String(card.get("type", "")) == "STRUCTURE"
-		var playable := state.ap >= int(card.get("ap_cost", 1))
+		var ap_ok := state.ap >= int(card.get("ap_cost", 1))
+		var res_ok := true
+		var rcost: Dictionary = card.get("resource_cost", {})
+		for rk in rcost:
+			if int(state.resources.get(rk, 0)) < int(rcost[rk]):
+				res_ok = false
+				break
+		var playable := ap_ok and res_ok
 		if not is_struct:
 			playable = state.can_play_card(i)["ok"]
 		var cw := CardWidget.new()
-		cw.setup(i, card, i == armed_card_index, playable)
+		cw.setup(i, card, i == armed_card_index, playable, state.ap, state.resources, state.data)
 		cw.card_clicked.connect(_on_card_clicked)
 		hand_box.add_child(cw)
 
@@ -397,9 +440,82 @@ func _refresh_hand() -> void:
 	]
 	if armed_card_index >= 0 and armed_card_index < state.deck.hand.size():
 		var ac := state.data.get_card(state.deck.hand[armed_card_index])
-		hint_lbl.text = "ARMED: %s — Click any glowing hex to Build, Stack (adds staffing slots!), or Evolve!" % String(ac["name"])
+		var b_list: Array[String] = []
+		for b in ac.get("biomes", []):
+			b_list.append(String(b).capitalize())
+		var b_str := "Any Land" if b_list.is_empty() else ", ".join(b_list)
+		hint_lbl.text = "ARMED: %s  |  Valid Biomes: %s  |  Click glowing hex to Build/Stack/Evolve (ESC to cancel)" % [String(ac["name"]), b_str]
 	else:
-		hint_lbl.text = "Tip: Click a Structure card → click a hex · Use ◀ 1/3 ▶ above buildings to staff humans · Right-drag to Orbit"
+		hint_lbl.text = "Tip: Click a Structure card → click a matching glowing hex · Use ◀ 1/3 ▶ above buildings to staff · Right-drag to Orbit"
+	_refresh_hover_tooltip()
+
+
+func _on_hex_hovered(coord: Vector2i) -> void:
+	hovered_hex = coord
+	_refresh_hover_tooltip()
+
+
+func _refresh_hover_tooltip() -> void:
+	if hover_tooltip_panel == null or state == null:
+		return
+	if not state.hex_map.has_tile(hovered_hex):
+		hover_tooltip_panel.visible = false
+		return
+
+	var t := state.hex_map.get_tile(hovered_hex)
+	var bname := String(t["biome"]).capitalize()
+	var bid := String(t["building_id"])
+
+	if armed_card_index >= 0 and armed_card_index < state.deck.hand.size():
+		var card := state.data.get_card(state.deck.hand[armed_card_index])
+		var chk := state.can_play_card(armed_card_index, hovered_hex)
+		var border := Color(0.96, 0.34, 0.30)
+		var bg := Color(0.24, 0.10, 0.10, 0.95)
+		var txt := ""
+		if chk["ok"]:
+			var mode := String(chk.get("mode", "build"))
+			var refund := float(chk.get("refund_ratio", 0.0))
+			var cost_parts: Array[String] = ["%d AP" % int(card.get("ap_cost", 1))]
+			for rk in card.get("resource_cost", {}):
+				var amt := int(ceil(float(card["resource_cost"][rk]) * (1.0 - refund)))
+				cost_parts.append("%d %s" % [amt, String(rk).capitalize()])
+			var cost_str := ", ".join(cost_parts)
+			if mode == "stack":
+				border = Color(1.0, 0.85, 0.25)
+				bg = Color(0.24, 0.19, 0.09, 0.96)
+				txt = "▲ STACK %s → Lv %d (+1 Slot)  [%s]" % [String(card["name"]), int(t["level"]) + 1, cost_str]
+			elif mode == "evolve":
+				border = Color(0.32, 0.92, 1.0)
+				bg = Color(0.09, 0.20, 0.26, 0.96)
+				txt = "⚡ EVOLVE → %s (-50%% Refund!)  [%s]" % [String(card["name"]), cost_str]
+			else:
+				border = Color(0.38, 0.96, 0.62)
+				bg = Color(0.10, 0.22, 0.14, 0.96)
+				txt = "✓ BUILD %s on %s  [%s]" % [String(card["name"]), bname, cost_str]
+		else:
+			txt = "✕ %s" % String(chk.get("reason", "Cannot build here"))
+		hover_tooltip_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(bg, border, 8))
+		hover_tooltip_lbl.text = txt
+		hover_tooltip_lbl.add_theme_color_override("font_color", Color(1.0, 0.96, 0.88) if chk["ok"] else Color(1.0, 0.72, 0.68))
+		hover_tooltip_panel.visible = true
+	else:
+		# Subtle clean terrain / building summary on hover
+		var txt := "%s Hex" % bname
+		if not bid.is_empty():
+			var c := state.data.get_card(bid)
+			txt += " · %s Lv %d" % [String(c["name"]), int(t["level"])]
+		else:
+			match String(t["biome"]):
+				"river": txt += " (+1 Food adj. for Farms/Foragers)"
+				"hills": txt += " (+1 Materials for Quarries)"
+				"forest": txt += " (Valid: Foragers, Hunting, Camps)"
+				"plains": txt += " (Versatile open terrain)"
+				"coast": txt += " (Coastal trade & shelter)"
+				"desert": txt += " (Harsh terrain; stone quarries)"
+		hover_tooltip_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.12, 0.11, 0.09, 0.90), Color(0.70, 0.58, 0.36, 0.85), 7))
+		hover_tooltip_lbl.text = txt
+		hover_tooltip_lbl.add_theme_color_override("font_color", Color(0.95, 0.90, 0.80))
+		hover_tooltip_panel.visible = true
 
 
 func _refresh_hex_inspector() -> void:
@@ -547,7 +663,7 @@ func _refresh_shop_modal() -> void:
 		shop_grid.add_child(box)
 
 		var cw := CardWidget.new()
-		cw.setup(-1, card, bool(offer["frozen"]), not bool(offer["sold"]))
+		cw.setup(-1, card, bool(offer["frozen"]), not bool(offer["sold"]), 99, {}, state.data)
 		box.add_child(cw)
 
 		var buy := Button.new()
@@ -730,6 +846,18 @@ func _build_ui() -> void:
 	hex_overlays_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hex_overlays_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(hex_overlays_layer)
+
+	# 0b. Live Floating 3D Hex Placement / Biome Tooltip
+	hover_tooltip_panel = PanelContainer.new()
+	hover_tooltip_panel.name = "HoverTooltipPanel"
+	hover_tooltip_panel.visible = false
+	hover_tooltip_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hover_tooltip_panel.z_index = 20
+	add_child(hover_tooltip_panel)
+	hover_tooltip_lbl = Label.new()
+	hover_tooltip_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hover_tooltip_lbl.add_theme_font_size_override("font_size", 12)
+	hover_tooltip_panel.add_child(hover_tooltip_lbl)
 
 	# 1. Top-Left Resource, Population & Active Research Bar
 	var top_panel := PanelContainer.new()

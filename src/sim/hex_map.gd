@@ -142,9 +142,13 @@ func can_place_structure(coord: Vector2i, card: Dictionary) -> Dictionary:
 	if not tiles.has(coord):
 		return {"ok": false, "mode": "", "reason": "Invalid hex"}
 	var tile: Dictionary = tiles[coord]
+	var cur_biome := String(tile["biome"])
 	var allowed_biomes: Array = card.get("biomes", [])
-	if not allowed_biomes.is_empty() and not (String(tile["biome"]) in allowed_biomes):
-		return {"ok": false, "mode": "", "reason": "Requires biome: " + ", ".join(allowed_biomes)}
+	if not allowed_biomes.is_empty() and not (cur_biome in allowed_biomes):
+		var pretty: Array[String] = []
+		for b in allowed_biomes:
+			pretty.append(String(b).capitalize())
+		return {"ok": false, "mode": "", "reason": "Wrong biome (%s) — requires: %s" % [cur_biome.capitalize(), ", ".join(pretty)]}
 
 	var existing_id := String(tile["building_id"])
 	var card_id := String(card["id"])
@@ -155,13 +159,13 @@ func can_place_structure(coord: Vector2i, card: Dictionary) -> Dictionary:
 	if existing_id == card_id:
 		if bool(card.get("stackable", false)) and int(tile["level"]) < 3:
 			return {"ok": true, "mode": "stack", "reason": "", "refund_ratio": 0.0}
-		return {"ok": false, "mode": "", "reason": "Already max level (Lv 3)"}
+		return {"ok": false, "mode": "", "reason": "Already max level (Lv 3 / 3)"}
 
 	var evolves_from := String(card.get("evolves_from", ""))
 	if not evolves_from.is_empty() and existing_id == evolves_from:
 		return {"ok": true, "mode": "evolve", "reason": "", "refund_ratio": 0.5}
 
-	return {"ok": false, "mode": "", "reason": "Hex occupied by another building"}
+	return {"ok": false, "mode": "", "reason": "Hex occupied by another building (stack matching card or evolve)"}
 
 
 func place_structure(coord: Vector2i, card: Dictionary) -> Dictionary:

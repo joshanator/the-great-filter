@@ -47,12 +47,30 @@ func _run_sequence() -> void:
 				if state.hex_map.can_place_structure(c, cdata)["ok"]:
 					target = c
 					break
-		# Click card -> click 3D hex -> stack Lv 2!
+		# Click card to arm it!
 		var card_ctrl: Control = hud.hand_box.get_child(s_idx)
 		_click_at(card_ctrl.get_global_rect().get_center())
-		await _wait_frames(6)
+		await _wait_frames(8)
+
+		# Hover an INVALID biome hex (if any) to verify red placement explanation tooltip!
+		for c in state.hex_map.tiles:
+			if not state.hex_map.can_place_structure(c, cdata)["ok"]:
+				var inv_wp := HexMap.axial_to_world(c)
+				inv_wp.y = float(state.hex_map.tiles[c]["elevation"])
+				_hover_at(world.camera.unproject_position(inv_wp))
+				await _wait_frames(8)
+				print("[VERIFY] Invalid hex hover tooltip: " + hud.hover_tooltip_lbl.text)
+				await _snap("02a_hover_invalid.png")
+				break
+
+		# Hover a VALID hex to verify green build preview tooltip, then click to build!
 		var wp := HexMap.axial_to_world(target)
 		wp.y = float(state.hex_map.tiles[target]["elevation"])
+		_hover_at(world.camera.unproject_position(wp))
+		await _wait_frames(8)
+		print("[VERIFY] Valid hex hover tooltip: " + hud.hover_tooltip_lbl.text)
+		await _snap("02b_hover_valid.png")
+
 		_click_at(world.camera.unproject_position(wp))
 		await _wait_frames(10)
 
@@ -100,6 +118,13 @@ func _run_sequence() -> void:
 
 	print("[VERIFY] Visual capture complete -> " + out_dir)
 	get_tree().quit(0)
+
+
+func _hover_at(pos: Vector2) -> void:
+	var ev_move := InputEventMouseMotion.new()
+	ev_move.position = pos
+	ev_move.global_position = pos
+	Input.parse_input_event(ev_move)
 
 
 func _click_at(pos: Vector2) -> void:
