@@ -41,30 +41,8 @@ func _run_sequence() -> void:
 		_click_at(new_run_btn.get_global_rect().get_center())
 		await _wait_frames(15)
 
-	print("[VERIFY] Turn 1 auto-opened Shop modal: %s" % str(hud.shop_modal.visible))
-	await _snap("01_turn1_shop_auto.png")
-
-	# Click "Hide & Peek Map" inside the Shop modal!
-	var peek_btn := hud.find_child("PeekMapBtn", true, false) as Control
-	if peek_btn != null:
-		_click_at(peek_btn.get_global_rect().get_center())
-		await _wait_frames(8)
-		print("[VERIFY] Peeking Map -> shop_modal=%s, peek_banner=%s, in_shop_phase=%s" % [str(hud.shop_modal.visible), str(hud.peek_banner.visible), str(state.in_shop_phase)])
-		await _snap("01b_shop_peeking.png")
-
-	# Verify clicking a card while Peeking does NOT arm it (actions locked!)
-	if hud.hand_box.get_child_count() > 0:
-		var c0: Control = hud.hand_box.get_child(0)
-		_click_at(c0.get_global_rect().get_center())
-		await _wait_frames(4)
-		print("[VERIFY] Card click during Shop Peek blocked -> armed_card_index=%d (expected -1)" % hud.armed_card_index)
-
-	# Click "Done Shopping ▶" on Peek Banner to finish Shop Phase & unlock Play Phase!
-	var done_btn := hud.find_child("PeekDoneShopBtn", true, false) as Control
-	if done_btn != null:
-		_click_at(done_btn.get_global_rect().get_center())
-		await _wait_frames(8)
-		print("[VERIFY] Finished Shop -> in_shop_phase=%s, shop_modal=%s, peek_banner=%s" % [str(state.in_shop_phase), str(hud.shop_modal.visible), str(hud.peek_banner.visible)])
+	print("[VERIFY] Turn 1 skips Shop modal (expected false): %s | in_shop_phase=%s" % [str(hud.shop_modal.visible), str(state.in_shop_phase)])
+	await _snap("01_turn1_start.png")
 
 	# Hover an unconquered DANGEROUS FAUNA tile to verify 3D beasts, floating DANGER % & resource badges, and crimson risk/payout tooltip!
 	var orig_focus: Vector3 = world.cam_focus

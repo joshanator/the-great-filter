@@ -25,23 +25,16 @@ func _init() -> void:
 	var gs := GameState.new(data, save, steam, 12345)
 	gs.start_new_run("mesopotamian_bend")
 
-	# 1. Start state & Beginning-of-Turn Shop Phase lock!
+	# 1. Start state (Turn 1 skips Shop and starts immediately playable!)
 	_assert(gs.hex_map.tiles.size() == 19, "Age 1 Dawn Valley has 19 hexes")
 	_assert(gs.population.normal_total == 2, "Starts with 2 Normal humans (Adam & Eve)")
 	_assert(int(gs.resources["food"]) == 0 and int(gs.resources["materials"]) == 0 and int(gs.resources["insight"]) == 0 and int(gs.resources["warmth"]) == 0, "All resources start strictly at 0 outside of Population!")
 	_assert(gs.deck.hand.size() == 3, "Opening hand starts at 3 cards")
 	_assert(("forager_camp" in gs.deck.hand) and ("stone_gatherer" in gs.deck.hand), "Opening hand guarantees bare-hands Forager Camp & Stone Gatherer (0 Mat)")
 	_assert(gs.horizon.active_threats.size() >= 2, "Extinction Horizon seeded with >= 2 threats")
-	_assert(gs.in_shop_phase, "Turn 1 begins in Beginning-of-Turn Shop Phase")
-	_assert(not gs.can_play_card(0, Vector2i.ZERO)["ok"], "Playing cards is blocked until Shop Phase is finished")
+	_assert(not gs.in_shop_phase, "Turn 1 skips the Shop Phase and begins directly in playable turn")
+	_assert(not gs.buy_shop_card(0)["ok"], "Shop cannot be accessed on Turn 1")
 	_assert(not gs.resources.has("wealth"), "Wealth currency completely removed from resources")
-	gs.resources["food"] = 20
-	gs.resources["materials"] = 20
-	var buy_res := gs.buy_shop_card(0)
-	_assert(buy_res["ok"] and gs.deck.hand.size() == 4, "Bought card during Beginning-of-Turn Shop Phase using Food/Materials -> added to hand (3 -> 4)")
-	gs.finish_shop_phase()
-	_assert(not gs.in_shop_phase, "finish_shop_phase() exits Shop Phase and unlocks Turn Play")
-	_assert(not gs.buy_shop_card(1)["ok"], "Shop is closed for the rest of the turn once addressed")
 
 	# 1b. Civ-Style Edge Rivers, Lakes, Oceans & Tech-Gated Locked Terrain!
 	var has_river_tile := false
@@ -184,6 +177,15 @@ func _init() -> void:
 	gs.end_turn()
 	_assert(gs.turn_number == 2, "Turn advanced cleanly through Harvest, Upkeep, Growth & Horizon tick")
 	_assert(gs.in_shop_phase, "Turn 2 automatically opened Beginning-of-Turn Shop Phase!")
+	_assert(not gs.can_play_card(0, Vector2i.ZERO)["ok"], "Playing cards is blocked during Turn 2 Shop Phase until finished")
+	gs.resources["food"] = 20
+	gs.resources["materials"] = 20
+	var hand_before_buy := gs.deck.hand.size()
+	var buy_res := gs.buy_shop_card(0)
+	_assert(buy_res["ok"] and gs.deck.hand.size() == hand_before_buy + 1, "Bought card during Turn 2 Shop Phase using Food/Materials -> added to hand")
+	gs.finish_shop_phase()
+	_assert(not gs.in_shop_phase, "finish_shop_phase() exits Shop Phase and unlocks Turn Play")
+	_assert(not gs.buy_shop_card(1)["ok"], "Shop is closed for the rest of the turn once addressed")
 	_assert(gs.population.specialist_total == 1, "Staffed Elder Hall converted -1 idle Normal -> +1 Specialist on turn end!")
 
 	# 6b. Active Multi-Turn Cataclysm (Ice Age ACTUALLY HAPPENS & depletes stores every turn!)
@@ -490,7 +492,8 @@ func _init() -> void:
 	var drawn_cap := gs_cap.deck.draw_cards(10, gs_cap.get_max_hand_size())
 	_assert(drawn_cap == 2 and gs_cap.deck.hand.size() == 5 and gs_cap.deck.draw_pile.size() == 5,
 		"Drawing stops strictly at Max Hand Size (5/5) while preserving Draw pile")
-	# Buying a card in Shop while at 5/5 routes it cleanly to Discard pile
+	# Buying a card in Shop (Turn 2+) while at 5/5 routes it cleanly to Discard pile
+	gs_cap.in_shop_phase = true
 	gs_cap.resources["food"] = 20
 	gs_cap.resources["materials"] = 20
 	var disc_before := gs_cap.deck.discard_pile.size()
