@@ -59,10 +59,15 @@ var hex_info_lbl: Label
 var hex_staff_box: HBoxContainer
 var log_box: VBoxContainer
 
-# Bottom Card Hand & Deck counters
+# Bottom Card Hand & Interactive Deck Piles
 var hand_box: HBoxContainer
 var deck_counts_lbl: Label
+var deck_view_btn: Button
+var draw_pile_btn: Button
+var discard_pile_btn: Button
+var burned_pile_btn: Button
 var hint_lbl: Label
+var shuffle_fx_layer: Control
 
 # Modals
 var shop_modal: PanelContainer
@@ -77,6 +82,12 @@ var tech_detail_lbl: Label
 var tech_action_btn: Button
 var genius_strip: HBoxContainer
 var _inspected_tech_id: String = ""
+
+var deck_modal: PanelContainer
+var deck_tabs_box: HBoxContainer
+var deck_subtitle_lbl: Label
+var deck_cards_grid: GridContainer
+var _deck_modal_tab: String = "full"
 
 var reform_modal: PanelContainer
 var reform_relic_box: HBoxContainer
@@ -116,7 +127,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				refresh()
 				return
 			if ke.keycode == KEY_ESCAPE:
-				if dev_panel != null and dev_panel.visible:
+				if deck_modal != null and deck_modal.visible:
+					deck_modal.visible = false
+				elif dev_panel != null and dev_panel.visible:
 					dev_panel.visible = false
 				elif state != null and state.in_shop_phase and state.run_active and not state.awaiting_reformation:
 					shop_peeking = not shop_peeking
@@ -143,6 +156,7 @@ func bind(game_state: GameState, world: DioramaWorld) -> void:
 	state.state_changed.connect(refresh)
 	state.tech_discovered.connect(_on_tech_discovered)
 	state.first_dependent_born.connect(_on_first_dependent_born)
+	state.deck_reshuffled.connect(_on_deck_reshuffled)
 	state.run_ended.connect(_on_run_ended)
 	diorama.hex_clicked.connect(_on_hex_clicked)
 	diorama.hex_hovered.connect(_on_hex_hovered)
@@ -543,9 +557,17 @@ func _refresh_hand() -> void:
 		hand_box.add_child(cw)
 
 	var turn_draw := state.get_turn_draw_count()
-	deck_counts_lbl.text = "Hand: %d  |  Draw/t: +%d  |  Draw: %d  |  Discard: %d  |  Burned: %d" % [
-		state.deck.hand.size(), turn_draw, state.deck.draw_pile.size(), state.deck.discard_pile.size(), state.deck.exhaust_pile.size()
-	]
+	deck_counts_lbl.text = "Hand: %d · +%d/t" % [state.deck.hand.size(), turn_draw]
+	if deck_view_btn != null:
+		deck_view_btn.text = "Deck (%d)" % state.deck.get_all_deck_cards().size()
+	if draw_pile_btn != null:
+		draw_pile_btn.text = "Draw (%d)" % state.deck.draw_pile.size()
+	if discard_pile_btn != null:
+		discard_pile_btn.text = "Discard (%d)" % state.deck.discard_pile.size()
+	if burned_pile_btn != null:
+		burned_pile_btn.text = "Burned (%d)" % state.deck.exhaust_pile.size()
+	if deck_modal != null and deck_modal.visible:
+		_refresh_deck_modal()
 	if state.in_shop_phase:
 		hint_lbl.text = "SHOP PHASE (PEEKING MAP) — Inspect freely; finish the Beginning-of-Turn Shop above to unlock actions!"
 	elif state.deck.hand.is_empty():
@@ -1324,14 +1346,50 @@ func _build_ui() -> void:
 	add_child(action_strip)
 
 	deck_counts_lbl = Label.new()
-	deck_counts_lbl.add_theme_font_size_override("font_size", 13)
+	deck_counts_lbl.add_theme_font_size_override("font_size", 12)
 	deck_counts_lbl.add_theme_color_override("font_color", Color(0.96, 0.90, 0.76))
 	action_strip.add_child(deck_counts_lbl)
+
+	deck_view_btn = Button.new()
+	deck_view_btn.name = "DeckBtn"
+	deck_view_btn.text = "Deck (10)"
+	deck_view_btn.tooltip_text = "View your full active Civilization Deck (Draw + Hand + Discard)."
+	deck_view_btn.custom_minimum_size = Vector2(90, 34)
+	ThemeFactory.apply_button_style(deck_view_btn, "stone")
+	deck_view_btn.pressed.connect(func(): _open_deck_viewer("full"))
+	action_strip.add_child(deck_view_btn)
+
+	draw_pile_btn = Button.new()
+	draw_pile_btn.name = "DrawPileBtn"
+	draw_pile_btn.text = "Draw (7)"
+	draw_pile_btn.tooltip_text = "View remaining cards in your Draw Pile (sorted to keep draw order hidden)."
+	draw_pile_btn.custom_minimum_size = Vector2(88, 34)
+	ThemeFactory.apply_button_style(draw_pile_btn, "gold")
+	draw_pile_btn.pressed.connect(func(): _open_deck_viewer("draw"))
+	action_strip.add_child(draw_pile_btn)
+
+	discard_pile_btn = Button.new()
+	discard_pile_btn.name = "DiscardPileBtn"
+	discard_pile_btn.text = "Discard (0)"
+	discard_pile_btn.tooltip_text = "View your Discard Pile (shuffles back into Draw when Draw runs empty)."
+	discard_pile_btn.custom_minimum_size = Vector2(98, 34)
+	ThemeFactory.apply_button_style(discard_pile_btn, "stone")
+	discard_pile_btn.pressed.connect(func(): _open_deck_viewer("discard"))
+	action_strip.add_child(discard_pile_btn)
+
+	burned_pile_btn = Button.new()
+	burned_pile_btn.name = "BurnedPileBtn"
+	burned_pile_btn.text = "Burned (0)"
+	burned_pile_btn.tooltip_text = "View exhausted cards burned this run."
+	burned_pile_btn.custom_minimum_size = Vector2(96, 34)
+	ThemeFactory.apply_button_style(burned_pile_btn, "danger")
+	burned_pile_btn.pressed.connect(func(): _open_deck_viewer("burned"))
+	action_strip.add_child(burned_pile_btn)
 
 	tech_open_btn = Button.new()
 	tech_open_btn.name = "TechBtn"
 	tech_open_btn.text = "Tech Tree"
-	tech_open_btn.custom_minimum_size = Vector2(106, 34)
+	tech_open_btn.custom_minimum_size = Vector2(102, 34)
 	ThemeFactory.apply_button_style(tech_open_btn, "emerald")
 	tech_open_btn.pressed.connect(func():
 		tech_modal.visible = not tech_modal.visible
@@ -1392,6 +1450,14 @@ func _build_ui() -> void:
 	hand_center.add_child(hand_box)
 
 	_build_modals()
+
+	# Topmost FX overlay layer for Discard -> Draw reshuffle flying card animations
+	shuffle_fx_layer = Control.new()
+	shuffle_fx_layer.name = "ShuffleFXLayer"
+	shuffle_fx_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shuffle_fx_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shuffle_fx_layer.z_index = 40
+	add_child(shuffle_fx_layer)
 
 
 func _build_modals() -> void:
@@ -1662,6 +1728,238 @@ func _build_modals() -> void:
 		state.state_changed.emit()
 	)
 	dev_v.add_child(btn_shop)
+
+
+	# Tabbed Civilization Deck Viewer Modal (Full Deck, Draw Pile, Discard Pile, Burned)
+	deck_modal = _make_modal("CIVILIZATION DECK VIEWER", 1040, 660, true)
+	deck_modal.name = "DeckModal"
+	deck_modal.z_index = 26
+	var dkv: VBoxContainer = deck_modal.get_node("Body")
+
+	deck_tabs_box = HBoxContainer.new()
+	deck_tabs_box.name = "DeckTabsBox"
+	deck_tabs_box.add_theme_constant_override("separation", 8)
+	dkv.add_child(deck_tabs_box)
+
+	deck_subtitle_lbl = Label.new()
+	deck_subtitle_lbl.add_theme_font_size_override("font_size", 12)
+	deck_subtitle_lbl.add_theme_color_override("font_color", Color(0.86, 0.82, 0.72))
+	dkv.add_child(deck_subtitle_lbl)
+
+	var dscroll := ScrollContainer.new()
+	dscroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	dscroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	dkv.add_child(dscroll)
+
+	var dcenter := CenterContainer.new()
+	dcenter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dscroll.add_child(dcenter)
+
+	deck_cards_grid = GridContainer.new()
+	deck_cards_grid.columns = 4
+	deck_cards_grid.add_theme_constant_override("h_separation", 16)
+	deck_cards_grid.add_theme_constant_override("v_separation", 14)
+	dcenter.add_child(deck_cards_grid)
+
+
+func _open_deck_viewer(tab: String = "full") -> void:
+	if deck_modal == null or state == null:
+		return
+	_deck_modal_tab = tab
+	deck_modal.visible = true
+	_refresh_deck_modal()
+
+
+func _refresh_deck_modal() -> void:
+	if deck_modal == null or state == null:
+		return
+	for ch in deck_tabs_box.get_children():
+		ch.queue_free()
+	for ch in deck_cards_grid.get_children():
+		ch.queue_free()
+
+	var full_count := state.deck.get_all_deck_cards().size()
+	var tabs := [
+		{"id": "full", "label": "Full Deck (%d)" % full_count},
+		{"id": "draw", "label": "Draw Pile (%d)" % state.deck.draw_pile.size()},
+		{"id": "discard", "label": "Discard Pile (%d)" % state.deck.discard_pile.size()},
+		{"id": "burned", "label": "Burned (%d)" % state.deck.exhaust_pile.size()},
+	]
+	for tb in tabs:
+		var tid := String(tb["id"])
+		var btn := Button.new()
+		btn.name = "DeckTab_%s" % tid
+		btn.text = String(tb["label"])
+		ThemeFactory.apply_button_style(btn, "gold" if _deck_modal_tab == tid else "stone")
+		btn.pressed.connect(func():
+			_deck_modal_tab = tid
+			_refresh_deck_modal()
+		)
+		deck_tabs_box.add_child(btn)
+
+	var entries: Array = [] # Array of {cid: String, zone: String}
+	match _deck_modal_tab:
+		"full":
+			deck_subtitle_lbl.text = "Full Active Deck (%d cards across Draw, Hand & Discard — excludes %d Burned cards). Each card shows its current pile below." % [
+				full_count, state.deck.exhaust_pile.size()
+			]
+			for cid in state.deck.draw_pile:
+				entries.append({"cid": cid, "zone": "DRAW"})
+			for cid in state.deck.hand:
+				entries.append({"cid": cid, "zone": "HAND"})
+			for cid in state.deck.discard_pile:
+				entries.append({"cid": cid, "zone": "DISCARD"})
+			entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+				var na := String(state.data.get_card(String(a["cid"])).get("name", a["cid"]))
+				var nb := String(state.data.get_card(String(b["cid"])).get("name", b["cid"]))
+				if na == nb:
+					return String(a["zone"]) < String(b["zone"])
+				return na < nb
+			)
+		"draw":
+			deck_subtitle_lbl.text = "Draw Pile (%d cards) — Sorted alphabetically so exact top-of-deck order stays hidden. Shuffles from Discard automatically when empty!" % state.deck.draw_pile.size()
+			var sorted_draw: Array[String] = state.deck.draw_pile.duplicate()
+			sorted_draw.sort_custom(func(a: String, b: String) -> bool:
+				return String(state.data.get_card(a).get("name", a)) < String(state.data.get_card(b).get("name", b))
+			)
+			for cid in sorted_draw:
+				entries.append({"cid": cid, "zone": "DRAW"})
+		"discard":
+			deck_subtitle_lbl.text = "Discard Pile (%d cards) — Played repeatable cards & cycling policies waiting to shuffle back into your Draw Pile." % state.deck.discard_pile.size()
+			for cid in state.deck.discard_pile:
+				entries.append({"cid": cid, "zone": "DISCARD"})
+		"burned":
+			deck_subtitle_lbl.text = "Burned / Exhausted Pile (%d cards) — One-time structures & countermeasures permanently burned for this run." % state.deck.exhaust_pile.size()
+			for cid in state.deck.exhaust_pile:
+				entries.append({"cid": cid, "zone": "BURNED"})
+
+	if entries.is_empty():
+		var empty_lbl := Label.new()
+		empty_lbl.text = "No cards in this pile right now."
+		empty_lbl.add_theme_font_size_override("font_size", 15)
+		empty_lbl.add_theme_color_override("font_color", Color(0.75, 0.72, 0.66))
+		deck_cards_grid.add_child(empty_lbl)
+		return
+
+	for entry in entries:
+		var cid := String(entry["cid"])
+		var zone := String(entry["zone"])
+		var card := state.data.get_card(cid)
+		var slot := VBoxContainer.new()
+		slot.add_theme_constant_override("separation", 4)
+		deck_cards_grid.add_child(slot)
+
+		var cw := CardWidget.new()
+		cw.setup(-1, card, false, true, 99, {}, state.data)
+		slot.add_child(cw)
+
+		var tag := Label.new()
+		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tag.add_theme_font_size_override("font_size", 11)
+		match zone:
+			"DRAW":
+				tag.text = "• IN DRAW PILE"
+				tag.add_theme_color_override("font_color", Color(1.0, 0.86, 0.44))
+			"HAND":
+				tag.text = "• IN HAND"
+				tag.add_theme_color_override("font_color", Color(0.46, 0.96, 0.68))
+			"DISCARD":
+				tag.text = "• IN DISCARD"
+				tag.add_theme_color_override("font_color", Color(0.62, 0.84, 1.0))
+			"BURNED":
+				tag.text = "• BURNED"
+				tag.add_theme_color_override("font_color", Color(1.0, 0.52, 0.42))
+		slot.add_child(tag)
+
+
+func _on_deck_reshuffled(card_count: int) -> void:
+	if shuffle_fx_layer == null or draw_pile_btn == null or discard_pile_btn == null:
+		return
+	var from_rect := discard_pile_btn.get_global_rect()
+	var to_rect := draw_pile_btn.get_global_rect()
+	var from_pt := from_rect.get_center() if from_rect.size.x > 1.0 else Vector2(400.0, size.y - 290.0)
+	var to_pt := to_rect.get_center() if to_rect.size.x > 1.0 else Vector2(280.0, size.y - 290.0)
+
+	# 1. Floating celebratory Shuffle Banner rising smoothly above the Draw/Discard strip
+	var banner := PanelContainer.new()
+	banner.name = "ShuffleBannerFX"
+	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	banner.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.14, 0.11, 0.08, 0.96), Color(1.0, 0.82, 0.34, 1.0), 10))
+	var blbl := Label.new()
+	blbl.text = "SHUFFLED %d CARD%s   (DISCARD → DRAW)" % [card_count, "" if card_count == 1 else "S"]
+	blbl.add_theme_font_size_override("font_size", 13)
+	blbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.56))
+	banner.add_child(blbl)
+	shuffle_fx_layer.add_child(banner)
+	var b_start := Vector2((from_pt.x + to_pt.x) * 0.5 - 155.0, minf(from_pt.y, to_pt.y) - 122.0)
+	banner.position = b_start
+	var btw := create_tween()
+	btw.set_parallel(true)
+	btw.tween_property(banner, "position:y", b_start.y - 34.0, 1.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	btw.tween_property(banner, "modulate:a", 0.0, 0.45).set_delay(0.95)
+	btw.chain().tween_callback(banner.queue_free)
+
+	# 2. Staggered glowing miniature card-backs arcing from Discard -> Draw with 360-deg spin!
+	var fly_count := clampi(card_count, 3, 7)
+	for i in range(fly_count):
+		var cback := _make_mini_card_back()
+		shuffle_fx_layer.add_child(cback)
+		var half_sz := cback.size * 0.5
+		cback.pivot_offset = half_sz
+		var start_pos := from_pt - half_sz + Vector2(float(i - fly_count / 2) * 3.0, 0.0)
+		var end_pos := to_pt - half_sz
+		var ctrl_pos := (start_pos + end_pos) * 0.5 + Vector2(0.0, -112.0 - float(i) * 14.0)
+		cback.position = start_pos
+		cback.rotation_degrees = -22.0 + float(i) * 7.5
+		cback.scale = Vector2(0.76, 0.76)
+
+		var delay := float(i) * 0.065
+		var dur := 0.52
+		var tw := create_tween()
+		if delay > 0.0:
+			tw.tween_interval(delay)
+		tw.tween_method(func(t: float):
+			if not is_instance_valid(cback):
+				return
+			var omt := 1.0 - t
+			cback.position = omt * omt * start_pos + 2.0 * omt * t * ctrl_pos + t * t * end_pos
+			cback.rotation_degrees = lerpf(-22.0 + float(i) * 7.5, 360.0, t)
+			var sc := 0.78 + sin(t * PI) * 0.36
+			cback.scale = Vector2(sc, sc)
+		, 0.0, 1.0, dur).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+		tw.tween_callback(func():
+			if is_instance_valid(cback):
+				cback.queue_free()
+			if is_instance_valid(draw_pile_btn):
+				draw_pile_btn.pivot_offset = draw_pile_btn.size * 0.5
+				var ptw := create_tween()
+				ptw.tween_property(draw_pile_btn, "scale", Vector2(1.16, 1.16), 0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+				ptw.tween_property(draw_pile_btn, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		)
+
+
+func _make_mini_card_back() -> PanelContainer:
+	var p := PanelContainer.new()
+	p.custom_minimum_size = Vector2(38, 54)
+	p.size = Vector2(38, 54)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.16, 0.13, 0.10, 0.98)
+	sb.border_color = Color(1.0, 0.84, 0.36, 1.0)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(6)
+	sb.shadow_color = Color(1.0, 0.78, 0.25, 0.38)
+	sb.shadow_size = 6
+	p.add_theme_stylebox_override("panel", sb)
+
+	var emblem := Label.new()
+	emblem.text = "★"
+	emblem.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	emblem.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	emblem.add_theme_font_size_override("font_size", 18)
+	emblem.add_theme_color_override("font_color", Color(1.0, 0.88, 0.44))
+	p.add_child(emblem)
+	return p
 
 
 func _refresh_dev_panel() -> void:

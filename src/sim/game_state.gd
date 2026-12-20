@@ -10,6 +10,7 @@ signal tech_discovered(tech: Dictionary, eureka: bool, by_name: String)
 signal age_transition_ready(next_age: int)
 signal age_zoomed_out(new_age: int, capital_bonuses: Dictionary)
 signal first_dependent_born()
+signal deck_reshuffled(card_count: int)
 signal run_ended(summary: Dictionary)
 
 var data: DataLoader
@@ -60,6 +61,13 @@ func _init(loader: DataLoader, save_mgr: SaveManager, steam_bridge: SteamBridge,
 	hex_map = HexMap.new()
 	population = PopulationManager.new(data, rng)
 	deck = DeckManager.new(data, rng)
+	var gs_weak: WeakRef = weakref(self)
+	deck.discard_reshuffled.connect(func(cnt: int):
+		var gs_obj: GameState = gs_weak.get_ref()
+		if gs_obj != null:
+			gs_obj._log("Shuffled %d card%s from Discard back into Draw Pile!" % [cnt, "" if cnt == 1 else "s"], "info")
+			gs_obj.deck_reshuffled.emit(cnt)
+	)
 	tech_tree = TechTree.new(data)
 	horizon = ExtinctionHorizon.new(data, rng)
 

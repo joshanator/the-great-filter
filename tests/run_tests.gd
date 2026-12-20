@@ -358,6 +358,15 @@ func _init() -> void:
 	_assert(gs_hop.debug_jump_to_age(1), "Dev hopper jumped back to Age 1 (Dawn Age)")
 	_assert(gs_hop.current_age == 1 and gs_hop.hex_map.tiles.size() == 19 and gs_hop.population.cohort_scale == 1, "Age 1 hop restored 19-hex Dawn Valley & 1x scale")
 
+	# 7e. Deck Pile Reshuffle Signal (Discard -> Draw when Draw empties!)
+	var reshuffle_counts: Array = []
+	gs_hop.deck_reshuffled.connect(func(cnt: int): reshuffle_counts.append(cnt))
+	gs_hop.deck.draw_pile = ["forager_camp"]
+	gs_hop.deck.discard_pile = ["stone_gatherer", "supply_forage", "spark_of_curiosity"]
+	gs_hop.deck.draw_one() # pops last card -> auto-reshuffles 3 discard cards into draw!
+	_assert(reshuffle_counts.size() == 1 and int(reshuffle_counts[0]) == 3, "Emptying Draw pile auto-reshuffled 3 Discard cards back into Draw & emitted deck_reshuffled(3)!")
+	_assert(gs_hop.deck.draw_pile.size() == 3 and gs_hop.deck.discard_pile.is_empty(), "Draw pile now holds the 3 reshuffled cards and Discard pile is empty")
+
 	# 8. Smoke-load scenes/main.tscn (verifies all 3D visual scripts, shaders & HUD compile cleanly!)
 	var packed := load("res://scenes/main.tscn")
 	_assert(packed != null, "scenes/main.tscn loaded with zero GDScript or shader parse errors")

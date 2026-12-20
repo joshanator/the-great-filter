@@ -4,6 +4,8 @@ extends RefCounted
 ## Manages Civilization Deck, Draw/Hand/Discard/Exhaust piles,
 ## per-turn Wealth Shop (Buy, Reroll, Prune, Freeze), and Age-Transition Reformation.
 
+signal discard_reshuffled(card_count: int)
+
 var draw_pile: Array[String] = []
 var hand: Array[String] = []
 var discard_pile: Array[String] = []
@@ -85,13 +87,23 @@ func draw_cards(count: int) -> int:
 
 func draw_one() -> bool:
 	if draw_pile.is_empty():
-		if discard_pile.is_empty():
+		if not _reshuffle_discard_into_draw():
 			return false
-		draw_pile = discard_pile.duplicate()
-		discard_pile.clear()
-		_shuffle_array(draw_pile)
 	var cid: String = draw_pile.pop_front()
 	hand.append(cid)
+	if draw_pile.is_empty() and not discard_pile.is_empty():
+		_reshuffle_discard_into_draw()
+	return true
+
+
+func _reshuffle_discard_into_draw() -> bool:
+	if discard_pile.is_empty():
+		return false
+	var reshuffled_count := discard_pile.size()
+	draw_pile = discard_pile.duplicate()
+	discard_pile.clear()
+	_shuffle_array(draw_pile)
+	discard_reshuffled.emit(reshuffled_count)
 	return true
 
 

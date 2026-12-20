@@ -233,6 +233,30 @@ func _run_sequence() -> void:
 	print("[VERIFY] Left-drag pan moved cam_focus by %.2f units (%s -> %s)" % [pan_dist, str(focus_before), str(world.cam_focus)])
 	await _snap("11_after_map_drag.png")
 
+	# Click "Deck (...)" button -> inspect Full Deck Viewer modal & tab switching!
+	var deck_btn := hud.find_child("DeckBtn", true, false) as Control
+	if deck_btn != null:
+		_click_at(deck_btn.get_global_rect().get_center())
+		await _wait_frames(10)
+		print("[VERIFY] Full Deck Viewer visible: %s | Cards rendered: %d" % [str(hud.deck_modal.visible), hud.deck_cards_grid.get_child_count()])
+		await _snap("12_deck_viewer.png")
+		hud.deck_modal.visible = false
+		await _wait_frames(4)
+
+	# Trigger real Discard -> Draw reshuffle when Draw pile empties and capture mid-flight card animation!
+	state.deck.draw_pile = ["forager_camp"]
+	state.deck.discard_pile = ["stone_gatherer", "supply_forage", "spark_of_curiosity", "forager_camp", "emergency_rations"]
+	state.state_changed.emit()
+	await _wait_frames(4)
+	state.deck.draw_one()
+	state.state_changed.emit()
+	await _wait_frames(2) # Catch flying cards right at the apex of their Discard -> Draw arc!
+	print("[VERIFY] Shuffle FX active children mid-flight: %d | Draw now: %d | Discard now: %d" % [
+		hud.shuffle_fx_layer.get_child_count(), state.deck.draw_pile.size(), state.deck.discard_pile.size()
+	])
+	await _snap("13_shuffle_anim.png")
+	await _wait_frames(12)
+
 	# Click "Home / Profiles" from live game -> verify auto-save & Continue Run button visible!
 	var home_btn := hud.find_child("HomeBtn", true, false) as Control
 	if home_btn != null:
