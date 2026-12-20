@@ -3,9 +3,10 @@ extends Control
 
 ## Full carved stone-and-gold Steam PC HUD for The Great Filter:
 ##   - Resource bar + live yields + AP pips + Population Class strip
+##   - Always-visible Active Research Progress Strip (makes Insight 100% clear!)
+##   - Floating Over-Hex Staffing Widgets (◀ 1/3 ▶ right above every 3D structure!)
 ##   - Extinction Horizon radar + 6-Vector Risk Telemetry
-##   - Curved interactive Card Hand + Shop, Historical Tech Tree & Age Reformation modals
-##   - Hex Inspector + Sticky Human Allocation with Specialist permanent downgrade warning
+##   - Interactive Card Hand + Shop, Branching Visual Tech Tree & Age Reformation modals
 ##   - Dramatic Run Summary / Extinction Epitaph overlay transitioning into the 3D DNA Helix!
 
 signal open_genome_requested()
@@ -18,13 +19,22 @@ var armed_card_index: int = -1
 var selected_hex: Vector2i = Vector2i(999, 999)
 var _pending_downgrade_hex: Vector2i = Vector2i(999, 999)
 
-# Top bar labels
+# Floating over-hex 3D-to-2D staffing widgets
+var hex_overlays_layer: Control
+var hex_overlay_widgets: Dictionary = {} # Vector2i -> {panel: PanelContainer, world_pos: Vector3}
+
+# Top bar labels & Active Research strip
 var age_label: Label
 var resource_label: Label
 var ap_label: Label
 var pop_label: Label
 var train_spec_btn: Button
 var advance_age_btn: Button
+var research_lbl: Label
+var research_bar: ProgressBar
+var toast_panel: PanelContainer
+var toast_lbl: Label
+var _toast_timer: float = 0.0
 
 # Right Horizon panel
 var threats_box: VBoxContainer
@@ -49,8 +59,11 @@ var shop_prune_box: HBoxContainer
 var shop_reroll_btn: Button
 
 var tech_modal: PanelContainer
-var tech_list_box: VBoxContainer
+var tech_canvas: TechTreeCanvas
+var tech_detail_lbl: Label
+var tech_action_btn: Button
 var genius_strip: HBoxContainer
+var _inspected_tech_id: String = ""
 
 var reform_modal: PanelContainer
 var reform_relic_box: HBoxContainer
@@ -82,9 +95,37 @@ func bind(game_state: GameState, world: DioramaWorld) -> void:
 	state = game_state
 	diorama = world
 	state.state_changed.connect(refresh)
+	state.tech_discovered.connect(_on_tech_discovered)
 	state.run_ended.connect(_on_run_ended)
 	diorama.hex_clicked.connect(_on_hex_clicked)
 	refresh()
+
+
+func _process(delta: float) -> void:
+	if _toast_timer > 0.0:
+		_toast_timer -= delta
+		if _toast_timer <= 0.0 and toast_panel != null:
+			toast_panel.visible = false
+
+	# Keep floating over-structure staffing pills locked cleanly above each 3D building!
+	if not visible or diorama == null or diorama.camera == null or hex_overlays_layer == null:
+		return
+	var modal_open := shop_modal.visible or tech_modal.visible or reform_modal.visible or summary_modal.visible
+	hex_overlays_layer.visible = not modal_open
+	if modal_open:
+		return
+
+	var cam := diorama.camera
+	for coord in hex_overlay_widgets:
+		var entry: Dictionary = hex_overlay_widgets[coord]
+		var panel: PanelContainer = entry["panel"]
+		var wp: Vector3 = entry["world_pos"]
+		if cam.is_position_behind(wp):
+			panel.visible = false
+			continue
+		var screen_pt := cam.unproject_position(wp)
+		panel.visible = true
+		panel.position = screen_pt - Vector2(panel.size.x * 0.5, panel.size.y)
 
 
 func refresh() -> void:
@@ -103,12 +144,12 @@ func refresh() -> void:
 	var proj := state.get_projected_yields()
 	var net_food := int(proj["food"]) - int(proj["food_upkeep"])
 	var food_sign := "+" if net_food >= 0 else ""
-	resource_label.text = "Food: %d (%s%d)   |   Mat: %d (+%d)   |   Wealth: %d (+%d)   |   Insight: %d (+%d)   |   Warmth: %d (%d/t)" % [
+	resource_label.text = "Food: %d (%s%d)   |   Mat: %d (+%d)   |   Wealth: %d (+%d)   |   Warmth: %d (%d/t)   |   Insight: +%d/turn" % [
 		int(state.resources["food"]), food_sign, net_food,
 		int(state.resources["materials"]), int(proj["materials"]),
 		int(state.resources["wealth"]), int(proj["wealth"]),
-		int(state.resources["insight"]), int(proj["insight"]),
 		int(state.resources["warmth"]), int(proj["warmth"]),
+		int(proj["insight"]),
 	]
 	ap_label.text = "AP: %d / %d" % [state.ap, state.max_ap]
 
@@ -125,6 +166,9 @@ func refresh() -> void:
 		state.population.dependent_total,
 	]
 
+	# Update clear Active Research progress bar right in the top HUD!
+	_refresh_research_strip(int(proj["insight"]))
+
 	var train_chk := state.can_train_specialist()
 	train_spec_btn.disabled = not train_chk["ok"]
 	train_spec_btn.tooltip_text = String(train_chk.get("reason", "Train 1 Normal into Specialist"))
@@ -134,6 +178,7 @@ func refresh() -> void:
 	advance_age_btn.visible = can_adv and not state.awaiting_reformation
 	advance_age_btn.text = "★ ADVANCE TO AGE %d! ★" % (state.current_age + 1)
 
+	_rebuild_hex_staffing_overlays()
 	_refresh_horizon()
 	_refresh_hand()
 	_refresh_hex_inspector()
@@ -148,6 +193,132 @@ func refresh() -> void:
 		_refresh_reformation_modal()
 	else:
 		reform_modal.visible = false
+
+
+func _refresh_research_strip(insight_per_turn: int) -> void:
+	var tid := state.tech_tree.active_tech_id
+	var k_cur := state.tech_tree.count_keystones_for_age(state.current_age)
+	if tid.is_empty():
+		research_lbl.text = "🔬 Tech Research: All current-Age techs complete! (Keystones: %d/2)" % k_cur
+		research_bar.max_value = 1.0
+		research_bar.value = 1.0
+		return
+	var t := state.data.get_tech(tid)
+	var cost := float(t.get("insight_cost", 10))
+	var prog := float(state.tech_tree.progress.get(tid, 0.0))
+	var mods := state.genome.get_modifiers()
+	var g_info := state.tech_tree.get_genius_insight_contribution(state.population.geniuses, float(mods["genius_keep_chance"]))
+	var lead_txt := ""
+	if not (g_info["lead_genius"] as Dictionary).is_empty():
+		var lg: Dictionary = g_info["lead_genius"]
+		lead_txt = "  ·  Lead: ★ %s%s" % [String(lg["name"]), " ⚡EUREKA!" if bool(g_info["discipline_match"]) else ""]
+	research_lbl.text = "🔬 Researching: %s  [%d / %d Insight · +%d/turn]%s   (Age Keystones: %d/2)" % [
+		String(t["name"]), int(floor(prog)), int(cost), insight_per_turn, lead_txt, k_cur
+	]
+	research_bar.max_value = cost
+	research_bar.value = prog
+
+
+func _rebuild_hex_staffing_overlays() -> void:
+	for ch in hex_overlays_layer.get_children():
+		ch.queue_free()
+	hex_overlay_widgets.clear()
+
+	var idle_n := state.population.get_idle_normals(state.hex_map)
+	var idle_s := state.population.get_idle_specialists(state.hex_map)
+
+	for coord in state.hex_map.tiles:
+		var t: Dictionary = state.hex_map.tiles[coord]
+		var bid := String(t["building_id"])
+		if bid.is_empty():
+			continue
+		var card := state.data.get_card(bid)
+		var lvl := int(t["level"])
+		var max_slots := state.population.get_max_slots_for_tile(t, card)
+		var filled := int(t["staffed_normals"]) + int(t["staffed_specialists"])
+		var slot_type := String(card.get("slot_type", "none"))
+
+		var pill := PanelContainer.new()
+		pill.name = "HexOverlay_%d_%d" % [coord.x, coord.y]
+		var border := Color(0.75, 0.62, 0.34, 0.90)
+		var bg := Color(0.12, 0.10, 0.09, 0.90)
+		if max_slots > 0:
+			if filled == 0:
+				border = Color(0.98, 0.56, 0.22, 1.0) # Urgent amber: unstaffed!
+				bg = Color(0.24, 0.13, 0.08, 0.94)
+			elif filled >= max_slots:
+				border = Color(0.36, 0.92, 0.58, 1.0) # Emerald: fully staffed!
+				bg = Color(0.10, 0.20, 0.14, 0.94)
+			else:
+				border = Color(0.96, 0.82, 0.34, 1.0) # Gold: partially staffed
+		var sb := ThemeFactory.stone_panel(bg, border, 10)
+		sb.content_margin_left = 6
+		sb.content_margin_right = 6
+		sb.content_margin_top = 3
+		sb.content_margin_bottom = 3
+		pill.add_theme_stylebox_override("panel", sb)
+		hex_overlays_layer.add_child(pill)
+
+		var hb := HBoxContainer.new()
+		hb.add_theme_constant_override("separation", 4)
+		pill.add_child(hb)
+
+		var short_name := String(card["name"]).split(" ")[0]
+		var name_lbl := Label.new()
+		name_lbl.text = "%s L%d" % [short_name, lvl]
+		name_lbl.add_theme_font_size_override("font_size", 11)
+		name_lbl.add_theme_color_override("font_color", Color(0.96, 0.90, 0.76))
+		hb.add_child(name_lbl)
+
+		if max_slots > 0:
+			var minus_btn := Button.new()
+			minus_btn.name = "StaffMinus"
+			minus_btn.text = "◀"
+			minus_btn.custom_minimum_size = Vector2(22, 22)
+			minus_btn.add_theme_font_size_override("font_size", 11)
+			minus_btn.disabled = filled <= 0
+			ThemeFactory.apply_button_style(minus_btn, "stone")
+			minus_btn.pressed.connect(func(): state.unassign_human(coord))
+			hb.add_child(minus_btn)
+
+			var cnt_lbl := Label.new()
+			cnt_lbl.text = "%d/%d" % [filled, max_slots]
+			cnt_lbl.add_theme_font_size_override("font_size", 12)
+			cnt_lbl.add_theme_color_override("font_color", Color(1.0, 0.65, 0.32) if filled == 0 else (Color(0.45, 0.98, 0.66) if filled >= max_slots else Color(1.0, 0.90, 0.45)))
+			hb.add_child(cnt_lbl)
+
+			var plus_btn := Button.new()
+			plus_btn.name = "StaffPlus"
+			plus_btn.text = "▶"
+			plus_btn.custom_minimum_size = Vector2(22, 22)
+			plus_btn.add_theme_font_size_override("font_size", 11)
+			var can_add := (filled < max_slots) and ((slot_type == "specialist" and idle_s > 0) or (slot_type == "normal" and (idle_n > 0 or idle_s > 0)))
+			plus_btn.disabled = not can_add
+			ThemeFactory.apply_button_style(plus_btn, "emerald" if (slot_type == "normal" and idle_n > 0) or (slot_type == "specialist" and idle_s > 0) else "danger")
+			plus_btn.pressed.connect(func(): _quick_add_staff(coord, slot_type))
+			hb.add_child(plus_btn)
+		else:
+			var pass_lbl := Label.new()
+			pass_lbl.text = "✓ Passive"
+			pass_lbl.add_theme_font_size_override("font_size", 10)
+			pass_lbl.add_theme_color_override("font_color", Color(0.55, 0.92, 0.72))
+			hb.add_child(pass_lbl)
+
+		var wp := HexMap.axial_to_world(coord)
+		wp.y = float(t["elevation"]) + 0.88
+		hex_overlay_widgets[coord] = {"panel": pill, "world_pos": wp}
+
+
+func _quick_add_staff(coord: Vector2i, slot_type: String) -> void:
+	if slot_type == "specialist":
+		state.assign_human(coord, "specialist", false)
+		return
+	if state.population.get_idle_normals(state.hex_map) > 0:
+		state.assign_human(coord, "normal", false)
+	elif state.population.get_idle_specialists(state.hex_map) > 0:
+		_pending_downgrade_hex = coord
+		downgrade_dialog.dialog_text = "No idle Normal humans remain.\nAssigning a trained Specialist to this Normal slot will PERMANENTLY DOWNGRADE them into a Normal human.\n\nProceed?"
+		downgrade_dialog.popup_centered()
 
 
 func _refresh_horizon() -> void:
@@ -230,9 +401,9 @@ func _refresh_hand() -> void:
 	]
 	if armed_card_index >= 0 and armed_card_index < state.deck.hand.size():
 		var ac := state.data.get_card(state.deck.hand[armed_card_index])
-		hint_lbl.text = "ARMED: %s — Click any highlighted green/gold/cyan 3D hex to Build, Stack, or Evolve! (Click card again to cancel)" % String(ac["name"])
+		hint_lbl.text = "ARMED: %s — Click any glowing hex to Build, Stack (adds staffing slots!), or Evolve!" % String(ac["name"])
 	else:
-		hint_lbl.text = "Tip: Click a Structure card then click a 3D hex · Right-drag to Orbit · Scroll to Zoom · Click any built hex to staff Humans"
+		hint_lbl.text = "Tip: Click a Structure card → click a hex · Use ◀ 1/3 ▶ above buildings to staff humans · Right-drag to Orbit"
 
 
 func _refresh_hex_inspector() -> void:
@@ -261,19 +432,19 @@ func _refresh_hex_inspector() -> void:
 		return
 
 	var card := state.data.get_card(bid)
-	var slots := int(card.get("slots", 0))
+	var max_slots := state.population.get_max_slots_for_tile(t, card)
 	var filled := int(t["staffed_normals"]) + int(t["staffed_specialists"])
 	var slot_type := String(card.get("slot_type", "none"))
 	hex_info_lbl.text = "%s (Lv %d / 3)\nStaffed: %d / %d (%s)\n%s" % [
 		String(card["name"]),
 		int(t["level"]),
-		filled, slots,
-		slot_type.capitalize() if slots > 0 else "Unstaffed",
+		filled, max_slots,
+		slot_type.capitalize() if max_slots > 0 else "Unstaffed",
 		String(card.get("description", "")),
 	]
 
-	if slots > 0:
-		if filled < slots:
+	if max_slots > 0:
+		if filled < max_slots:
 			var btn_n := Button.new()
 			btn_n.text = "+Normal"
 			ThemeFactory.apply_button_style(btn_n, "emerald")
@@ -304,7 +475,7 @@ func _refresh_hex_inspector() -> void:
 func _refresh_log() -> void:
 	for ch in log_box.get_children():
 		ch.queue_free()
-	var start: int = maxi(0, state.event_log.size() - 5)
+	var start: int = maxi(0, state.event_log.size() - 4)
 	for i in range(start, state.event_log.size()):
 		var entry: Dictionary = state.event_log[i]
 		var lbl := Label.new()
@@ -318,6 +489,17 @@ func _refresh_log() -> void:
 			"warn": lbl.add_theme_color_override("font_color", Color(1.0, 0.76, 0.34))
 			_: lbl.add_theme_color_override("font_color", Color(0.86, 0.82, 0.74))
 		log_box.add_child(lbl)
+
+
+func _on_tech_discovered(tech: Dictionary, eureka: bool, by_name: String) -> void:
+	if toast_panel == null:
+		return
+	var msg := "✨ DISCOVERED: %s — %s" % [String(tech["name"]).to_upper(), String(tech.get("description", ""))]
+	if eureka and not by_name.is_empty():
+		msg = "⚡ EUREKA (%s)! %s (+3 Wealth, +1 AP)" % [by_name, String(tech["name"]).to_upper()]
+	toast_lbl.text = msg
+	toast_panel.visible = true
+	_toast_timer = 5.0
 
 
 func _on_card_clicked(hand_idx: int) -> void:
@@ -392,7 +574,6 @@ func _refresh_shop_modal() -> void:
 			)
 			box.add_child(frz)
 
-	# Deck Pruning strip
 	for ch in shop_prune_box.get_children():
 		ch.queue_free()
 	var prune_cost := state.deck.get_prune_cost(float(mods["prune_discount"]))
@@ -416,89 +597,76 @@ func _refresh_shop_modal() -> void:
 func _refresh_tech_modal() -> void:
 	for ch in genius_strip.get_children():
 		ch.queue_free()
+
 	if state.population.geniuses.is_empty():
 		var nl := Label.new()
-		nl.text = "No Named Geniuses currently alive (Build Storyteller Circles / Archives or sequence Spark of Genius DNA!)"
-		nl.add_theme_color_override("font_color", Color(0.80, 0.78, 0.70))
+		nl.text = "Living Geniuses: None yet — Build Storyteller Circles / Archives or unlock Spark of Genius DNA. Geniuses NEVER burn; assign them as Lead Researchers for +4/+8 Insight/turn!"
+		nl.add_theme_font_size_override("font_size", 12)
+		nl.add_theme_color_override("font_color", Color(0.84, 0.80, 0.72))
 		genius_strip.add_child(nl)
 	else:
+		var lbl := Label.new()
+		lbl.text = "Lead Researcher (Living Geniuses — Click to Assign):"
+		lbl.add_theme_font_size_override("font_size", 12)
+		lbl.add_theme_color_override("font_color", Color(0.95, 0.88, 0.65))
+		genius_strip.add_child(lbl)
+
+		var active_t := state.data.get_tech(state.tech_tree.active_tech_id)
+		var active_disc := String(active_t.get("discipline", ""))
 		for g in state.population.geniuses:
-			var gl := Label.new()
-			gl.text = "★ %s (%s) — Burn to spark a Breakthrough!" % [String(g["name"]), String(g["discipline"])]
-			gl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.42))
-			genius_strip.add_child(gl)
+			var gid := String(g["id"])
+			var is_lead := state.tech_tree.lead_genius_id == gid
+			var is_match := (not active_disc.is_empty()) and (String(g["discipline"]) == active_disc)
+			var gb := Button.new()
+			gb.text = "★ %s [%s]%s%s" % [
+				String(g["name"]),
+				String(g["discipline"]),
+				" · LEADING" if is_lead else "",
+				" ⚡+8/t EUREKA!" if is_match else " (+4/t)",
+			]
+			ThemeFactory.apply_button_style(gb, "gold" if is_lead else "stone")
+			gb.pressed.connect(func():
+				state.assign_lead_genius(gid)
+				_refresh_tech_modal()
+			)
+			genius_strip.add_child(gb)
 
-	for ch in tech_list_box.get_children():
-		ch.queue_free()
+	if _inspected_tech_id.is_empty():
+		_inspected_tech_id = state.tech_tree.active_tech_id
+	if _inspected_tech_id.is_empty() and not state.data.techs.is_empty():
+		_inspected_tech_id = String(state.data.techs[0]["id"])
 
-	for t in state.data.techs:
-		if int(t["age"]) > state.current_age:
-			continue
-		var tid := String(t["id"])
-		var row := PanelContainer.new()
-		var done := state.tech_tree.is_discovered(tid)
-		var avail := state.tech_tree.can_research(tid, state.current_age)
-		var is_active := state.tech_tree.active_tech_id == tid
-		var border := Color(0.45, 0.92, 0.62) if done else (Color(1.0, 0.85, 0.35) if is_active else Color(0.48, 0.42, 0.35))
-		row.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.15, 0.13, 0.11, 0.95), border, 6))
-		tech_list_box.add_child(row)
+	tech_canvas.rebuild(state, _inspected_tech_id)
+	_refresh_tech_detail_footer()
 
-		var hb := HBoxContainer.new()
-		hb.add_theme_constant_override("separation", 12)
-		row.add_child(hb)
 
-		var info := VBoxContainer.new()
-		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		hb.add_child(info)
+func _refresh_tech_detail_footer() -> void:
+	var t := state.data.get_tech(_inspected_tech_id)
+	if t.is_empty():
+		tech_detail_lbl.text = "Click any node on the Tech Tree to inspect or set as Active Research. Insight fills your Active Tech every turn."
+		tech_action_btn.visible = false
+		return
 
-		var tags := ""
-		if bool(t.get("keystone", false)):
-			tags += " ◆KEYSTONE"
-		if bool(t.get("requires_genius", false)):
-			tags += " ★GENIUS"
-		var tl := Label.new()
-		var prog := int(floor(float(state.tech_tree.progress.get(tid, 0.0))))
-		tl.text = "%s [%s]%s  (%d / %d Insight)" % [String(t["name"]), String(t["discipline"]), tags, int(t["insight_cost"]) if done else prog, int(t["insight_cost"])]
-		tl.add_theme_color_override("font_color", Color(0.55, 1.0, 0.72) if done else Color(1.0, 0.94, 0.80))
-		info.add_child(tl)
+	var tid := String(t["id"])
+	var done := state.tech_tree.is_discovered(tid)
+	var avail := state.tech_tree.can_research(tid, state.current_age)
+	var is_active := state.tech_tree.active_tech_id == tid
+	var cost := int(t.get("insight_cost", 10))
+	var prog := int(floor(float(state.tech_tree.progress.get(tid, 0.0))))
 
-		var dl := Label.new()
-		dl.text = String(t["description"])
-		dl.add_theme_font_size_override("font_size", 12)
-		dl.add_theme_color_override("font_color", Color(0.84, 0.80, 0.72))
-		info.add_child(dl)
+	var prereq_names: Array[String] = []
+	for p in t.get("prereqs", []):
+		prereq_names.append(String(state.data.get_tech(String(p)).get("name", p)))
+	var pre_txt := "None" if prereq_names.is_empty() else ", ".join(prereq_names)
 
-		if done:
-			var by := String(state.tech_tree.discovered[tid].get("discovered_by", ""))
-			var st := Label.new()
-			st.text = "DISCOVERED" + (" by " + by if not by.is_empty() else "")
-			st.add_theme_color_override("font_color", Color(0.50, 0.96, 0.68))
-			hb.add_child(st)
-		elif avail:
-			if not bool(t.get("requires_genius", false)):
-				var sel := Button.new()
-				sel.text = "RESEARCHING" if is_active else "Research"
-				sel.disabled = is_active
-				ThemeFactory.apply_button_style(sel, "gold" if is_active else "stone")
-				sel.pressed.connect(func():
-					state.tech_tree.set_active_tech(tid, state.current_age)
-					_refresh_tech_modal()
-				)
-				hb.add_child(sel)
-
-			for g in state.population.geniuses:
-				var gid := String(g["id"])
-				var match_disc := String(g["discipline"]) == String(t["discipline"])
-				var gb := Button.new()
-				gb.text = "Burn %s%s" % [String(g["name"]), " (EUREKA!)" if match_disc else ""]
-				ThemeFactory.apply_button_style(gb, "gold" if match_disc else "emerald")
-				gb.pressed.connect(func():
-					var res := state.burn_genius_on_tech(gid, tid)
-					if not res.get("ok", false):
-						hint_lbl.text = String(res.get("reason", "Cannot burn Genius"))
-					_refresh_tech_modal()
-				)
-				hb.add_child(gb)
+	tech_detail_lbl.text = "%s [%s · Age %d]  (%d / %d Insight)\n%s\nPrerequisites: %s" % [
+		String(t["name"]), String(t["discipline"]), int(t["age"]),
+		cost if done else prog, cost,
+		String(t["description"]),
+		pre_txt,
+	]
+	tech_action_btn.visible = avail and not is_active
+	tech_action_btn.text = "Research %s" % String(t["name"])
 
 
 func _refresh_reformation_modal() -> void:
@@ -560,12 +728,19 @@ func _on_run_ended(summary: Dictionary) -> void:
 
 
 func _build_ui() -> void:
-	# 1. Top-Left Resource & Age Bar
+	# 0. Floating Over-Hex Staffing Pills Layer (rendered behind HUD panels & modals)
+	hex_overlays_layer = Control.new()
+	hex_overlays_layer.name = "HexOverlaysLayer"
+	hex_overlays_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hex_overlays_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(hex_overlays_layer)
+
+	# 1. Top-Left Resource, Population & Active Research Bar
 	var top_panel := PanelContainer.new()
 	top_panel.offset_left = 16
-	top_panel.offset_top = 12
-	top_panel.offset_right = 1110
-	top_panel.offset_bottom = 114
+	top_panel.offset_top = 10
+	top_panel.offset_right = 1120
+	top_panel.offset_bottom = 148
 	top_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel())
 	add_child(top_panel)
 
@@ -587,17 +762,17 @@ func _build_ui() -> void:
 	row1.add_child(ap_label)
 
 	resource_label = Label.new()
-	resource_label.add_theme_font_size_override("font_size", 14)
+	resource_label.add_theme_font_size_override("font_size", 13)
 	resource_label.add_theme_color_override("font_color", Color(0.96, 0.94, 0.88))
 	tv.add_child(resource_label)
 
 	var pop_row := HBoxContainer.new()
-	pop_row.add_theme_constant_override("separation", 10)
+	pop_row.add_theme_constant_override("separation", 8)
 	tv.add_child(pop_row)
 
 	pop_label = Label.new()
 	pop_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pop_label.add_theme_font_size_override("font_size", 13)
+	pop_label.add_theme_font_size_override("font_size", 12)
 	pop_label.add_theme_color_override("font_color", Color(0.84, 0.92, 0.80))
 	pop_row.add_child(pop_label)
 
@@ -613,14 +788,61 @@ func _build_ui() -> void:
 	train_spec_btn.pressed.connect(func(): state.train_specialist())
 	pop_row.add_child(train_spec_btn)
 
+	# Dedicated Active Research Bar so Insight's purpose is 100% obvious at a glance!
+	var res_row := HBoxContainer.new()
+	res_row.add_theme_constant_override("separation", 10)
+	res_row.tooltip_text = "Insight is Science generated each turn by Knowledge buildings & Living Geniuses. It fills this Active Research bar to unlock Historical Achievements on the Tech Tree!"
+	tv.add_child(res_row)
+
+	research_lbl = Label.new()
+	research_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	research_lbl.add_theme_font_size_override("font_size", 12)
+	research_lbl.add_theme_color_override("font_color", Color(0.55, 0.94, 1.0))
+	res_row.add_child(research_lbl)
+
+	research_bar = ProgressBar.new()
+	research_bar.show_percentage = false
+	research_bar.custom_minimum_size = Vector2(180, 14)
+	res_row.add_child(research_bar)
+
+	var open_tree_mini := Button.new()
+	open_tree_mini.text = "Tech Tree ▶"
+	open_tree_mini.add_theme_font_size_override("font_size", 11)
+	ThemeFactory.apply_button_style(open_tree_mini, "emerald")
+	open_tree_mini.pressed.connect(func():
+		shop_modal.visible = false
+		tech_modal.visible = true
+		_refresh_tech_modal()
+	)
+	res_row.add_child(open_tree_mini)
+
+	# Discovery Toast Banner (top-center)
+	toast_panel = PanelContainer.new()
+	toast_panel.visible = false
+	toast_panel.anchor_left = 0.5
+	toast_panel.anchor_right = 0.5
+	toast_panel.offset_left = -360
+	toast_panel.offset_right = 360
+	toast_panel.offset_top = 156
+	toast_panel.offset_bottom = 202
+	toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	toast_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.14, 0.24, 0.16, 0.96), Color(1.0, 0.88, 0.36, 1.0), 10))
+	add_child(toast_panel)
+	toast_lbl = Label.new()
+	toast_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	toast_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	toast_lbl.add_theme_font_size_override("font_size", 14)
+	toast_lbl.add_theme_color_override("font_color", Color(1.0, 0.95, 0.72))
+	toast_panel.add_child(toast_lbl)
+
 	# 2. Top-Right Extinction Horizon Radar
 	var horizon_panel := PanelContainer.new()
 	horizon_panel.anchor_left = 1.0
 	horizon_panel.anchor_right = 1.0
 	horizon_panel.offset_left = -450
 	horizon_panel.offset_right = -16
-	horizon_panel.offset_top = 12
-	horizon_panel.offset_bottom = 390
+	horizon_panel.offset_top = 10
+	horizon_panel.offset_bottom = 385
 	horizon_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.16, 0.11, 0.10, 0.93), Color(0.92, 0.44, 0.28, 0.95)))
 	add_child(horizon_panel)
 
@@ -649,6 +871,7 @@ func _build_ui() -> void:
 	hv.add_child(risk_label)
 
 	var end_btn := Button.new()
+	end_btn.name = "EndTurnBtn"
 	end_btn.text = "END TURN  ▶"
 	end_btn.custom_minimum_size = Vector2(0, 44)
 	end_btn.add_theme_font_size_override("font_size", 17)
@@ -663,9 +886,9 @@ func _build_ui() -> void:
 	# 3. Left Hex Inspector & Compact Chronicle
 	hex_panel = PanelContainer.new()
 	hex_panel.offset_left = 16
-	hex_panel.offset_top = 130
-	hex_panel.offset_right = 340
-	hex_panel.offset_bottom = 320
+	hex_panel.offset_top = 160
+	hex_panel.offset_right = 330
+	hex_panel.offset_bottom = 342
 	hex_panel.visible = false
 	hex_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel())
 	add_child(hex_panel)
@@ -687,9 +910,9 @@ func _build_ui() -> void:
 
 	var log_panel := PanelContainer.new()
 	log_panel.offset_left = 16
-	log_panel.offset_top = 334
+	log_panel.offset_top = 354
 	log_panel.offset_right = 330
-	log_panel.offset_bottom = 456
+	log_panel.offset_bottom = 474
 	log_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.11, 0.10, 0.09, 0.80), Color(0.55, 0.44, 0.28, 0.65)))
 	add_child(log_panel)
 	log_box = VBoxContainer.new()
@@ -702,8 +925,8 @@ func _build_ui() -> void:
 	hint_panel.anchor_right = 0.5
 	hint_panel.anchor_top = 1.0
 	hint_panel.anchor_bottom = 1.0
-	hint_panel.offset_left = -390
-	hint_panel.offset_right = 390
+	hint_panel.offset_left = -410
+	hint_panel.offset_right = 410
 	hint_panel.offset_top = -308
 	hint_panel.offset_bottom = -276
 	hint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -748,7 +971,7 @@ func _build_ui() -> void:
 
 	var tech_btn := Button.new()
 	tech_btn.name = "TechBtn"
-	tech_btn.text = "Historical Achievements"
+	tech_btn.text = "Tech Tree"
 	ThemeFactory.apply_button_style(tech_btn, "emerald")
 	tech_btn.pressed.connect(func():
 		shop_modal.visible = false
@@ -824,20 +1047,50 @@ func _build_modals() -> void:
 	shop_prune_box.add_theme_constant_override("separation", 8)
 	pscroll.add_child(shop_prune_box)
 
-	# Tech Tree Modal
-	tech_modal = _make_modal("REAL HISTORICAL ACHIEVEMENTS & GENIUS BREAKTHROUGHS", 920, 580)
+	# Visual Branching Tech Tree Modal!
+	tech_modal = _make_modal("HISTORICAL TECH TREE  //  INSIGHT PROGRESSION", 1100, 710)
 	var tv: VBoxContainer = tech_modal.get_node("Body")
+
 	genius_strip = HBoxContainer.new()
-	genius_strip.add_theme_constant_override("separation", 16)
+	genius_strip.add_theme_constant_override("separation", 10)
 	tv.add_child(genius_strip)
 
 	var tscroll := ScrollContainer.new()
 	tscroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	tv.add_child(tscroll)
-	tech_list_box = VBoxContainer.new()
-	tech_list_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tech_list_box.add_theme_constant_override("separation", 6)
-	tscroll.add_child(tech_list_box)
+
+	tech_canvas = TechTreeCanvas.new()
+	tech_canvas.tech_selected.connect(func(tid: String):
+		_inspected_tech_id = tid
+		_refresh_tech_modal()
+	)
+	tscroll.add_child(tech_canvas)
+
+	# Bottom Selected Tech Inspector Footer
+	var detail_panel := PanelContainer.new()
+	detail_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.16, 0.14, 0.12, 0.95), Color(0.84, 0.68, 0.34, 0.85), 6))
+	tv.add_child(detail_panel)
+
+	var dh := HBoxContainer.new()
+	dh.add_theme_constant_override("separation", 14)
+	detail_panel.add_child(dh)
+
+	tech_detail_lbl = Label.new()
+	tech_detail_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tech_detail_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tech_detail_lbl.add_theme_font_size_override("font_size", 12)
+	tech_detail_lbl.add_theme_color_override("font_color", Color(0.95, 0.92, 0.84))
+	dh.add_child(tech_detail_lbl)
+
+	tech_action_btn = Button.new()
+	tech_action_btn.custom_minimum_size = Vector2(180, 42)
+	ThemeFactory.apply_button_style(tech_action_btn, "gold")
+	tech_action_btn.pressed.connect(func():
+		if not _inspected_tech_id.is_empty():
+			state.select_active_tech(_inspected_tech_id)
+			_refresh_tech_modal()
+	)
+	dh.add_child(tech_action_btn)
 
 	# Age-Transition Reformation Modal
 	reform_modal = _make_modal("AGE TRANSITION REFORMATION — ZOOM OUT ACROSS EARTH!", 860, 540, false)

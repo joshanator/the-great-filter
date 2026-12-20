@@ -148,8 +148,8 @@
       "costs": [80],
       "prereqs": ["generational_wealth"],
       "effect_type": "genius_keep_chance",
-      "values": [0.25],
-      "description": "25% chance a burnt Named Genius is NOT consumed on discovery!"
+      "values": [0.50],
+      "description": "Living Named Geniuses generate +50% more Insight when leading Tech Tree research!"
     },
     {
       "id": "ancestral_memory",

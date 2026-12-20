@@ -1,10 +1,10 @@
 extends Node
 
 ## Visual & Interactive E2E Verification Driver for The Great Filter.
-## Run under Xvfb + Mesa OpenGL to capture real screenshots and verify real mouse clicks!
-## Usage:
-##   LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -s "-screen 0 1600x900x24" \
-##     godot4 --rendering-driver opengl3 --path . res://tests/visual_capture.tscn
+## Captures real rendered screenshots and verifies:
+##   - Floating over-hex staffing widgets (◀ 1/2 ▶) + real click unassign/assign
+##   - Active Research strip & Visual Branching Tech Tree with Living Lead Genius
+##   - 3D Human Genome Helix + real click on "◀ RETURN TO GAME (ESC)"!
 
 var out_dir: String = "/tmp/tgf_verify"
 var main_scene: Node
@@ -19,78 +19,84 @@ func _ready() -> void:
 
 
 func _run_sequence() -> void:
-	# Wait for map pop-in animations & shaders to render
 	await _wait_frames(35)
-	await _snap("01_initial_diorama.png")
-
 	var hud: MainHUD = main_scene.main_hud
 	var world: DioramaWorld = main_scene.diorama_world
 	var state: GameState = main_scene.state
 
-	print("[VERIFY] Hand size: %d, AP: %d, Resources: %s" % [state.deck.hand.size(), state.ap, str(state.resources)])
+	# Give 2 extra Normals & a Living Named Genius so we can visually inspect multi-slot 1/2 -> 2/2 & Tech Tree Eureka!
+	state.population.normal_total = 4
+	state.population.spawn_genius("Engineering")
+	state.resources["materials"] = 12
+	state.tech_tree.progress["controlled_fire"] = 4.0
+	state.state_changed.emit()
+	await _wait_frames(10)
 
-	# Test REAL mouse click on the center of Card 0 (including its banner!)
-	var structure_idx := -1
+	# Build a Structure AND stack it to Lv 2 so we show a crisp ◀ 1/2 ▶ floating widget!
+	var s_idx := -1
 	for i in range(state.deck.hand.size()):
-		var c := state.data.get_card(state.deck.hand[i])
-		if String(c.get("type", "")) == "STRUCTURE":
-			structure_idx = i
+		if String(state.data.get_card(state.deck.hand[i]).get("type", "")) == "STRUCTURE":
+			s_idx = i
 			break
+	if s_idx >= 0:
+		var cid := state.deck.hand[s_idx]
+		var cdata := state.data.get_card(cid)
+		var target := Vector2i.ZERO
+		if not state.hex_map.can_place_structure(target, cdata)["ok"]:
+			for c in state.hex_map.tiles:
+				if state.hex_map.can_place_structure(c, cdata)["ok"]:
+					target = c
+					break
+		# Click card -> click 3D hex -> stack Lv 2!
+		var card_ctrl: Control = hud.hand_box.get_child(s_idx)
+		_click_at(card_ctrl.get_global_rect().get_center())
+		await _wait_frames(6)
+		var wp := HexMap.axial_to_world(target)
+		wp.y = float(state.hex_map.tiles[target]["elevation"])
+		_click_at(world.camera.unproject_position(wp))
+		await _wait_frames(10)
 
-	if structure_idx >= 0 and structure_idx < hud.hand_box.get_child_count():
-		var card_ctrl: Control = hud.hand_box.get_child(structure_idx)
-		var card_center := card_ctrl.get_global_rect().get_center()
-		print("[VERIFY] Clicking Card %d (%s) at screen pos %s" % [structure_idx, state.deck.hand[structure_idx], str(card_center)])
-		_click_at(card_center)
-		await _wait_frames(8)
-		print("[VERIFY] Armed card index after real click: %d (expected %d)" % [hud.armed_card_index, structure_idx])
-		await _snap("02_card_armed.png")
+		# Stack a 2nd copy to Lv 2 (2 staffing slots) + build a Hearth nearby
+		state.hex_map.place_structure(target, cdata)
+		var neighbor := state.hex_map.get_neighbors(target)[0]
+		state.hex_map.place_structure(neighbor, state.data.get_card("hearth_fire"))
+		state.state_changed.emit()
+		await _wait_frames(12)
+		await _snap("03_floating_staffing.png")
 
-		# Test REAL mouse click on a valid 3D hex projected to screen coordinates!
-		var target_coord := Vector2i(999, 999)
-		var card_data := state.data.get_card(state.deck.hand[structure_idx])
-		for coord in state.hex_map.tiles:
-			if state.hex_map.can_place_structure(coord, card_data)["ok"]:
-				target_coord = coord
-				break
-		if target_coord != Vector2i(999, 999):
-			var wp := HexMap.axial_to_world(target_coord)
-			wp.y = float(state.hex_map.tiles[target_coord]["elevation"])
-			var hex_screen := world.camera.unproject_position(wp)
-			print("[VERIFY] Clicking 3D hex %s at screen pos %s" % [str(target_coord), str(hex_screen)])
-			_click_at(hex_screen)
-			await _wait_frames(15)
-			print("[VERIFY] Building at %s after real click: '%s' | armed_card_index now: %d" % [str(target_coord), String(state.hex_map.tiles[target_coord]["building_id"]), hud.armed_card_index])
-			await _snap("03_after_build.png")
+		# Click the floating ▶ button right above the Lv 2 building to verify staffing goes 1/2 -> 2/2!
+		var overlay := hud.hex_overlays_layer.find_child("HexOverlay_%d_%d" % [target.x, target.y], true, false)
+		if overlay != null:
+			var plus_btn := overlay.find_child("StaffPlus", true, false) as Control
+			if plus_btn != null:
+				_click_at(plus_btn.get_global_rect().get_center())
+				await _wait_frames(10)
+				var staffed := int(state.hex_map.tiles[target]["staffed_normals"])
+				print("[VERIFY] Clicked floating ▶ arrow above %s -> staffed now: %d / 2" % [str(target), staffed])
+				await _snap("03b_after_arrow_staff.png")
 
-	# Verify Shop modal click & capture!
-	var shop_btn := hud.find_child("ShopBtn", true, false) as Control
-	if shop_btn != null:
-		_click_at(shop_btn.get_global_rect().get_center())
-		await _wait_frames(8)
-		print("[VERIFY] Shop modal visible after real click: %s" % str(hud.shop_modal.visible))
-		await _snap("05_shop_modal.png")
-		hud.shop_modal.visible = false
-		await _wait_frames(4)
-
-	# Verify Historical Achievements modal click & capture!
+	# Click Tech Tree button & snap the new Visual Branching Tech Tree!
 	var tech_btn := hud.find_child("TechBtn", true, false) as Control
 	if tech_btn != null:
 		_click_at(tech_btn.get_global_rect().get_center())
-		await _wait_frames(8)
-		print("[VERIFY] Tech modal visible after real click: %s" % str(hud.tech_modal.visible))
-		await _snap("06_tech_modal.png")
+		await _wait_frames(10)
+		print("[VERIFY] Visual Branching Tech Tree visible: %s" % str(hud.tech_modal.visible))
+		await _snap("06_tech_tree.png")
 		hud.tech_modal.visible = false
 		await _wait_frames(4)
 
-	# Switch to 3D Human Genome Helix via real button click & capture!
+	# Click 3D Genome Helix button -> verify "◀ RETURN TO GAME (ESC)" -> click it to return!
 	var genome_btn := hud.find_child("GenomeBtn", true, false) as Control
 	if genome_btn != null:
 		_click_at(genome_btn.get_global_rect().get_center())
-	else:
-		main_scene._show_genome_screen()
-	await _wait_frames(20)
-	await _snap("04_genome_helix.png")
+		await _wait_frames(15)
+		print("[VERIFY] On Genome Helix | ReturnGameBtn visible: %s" % str(main_scene.genome_ui.return_btn.visible))
+		await _snap("04_genome_helix_return.png")
+
+		var ret_btn: Control = main_scene.genome_ui.return_btn
+		_click_at(ret_btn.get_global_rect().get_center())
+		await _wait_frames(10)
+		print("[VERIFY] Returned to live Diorama after clicking Return: main_hud=%s, run_active=%s" % [str(hud.visible), str(state.run_active)])
 
 	print("[VERIFY] Visual capture complete -> " + out_dir)
 	get_tree().quit(0)

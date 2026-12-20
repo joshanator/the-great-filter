@@ -54,7 +54,8 @@ func _init() -> void:
 	_assert(String(gs.hex_map.tiles[target]["building_id"]) == "river_farmstead", "Hex building morphed to River Farmstead")
 	_assert(mat_before_evolve - int(gs.resources["materials"]) == 2, "Era Evolution applied 50% Material refund (4 -> 2)")
 
-	# 3. 4 Human Classes: Dependent Food-only block + Specialist permanent downgrade confirmation
+	# 3. 4 Human Classes: Multi-slot Lv2 staffing + Dependent Food-only block + Specialist permanent downgrade
+	_assert(gs.population.get_max_slots_for_tile(gs.hex_map.tiles[target], gs.data.get_card("river_farmstead")) == 2, "Lv 2 River Farmstead scales to 2 staffing slots (1/2 -> 2/2)")
 	gs.population.dependent_total = 1
 	gs.population.specialist_total = 1
 	var dep_res := gs.assign_human(target, "dependent", false)
@@ -70,18 +71,21 @@ func _init() -> void:
 	_assert(spec_confirm["ok"] and bool(spec_confirm.get("downgraded", false)), "Confirmed Specialist downgrade succeeds")
 	_assert(gs.population.specialist_total == 0 and gs.population.normal_total == 3, "Specialist permanently downgraded to Normal (Spec 0, Normal 3)")
 
-	# 4. Named Genius Burn-on-Discovery + Discipline Match Eureka Bonus!
+	# 4. Living Lead-Researcher Named Genius + Discipline Match EUREKA (NEVER consumed!)
 	gs.tech_tree.force_unlock("spoken_language", 1)
 	var g := gs.population.spawn_genius("Math")
 	var gid := String(g["id"])
-	gs.resources["insight"] = 20
+	_assert(gs.assign_lead_genius(gid), "Assigned Math Genius as Living Lead Researcher")
+	_assert(gs.select_active_tech("counting_tally"), "Selected Counting & Tally Sticks on Tech Tree")
+	var g_contrib := gs.tech_tree.get_genius_insight_contribution(gs.population.geniuses, 0.0)
+	_assert(int(g_contrib["insight"]) == 8 and bool(g_contrib["discipline_match"]), "Matching Lead Genius generates +8 Insight/turn (Eureka Synergy)")
 	var ap_before := gs.ap
-	var burn_res := gs.burn_genius_on_tech(gid, "counting_tally")
-	_assert(burn_res.get("ok", false), "Burned Math Genius on Counting & Tally Sticks (★)")
-	_assert(bool(burn_res.get("eureka", false)), "Discipline match triggered EUREKA bonus")
-	_assert(gs.ap == ap_before + 1, "Eureka bonus granted +1 AP")
-	_assert(gs.population.geniuses.is_empty(), "Genius was consumed (burnt into history)")
-	_assert(String(gs.tech_tree.discovered["counting_tally"]["discovered_by"]) == String(g["name"]), "Chronicle engraved Genius name")
+	gs.resources["insight"] = 20
+	gs.select_active_tech("counting_tally") # triggers immediate Insight application!
+	_assert(gs.tech_tree.is_discovered("counting_tally"), "Insight completed Counting & Tally Sticks on the Tech Tree")
+	_assert(gs.ap == ap_before + 1, "Discipline-matched Lead Genius triggered EUREKA bonus (+1 AP)")
+	_assert(gs.population.geniuses.size() == 1, "Living Genius stays alive after discovery (never burned!)")
+	_assert(String(gs.tech_tree.discovered["counting_tally"]["discovered_by"]) == String(g["name"]), "Chronicle engraved Lead Genius name")
 
 	# 5. 2-of-3 Keystone Age Advancement + Age 2 Map Zoom-Out (19 -> 37 hexes) + Cohort 10x!
 	gs.tech_tree.force_unlock("controlled_fire", 1)

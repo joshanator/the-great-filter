@@ -140,8 +140,9 @@ func get_projected_yields() -> Dictionary:
 		"food_upkeep": population.get_food_upkeep(float(mods["food_upkeep_mult"])),
 	}
 
-	# Geniuses passively generate +3 Insight per turn while alive & unburnt!
-	out["insight"] += population.geniuses.size() * 3
+	# Living Named Geniuses actively lead your Tech Tree research (never burned!)
+	var g_contrib := tech_tree.get_genius_insight_contribution(population.geniuses, float(mods["genius_keep_chance"]))
+	out["insight"] += int(g_contrib["insight"])
 
 	for c in hex_map.tiles:
 		var t: Dictionary = hex_map.tiles[c]
@@ -150,40 +151,48 @@ func get_projected_yields() -> Dictionary:
 			continue
 		var card := data.get_card(bid)
 		var lvl := int(t["level"])
-		var mult := hex_map.get_building_multiplier(lvl)
+		var max_slots := population.get_max_slots_for_tile(t, card)
+		var filled := int(t["staffed_normals"]) + int(t["staffed_specialists"])
 
 		if card.has("warmth_passive"):
 			out["warmth"] += int(card["warmth_passive"]) * lvl
 
-		if not _is_tile_staffed(t, card):
+		# Unstaffed buildings with 0 workers produce nothing (except passive 0-slot structures!)
+		if max_slots > 0 and filled <= 0:
 			continue
+
+		# Proportional per-worker output + Full-Crew Synergy Bonus (+20% when fully staffed on Lv2+)!
+		var mult := 1.0
+		if max_slots <= 0:
+			mult = float(lvl)
+		else:
+			mult = float(filled)
+			if filled >= max_slots and lvl >= 2:
+				mult *= 1.15 if lvl == 2 else 1.25
 
 		var yields: Dictionary = card.get("yields", {})
 		for rkey in yields:
 			if out.has(rkey):
 				var val := float(yields[rkey]) * mult
-				# Apply tech-specific bonuses
 				if bid == "hearth_fire" and rkey == "warmth":
-					val += float(tech_eff["hearth_warmth_bonus"]) * lvl
+					val += float(tech_eff["hearth_warmth_bonus"]) * float(maxi(1, filled))
 				if bid == "stone_gatherer" and rkey == "materials":
-					val += float(tech_eff["gatherer_materials_bonus"]) * lvl
+					val += float(tech_eff["gatherer_materials_bonus"]) * float(maxi(1, filled))
 				if bid == "forager_camp" and rkey == "food":
-					val += float(tech_eff["forager_food_bonus"]) * lvl
+					val += float(tech_eff["forager_food_bonus"]) * float(maxi(1, filled))
 				if rkey == "food" and String(t["biome"]) == "plains":
 					val += float(tech_eff["plains_food_bonus"])
 				if rkey == "food" and String(t["biome"]) == "river":
 					val *= (1.0 + float(tech_eff["river_food_mult"]))
 				out[rkey] += int(round(val))
 
-		# Adjacency bonus
 		var adj: Dictionary = card.get("adjacency_bonus", {})
 		if not adj.is_empty() and hex_map.has_adjacent_biome(c, String(adj["biome"])):
 			var ar := String(adj["resource"])
 			if out.has(ar):
 				out[ar] += int(adj["amount"])
 
-		# Lv 3 Masterwork bonus
-		if lvl >= 3:
+		if lvl >= 3 and (max_slots <= 0 or filled >= max_slots):
 			if bid == "forager_camp":
 				out["food"] += 1
 			elif bid == "stone_gatherer":
@@ -191,7 +200,6 @@ func get_projected_yields() -> Dictionary:
 			elif bid == "river_farmstead":
 				out["wealth"] += 2
 
-	# Global multipliers
 	out["food"] = int(round(float(out["food"]) * (1.0 + float(tech_eff["food_mult"]))))
 	out["insight"] = int(round(float(out["insight"]) * (1.0 + float(tech_eff["insight_mult"]) + float(mods["insight_mult"]))))
 	return out
@@ -350,37 +358,23 @@ func train_specialist() -> Dictionary:
 	return {"ok": true}
 
 
-func burn_genius_on_tech(genius_id: String, tech_id: String) -> Dictionary:
-	var mods := genome.get_modifiers()
-	var g_obj := {}
+func select_active_tech(tech_id: String) -> bool:
+	if not tech_tree.set_active_tech(tech_id, current_age):
+		return false
+	if int(resources["insight"]) > 0:
+		_apply_accumulated_insight()
+	state_changed.emit()
+	return true
+
+
+func assign_lead_genius(genius_id: String) -> bool:
 	for g in population.geniuses:
 		if String(g["id"]) == genius_id:
-			g_obj = g
-			break
-	if g_obj.is_empty():
-		return {"ok": false, "reason": "Genius not found"}
-
-	var res := tech_tree.burn_genius_for_tech(tech_id, g_obj, current_age, turn_number, float(resources["insight"]))
-	if not res.get("ok", false):
-		return res
-
-	resources["insight"] = max(0, int(floor(float(resources["insight"]) - float(res.get("insight_spent", 0.0)))))
-	var consumed := population.consume_genius(genius_id, float(mods["genius_keep_chance"]))
-	var t: Dictionary = res["completed_tech"]
-	var is_eureka := bool(res.get("eureka", false))
-
-	var msg := "%s sparked %s!" % [String(g_obj["name"]), String(t["name"])]
-	if is_eureka:
-		resources["wealth"] += 3
-		ap += 1
-		msg += " EUREKA! (+3 Wealth, +1 AP)"
-	if bool(consumed.get("kept", false)):
-		msg += " (Polymath Lineage: %s endures!)" % String(g_obj["name"])
-	_log(msg, "gold")
-	tech_discovered.emit(t, is_eureka, String(g_obj["name"]))
-	_check_age_ready()
-	state_changed.emit()
-	return res
+			tech_tree.set_lead_genius(genius_id)
+			_log("%s (%s) is now leading Tech Tree research!" % [String(g["name"]), String(g["discipline"])], "gold")
+			state_changed.emit()
+			return true
+	return false
 
 
 func buy_shop_card(slot_idx: int) -> Dictionary:
@@ -585,25 +579,45 @@ func _apply_accumulated_insight() -> void:
 	var avail := float(resources["insight"])
 	if avail <= 0.0:
 		return
-	tech_tree.ensure_active_tech(current_age)
+	var mods := genome.get_modifiers()
+	var g_info := tech_tree.get_genius_insight_contribution(population.geniuses, float(mods["genius_keep_chance"]))
+	var lead_g: Dictionary = g_info["lead_genius"]
+	var is_match := bool(g_info["discipline_match"])
+
+	tech_tree.ensure_active_tech(current_age, not lead_g.is_empty())
 	if tech_tree.active_tech_id.is_empty():
 		return
-	var active := data.get_tech(tech_tree.active_tech_id)
-	# Don't drain Insight into a Genius-locked breakthrough automatically beyond its cost
-	var cur_prog := float(tech_tree.progress.get(tech_tree.active_tech_id, 0.0))
-	var needed: float = maxf(0.0, float(active.get("insight_cost", 10)) - cur_prog)
-	if bool(active.get("requires_genius", false)):
-		return
-	var spend: float = minf(avail, needed)
-	if spend <= 0.0:
-		return
-	resources["insight"] = max(0, int(resources["insight"]) - int(ceil(spend)))
-	var res := tech_tree.add_insight(spend, current_age, turn_number)
-	if res.has("completed_tech"):
-		var t: Dictionary = res["completed_tech"]
-		_log("Discovered Historical Achievement: %s!" % String(t["name"]), "gold")
-		tech_discovered.emit(t, false, "")
-		_check_age_ready()
+
+	var guard := 0
+	while avail > 0.0 and not tech_tree.active_tech_id.is_empty() and guard < 4:
+		guard += 1
+		var g_step := tech_tree.get_genius_insight_contribution(population.geniuses, float(mods["genius_keep_chance"]))
+		var step_lead: Dictionary = g_step["lead_genius"]
+		var step_match := bool(g_step["discipline_match"])
+		var active := data.get_tech(tech_tree.active_tech_id)
+		var cur_prog := float(tech_tree.progress.get(tech_tree.active_tech_id, 0.0))
+		var needed: float = maxf(0.0, float(active.get("insight_cost", 10)) - cur_prog)
+		var spend: float = minf(avail, needed)
+		if spend <= 0.0:
+			break
+		avail -= spend
+		resources["insight"] = maxi(0, int(floor(avail)))
+		var res := tech_tree.add_insight(spend, current_age, turn_number, step_lead, step_match)
+		if res.has("completed_tech"):
+			var t: Dictionary = res["completed_tech"]
+			var eureka := bool(res.get("eureka", false))
+			var by_name := String(res.get("discovered_by", ""))
+			var msg := "Discovered %s!" % String(t["name"])
+			if not by_name.is_empty():
+				msg += " (Led by %s)" % by_name
+			if eureka:
+				resources["wealth"] += 3
+				ap += 1
+				msg += " ★ EUREKA! (+3 Wealth, +1 AP)"
+			_log(msg, "gold")
+			tech_discovered.emit(t, eureka, by_name)
+			_check_age_ready()
+			tech_tree.ensure_active_tech(current_age, not step_lead.is_empty())
 
 
 func _build_threat_context(mods: Dictionary, tech_eff: Dictionary) -> Dictionary:
@@ -635,11 +649,11 @@ func _build_threat_context(mods: Dictionary, tech_eff: Dictionary) -> Dictionary
 
 
 func _is_tile_staffed(tile: Dictionary, card: Dictionary) -> bool:
-	var slots := int(card.get("slots", 0))
+	var slots := population.get_max_slots_for_tile(tile, card)
 	if slots <= 0:
 		return true
 	var filled := int(tile["staffed_normals"]) + int(tile["staffed_specialists"])
-	return filled >= slots
+	return filled > 0
 
 
 func _check_age_ready() -> void:

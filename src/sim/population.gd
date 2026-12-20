@@ -90,6 +90,16 @@ func get_housing_cap(hex_map: HexMap) -> int:
 	return cap
 
 
+func get_max_slots_for_tile(tile: Dictionary, card: Dictionary) -> int:
+	var base_slots := int(card.get("slots", 0))
+	if base_slots <= 0:
+		return 0
+	var lvl := maxi(1, int(tile.get("level", 1)))
+	if bool(card.get("stackable", false)):
+		return base_slots * lvl
+	return base_slots
+
+
 func assign_to_hex(hex_map: HexMap, coord: Vector2i, human_class: String, allow_downgrade: bool = false) -> Dictionary:
 	var tile: Dictionary = hex_map.get_tile(coord)
 	if tile.is_empty() or String(tile["building_id"]).is_empty():
@@ -97,13 +107,13 @@ func assign_to_hex(hex_map: HexMap, coord: Vector2i, human_class: String, allow_
 
 	var card := data.get_card(String(tile["building_id"]))
 	var slot_type := String(card.get("slot_type", "none"))
-	var max_slots := int(card.get("slots", 0))
+	var max_slots := get_max_slots_for_tile(tile, card)
 	if max_slots <= 0 or slot_type == "none":
 		return {"ok": false, "reason": "This structure requires no staffing"}
 
 	var filled := int(tile["staffed_normals"]) + int(tile["staffed_specialists"])
 	if filled >= max_slots:
-		return {"ok": false, "reason": "All slots on this hex are filled"}
+		return {"ok": false, "reason": "All %d slots on this hex are filled" % max_slots}
 
 	if human_class == "dependent":
 		return {"ok": false, "reason": "Dependents cannot be allocated until later-Age Accommodation advancements!"}

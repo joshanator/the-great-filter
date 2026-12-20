@@ -62,6 +62,7 @@ func _ready() -> void:
 	main_hud.open_genome_requested.connect(_show_genome_screen)
 	main_hud.card_selected_for_preview.connect(diorama_world.set_preview_card)
 	genome_ui.next_run_requested.connect(_start_run_from_genome)
+	genome_ui.return_to_game_requested.connect(_show_diorama_screen)
 
 	# Start Run 1 immediately on the live 3D Earth Diorama!
 	state.start_new_run()
@@ -128,6 +129,7 @@ func _show_genome_screen() -> void:
 	genome_helix.set_active(true)
 	main_hud.visible = false
 	genome_ui.visible = true
+	genome_ui.set_run_active(state.run_active)
 	genome_helix.refresh_node_states()
 	genome_ui.refresh()
 

@@ -4,11 +4,13 @@ extends Control
 ## Sleek cosmic translucent glass overlay for the 3D Human Genome Helix screen.
 
 signal next_run_requested(region_id: String)
+signal return_to_game_requested()
 
 var genome: GenomeTree
 var data: DataLoader
 var save: SaveManager
 var helix_3d: GenomeHelix3D
+var run_is_active: bool = false
 
 var ep_label: Label
 var stats_label: Label
@@ -22,6 +24,8 @@ var sequence_btn: Button
 var toggle_btn: Button
 var region_picker: OptionButton
 var region_row: HBoxContainer
+var return_btn: Button
+var next_btn: Button
 var selected_node_id: String = ""
 var current_filter: String = "all"
 
@@ -32,6 +36,23 @@ func _ready() -> void:
 	_sync_viewport_size()
 	get_viewport().size_changed.connect(_sync_viewport_size)
 	_build_layout()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible or not run_is_active:
+		return
+	if event is InputEventKey:
+		var ke := event as InputEventKey
+		if ke.pressed and not ke.echo and ke.keycode == KEY_ESCAPE:
+			return_to_game_requested.emit()
+
+
+func set_run_active(active: bool) -> void:
+	run_is_active = active
+	if return_btn != null:
+		return_btn.visible = active
+	if next_btn != null:
+		next_btn.text = "NEW RUN (RESTART)" if active else "BEGIN NEXT RUN  ▶"
 
 
 func _sync_viewport_size() -> void:
@@ -306,13 +327,13 @@ func _build_layout() -> void:
 	)
 	rv.add_child(toggle_btn)
 
-	# Bottom-right Launch Next Run bar
+	# Bottom-right Return to Game / Launch Next Run bar
 	var launch_box := HBoxContainer.new()
 	launch_box.anchor_left = 1.0
 	launch_box.anchor_right = 1.0
 	launch_box.anchor_top = 1.0
 	launch_box.anchor_bottom = 1.0
-	launch_box.offset_left = -560
+	launch_box.offset_left = -780
 	launch_box.offset_right = -24
 	launch_box.offset_top = -78
 	launch_box.offset_bottom = -20
@@ -330,10 +351,20 @@ func _build_layout() -> void:
 	region_row.add_child(region_picker)
 	launch_box.add_child(region_row)
 
-	var next_btn := Button.new()
+	return_btn = Button.new()
+	return_btn.name = "ReturnGameBtn"
+	return_btn.text = "◀  RETURN TO GAME (ESC)"
+	return_btn.custom_minimum_size = Vector2(250, 52)
+	return_btn.add_theme_font_size_override("font_size", 17)
+	return_btn.add_theme_stylebox_override("normal", _glass_box(Color(0.10, 0.36, 0.44, 0.94), Color(0.40, 0.92, 1.0, 1.0)))
+	return_btn.pressed.connect(func(): return_to_game_requested.emit())
+	launch_box.add_child(return_btn)
+
+	next_btn = Button.new()
+	next_btn.name = "NextRunBtn"
 	next_btn.text = "BEGIN NEXT RUN  ▶"
-	next_btn.custom_minimum_size = Vector2(230, 52)
-	next_btn.add_theme_font_size_override("font_size", 18)
+	next_btn.custom_minimum_size = Vector2(220, 52)
+	next_btn.add_theme_font_size_override("font_size", 17)
 	next_btn.add_theme_stylebox_override("normal", _glass_box(Color(0.68, 0.48, 0.14, 0.92), Color(1.0, 0.88, 0.45, 1.0)))
 	next_btn.pressed.connect(func():
 		var rid := ""

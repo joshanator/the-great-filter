@@ -1,11 +1,13 @@
 class_name TechTree
 extends RefCounted
 
-## Manages Historical Achievements, Insight discovery, Genius burn-on-discovery
-## with Discipline Eureka bonuses, and 2-of-3 Keystone Age Advancement.
+## Manages the Branching Historical Tech Tree, Insight progress,
+## Living Lead-Researcher Geniuses (with Discipline Synergy & Eureka bonuses — never consumed!),
+## and 2-of-3 Keystone Age Advancement.
 
 var discovered: Dictionary = {}          # tech_id -> {turn: int, discovered_by: String, eureka: bool}
 var active_tech_id: String = ""
+var lead_genius_id: String = ""          # Optional living Named Genius currently leading active research
 var progress: Dictionary = {}            # tech_id -> float accumulated insight
 var eureka_count: int = 0
 var breakthrough_count: int = 0
@@ -20,6 +22,7 @@ func _init(loader: DataLoader) -> void:
 func reset() -> void:
 	discovered.clear()
 	active_tech_id = ""
+	lead_genius_id = ""
 	progress.clear()
 	eureka_count = 0
 	breakthrough_count = 0
@@ -56,13 +59,16 @@ func set_active_tech(tech_id: String, current_age: int) -> bool:
 	return true
 
 
-func ensure_active_tech(current_age: int) -> void:
+func set_lead_genius(genius_id: String) -> void:
+	lead_genius_id = genius_id
+
+
+func ensure_active_tech(current_age: int, has_genius: bool = false) -> void:
 	if not active_tech_id.is_empty() and can_research(active_tech_id, current_age):
 		return
 	var avail := get_available_techs(current_age)
-	# Prefer non-Genius-required techs first as default auto-research
 	for t in avail:
-		if not bool(t.get("requires_genius", false)):
+		if not bool(t.get("requires_genius", false)) or has_genius:
 			active_tech_id = String(t["id"])
 			return
 	if not avail.is_empty():
@@ -71,39 +77,65 @@ func ensure_active_tech(current_age: int) -> void:
 		active_tech_id = ""
 
 
-func add_insight(amount: float, current_age: int, turn_num: int) -> Dictionary:
-	# Returns {completed_tech: Dictionary} if active non-genius tech completes
-	ensure_active_tech(current_age)
+func get_genius_insight_contribution(geniuses: Array, polymath_bonus: float = 0.0) -> Dictionary:
+	# Living Geniuses passively generate Insight every turn AND supercharge your Active Research!
+	# - Lead Genius on Active Tech: +4 Insight (+8 on Discipline Match = EUREKA SYNERGY!)
+	# - Other Living Geniuses: +3 Insight each
+	var total_insight := 0
+	var lead_obj := {}
+	var discipline_match := false
+	var active_t := data.get_tech(active_tech_id)
+
+	if not geniuses.is_empty():
+		# Auto-pick best matching Genius as Lead if none explicitly assigned
+		var found_lead := false
+		for g in geniuses:
+			if String(g["id"]) == lead_genius_id:
+				lead_obj = g
+				found_lead = true
+				break
+		if not found_lead:
+			lead_obj = geniuses[0]
+			if not active_t.is_empty():
+				for g in geniuses:
+					if String(g["discipline"]) == String(active_t.get("discipline", "")):
+						lead_obj = g
+						break
+			lead_genius_id = String(lead_obj["id"])
+
+	for g in geniuses:
+		if not lead_obj.is_empty() and String(g["id"]) == String(lead_obj["id"]):
+			var is_match := (not active_t.is_empty()) and (String(g["discipline"]) == String(active_t.get("discipline", "")))
+			discipline_match = is_match
+			var base_g := 8 if is_match else 4
+			total_insight += int(round(float(base_g) * (1.0 + polymath_bonus)))
+		else:
+			total_insight += 3
+
+	return {
+		"insight": total_insight,
+		"lead_genius": lead_obj,
+		"discipline_match": discipline_match,
+	}
+
+
+func add_insight(amount: float, current_age: int, turn_num: int, lead_genius: Dictionary = {}, discipline_match: bool = false) -> Dictionary:
+	ensure_active_tech(current_age, not lead_genius.is_empty())
 	if active_tech_id.is_empty():
 		return {}
 	var t := data.get_tech(active_tech_id)
-	var cur := float(progress.get(active_tech_id, 0.0)) + amount
+	# Breakthrough (★) techs progress 3x faster with a Genius, and can still be researched normally
+	# (or sparked with Eureka bonus if led by a matching Genius!)
+	var speed_mult := 1.0
+	if bool(t.get("requires_genius", false)) and not lead_genius.is_empty():
+		speed_mult = 1.5 if discipline_match else 1.25
+	var cur := float(progress.get(active_tech_id, 0.0)) + amount * speed_mult
 	progress[active_tech_id] = cur
 	var cost := float(t.get("insight_cost", 10))
-	if cur >= cost and not bool(t.get("requires_genius", false)):
-		return _complete_tech(active_tech_id, turn_num, "", false)
+	if cur >= cost:
+		var by_name := String(lead_genius.get("name", ""))
+		return _complete_tech(active_tech_id, turn_num, by_name, discipline_match and not lead_genius.is_empty())
 	return {}
-
-
-func burn_genius_for_tech(tech_id: String, genius: Dictionary, current_age: int, turn_num: int, current_insight_pool: float) -> Dictionary:
-	# Burning a Genius sparks a Breakthrough (★) or instantly finishes a Foundational tech!
-	# Discipline match slashes required Insight cost by 50% and awards a Eureka bonus!
-	if not can_research(tech_id, current_age):
-		return {"ok": false, "reason": "Prerequisites not met or already discovered"}
-	var t := data.get_tech(tech_id)
-	var discipline_match := String(genius.get("discipline", "")) == String(t.get("discipline", ""))
-	var base_cost := float(t.get("insight_cost", 10))
-	var needed := base_cost * (0.5 if discipline_match else 0.75)
-	var already_invested := float(progress.get(tech_id, 0.0))
-	var remaining: float = maxf(0.0, needed - already_invested)
-	if current_insight_pool < remaining:
-		return {"ok": false, "reason": "Need %d more Insight (have %d)" % [int(ceil(remaining)), int(floor(current_insight_pool))]}
-
-	var res := _complete_tech(tech_id, turn_num, String(genius.get("name", "Genius")), discipline_match)
-	res["ok"] = true
-	res["insight_spent"] = remaining
-	res["eureka"] = discipline_match
-	return res
 
 
 func force_unlock(tech_id: String, turn_num: int = 0) -> Dictionary:

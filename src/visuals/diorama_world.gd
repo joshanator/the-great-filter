@@ -165,7 +165,8 @@ func sync_visuals() -> void:
 		var props: Node3D = tn["props"]
 		if not bid.is_empty():
 			var card := state.data.get_card(bid)
-			var staffed := (int(card.get("slots", 0)) <= 0) or ((int(t["staffed_normals"]) + int(t["staffed_specialists"])) >= int(card.get("slots", 0)))
+			var max_slots := state.population.get_max_slots_for_tile(t, card)
+			var staffed := (max_slots <= 0) or ((int(t["staffed_normals"]) + int(t["staffed_specialists"])) > 0)
 			var bnode := HexMeshFactory.create_building_mesh(String(card.get("mesh_type", "camp")), int(t["level"]), staffed)
 			var wp := HexMap.axial_to_world(coord)
 			bnode.position = Vector3(wp.x, float(t["elevation"]), wp.z)
