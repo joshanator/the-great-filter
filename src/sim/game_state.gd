@@ -501,9 +501,9 @@ func can_afford(cost: Dictionary) -> bool:
 
 
 func get_turn_draw_count() -> int:
-	# Hand does NOT replenish automatically each turn unless a Tech or staffed Building grants +Draw/turn!
+	# Fresh hand draw each turn: base hand size (3 + Ancestral Memory DNA) + Tech/Building +Draw/turn bonuses
 	var tech_eff := tech_tree.get_aggregate_effects()
-	var total := int(tech_eff["draw_per_turn"])
+	var total := deck.hand_size_base + int(tech_eff["draw_per_turn"]) + int(tech_eff["hand_size_bonus"])
 	for c in hex_map.tiles:
 		var t: Dictionary = hex_map.tiles[c]
 		var bid := String(t["building_id"])
@@ -1249,7 +1249,7 @@ func end_turn() -> void:
 			_trigger_extinction(fatal_th)
 			return
 
-	# 6. Prepare next Turn — Hand does NOT discard or replenish unless an effect grants +Draw/turn!
+	# 6. Prepare next Turn — Discard unplayed cards (except Retain) and draw a fresh hand!
 	var finished_turn := turn_number
 	turn_number += 1
 	var next_season_name := ""
@@ -1281,6 +1281,7 @@ func end_turn() -> void:
 	}
 
 	ap = max_ap
+	deck.end_turn_discard()
 	var turn_draw := get_turn_draw_count()
 	if turn_draw > 0:
 		var max_h := get_max_hand_size()

@@ -265,22 +265,27 @@ func _init() -> void:
 		gs_cat.end_turn()
 	_assert(int(dep_fired[0]) == fired_before, "Subsequent Dependent births do not re-trigger first-time tutorial popup")
 
-	# 6e. Hand does NOT replenish on end_turn unless an effect allows it!
+	# 6e. Unplayed cards discard at end of turn (except Retain) and draw a fresh hand of 3 (+ Draw/t bonuses)!
 	var gs_hand := GameState.new(data, save_cat, steam, 77777)
 	gs_hand.start_new_run("mesopotamian_bend")
 	gs_hand.horizon.active_threats.clear()
 	gs_hand.resources["food"] = 30
-	gs_hand.finish_shop_phase()
 	_assert(gs_hand.deck.hand.size() == 3, "Fresh run starts with exactly 3 cards in hand")
-	gs_hand.deck.hand.resize(1) # Simulate playing 2 cards -> 1 card left
+	_assert(gs_hand.get_turn_draw_count() == 3, "Base turn draw is 3 cards per turn")
+	# Hold 1 normal unplayed card + 1 Retain card, then End Turn:
+	gs_hand.deck.hand = ["forager_camp", "emergency_rations"]
+	gs_hand.deck.discard_pile.clear()
 	gs_hand.end_turn()
-	_assert(gs_hand.deck.hand.size() == 1, "Hand did NOT discard or auto-replenish on end_turn (still 1 card, Draw/t = 0)")
-	# Unlock Spoken Language (+1 Draw/turn effect!) -> now end_turn draws +1 card!
+	_assert("forager_camp" in gs_hand.deck.discard_pile, "Unplayed non-Retain card (Forager Camp) moved to Discard pile on end_turn!")
+	_assert("emergency_rations" in gs_hand.deck.hand, "Retain card (Emergency Rations) stayed in hand across end_turn!")
+	_assert(gs_hand.deck.hand.size() == 4, "End turn kept 1 Retain card and drew 3 fresh cards (1 + 3 = 4)")
+	# Unlock Spoken Language (+1 Draw/turn effect!) -> now end_turn discards unplayed cards and draws 4 fresh cards!
 	gs_hand.tech_tree.force_unlock("spoken_language", 1)
-	_assert(gs_hand.get_turn_draw_count() == 1, "Spoken Language tech enables +1 Draw/turn effect")
+	_assert(gs_hand.get_turn_draw_count() == 4, "Spoken Language tech raises turn draw from 3 -> 4")
 	gs_hand.finish_shop_phase()
+	gs_hand.deck.hand = ["stone_gatherer"] # non-Retain unplayed card
 	gs_hand.end_turn()
-	_assert(gs_hand.deck.hand.size() == 2, "With Spoken Language (+1 Draw/t), end_turn drew +1 card (1 -> 2)!")
+	_assert(gs_hand.deck.hand.size() == 4, "With Spoken Language (+1 Draw/t), end_turn discarded unplayed card and drew 4 fresh cards!")
 	if FileAccess.file_exists("user://test_tgf_cat.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_tgf_cat.json"))
 

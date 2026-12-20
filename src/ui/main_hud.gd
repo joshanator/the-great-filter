@@ -824,8 +824,8 @@ func _refresh_hand() -> void:
 	var turn_draw := state.get_turn_draw_count()
 	var max_h := state.get_max_hand_size()
 	var hand_full := state.deck.hand.size() >= max_h
-	deck_counts_lbl.text = "Hand: %d/%d%s · +%d/t" % [state.deck.hand.size(), max_h, " FULL" if hand_full else "", turn_draw]
-	deck_counts_lbl.tooltip_text = "Max Hand Size: %d cards. Cards drafted when full go to your Discard pile; extra draws wait in your Draw pile.\nUpgrade Ancestral Memory in the 3D Genome Helix to raise Max Hand Size!" % max_h
+	deck_counts_lbl.text = "Hand: %d/%d%s · Draw %d/t" % [state.deck.hand.size(), max_h, " FULL" if hand_full else "", turn_draw]
+	deck_counts_lbl.tooltip_text = "Unplayed cards (except Retain) go to Discard at End Turn, then you draw %d fresh cards (up to Max Hand %d).\nCards drafted when full go to Discard. Upgrade Ancestral Memory in the 3D Genome Helix to raise Hand Size!" % [turn_draw, max_h]
 	deck_counts_lbl.add_theme_color_override("font_color", Color(1.0, 0.72, 0.34) if hand_full else Color(0.92, 0.88, 0.78))
 	if deck_view_btn != null:
 		deck_view_btn.text = "Deck (%d)" % state.deck.get_all_deck_cards().size()
@@ -840,7 +840,7 @@ func _refresh_hand() -> void:
 	if state.in_shop_phase:
 		hint_lbl.text = "SHOP PHASE (PEEKING MAP) — Inspect freely; finish the Beginning-of-Turn Shop above to unlock actions!"
 	elif state.deck.hand.is_empty():
-		hint_lbl.text = "Hand empty (no auto-draw) — End Turn to harvest & buy cards in Shop, or unlock Language (+1 Draw/t)!"
+		hint_lbl.text = "Hand empty — use Scout (1 AP), Forage/Observe, or End Turn to draw a fresh hand of %d!" % turn_draw
 	elif armed_card_index >= 0 and armed_card_index < state.deck.hand.size():
 		var ac := state.data.get_card(state.deck.hand[armed_card_index])
 		var b_list: Array[String] = []

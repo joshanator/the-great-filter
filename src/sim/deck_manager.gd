@@ -145,7 +145,7 @@ func burn_from_hand(hand_index: int) -> String:
 
 
 func end_turn_discard() -> void:
-	# Kept only for explicit Age transition reset; normal turns do NOT discard or replenish hand!
+	# Discard all unplayed cards at end of turn, keeping Retain cards in hand.
 	var retained: Array[String] = []
 	for cid in hand:
 		var card := data.get_card(cid)
