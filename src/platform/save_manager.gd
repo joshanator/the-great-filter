@@ -15,6 +15,7 @@ var genome_disabled: Dictionary = {}     # node_id -> bool (toggleable challenge
 var extinction_archive: Array = []       # threat_ids humanity has died to
 var tech_chronicle: Array = []           # tech_ids ever discovered
 var steam_achievements: Array = []       # unlocked achievement IDs
+var seen_dependent_tutorial: bool = false
 
 
 func _init(custom_path: String = "") -> void:
@@ -42,6 +43,7 @@ func load_save() -> void:
 	extinction_archive = parsed.get("extinction_archive", []).duplicate()
 	tech_chronicle = parsed.get("tech_chronicle", []).duplicate()
 	steam_achievements = parsed.get("steam_achievements", []).duplicate()
+	seen_dependent_tutorial = bool(parsed.get("seen_dependent_tutorial", false))
 
 
 func save_to_disk() -> bool:
@@ -57,6 +59,7 @@ func save_to_disk() -> bool:
 		"extinction_archive": extinction_archive,
 		"tech_chronicle": tech_chronicle,
 		"steam_achievements": steam_achievements,
+		"seen_dependent_tutorial": seen_dependent_tutorial,
 	}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
@@ -77,4 +80,5 @@ func reset_all() -> void:
 	extinction_archive.clear()
 	tech_chronicle.clear()
 	steam_achievements.clear()
+	seen_dependent_tutorial = false
 	save_to_disk()

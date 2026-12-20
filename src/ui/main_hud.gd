@@ -84,6 +84,7 @@ var reform_purge_lbl: Label
 
 var summary_modal: PanelContainer
 var summary_text: RichTextLabel
+var dependent_modal: PanelContainer
 
 var downgrade_dialog: ConfirmationDialog
 
@@ -101,17 +102,22 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey:
 		var ke := event as InputEventKey
-		if ke.pressed and not ke.echo and ke.keycode == KEY_ESCAPE:
-			if state != null and state.in_shop_phase and state.run_active and not state.awaiting_reformation:
-				shop_peeking = not shop_peeking
+		if ke.pressed and not ke.echo:
+			if dependent_modal != null and dependent_modal.visible and (ke.keycode == KEY_ESCAPE or ke.keycode == KEY_ENTER or ke.keycode == KEY_KP_ENTER):
+				dependent_modal.visible = false
 				refresh()
-			elif tech_modal.visible:
-				tech_modal.visible = false
-			elif armed_card_index >= 0:
-				armed_card_index = -1
-				card_selected_for_preview.emit(-1)
-				_refresh_hand()
-				_refresh_hover_tooltip()
+				return
+			if ke.keycode == KEY_ESCAPE:
+				if state != null and state.in_shop_phase and state.run_active and not state.awaiting_reformation:
+					shop_peeking = not shop_peeking
+					refresh()
+				elif tech_modal.visible:
+					tech_modal.visible = false
+				elif armed_card_index >= 0:
+					armed_card_index = -1
+					card_selected_for_preview.emit(-1)
+					_refresh_hand()
+					_refresh_hover_tooltip()
 
 
 func _sync_viewport_size() -> void:
@@ -126,6 +132,7 @@ func bind(game_state: GameState, world: DioramaWorld) -> void:
 	diorama = world
 	state.state_changed.connect(refresh)
 	state.tech_discovered.connect(_on_tech_discovered)
+	state.first_dependent_born.connect(_on_first_dependent_born)
 	state.run_ended.connect(_on_run_ended)
 	diorama.hex_clicked.connect(_on_hex_clicked)
 	diorama.hex_hovered.connect(_on_hex_hovered)
@@ -141,7 +148,8 @@ func _process(delta: float) -> void:
 	# Keep floating over-structure staffing pills locked cleanly above each 3D building!
 	if not visible or diorama == null or diorama.camera == null or hex_overlays_layer == null:
 		return
-	var modal_open := shop_modal.visible or tech_modal.visible or reform_modal.visible or summary_modal.visible
+	var dep_open := dependent_modal != null and dependent_modal.visible
+	var modal_open := dep_open or shop_modal.visible or tech_modal.visible or reform_modal.visible or summary_modal.visible
 	hex_overlays_layer.visible = not modal_open
 	if modal_open:
 		if hover_tooltip_panel != null:
@@ -247,13 +255,14 @@ func refresh() -> void:
 		card_selected_for_preview.emit(-1)
 	_was_in_shop_phase = state.in_shop_phase
 
+	var dep_open := dependent_modal != null and dependent_modal.visible
 	var locked_by_shop := state.in_shop_phase and state.run_active and not state.awaiting_reformation
-	shop_modal.visible = locked_by_shop and not shop_peeking
-	peek_banner.visible = locked_by_shop and shop_peeking
+	shop_modal.visible = locked_by_shop and not shop_peeking and not dep_open
+	peek_banner.visible = locked_by_shop and shop_peeking and not dep_open
 
 	# Show dramatic Active Cataclysm Alert Banner whenever a multi-turn extinction event is raging!
 	if cataclysm_banner != null:
-		var show_cat := (not active_cats.is_empty()) and state.run_active and not shop_modal.visible and not tech_modal.visible and not reform_modal.visible and not summary_modal.visible
+		var show_cat := (not active_cats.is_empty()) and state.run_active and not dep_open and not shop_modal.visible and not tech_modal.visible and not reform_modal.visible and not summary_modal.visible
 		cataclysm_banner.visible = show_cat
 		if show_cat:
 			var top_offset := 214.0 if peek_banner.visible else 156.0
@@ -703,6 +712,13 @@ func _on_tech_discovered(tech: Dictionary, eureka: bool, by_name: String) -> voi
 	toast_lbl.text = msg
 	toast_panel.visible = true
 	_toast_timer = 5.0
+
+
+func _on_first_dependent_born() -> void:
+	if dependent_modal == null:
+		return
+	dependent_modal.visible = true
+	refresh()
 
 
 func _on_card_clicked(hand_idx: int) -> void:
@@ -1429,6 +1445,34 @@ func _build_modals() -> void:
 		open_genome_requested.emit()
 	)
 	sumv.add_child(go_dna)
+
+	# First Dependent Born Tutorial Modal (fires once when the first Dependent is born)
+	dependent_modal = _make_modal("A DEPENDENT WAS BORN", 640, 355, false)
+	dependent_modal.name = "DependentModal"
+	var depv: VBoxContainer = dependent_modal.get_node("Body")
+	var dep_rt := RichTextLabel.new()
+	dep_rt.bbcode_enabled = true
+	dep_rt.fit_content = false
+	dep_rt.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	dep_rt.add_theme_font_size_override("normal_font_size", 14)
+	dep_rt.add_theme_font_size_override("bold_font_size", 14)
+	dep_rt.text = "[color=#f5e6c8]A [b][color=#fbbf24]Dependent[/color][/b] has been born into your tribe — someone who cannot contribute directly to survival, yet must be sheltered and cared for all the same.[/color]\n\n" + \
+		"[color=#fde68a]• Food Upkeep:[/color] [color=#e5dfd3]Dependents consume [b]1.5 Food/turn[/b] just like working humans.[/color]\n" + \
+		"[color=#fde68a]• Early Ages:[/color] [color=#e5dfd3]They cannot be assigned to buildings in the Dawn & Agrarian Ages.[/color]\n" + \
+		"[color=#fde68a]• Later Ages:[/color] [color=#e5dfd3]Future medical & societal breakthroughs will unlock accommodations so Dependents can be optimized and flourish.[/color]\n" + \
+		"[color=#93c5fd]• Tip:[/color] [color=#cbd5e1]Maintain extra Food surplus early, or lower Dependent rates with Herbalism, Herb Apothecary, and Sturdy Constitution DNA.[/color]"
+	depv.add_child(dep_rt)
+	var dep_ok := Button.new()
+	dep_ok.name = "DependentOkBtn"
+	dep_ok.text = "I Understand  (Continue)"
+	dep_ok.custom_minimum_size = Vector2(0, 44)
+	dep_ok.add_theme_font_size_override("font_size", 15)
+	ThemeFactory.apply_button_style(dep_ok, "emerald")
+	dep_ok.pressed.connect(func():
+		dependent_modal.visible = false
+		refresh()
+	)
+	depv.add_child(dep_ok)
 
 	# Specialist Permanent Downgrade Warning Dialog
 	downgrade_dialog = ConfirmationDialog.new()

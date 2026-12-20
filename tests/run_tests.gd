@@ -176,6 +176,36 @@ func _init() -> void:
 	gs_cat.population.pop_bank = -0.6
 	var mort_res := gs_cat.population.process_demographics(starving_demo, gs_cat.hex_map, 0.0, 0.0)
 	_assert(int(mort_res["died_mortality"]) >= 1 and gs_cat.population.normal_total == 2, "Negative Pop/turn mortality bank <= -1.0 claims a human life!")
+
+	# 6d. First Dependent Born tutorial signal fires ONCE and persists in SaveManager!
+	var dep_fired := [0]
+	gs_cat.first_dependent_born.connect(func(): dep_fired[0] += 1)
+	gs_cat.save.seen_dependent_tutorial = false
+	gs_cat.resources["food"] = 40
+	gs_cat.population.normal_total = 3
+	gs_cat.population.dependent_total = 0
+	var attempts := 0
+	while dep_fired[0] == 0 and attempts < 30:
+		attempts += 1
+		gs_cat.population.pop_bank = 0.95
+		gs_cat.population.normal_total = 2
+		gs_cat.population.dependent_total = 0
+		gs_cat.resources["food"] = 40
+		gs_cat.horizon.active_threats.clear()
+		gs_cat.finish_shop_phase()
+		gs_cat.end_turn()
+	_assert(dep_fired[0] == 1 and gs_cat.save.seen_dependent_tutorial, "First Dependent birth emitted tutorial popup signal ONCE and persisted flag!")
+	# Force another Dependent birth -> signal must NOT fire a 2nd time!
+	var fired_before := int(dep_fired[0])
+	for _k in range(10):
+		gs_cat.population.pop_bank = 0.95
+		gs_cat.population.normal_total = 2
+		gs_cat.population.dependent_total = 0
+		gs_cat.resources["food"] = 40
+		gs_cat.horizon.active_threats.clear()
+		gs_cat.finish_shop_phase()
+		gs_cat.end_turn()
+	_assert(int(dep_fired[0]) == fired_before, "Subsequent Dependent births do not re-trigger first-time tutorial popup")
 	if FileAccess.file_exists("user://test_tgf_cat.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_tgf_cat.json"))
 

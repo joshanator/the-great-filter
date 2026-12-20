@@ -142,6 +142,17 @@ func _run_sequence() -> void:
 	print("[VERIFY] Active Ice Age banner visible: %s | text: %s" % [str(hud.cataclysm_banner.visible), hud.cataclysm_lbl.text])
 	await _snap("07_active_ice_age.png")
 
+	# Trigger First Dependent Born popup -> snap -> click "I Understand" to verify clean dismissal!
+	state.first_dependent_born.emit()
+	await _wait_frames(8)
+	print("[VERIFY] First Dependent popup visible: %s" % str(hud.dependent_modal.visible))
+	await _snap("08_dependent_popup.png")
+	var dep_ok_btn := hud.find_child("DependentOkBtn", true, false) as Control
+	if dep_ok_btn != null:
+		_click_at(dep_ok_btn.get_global_rect().get_center())
+		await _wait_frames(8)
+		print("[VERIFY] After clicking I Understand -> dependent_modal visible: %s" % str(hud.dependent_modal.visible))
+
 	# Click 3D Genome Helix button -> verify "◀ RETURN TO GAME (ESC)" -> click it to return!
 	var genome_btn := hud.find_child("GenomeBtn", true, false) as Control
 	if genome_btn != null:

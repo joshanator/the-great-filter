@@ -9,6 +9,7 @@ signal log_added(message: String, severity: String)
 signal tech_discovered(tech: Dictionary, eureka: bool, by_name: String)
 signal age_transition_ready(next_age: int)
 signal age_zoomed_out(new_age: int, capital_bonuses: Dictionary)
+signal first_dependent_born()
 signal run_ended(summary: Dictionary)
 
 var data: DataLoader
@@ -562,6 +563,10 @@ func end_turn() -> void:
 		_log("Population grew! +%d Normal human ready to allocate." % int(demo_res["born_normal"]), "good")
 	if int(demo_res["born_dependent"]) > 0:
 		_log("+%d Dependent born (consumes Food; unallocatable until later-Age accommodations)." % int(demo_res["born_dependent"]), "info")
+		if not save.seen_dependent_tutorial:
+			save.seen_dependent_tutorial = true
+			save.save_to_disk()
+			first_dependent_born.emit()
 	var new_g: Dictionary = demo_res["born_genius"]
 	if not new_g.is_empty():
 		_log("A Named Genius was born: %s (%s)!" % [String(new_g["name"]), String(new_g["discipline"])], "gold")
