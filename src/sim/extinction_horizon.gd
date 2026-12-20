@@ -398,9 +398,19 @@ func _resolve_threat(inst: Dictionary, ctx: Dictionary) -> Dictionary:
 
 
 func get_threshold_status(inst: Dictionary, ctx: Dictionary) -> Dictionary:
+	if String(inst.get("id", "")) == "starvation_cascade":
+		var food_now := int(ctx.get("food", 0))
+		return {
+			"has_check": true,
+			"passed": food_now > 0,
+			"summary": "Food %d / 1" % food_now,
+			"current": food_now,
+			"target": 1,
+			"ratio": clampf(float(food_now), 0.0, 1.0),
+		}
 	var thresh: Dictionary = inst.get("threshold", {})
 	if thresh.is_empty():
-		return {"has_check": false, "passed": false, "summary": ""}
+		return {"has_check": false, "passed": false, "summary": "", "current": 0, "target": 1, "ratio": 0.0}
 	var esc_mult := 1.0 + float(filters_averted) * 0.35
 	var ttype := String(thresh.get("type", ""))
 	if ttype == "resource":
@@ -414,12 +424,19 @@ func get_threshold_status(inst: Dictionary, ctx: Dictionary) -> Dictionary:
 			needed *= (1.0 - clampf(float(ctx.get("cold_resistance", 0.0)), 0.0, 0.65))
 		var need_i := maxi(1, int(ceil(needed)))
 		var klabel: String = "Mat" if key == "materials" else key.capitalize()
-		return {"has_check": true, "passed": float(have) >= needed, "summary": "%s %d / %d" % [klabel, have, need_i]}
+		return {
+			"has_check": true,
+			"passed": float(have) >= needed,
+			"summary": "%s %d / %d" % [klabel, have, need_i],
+			"current": have,
+			"target": need_i,
+			"ratio": clampf(float(have) / float(need_i), 0.0, 1.0),
+		}
 	elif ttype == "defense":
 		var dkey := String(thresh.get("key", ""))
 		var defenses: Dictionary = ctx.get("defenses", {})
 		var have := int(defenses.get(dkey, 0))
-		var need := int(thresh.get("amount", 1))
+		var need := maxi(1, int(thresh.get("amount", 1)))
 		var dlabel: String = dkey.replace("_", " ").capitalize()
 		if dkey == "predator_surge":
 			dlabel = "Predator Def"
@@ -429,21 +446,49 @@ func get_threshold_status(inst: Dictionary, ctx: Dictionary) -> Dictionary:
 			dlabel = "Volcanic Def"
 		elif dkey == "zoonotic_plague":
 			dlabel = "Plague Def"
-		return {"has_check": true, "passed": have >= need, "summary": "%s %d / %d" % [dlabel, have, need]}
+		return {
+			"has_check": true,
+			"passed": have >= need,
+			"summary": "%s %d / %d" % [dlabel, have, need],
+			"current": have,
+			"target": need,
+			"ratio": clampf(float(have) / float(need), 0.0, 1.0),
+		}
 	elif ttype == "population":
 		var have := int(ctx.get("total_tokens", 0))
-		var need := int(thresh.get("min_pop", 7))
-		return {"has_check": true, "passed": have >= need, "summary": "Pop %d / %d" % [have, need]}
+		var need := maxi(1, int(thresh.get("min_pop", 7)))
+		return {
+			"has_check": true,
+			"passed": have >= need,
+			"summary": "Pop %d / %d" % [have, need],
+			"current": have,
+			"target": need,
+			"ratio": clampf(float(have) / float(need), 0.0, 1.0),
+		}
 	elif ttype == "biome_diversity":
 		var have := int(ctx.get("built_biomes", 0))
-		var need := int(thresh.get("min_biomes", 3))
-		return {"has_check": true, "passed": have >= need, "summary": "Biomes %d / %d" % [have, need]}
+		var need := maxi(1, int(thresh.get("min_biomes", 3)))
+		return {
+			"has_check": true,
+			"passed": have >= need,
+			"summary": "Biomes %d / %d" % [have, need],
+			"current": have,
+			"target": need,
+			"ratio": clampf(float(have) / float(need), 0.0, 1.0),
+		}
 	elif ttype == "tech":
 		var discovered: Dictionary = ctx.get("discovered_techs", {})
 		var tid := String(thresh.get("tech_id", ""))
 		var ok := discovered.has(tid)
-		return {"has_check": true, "passed": ok, "summary": "Tech: %s" % tid.replace("_", " ").capitalize()}
-	return {"has_check": false, "passed": false, "summary": ""}
+		return {
+			"has_check": true,
+			"passed": ok,
+			"summary": "Tech: %s" % tid.replace("_", " ").capitalize(),
+			"current": 1 if ok else 0,
+			"target": 1,
+			"ratio": 1.0 if ok else 0.0,
+		}
+	return {"has_check": false, "passed": false, "summary": "", "current": 0, "target": 1, "ratio": 0.0}
 
 
 func _check_threshold(inst: Dictionary, ctx: Dictionary) -> bool:

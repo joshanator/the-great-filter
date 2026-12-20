@@ -282,6 +282,24 @@ func _run_sequence() -> void:
 	])
 	await _snap("10c_age2_agrarian.png")
 
+	# Verify Pass B Tribal Survival Dilemma modal & Pass A Last Turn Dawn Summary in Shop!
+	state.population.geniuses.clear()
+	state.debug_trigger_dilemma()
+	await _wait_frames(10)
+	print("[VERIFY] Tribal Dilemma modal visible=%s | title=%s" % [str(hud.dilemma_modal.visible), hud.dilemma_title_lbl.text])
+	await _snap("14_dilemma_modal.png")
+	state.resolve_dilemma(0)
+	await _wait_frames(6)
+
+	# End turn to populate Last Turn Dawn Summary and verify it renders cleanly in the Shop modal!
+	state.resources["food"] = 28
+	state.end_turn()
+	await _wait_frames(10)
+	print("[VERIFY] Turn 2 Shop Dawn Summary visible=%s | chips=%d" % [str(hud.shop_dawn_panel.visible), hud.shop_dawn_row.get_child_count()])
+	await _snap("14b_shop_dawn_summary.png")
+	state.finish_shop_phase()
+	await _wait_frames(6)
+
 	# Verify Left-Click-and-Drag smoothly pans the 3D map!
 	var focus_before := world.cam_focus
 	await _drag_left(Vector2(760, 420), Vector2(540, 310), 10)

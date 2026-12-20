@@ -347,6 +347,13 @@ func _refresh_tile_highlights() -> void:
 	if preview_card_index >= 0 and preview_card_index < state.deck.hand.size():
 		preview_card = state.data.get_card(state.deck.hand[preview_card_index])
 	var is_struct_preview := String(preview_card.get("type", "")) == "STRUCTURE"
+	var synergy_neighbors: Dictionary = {}
+	if is_struct_preview and state.hex_map.has_tile(hovered_hex):
+		var hchk := state.hex_map.can_place_structure(hovered_hex, preview_card, state.tech_tree.discovered)
+		if bool(hchk["ok"]):
+			var sprev := state.hex_map.get_placement_synergy_preview(hovered_hex, String(preview_card["id"]), state.data)
+			for lnk in sprev.get("links", []):
+				synergy_neighbors[lnk["neighbor"]] = true
 
 	for coord in tile_nodes:
 		var mat: ShaderMaterial = tile_nodes[coord]["mat"]
@@ -358,7 +365,10 @@ func _refresh_tile_highlights() -> void:
 
 		if is_struct_preview:
 			var check := state.hex_map.can_place_structure(coord, preview_card, state.tech_tree.discovered)
-			if check["ok"]:
+			if synergy_neighbors.has(coord):
+				col = Color(1.0, 0.88, 0.28) # Radiant Gold = Active Adjacency Synergy Partner!
+				strength = 0.92
+			elif check["ok"]:
 				var mode := String(check["mode"])
 				if is_danger:
 					col = Color(1.0, 0.32, 0.14) # Fiery orange-red = Risky Dangerous Conquest!

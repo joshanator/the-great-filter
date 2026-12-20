@@ -61,7 +61,8 @@ static func score_and_commit_run(
 			newly_unlocked_achs.append(aid)
 			ach_ep += int(chk["ep"])
 
-	var total_ep_earned := base_ep + new_archive_ep + new_chronicle_ep + ach_ep
+	var milestone_ep := state.milestone_ep_earned
+	var total_ep_earned := base_ep + new_archive_ep + new_chronicle_ep + ach_ep + milestone_ep
 
 	# Commit to SaveManager
 	save.evolution_points += total_ep_earned
@@ -83,6 +84,8 @@ static func score_and_commit_run(
 		"new_chronicle_ep": new_chronicle_ep,
 		"new_chronicle_count": new_chronicle_count,
 		"ach_ep": ach_ep,
+		"milestone_ep": milestone_ep,
+		"milestone_count": state.claimed_milestones.size(),
 		"newly_unlocked_achs": newly_unlocked_achs,
 		"total_ep_earned": total_ep_earned,
 		"fatal_threat_name": String(fatal_threat.get("name", "Extinction")),

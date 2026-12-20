@@ -15,6 +15,7 @@ signal card_selected_for_preview(hand_index: int)
 
 var state: GameState
 var diorama: DioramaWorld
+var sfx: Node
 
 var armed_card_index: int = -1
 var selected_hex: Vector2i = Vector2i(999, 999)
@@ -23,11 +24,12 @@ var _pending_downgrade_hex: Vector2i = Vector2i(999, 999)
 var shop_peeking: bool = false
 var _was_in_shop_phase: bool = false
 
-# Floating over-hex 3D-to-2D staffing widgets + live hover placement tooltip
+# Floating over-hex 3D-to-2D staffing widgets + live hover placement tooltip + floating harvest popups
 var hex_overlays_layer: Control
 var hex_overlay_widgets: Dictionary = {} # Vector2i -> {panel: PanelContainer, world_pos: Vector3}
 var hover_tooltip_panel: PanelContainer
 var hover_tooltip_lbl: Label
+var popups_layer: Control
 
 # Top bar labels, stat chips & Active Research strip
 var age_badge_lbl: Label
@@ -35,6 +37,8 @@ var turn_badge_lbl: Label
 var season_pill: PanelContainer
 var season_lbl: Label
 var age_label: Label
+var milestone_pill: PanelContainer
+var milestone_lbl: Label
 var top_stats_row: HBoxContainer
 var resource_label: Label
 var ap_label: Label
@@ -44,6 +48,9 @@ var end_turn_btn: Button
 var tech_open_btn: Button
 var open_tree_mini_btn: Button
 var advance_age_btn: Button
+var tribal_forage_btn: Button
+var tribal_scout_btn: Button
+var tribal_observe_btn: Button
 var research_lbl: Label
 var research_bar: ProgressBar
 var keystone_pill: PanelContainer
@@ -81,12 +88,20 @@ var shuffle_fx_layer: Control
 # Modals
 var shop_modal: PanelContainer
 var shop_stats_row: HBoxContainer
+var shop_dawn_panel: PanelContainer
+var shop_dawn_row: HBoxContainer
 var shop_wealth_lbl: Label
 var shop_odds_row: HBoxContainer
 var shop_grid: HBoxContainer
 var shop_prune_cost_lbl: Label
 var shop_prune_box: HBoxContainer
 var shop_reroll_btn: Button
+
+var dilemma_modal: PanelContainer
+var dilemma_sub_lbl: Label
+var dilemma_title_lbl: Label
+var dilemma_body_lbl: Label
+var dilemma_choices_box: VBoxContainer
 
 var tech_modal: PanelContainer
 var tech_canvas: TechTreeCanvas
@@ -170,6 +185,8 @@ func bind(game_state: GameState, world: DioramaWorld) -> void:
 	state.first_dependent_born.connect(_on_first_dependent_born)
 	state.deck_reshuffled.connect(_on_deck_reshuffled)
 	state.tile_event_triggered.connect(_on_tile_event_triggered)
+	state.harvest_popup.connect(_on_harvest_popup)
+	state.milestone_unlocked.connect(_on_milestone_unlocked)
 	state.run_ended.connect(_on_run_ended)
 	diorama.hex_clicked.connect(_on_hex_clicked)
 	diorama.hex_hovered.connect(_on_hex_hovered)
@@ -188,7 +205,8 @@ func _process(delta: float) -> void:
 	var dep_open := dependent_modal != null and dependent_modal.visible
 	var deck_open := deck_modal != null and deck_modal.visible
 	var dev_open := dev_panel != null and dev_panel.visible
-	var modal_open := dep_open or deck_open or dev_open or shop_modal.visible or tech_modal.visible or reform_modal.visible or summary_modal.visible
+	var dil_open := dilemma_modal != null and dilemma_modal.visible
+	var modal_open := dep_open or deck_open or dev_open or dil_open or shop_modal.visible or tech_modal.visible or reform_modal.visible or summary_modal.visible
 	hex_overlays_layer.visible = not modal_open
 	if modal_open:
 		if hover_tooltip_panel != null:
@@ -247,10 +265,27 @@ func refresh() -> void:
 			season_lbl.text = "%s %s · %s" % [String(sinfo["icon"]), String(sinfo["short"]), String(sinfo["effect_short"])]
 			season_lbl.add_theme_color_override("font_color", sinfo["color"] as Color)
 			season_pill.tooltip_text = "AGE 2 SEASON CYCLE (Spring → Summer → Autumn → Winter)\n%s" % String(sinfo["summary"])
-	age_label.text = "%s  ·  %s" % [
+	var rtrait := state.get_region_trait()
+	var t_short := String(rtrait.get("short", ""))
+	age_label.text = "%s (%s)%s" % [
 		String(state.current_region.get("name", "Earth")),
 		String(age_data.get("cohort_label", "1x")),
+		("  ·  ★ " + t_short) if not t_short.is_empty() else "",
 	]
+	age_label.tooltip_text = "%s\n%s" % [
+		String(rtrait.get("badge", String(state.current_region.get("name", "")))),
+		String(state.current_region.get("description", "")),
+	]
+
+	if milestone_pill != null and milestone_lbl != null:
+		var m_cnt := state.claimed_milestones.size()
+		var m_tot := GameState.RUN_MILESTONES.size()
+		milestone_lbl.text = "★ +%d EP (%d/%d)" % [state.milestone_ep_earned, m_cnt, m_tot]
+		var tip_lines: Array[String] = ["RUN LEGACY MILESTONES (+%d Bonus EP earned this run):" % state.milestone_ep_earned]
+		for m in state.get_milestone_status_list():
+			var mark := "✓" if bool(m["claimed"]) else "○"
+			tip_lines.append("%s %s (+%d EP) — %s" % [mark, String(m["title"]), int(m["ep"]), String(m["desc"])])
+		milestone_pill.tooltip_text = "\n".join(tip_lines)
 
 	var orbs := ""
 	for i in range(state.max_ap):
@@ -408,6 +443,20 @@ func refresh() -> void:
 	tech_open_btn.disabled = locked_by_shop
 	open_tree_mini_btn.disabled = locked_by_shop
 
+	var tribal_locked := locked_by_shop or state.ap < 1 or not state.run_active or state.awaiting_reformation
+	if tribal_forage_btn != null:
+		tribal_forage_btn.disabled = tribal_locked
+		var fg := 3 if state.tech_tree.is_discovered("foraging_lore") else 2
+		tribal_forage_btn.tooltip_text = "Tribal Forage (1 AP): Immediately scavenge +%d Food & +1 Mat." % fg
+	if tribal_scout_btn != null:
+		tribal_scout_btn.disabled = tribal_locked
+		var hand_full_s := state.deck.hand.size() >= state.get_max_hand_size()
+		tribal_scout_btn.tooltip_text = "Tribal Scout (1 AP): %s & +15%% Horizon Clarity this turn!" % ("Hand full → +2 Mat" if hand_full_s else "Draw +1 Card")
+	if tribal_observe_btn != null:
+		tribal_observe_btn.disabled = tribal_locked
+		var ig := 5 if not state.population.geniuses.is_empty() else 3
+		tribal_observe_btn.tooltip_text = "Tribal Observe (1 AP): Immediately gain +%d Insight toward Active Research!" % ig
+
 	var can_adv := state.tech_tree.can_advance_age(state.current_age)
 	advance_age_btn.visible = can_adv and not state.awaiting_reformation and not locked_by_shop
 	advance_age_btn.text = "★ ADVANCE TO AGE %d! ★" % (state.current_age + 1)
@@ -420,6 +469,11 @@ func refresh() -> void:
 
 	if shop_modal.visible:
 		_refresh_shop_modal()
+	if dilemma_modal != null:
+		var show_dil := (not state.active_dilemma.is_empty()) and state.run_active and not state.awaiting_reformation and not locked_by_shop and not dep_open
+		dilemma_modal.visible = show_dil
+		if show_dil:
+			_refresh_dilemma_modal()
 	if tech_modal.visible:
 		_refresh_tech_modal()
 	if state.awaiting_reformation:
@@ -678,11 +732,12 @@ func _refresh_horizon() -> void:
 			bar.value = clampf(12.0 - float(inst["true_eta"]), 1.0, 12.0)
 		rv.add_child(bar)
 
-		# Live Readiness Status Pill (shows exact live progress vs. survival threshold!)
+		# Live Readiness Status Pill + Live Fill Meter Bar (Warmth 2/5 ⚠ -> 5/5 ✓)!
 		if not is_hidden:
 			var rstat: Dictionary = state.horizon.get_threshold_status(inst, proj_ctx)
 			if bool(rstat.get("has_check", false)):
 				var ok := bool(rstat["passed"])
+				var ratio := float(rstat.get("ratio", 1.0 if ok else 0.0))
 				var rrow := HBoxContainer.new()
 				rrow.add_theme_constant_override("separation", 6)
 				rv.add_child(rrow)
@@ -694,9 +749,19 @@ func _refresh_horizon() -> void:
 					10, 7, 2
 				)
 				rrow.add_child(rchip)
+				var rmeter := ProgressBar.new()
+				rmeter.show_percentage = false
+				rmeter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				rmeter.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+				rmeter.custom_minimum_size = Vector2(60, 8)
+				rmeter.max_value = 100.0
+				rmeter.value = roundf(clampf(ratio, 0.0, 1.0) * 100.0)
+				var rfill := Color(0.36, 0.94, 0.58) if ok else (Color(0.98, 0.68, 0.24) if ratio >= 0.5 else Color(0.98, 0.34, 0.28))
+				ThemeFactory.style_progress_bar(rmeter, rfill, Color(0.07, 0.06, 0.07, 0.94), rfill * 0.55, 3)
+				rrow.add_child(rmeter)
 				if is_active:
 					var act_lbl := Label.new()
-					act_lbl.text = "Depleting every turn!"
+					act_lbl.text = "Draining!"
 					act_lbl.add_theme_font_size_override("font_size", 10)
 					act_lbl.add_theme_color_override("font_color", Color(1.0, 0.72, 0.56))
 					rrow.add_child(act_lbl)
@@ -854,6 +919,18 @@ func _refresh_hover_tooltip() -> void:
 				border = Color(0.38, 0.96, 0.62)
 				bg = Color(0.10, 0.22, 0.14, 0.96)
 				txt = "✓ BUILD %s on %s%s  [%s]" % [String(card["name"]), bname, fw_tag, cost_str]
+			var sprev := state.hex_map.get_placement_synergy_preview(hovered_hex, cid, state.data)
+			var slinks: Array = sprev.get("links", [])
+			if not slinks.is_empty():
+				var sparts: Array[String] = []
+				for lnk in slinks:
+					if String(lnk.get("direction", "self")) == "self":
+						sparts.append("%s (%s)" % [String(lnk["text"]), String(lnk["neighbor_name"])])
+					else:
+						sparts.append(String(lnk["text"]))
+				txt += "\n★ Adjacency Synergy: " + ", ".join(sparts)
+				if not is_danger:
+					border = Color(1.0, 0.88, 0.34)
 		elif not usable:
 			border = Color(0.98, 0.52, 0.26)
 			bg = Color(0.24, 0.11, 0.08, 0.97)
@@ -999,13 +1076,22 @@ func _refresh_hex_inspector() -> void:
 	var filled := int(t["staffed_normals"]) + int(t["staffed_specialists"])
 	var slot_type := String(card.get("slot_type", "none"))
 	var bonus_line := ("\n★ Tile Bounty: %s (%s)" % [String(finfo["name"]), String(finfo["short_tag"])]) if (not finfo.is_empty() and not is_danger) else ""
-	hex_info_lbl.text = "%s (Lv %d / 3)\nStaffed: %d / %d (%s)%s%s\n%s" % [
+	var syn_info := state.hex_map.get_adjacency_synergies(selected_hex, bid, state.data)
+	var syn_links: Array = syn_info.get("links", [])
+	var syn_line := ""
+	if not syn_links.is_empty():
+		var sp: Array[String] = []
+		for lnk in syn_links:
+			sp.append("%s (%s)" % [String(lnk["text"]), String(lnk["neighbor_name"])])
+		syn_line = "\n★ Synergies: " + ", ".join(sp)
+	hex_info_lbl.text = "%s (Lv %d / 3)\nStaffed: %d / %d (%s)%s%s%s\n%s" % [
 		String(card["name"]),
 		int(t["level"]),
 		filled, max_slots,
 		slot_type.capitalize() if max_slots > 0 else "Unstaffed",
 		soil_line,
 		bonus_line,
+		syn_line,
 		String(card.get("description", "")),
 	]
 
@@ -1121,7 +1207,10 @@ func _on_hex_clicked(coord: Vector2i) -> void:
 		armed_card_index = -1
 		card_selected_for_preview.emit(-1)
 		var res := state.play_card(idx, coord)
-		if not res["ok"]:
+		if res["ok"]:
+			if sfx != null:
+				sfx.play("build")
+		else:
 			armed_card_index = idx
 			card_selected_for_preview.emit(idx)
 			hint_lbl.text = "Cannot build there: " + String(res.get("reason", ""))
@@ -1154,6 +1243,43 @@ func _refresh_shop_modal() -> void:
 			Color(1.0, 0.86, 0.58) if hand_full else Color(0.80, 0.94, 1.0),
 			12, 10, 4
 		))
+
+	if shop_dawn_panel != null and shop_dawn_row != null:
+		var ds: Dictionary = state.last_dawn_summary
+		var has_dawn := not ds.is_empty()
+		shop_dawn_panel.visible = has_dawn
+		if has_dawn:
+			for ch in shop_dawn_row.get_children():
+				ch.queue_free()
+			var dlbl := Label.new()
+			dlbl.text = "Last Dawn (T%d):" % int(ds.get("turn", 1))
+			dlbl.add_theme_font_size_override("font_size", 11)
+			dlbl.add_theme_color_override("font_color", Color(0.96, 0.88, 0.64))
+			shop_dawn_row.add_child(dlbl)
+			var fg := int(ds.get("food_gain", 0))
+			var upk := int(ds.get("upkeep", 0))
+			var mg := int(ds.get("mat_gain", 0))
+			var ig := int(ds.get("ins_gain", 0))
+			var sp := int(ds.get("spoiled", 0))
+			shop_dawn_row.add_child(ThemeFactory.make_chip("+%d Food (-%d Upk)" % [fg, upk], Color(0.08, 0.20, 0.13, 0.92), Color(0.36, 0.84, 0.54, 0.78), Color(0.76, 1.0, 0.84), 10, 7, 2))
+			if mg > 0:
+				shop_dawn_row.add_child(ThemeFactory.make_chip("+%d Mat" % mg, Color(0.20, 0.16, 0.10, 0.92), Color(0.84, 0.68, 0.38, 0.78), Color(0.98, 0.90, 0.68), 10, 7, 2))
+			if ig > 0:
+				shop_dawn_row.add_child(ThemeFactory.make_chip("+%d Insight" % ig, Color(0.08, 0.16, 0.26, 0.92), Color(0.36, 0.80, 1.0, 0.78), Color(0.72, 0.95, 1.0), 10, 7, 2))
+			if sp > 0:
+				shop_dawn_row.add_child(ThemeFactory.make_chip("-%d Spoiled" % sp, Color(0.28, 0.15, 0.08, 0.94), Color(1.0, 0.62, 0.26, 0.88), Color(1.0, 0.84, 0.54), 10, 7, 2))
+			if bool(ds.get("starved", false)):
+				shop_dawn_row.add_child(ThemeFactory.make_chip("⚠ STARVATION!", Color(0.32, 0.09, 0.10, 0.96), Color(1.0, 0.34, 0.28, 0.95), Color(1.0, 0.76, 0.72), 10, 7, 2))
+			if int(ds.get("born_normal", 0)) > 0:
+				shop_dawn_row.add_child(ThemeFactory.make_chip("+%d Human" % int(ds["born_normal"]), Color(0.09, 0.24, 0.16, 0.94), Color(0.42, 0.94, 0.64, 0.85), Color(0.78, 1.0, 0.86), 10, 7, 2))
+			if not String(ds.get("born_genius", "")).is_empty():
+				shop_dawn_row.add_child(ThemeFactory.make_chip("★ Genius: %s" % String(ds["born_genius"]), Color(0.26, 0.16, 0.34, 0.95), Color(0.86, 0.58, 1.0, 0.92), Color(0.98, 0.88, 1.0), 10, 7, 2))
+			if int(ds.get("died_mortality", 0)) > 0:
+				shop_dawn_row.add_child(ThemeFactory.make_chip("-%d Pop (Mort)" % int(ds["died_mortality"]), Color(0.30, 0.09, 0.10, 0.94), Color(0.98, 0.36, 0.32, 0.90), Color(1.0, 0.76, 0.72), 10, 7, 2))
+			if not String(ds.get("season_name", "")).is_empty():
+				shop_dawn_row.add_child(ThemeFactory.make_chip("→ %s" % String(ds["season_name"]), Color(0.10, 0.18, 0.24, 0.92), Color(0.46, 0.82, 1.0, 0.80), Color(0.76, 0.94, 1.0), 10, 7, 2))
+			for hl in ds.get("highlights", []):
+				shop_dawn_row.add_child(ThemeFactory.make_chip(String(hl), Color(0.24, 0.14, 0.08, 0.94), Color(0.96, 0.68, 0.30, 0.85), Color(1.0, 0.88, 0.60), 10, 7, 2))
 
 	if shop_odds_row != null:
 		for ch in shop_odds_row.get_children():
@@ -1427,6 +1553,74 @@ func _refresh_reformation_modal() -> void:
 		vb.add_child(pick)
 
 
+func _refresh_dilemma_modal() -> void:
+	if dilemma_modal == null or state == null or state.active_dilemma.is_empty():
+		return
+	var d := state.active_dilemma
+	dilemma_sub_lbl.text = String(d.get("subtitle", "TRIBAL DILEMMA")).to_upper()
+	dilemma_title_lbl.text = String(d.get("title", "Tribal Dilemma"))
+	dilemma_body_lbl.text = String(d.get("body", ""))
+	for ch in dilemma_choices_box.get_children():
+		ch.queue_free()
+	var choices: Array = d.get("choices", [])
+	for i in range(choices.size()):
+		var c: Dictionary = choices[i]
+		var cost: Dictionary = c.get("cost", {})
+		var eff: Dictionary = c.get("effects", {})
+		var ap_need := int(eff.get("ap_cost", 0))
+		var affordable := state.can_afford(cost) and state.ap >= ap_need
+		var btn := Button.new()
+		btn.name = "DilemmaChoice_%d" % i
+		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.custom_minimum_size = Vector2(0, 56)
+		btn.add_theme_font_size_override("font_size", 13)
+		btn.text = "%s\n   %s" % [String(c.get("label", "Choose")), String(c.get("summary", ""))]
+		btn.disabled = not affordable
+		ThemeFactory.apply_button_style(btn, String(c.get("accent", "stone")))
+		var idx := i
+		btn.pressed.connect(func():
+			if sfx != null:
+				sfx.play("buy")
+			state.resolve_dilemma(idx)
+		)
+		dilemma_choices_box.add_child(btn)
+
+
+func _on_harvest_popup(coord: Vector2i, text: String, col: Color) -> void:
+	if popups_layer == null or diorama == null or diorama.camera == null or not visible:
+		return
+	var wp := HexMap.axial_to_world(coord)
+	var elev := 0.25
+	if state != null and state.hex_map.has_tile(coord):
+		elev = float(state.hex_map.get_tile(coord).get("elevation", 0.25))
+	wp.y = elev + 1.15
+	if diorama.camera.is_position_behind(wp):
+		return
+	var sp := diorama.camera.unproject_position(wp)
+	var pill := ThemeFactory.make_chip(text, Color(0.08, 0.08, 0.10, 0.90), col, col, 12, 9, 3)
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	popups_layer.add_child(pill)
+	pill.position = sp - Vector2(pill.get_combined_minimum_size().x * 0.5, 16.0) + Vector2(randf_range(-18.0, 18.0), randf_range(-8.0, 8.0))
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(pill, "position:y", pill.position.y - 54.0, 1.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(pill, "modulate:a", 0.0, 1.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(func():
+		if is_instance_valid(pill):
+			pill.queue_free()
+	)
+
+
+func _on_milestone_unlocked(title: String, ep: int) -> void:
+	if toast_panel == null or toast_lbl == null:
+		return
+	toast_lbl.text = "★ RUN MILESTONE UNLOCKED: %s (+%d EP at Run End!) ★" % [title.to_upper(), ep]
+	toast_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.24, 0.17, 0.06, 0.97), Color(1.0, 0.86, 0.36, 1.0), 10))
+	toast_lbl.add_theme_color_override("font_color", Color(1.0, 0.94, 0.64))
+	toast_panel.visible = true
+	_toast_timer = 4.2
+
+
 func _on_run_ended(summary: Dictionary) -> void:
 	summary_modal.visible = true
 	var new_ext := "  [color=#fde047]NEW EXTINCTION ARCHIVED! (+%d EP)[/color]" % int(summary["new_archive_ep"]) if bool(summary["is_new_extinction"]) else ""
@@ -1440,6 +1634,8 @@ func _on_run_ended(summary: Dictionary) -> void:
 		int(summary["total_score"]), int(summary["age_score"]), int(summary["tech_score"]), int(summary["threat_score"]), int(summary["pop_score"])
 	]
 	txt += "Base EP: +%d%s\n" % [int(summary["base_ep"]), new_ext]
+	if int(summary.get("milestone_ep", 0)) > 0:
+		txt += "Run Legacy Milestones (%d): +%d EP\n" % [int(summary.get("milestone_count", 0)), int(summary.get("milestone_ep", 0))]
 	if int(summary["new_chronicle_count"]) > 0:
 		txt += "New Chronicle Discoveries (%d): +%d EP\n" % [int(summary["new_chronicle_count"]), int(summary["new_chronicle_ep"])]
 	if int(summary["ach_ep"]) > 0:
@@ -1504,9 +1700,15 @@ func _build_ui() -> void:
 	age_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	age_label.clip_text = true
 	age_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	age_label.add_theme_font_size_override("font_size", 13)
-	age_label.add_theme_color_override("font_color", Color(0.84, 0.80, 0.72))
+	age_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	age_label.add_theme_font_size_override("font_size", 12)
+	age_label.add_theme_color_override("font_color", Color(0.88, 0.84, 0.74))
 	row1.add_child(age_label)
+
+	milestone_pill = ThemeFactory.make_chip("★ +0 EP (0/8)", Color(0.22, 0.16, 0.06, 0.94), Color(0.94, 0.76, 0.30, 0.88), Color(1.0, 0.90, 0.50), 11, 9, 3)
+	milestone_pill.name = "MilestonePill"
+	milestone_lbl = milestone_pill.get_node("Label") as Label
+	row1.add_child(milestone_pill)
 
 	var ap_pill := ThemeFactory.make_chip("⚡ AP 3/3  ●●●", Color(0.08, 0.19, 0.28, 0.96), Color(0.40, 0.88, 1.0, 0.95), Color(0.66, 0.96, 1.0), 13, 12, 3)
 	ap_label = ap_pill.get_node("Label") as Label
@@ -1844,6 +2046,50 @@ func _build_ui() -> void:
 	advance_age_btn.pressed.connect(func(): state.begin_age_advance())
 	action_strip.add_child(advance_age_btn)
 
+	var sp_l := Control.new()
+	sp_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	action_strip.add_child(sp_l)
+
+	# Tribal AP Actions (always available for 1 AP — eliminates dead empty-hand turns!)
+	tribal_forage_btn = Button.new()
+	tribal_forage_btn.name = "TribalForageBtn"
+	tribal_forage_btn.text = "Forage (1 AP)"
+	tribal_forage_btn.custom_minimum_size = Vector2(106, 34)
+	tribal_forage_btn.add_theme_font_size_override("font_size", 11)
+	ThemeFactory.apply_button_style(tribal_forage_btn, "emerald")
+	tribal_forage_btn.pressed.connect(func():
+		if sfx != null:
+			sfx.play("harvest")
+		state.perform_tribal_action("forage")
+	)
+	action_strip.add_child(tribal_forage_btn)
+
+	tribal_scout_btn = Button.new()
+	tribal_scout_btn.name = "TribalScoutBtn"
+	tribal_scout_btn.text = "Scout (1 AP)"
+	tribal_scout_btn.custom_minimum_size = Vector2(100, 34)
+	tribal_scout_btn.add_theme_font_size_override("font_size", 11)
+	ThemeFactory.apply_button_style(tribal_scout_btn, "cyan")
+	tribal_scout_btn.pressed.connect(func():
+		if sfx != null:
+			sfx.play("card")
+		state.perform_tribal_action("scout")
+	)
+	action_strip.add_child(tribal_scout_btn)
+
+	tribal_observe_btn = Button.new()
+	tribal_observe_btn.name = "TribalObserveBtn"
+	tribal_observe_btn.text = "Observe (1 AP)"
+	tribal_observe_btn.custom_minimum_size = Vector2(110, 34)
+	tribal_observe_btn.add_theme_font_size_override("font_size", 11)
+	ThemeFactory.apply_button_style(tribal_observe_btn, "violet")
+	tribal_observe_btn.pressed.connect(func():
+		if sfx != null:
+			sfx.play("click")
+		state.perform_tribal_action("observe")
+	)
+	action_strip.add_child(tribal_observe_btn)
+
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	action_strip.add_child(sp)
@@ -1865,7 +2111,7 @@ func _build_ui() -> void:
 	var dev_btn := Button.new()
 	dev_btn.name = "DevBtn"
 	dev_btn.text = "Dev (F9)"
-	dev_btn.tooltip_text = "Testing tools: hop between Ages, grant resources, spawn Genius, or unlock Irrigation."
+	dev_btn.tooltip_text = "Testing tools: hop between Ages, grant resources, spawn Genius, trigger Dilemma, or cycle Seasons."
 	ThemeFactory.apply_button_style(dev_btn, "stone")
 	dev_btn.pressed.connect(func():
 		dev_panel.visible = not dev_panel.visible
@@ -1891,6 +2137,14 @@ func _build_ui() -> void:
 
 	_build_modals()
 
+	# Floating 3D-to-2D Harvest & Action Popups layer
+	popups_layer = Control.new()
+	popups_layer.name = "PopupsLayer"
+	popups_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	popups_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	popups_layer.z_index = 35
+	add_child(popups_layer)
+
 	# Topmost FX overlay layer for Discard -> Draw reshuffle flying card animations
 	shuffle_fx_layer = Control.new()
 	shuffle_fx_layer.name = "ShuffleFXLayer"
@@ -1902,7 +2156,7 @@ func _build_ui() -> void:
 
 func _build_modals() -> void:
 	# Beginning-of-Turn Shop Modal (closable = false; use Peek Map or Done Shopping!)
-	shop_modal = _make_modal("BEGINNING-OF-TURN CARD SHOP & DECK PRUNING", 1140, 675, false)
+	shop_modal = _make_modal("BEGINNING-OF-TURN CARD SHOP & DECK PRUNING", 1140, 695, false)
 	var sv: VBoxContainer = shop_modal.get_node("Body")
 
 	# Header Bar: Stockpile & Hand Pills on left + Reroll Shop cleanly on right
@@ -1924,10 +2178,24 @@ func _build_modals() -> void:
 	shop_reroll_btn.add_theme_font_size_override("font_size", 12)
 	ThemeFactory.apply_button_style(shop_reroll_btn, "gold")
 	shop_reroll_btn.pressed.connect(func():
+		if sfx != null:
+			sfx.play("card")
 		state.reroll_shop()
 		_refresh_shop_modal()
 	)
 	hdr_row.add_child(shop_reroll_btn)
+
+	# Last Turn Dawn Summary Strip (appears Turn 2+ to clearly recap harvest, upkeep, births & spoilage!)
+	shop_dawn_panel = PanelContainer.new()
+	shop_dawn_panel.name = "ShopDawnPanel"
+	shop_dawn_panel.visible = false
+	shop_dawn_panel.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(Color(0.09, 0.11, 0.14, 0.92), Color(0.42, 0.68, 0.88, 0.58), 6, 10, 4))
+	sv.add_child(shop_dawn_panel)
+
+	shop_dawn_row = HBoxContainer.new()
+	shop_dawn_row.name = "ShopDawnRow"
+	shop_dawn_row.add_theme_constant_override("separation", 7)
+	shop_dawn_panel.add_child(shop_dawn_row)
 
 	# Rarity Drop Odds Sub-Ribbon
 	var odds_panel := PanelContainer.new()
@@ -2158,8 +2426,8 @@ func _build_modals() -> void:
 	dev_panel.anchor_bottom = 0.5
 	dev_panel.offset_left = -210
 	dev_panel.offset_right = 210
-	dev_panel.offset_top = -205
-	dev_panel.offset_bottom = 202
+	dev_panel.offset_top = -220
+	dev_panel.offset_bottom = 228
 	dev_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.10, 0.11, 0.14, 0.97), Color(0.54, 0.78, 0.98, 0.96), 10))
 	add_child(dev_panel)
 
@@ -2223,6 +2491,17 @@ func _build_modals() -> void:
 	btn_season.pressed.connect(func(): state.debug_cycle_season())
 	dev_v.add_child(btn_season)
 
+	var btn_dil := Button.new()
+	btn_dil.name = "DevDilemmaBtn"
+	btn_dil.text = "Trigger Tribal Survival Dilemma"
+	ThemeFactory.apply_button_style(btn_dil, "stone")
+	btn_dil.pressed.connect(func():
+		dev_panel.visible = false
+		state.in_shop_phase = false
+		state.debug_trigger_dilemma()
+	)
+	dev_v.add_child(btn_dil)
+
 	var btn_shop := Button.new()
 	btn_shop.text = "Re-Open Current Age Shop"
 	ThemeFactory.apply_button_style(btn_shop, "stone")
@@ -2233,6 +2512,37 @@ func _build_modals() -> void:
 		state.state_changed.emit()
 	)
 	dev_v.add_child(btn_shop)
+
+	# Tribal Survival Dilemma Modal (Intentional Genius Mentorship & Frostpunk Crisis Choices!)
+	dilemma_modal = _make_modal("TRIBAL COUNCIL DILEMMA", 660, 470, false)
+	dilemma_modal.name = "DilemmaModal"
+	dilemma_modal.z_index = 28
+	var dil_v: VBoxContainer = dilemma_modal.get_node("Body")
+	dil_v.add_theme_constant_override("separation", 10)
+
+	var dil_sub_chip := ThemeFactory.make_chip("SURVIVAL DILEMMA", Color(0.24, 0.16, 0.08, 0.94), Color(0.96, 0.78, 0.34, 0.88), Color(1.0, 0.90, 0.56), 10, 10, 3)
+	dilemma_sub_lbl = dil_sub_chip.get_node("Label") as Label
+	dil_v.add_child(dil_sub_chip)
+
+	dilemma_title_lbl = Label.new()
+	dilemma_title_lbl.add_theme_font_size_override("font_size", 22)
+	dilemma_title_lbl.add_theme_color_override("font_color", Color(1.0, 0.94, 0.74))
+	dil_v.add_child(dilemma_title_lbl)
+
+	var dil_well := PanelContainer.new()
+	dil_well.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(Color(0.08, 0.08, 0.10, 0.92), Color(0.56, 0.44, 0.26, 0.55), 8, 14, 12))
+	dil_v.add_child(dil_well)
+
+	dilemma_body_lbl = Label.new()
+	dilemma_body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	dilemma_body_lbl.add_theme_font_size_override("font_size", 14)
+	dilemma_body_lbl.add_theme_color_override("font_color", Color(0.92, 0.90, 0.84))
+	dil_well.add_child(dilemma_body_lbl)
+
+	dilemma_choices_box = VBoxContainer.new()
+	dilemma_choices_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	dilemma_choices_box.add_theme_constant_override("separation", 8)
+	dil_v.add_child(dilemma_choices_box)
 
 
 	# Tabbed Civilization Deck Viewer Modal (Full Deck, Draw Pile, Discard Pile, Burned)

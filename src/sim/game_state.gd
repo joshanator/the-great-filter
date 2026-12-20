@@ -12,6 +12,9 @@ signal age_zoomed_out(new_age: int, capital_bonuses: Dictionary)
 signal first_dependent_born()
 signal deck_reshuffled(card_count: int)
 signal tile_event_triggered(title: String, message: String, severity: String)
+signal harvest_popup(coord: Vector2i, text: String, color: Color)
+signal milestone_unlocked(title: String, ep: int)
+signal dilemma_triggered(dilemma: Dictionary)
 signal run_ended(summary: Dictionary)
 
 var data: DataLoader
@@ -27,6 +30,17 @@ var tech_tree: TechTree
 var horizon: ExtinctionHorizon
 
 const BASE_FOOD_STORAGE_CAP: int = 18
+
+const RUN_MILESTONES: Array = [
+	{"id": "first_settlement", "title": "First Settlement", "desc": "Build 2 structures on the map", "ep": 5},
+	{"id": "spark_of_knowledge", "title": "Spark of Knowledge", "desc": "Discover your 1st Tech", "ep": 8},
+	{"id": "growing_tribe", "title": "Growing Tribe", "desc": "Reach 6 Population tokens", "ep": 10},
+	{"id": "genius_inspiration", "title": "Genius Inspiration", "desc": "Shatter a Breakthrough Wall", "ep": 12},
+	{"id": "apex_slayer", "title": "Apex Slayer", "desc": "Conquer a Dangerous Fauna tile", "ep": 12},
+	{"id": "defied_horizon", "title": "Defied the Horizon", "desc": "Survive or avert a Crisis / Filter", "ep": 15},
+	{"id": "dawn_of_farming", "title": "Dawn of Farming", "desc": "Advance to Age 2 (Agrarian)", "ep": 20},
+	{"id": "master_of_waters", "title": "Master of Waters", "desc": "Build an Irrigation Canal", "ep": 15},
+]
 
 var run_active: bool = false
 var awaiting_reformation: bool = false
@@ -46,6 +60,15 @@ var resources: Dictionary = {
 var ap: int = 3
 var max_ap: int = 3
 var turn_bonus_warmth: int = 0
+var turn_bonus_clarity: float = 0.0
+
+var last_dawn_summary: Dictionary = {}
+var active_dilemma: Dictionary = {}
+var seen_dilemmas: Array[String] = []
+var next_dilemma_turn: int = 3
+var claimed_milestones: Array[String] = []
+var milestone_ep_earned: int = 0
+var danger_tiles_conquered: int = 0
 
 var event_log: Array = [] # Array of {turn: int, text: String, severity: String}
 var last_run_summary: Dictionary = {}
@@ -78,6 +101,14 @@ func _init(loader: DataLoader, save_mgr: SaveManager, steam_bridge: SteamBridge,
 
 func is_agrarian_mechanics_active() -> bool:
 	return current_age >= 2
+
+
+func get_region_trait() -> Dictionary:
+	return current_region.get("trait", {})
+
+
+func get_region_trait_effects() -> Dictionary:
+	return get_region_trait().get("effects", {})
 
 
 func get_season_info(idx_override: int = -1) -> Dictionary:
@@ -165,7 +196,8 @@ func get_food_storage_cap() -> int:
 	if current_age < 2:
 		return -1
 	var tech_eff := tech_tree.get_aggregate_effects()
-	var cap := BASE_FOOD_STORAGE_CAP + int(tech_eff.get("food_storage_cap", 0))
+	var reg_eff := get_region_trait_effects()
+	var cap := BASE_FOOD_STORAGE_CAP + int(tech_eff.get("food_storage_cap", 0)) + int(reg_eff.get("food_storage_cap", 0))
 	for c in hex_map.tiles:
 		var t: Dictionary = hex_map.tiles[c]
 		var bid := String(t["building_id"])
@@ -205,6 +237,14 @@ func start_new_run(chosen_region_id: String = "") -> void:
 	current_age = 1
 	season_index = 0
 	turn_bonus_warmth = 0
+	turn_bonus_clarity = 0.0
+	last_dawn_summary.clear()
+	active_dilemma.clear()
+	seen_dilemmas.clear()
+	next_dilemma_turn = 3
+	claimed_milestones.clear()
+	milestone_ep_earned = 0
+	danger_tiles_conquered = 0
 	event_log.clear()
 	last_run_summary.clear()
 
@@ -261,7 +301,8 @@ func finish_shop_phase() -> void:
 func get_horizon_clarity() -> float:
 	var mods := genome.get_modifiers()
 	var tech_eff := tech_tree.get_aggregate_effects()
-	var clarity := float(mods["horizon_clarity"]) + float(tech_eff["horizon_clarity"])
+	var reg_eff := get_region_trait_effects()
+	var clarity := float(mods["horizon_clarity"]) + float(tech_eff["horizon_clarity"]) + float(reg_eff.get("horizon_clarity", 0.0)) + turn_bonus_clarity
 	for c in hex_map.tiles:
 		var t: Dictionary = hex_map.tiles[c]
 		var bid := String(t["building_id"])
@@ -276,6 +317,7 @@ func get_horizon_clarity() -> float:
 func get_projected_yields() -> Dictionary:
 	var mods := genome.get_modifiers()
 	var tech_eff := tech_tree.get_aggregate_effects()
+	var reg_eff := get_region_trait_effects()
 	var out := {
 		"food": int(hex_map.origin_capital_bonuses.get("food", 0)) + int(tech_eff["passive_food"]) + (1 if int(mods["starting_stockpile"]) > 0 else 0),
 		"materials": int(hex_map.origin_capital_bonuses.get("materials", 0)) + int(tech_eff["passive_materials"]) + (1 if int(mods["physical_fortitude"]) > 0 else 0) + (1 if int(mods["starting_stockpile"]) > 0 else 0),
@@ -284,6 +326,7 @@ func get_projected_yields() -> Dictionary:
 		"food_upkeep": population.get_food_upkeep(float(mods["food_upkeep_mult"])),
 		"specialist_convert": 0,
 		"mortality_reduction": float(tech_eff["mortality_reduction"]) + float(mods["dependent_reduction"]) * 0.5,
+		"per_tile": {},
 	}
 
 	for c in hex_map.tiles:
@@ -295,14 +338,19 @@ func get_projected_yields() -> Dictionary:
 		var lvl := int(t["level"])
 		var max_slots := population.get_max_slots_for_tile(t, card)
 		var filled := int(t["staffed_normals"]) + int(t["staffed_specialists"])
+		var tile_out := {"food": 0, "materials": 0, "insight": 0, "warmth": 0}
 
 		if card.has("warmth_passive"):
-			out["warmth"] += int(card["warmth_passive"]) * lvl
+			var wp := int(card["warmth_passive"]) * lvl
+			out["warmth"] += wp
+			tile_out["warmth"] += wp
 		if card.has("mortality_reduction") and (max_slots <= 0 or filled > 0):
 			out["mortality_reduction"] = float(out["mortality_reduction"]) + float(card["mortality_reduction"]) * float(lvl)
 
 		# Unstaffed buildings with 0 workers produce nothing (except passive 0-slot structures!)
 		if max_slots > 0 and filled <= 0:
+			if int(tile_out["warmth"]) > 0:
+				out["per_tile"][c] = tile_out
 			continue
 
 		if card.has("specialist_convert_per_turn"):
@@ -328,15 +376,20 @@ func get_projected_yields() -> Dictionary:
 				if bid == "forager_camp" and rkey == "food":
 					val += float(tech_eff["forager_food_bonus"]) * float(maxi(1, filled))
 				if rkey == "food" and String(t["biome"]) == "plains":
-					val += float(tech_eff["plains_food_bonus"])
+					val += float(tech_eff["plains_food_bonus"]) + float(reg_eff.get("plains_food_bonus", 0))
+				if rkey == "materials" and (String(t["biome"]) == "hills" or String(t["biome"]) == "coast"):
+					val += float(reg_eff.get("hills_coast_mat_bonus", 0))
 				if rkey == "food" and current_age >= 2 and HexMap.is_soil_farming_building(bid):
 					var soil_info := HexMap.get_soil_info(int(t.get("soil", 3)))
 					val = maxf(1.0, val + float(soil_info["food_delta"]))
 				if rkey == "food" and hex_map.is_freshwater(c):
+					val += float(reg_eff.get("freshwater_food_bonus", 0))
 					val *= (1.0 + float(tech_eff["river_food_mult"]))
 				if rkey == "food" and float(t.get("frost", 0.0)) >= 0.45:
 					val = maxf(0.0, val - 1.0)
-				out[rkey] += int(round(val))
+				var iv := int(round(val))
+				out[rkey] += iv
+				tile_out[rkey] = int(tile_out.get(rkey, 0)) + iv
 
 		var adj: Dictionary = card.get("adjacency_bonus", {})
 		if not adj.is_empty():
@@ -344,15 +397,30 @@ func get_projected_yields() -> Dictionary:
 			if String(t["biome"]) == ab or hex_map.has_adjacent_biome(c, ab):
 				var ar := String(adj["resource"])
 				if out.has(ar):
-					out[ar] += int(adj["amount"])
+					var aa := int(adj["amount"])
+					out[ar] += aa
+					tile_out[ar] = int(tile_out.get(ar, 0)) + aa
+
+		# Building-to-Building Hex Adjacency Synergies!
+		var syn := hex_map.get_adjacency_synergies(c, bid, data)
+		for sk: String in ["food", "materials", "insight", "warmth"]:
+			var sv := int(syn.get(sk, 0))
+			if sv > 0:
+				out[sk] += sv
+				tile_out[sk] = int(tile_out.get(sk, 0)) + sv
+		if float(syn.get("mortality_reduction", 0.0)) > 0.0:
+			out["mortality_reduction"] = float(out["mortality_reduction"]) + float(syn["mortality_reduction"])
 
 		if lvl >= 3 and (max_slots <= 0 or filled >= max_slots):
 			if bid == "forager_camp":
 				out["food"] += 1
+				tile_out["food"] += 1
 			elif bid == "stone_gatherer":
 				out["materials"] += 1
+				tile_out["materials"] += 1
 			elif bid == "river_farmstead":
 				out["food"] += 2
+				tile_out["food"] += 2
 
 		# Permanent bonus yields from Bountiful Resource features (Wild Herd, Berry Grove, Flint Vein, Herbs)!
 		var fid := String(t.get("feature", ""))
@@ -361,9 +429,14 @@ func get_projected_yields() -> Dictionary:
 			var fyields: Dictionary = finfo.get("yields", {})
 			for frk in fyields:
 				if out.has(frk):
-					out[frk] += int(fyields[frk])
+					var fv := int(fyields[frk])
+					out[frk] += fv
+					tile_out[frk] = int(tile_out.get(frk, 0)) + fv
 			if float(finfo.get("mortality_reduction", 0.0)) > 0.0:
 				out["mortality_reduction"] = float(out["mortality_reduction"]) + float(finfo["mortality_reduction"])
+
+		if int(tile_out["food"]) > 0 or int(tile_out["materials"]) > 0 or int(tile_out["insight"]) > 0 or int(tile_out["warmth"]) > 0:
+			out["per_tile"][c] = tile_out
 
 	out["food"] = int(round(float(out["food"]) * (1.0 + float(tech_eff["food_mult"]))))
 	out["insight"] = int(round(float(out["insight"]) * (1.0 + float(tech_eff["insight_mult"]) + float(mods["insight_mult"]))))
@@ -396,6 +469,7 @@ func get_projected_yields() -> Dictionary:
 func get_projected_demographics(yields_override: Dictionary = {}) -> Dictionary:
 	var yields: Dictionary = yields_override if not yields_override.is_empty() else get_projected_yields()
 	var mods := genome.get_modifiers()
+	var reg_eff := get_region_trait_effects()
 	var food_after := int(resources["food"]) + int(yields["food"]) - int(yields["food_upkeep"]) - int(yields.get("cataclysm_food_drain", 0))
 	var proj_warmth := maxi(0, int(yields["warmth"]) + (2 if int(mods["cold_adaptation"]) > 0 else 0) + turn_bonus_warmth)
 	var cold_exposure := false
@@ -412,7 +486,7 @@ func get_projected_demographics(yields_override: Dictionary = {}) -> Dictionary:
 	return population.project_demographics(
 		food_after,
 		hex_map,
-		float(mods["growth_mult"]) * float(yields.get("season_growth_mult", 1.0)),
+		(float(mods["growth_mult"]) + float(reg_eff.get("growth_mult", 0.0))) * float(yields.get("season_growth_mult", 1.0)),
 		float(yields.get("mortality_reduction", 0.0)),
 		cold_exposure,
 		plague_or_ash
@@ -529,6 +603,7 @@ func play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999)) -> 
 		_log("%s %s at (%d, %d)" % [verb, String(card["name"]), target_coord.x, target_coord.y], "info")
 
 		if conquest_outcome == "conquered":
+			danger_tiles_conquered += 1
 			var finfo := HexMap.get_feature_info(fid)
 			var fname := String(finfo.get("name", "Dangerous Fauna"))
 			var payout: Dictionary = finfo.get("immediate_payout", {})
@@ -537,6 +612,7 @@ func play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999)) -> 
 			target_tile["feature_claimed"] = true
 			var pstr := HexMap.format_payout(payout)
 			_log("★ CONQUERED %s! Claimed immediate payout: %s!" % [fname, pstr], "gold")
+			harvest_popup.emit(target_coord, "★ CONQUERED! %s" % pstr, Color(1.0, 0.88, 0.36))
 			tile_event_triggered.emit("CONQUERED %s!" % fname.to_upper(), "Built %s & claimed %s!" % [String(card["name"]), pstr], "gold")
 		elif not fid.is_empty() and not HexMap.is_dangerous_feature(fid) and not bool(target_tile.get("feature_claimed", false)):
 			var finfo := HexMap.get_feature_info(fid)
@@ -546,7 +622,10 @@ func play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999)) -> 
 			target_tile["feature_claimed"] = true
 			var pstr := HexMap.format_payout(payout)
 			_log("★ Settled %s! Harvested %s (+ permanent %s)." % [fname, pstr, String(finfo.get("short_tag", ""))], "good")
+			harvest_popup.emit(target_coord, "★ %s" % pstr, Color(0.54, 0.98, 0.64))
 			tile_event_triggered.emit("SETTLED %s" % fname.to_upper(), "Harvested %s + permanent %s!" % [pstr, String(finfo.get("short_tag", ""))], "good")
+		else:
+			harvest_popup.emit(target_coord, "%s %s" % [verb, String(card["name"])], Color(0.96, 0.90, 0.62))
 
 		# Auto-staff if idle Normal human available and slot is empty normal slot!
 		if String(card.get("slot_type", "none")) == "normal" and int(hex_map.tiles[target_coord]["staffed_normals"]) == 0 and population.get_idle_normals(hex_map) > 0:
@@ -596,8 +675,215 @@ func play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999)) -> 
 	if int(resources["insight"]) > 0 and not tech_tree.active_tech_id.is_empty():
 		_apply_accumulated_insight()
 
+	check_milestones()
 	state_changed.emit()
 	return {"ok": true, "conquered": conquest_outcome == "conquered", "card": card}
+
+
+func perform_tribal_action(action_id: String) -> Dictionary:
+	# Always-available 1 AP Tribal Actions to eliminate dead empty-hand turns!
+	if not run_active or awaiting_reformation:
+		return {"ok": false, "reason": "Cannot act right now"}
+	if in_shop_phase:
+		return {"ok": false, "reason": "Finish the Beginning-of-Turn Shop first!"}
+	if ap < 1:
+		return {"ok": false, "reason": "Not enough AP (need 1)"}
+
+	match action_id:
+		"forage":
+			ap -= 1
+			var food_gain := 3 if tech_tree.is_discovered("foraging_lore") else 2
+			resources["food"] = int(resources["food"]) + food_gain
+			resources["materials"] = int(resources["materials"]) + 1
+			var txt := "+%d Food, +1 Mat" % food_gain
+			_log("Tribal Forage (1 AP): Scavenged %s!" % txt, "good")
+			harvest_popup.emit(Vector2i.ZERO, "Forage: %s" % txt, Color(0.54, 0.98, 0.64))
+		"scout":
+			ap -= 1
+			turn_bonus_clarity = minf(0.45, turn_bonus_clarity + 0.15)
+			var max_h := get_max_hand_size()
+			var drew := 0
+			if deck.hand.size() < max_h:
+				drew = deck.draw_cards(1, max_h)
+			if drew > 0:
+				_log("Tribal Scout (1 AP): Drew +1 card & sharpened Horizon Clarity (+15%)!", "info")
+				harvest_popup.emit(Vector2i.ZERO, "Scout: +1 Card, +15% Clarity", Color(0.46, 0.90, 1.0))
+			else:
+				resources["materials"] = int(resources["materials"]) + 2
+				_log("Tribal Scout (1 AP): Hand full — salvaged +2 Mat & +15% Horizon Clarity!", "info")
+				harvest_popup.emit(Vector2i.ZERO, "Scout: +2 Mat, +15% Clarity", Color(0.46, 0.90, 1.0))
+		"observe":
+			ap -= 1
+			var ins_gain := 5 if not population.geniuses.is_empty() else 3
+			resources["insight"] = int(resources["insight"]) + ins_gain
+			_apply_accumulated_insight()
+			_log("Tribal Observe (1 AP): Gathered +%d Insight toward active research!" % ins_gain, "info")
+			harvest_popup.emit(Vector2i.ZERO, "Observe: +%d Insight" % ins_gain, Color(0.56, 0.88, 1.0))
+		_:
+			return {"ok": false, "reason": "Unknown tribal action"}
+
+	check_milestones()
+	save_active_run()
+	state_changed.emit()
+	return {"ok": true, "action": action_id}
+
+
+func resolve_dilemma(choice_index: int) -> Dictionary:
+	if active_dilemma.is_empty():
+		return {"ok": false, "reason": "No active dilemma"}
+	var choices: Array = active_dilemma.get("choices", [])
+	if choice_index < 0 or choice_index >= choices.size():
+		return {"ok": false, "reason": "Invalid choice"}
+	var choice: Dictionary = choices[choice_index]
+	var cost: Dictionary = choice.get("cost", {})
+	if not can_afford(cost):
+		return {"ok": false, "reason": "Cannot afford this choice"}
+	var eff: Dictionary = choice.get("effects", {})
+	var ap_need := int(eff.get("ap_cost", 0))
+	if ap < ap_need:
+		return {"ok": false, "reason": "Need %d AP" % ap_need}
+
+	for rk in cost:
+		resources[rk] = maxi(0, int(resources.get(rk, 0)) - int(cost[rk]))
+	ap -= ap_need
+
+	var title := String(active_dilemma.get("title", "Dilemma"))
+	var outcomes: Array[String] = []
+	for rk: String in ["food", "materials", "insight"]:
+		if eff.has(rk):
+			var amt := int(eff[rk])
+			resources[rk] = maxi(0, int(resources.get(rk, 0)) + amt)
+			outcomes.append("+%d %s" % [amt, "Mat" if rk == "materials" else rk.capitalize()])
+	if eff.has("turn_warmth"):
+		var tw := int(eff["turn_warmth"])
+		turn_bonus_warmth += tw
+		outcomes.append("+%d Warmth" % tw)
+	if eff.has("clarity_bonus"):
+		turn_bonus_clarity = minf(0.45, turn_bonus_clarity + float(eff["clarity_bonus"]))
+		outcomes.append("+%d%% Clarity" % int(round(float(eff["clarity_bonus"]) * 100.0)))
+	if eff.has("spawn_normal"):
+		var sn := int(eff["spawn_normal"])
+		population.normal_total += sn
+		population._update_peak()
+		outcomes.append("+%d Normal" % sn)
+	if eff.has("spawn_dependent"):
+		var sd := int(eff["spawn_dependent"])
+		population.dependent_total += sd
+		population._update_peak()
+		outcomes.append("+%d Dependent" % sd)
+		if not save.seen_dependent_tutorial:
+			save.seen_dependent_tutorial = true
+			save.save_to_disk()
+			first_dependent_born.emit()
+	if eff.has("spawn_genius"):
+		var disc := String(eff["spawn_genius"])
+		var g := population.spawn_genius(disc)
+		outcomes.append("★ Genius %s (%s)!" % [String(g["name"]), String(g["discipline"])])
+	if eff.has("risk"):
+		horizon.add_risk(eff["risk"])
+	if eff.has("burden"):
+		deck.inject_burden(String(eff["burden"]))
+		outcomes.append("+Famine Panic")
+	if eff.has("casualty_chance") and rng.randf() < float(eff["casualty_chance"]):
+		var lost := population.apply_casualties(0.01, hex_map, 0)
+		if lost > 0:
+			outcomes.append("-%d Human (Ambush!)" % lost)
+
+	active_dilemma.clear()
+	_apply_accumulated_insight()
+	var summ := ", ".join(outcomes) if not outcomes.is_empty() else String(choice.get("label", "Resolved"))
+	_log("Dilemma [%s]: %s → %s" % [title, String(choice.get("label", "")), summ], "gold")
+	harvest_popup.emit(Vector2i.ZERO, summ, Color(1.0, 0.88, 0.42))
+
+	if population.is_extinct():
+		_trigger_extinction(data.get_threat("predator_surge"))
+		return {"ok": true, "summary": summ}
+
+	check_milestones()
+	save_active_run()
+	state_changed.emit()
+	return {"ok": true, "summary": summ}
+
+
+func _maybe_trigger_dilemma(force: bool = false) -> bool:
+	if data.dilemmas.is_empty():
+		return false
+	if not force and (turn_number < next_dilemma_turn or not active_dilemma.is_empty()):
+		return false
+	var pool: Array = []
+	var genius_pool: Array = []
+	for d in data.dilemmas:
+		var did := String(d["id"])
+		if not force and (did in seen_dilemmas):
+			continue
+		if current_age < int(d.get("age_min", 1)) or current_age > int(d.get("age_max", 2)):
+			continue
+		pool.append(d)
+		if bool(d.get("genius_opportunity", false)):
+			genius_pool.append(d)
+	if pool.is_empty():
+		return false
+	# Intentionally prioritize a Genius Mentorship dilemma when the tribe has 0 living Geniuses!
+	var chosen: Dictionary
+	if population.geniuses.is_empty() and not genius_pool.is_empty():
+		chosen = genius_pool[rng.randi_range(0, genius_pool.size() - 1)]
+	else:
+		chosen = pool[rng.randi_range(0, pool.size() - 1)]
+	active_dilemma = chosen.duplicate(true)
+	var cid := String(chosen["id"])
+	if not (cid in seen_dilemmas):
+		seen_dilemmas.append(cid)
+	next_dilemma_turn = turn_number + rng.randi_range(3, 4)
+	dilemma_triggered.emit(active_dilemma)
+	return true
+
+
+func check_milestones() -> Array[Dictionary]:
+	var newly_claimed: Array[Dictionary] = []
+	var built_count := hex_map.get_built_tiles().size()
+	var has_canal := false
+	for c in hex_map.tiles:
+		if String(hex_map.tiles[c].get("building_id", "")) == "irrigation_canal":
+			has_canal = true
+			break
+	var checks := {
+		"first_settlement": built_count >= 2,
+		"spark_of_knowledge": tech_tree.discovered.size() >= 1,
+		"growing_tribe": population.get_total_tokens() >= 6,
+		"genius_inspiration": tech_tree.breakthrough_count >= 1 or not tech_tree.wall_progress.is_empty() and _has_any_shattered_wall(),
+		"apex_slayer": danger_tiles_conquered >= 1,
+		"defied_horizon": (horizon.crises_survived + horizon.filters_averted) >= 1,
+		"dawn_of_farming": current_age >= 2,
+		"master_of_waters": has_canal,
+	}
+	for m in RUN_MILESTONES:
+		var mid := String(m["id"])
+		if mid in claimed_milestones:
+			continue
+		if bool(checks.get(mid, false)):
+			claimed_milestones.append(mid)
+			var ep_val := int(m["ep"])
+			milestone_ep_earned += ep_val
+			newly_claimed.append(m)
+			_log("★ RUN MILESTONE: %s (+%d EP at Run End!)" % [String(m["title"]), ep_val], "gold")
+			milestone_unlocked.emit(String(m["title"]), ep_val)
+	return newly_claimed
+
+
+func _has_any_shattered_wall() -> bool:
+	for tid in tech_tree.wall_progress:
+		if tech_tree.is_inspired(String(tid)):
+			return true
+	return false
+
+
+func get_milestone_status_list() -> Array:
+	var out: Array = []
+	for m in RUN_MILESTONES:
+		var item := (m as Dictionary).duplicate(true)
+		item["claimed"] = String(m["id"]) in claimed_milestones
+		out.append(item)
+	return out
 
 
 func _grant_resource_payout(payout: Dictionary) -> void:
@@ -684,9 +970,11 @@ func spend_genius_on_tech(genius_id: String, tech_id: String) -> Dictionary:
 			gname, int(strike["ticks"]), eureka_tag, String(t["name"]), wp, wt, kept_txt
 		]
 		_log("★ INSPIRATION HIT! " + msg, "gold")
+		harvest_popup.emit(Vector2i.ZERO, "★ INSPIRATION: %s! +1 AP" % String(t["name"]), Color(1.0, 0.88, 0.36))
 		tile_event_triggered.emit("INSPIRATION HIT: %s!" % String(t["name"]), msg, "gold")
 		if int(resources["insight"]) > 0:
 			_apply_accumulated_insight()
+		check_milestones()
 	else:
 		var msg := "%s chipped +%d off %s's Breakthrough Wall (%d/%d — %d more needed for Inspiration)%s" % [
 			gname, int(strike["ticks"]), String(t["name"]), wp, wt, wt - wp, kept_txt
@@ -802,6 +1090,30 @@ func end_turn() -> void:
 	resources["insight"] += int(yields["insight"])
 	resources["warmth"] = maxi(0, int(yields["warmth"]) + (2 if int(mods["cold_adaptation"]) > 0 else 0) + turn_bonus_warmth)
 	turn_bonus_warmth = 0
+	turn_bonus_clarity = 0.0
+
+	# Emit floating 3D harvest popups above each producing hex!
+	var per_tile: Dictionary = yields.get("per_tile", {})
+	for pt_coord in per_tile:
+		var pt: Dictionary = per_tile[pt_coord]
+		var chunks: Array[String] = []
+		var pcol := Color(0.54, 0.98, 0.64)
+		if int(pt.get("food", 0)) > 0:
+			chunks.append("+%d Food" % int(pt["food"]))
+		if int(pt.get("materials", 0)) > 0:
+			chunks.append("+%d Mat" % int(pt["materials"]))
+			if chunks.size() == 1:
+				pcol = Color(0.98, 0.86, 0.54)
+		if int(pt.get("insight", 0)) > 0:
+			chunks.append("+%d Ins" % int(pt["insight"]))
+			if chunks.size() == 1:
+				pcol = Color(0.54, 0.90, 1.0)
+		if int(pt.get("warmth", 0)) > 0:
+			chunks.append("+%d Warm" % int(pt["warmth"]))
+			if chunks.size() == 1:
+				pcol = Color(1.0, 0.72, 0.36)
+		if not chunks.is_empty():
+			harvest_popup.emit(pt_coord, " · ".join(chunks), pcol)
 
 	# 1b. Building-driven Specialist conversion (-1 idle Normal -> +1 Specialist/turn!)
 	var spec_converts := int(yields.get("specialist_convert", 0))
@@ -826,6 +1138,7 @@ func end_turn() -> void:
 	var upkeep := int(yields["food_upkeep"])
 	resources["food"] -= (upkeep + cat_food_drain)
 	var starved_this_turn := false
+	var spoiled_this_turn := 0
 	if int(resources["food"]) < 0:
 		starved_this_turn = true
 		resources["food"] = 0
@@ -833,11 +1146,11 @@ func end_turn() -> void:
 		deck.inject_burden("burden_famine_panic")
 	elif current_age >= 2:
 		# Age 2+ Granary Storage Cap & Seasonal Spoilage!
-		var spoiled := calculate_projected_spoilage(int(resources["food"]))
-		if spoiled > 0:
+		spoiled_this_turn = calculate_projected_spoilage(int(resources["food"]))
+		if spoiled_this_turn > 0:
 			var sname := String(get_season_info()["name"])
-			resources["food"] = maxi(0, int(resources["food"]) - spoiled)
-			_log("%s Spoilage: -%d Food lost above Storage Cap (%d)! Build Granaries or Pottery." % [sname, spoiled, get_food_storage_cap()], "warn")
+			resources["food"] = maxi(0, int(resources["food"]) - spoiled_this_turn)
+			_log("%s Spoilage: -%d Food lost above Storage Cap (%d)! Build Granaries or Pottery." % [sname, spoiled_this_turn, get_food_storage_cap()], "warn")
 	horizon.update_starvation(int(resources["food"]), starved_this_turn)
 
 	# 3. Apply accumulated Insight to active Historical Achievement
@@ -859,6 +1172,7 @@ func end_turn() -> void:
 	var demo_res := population.process_demographics(demo, hex_map, dep_reduce, genius_bonus)
 	if int(demo_res["born_normal"]) > 0:
 		_log("Population grew! +%d Normal human ready to allocate." % int(demo_res["born_normal"]), "good")
+		harvest_popup.emit(Vector2i.ZERO, "+%d Human Born!" % int(demo_res["born_normal"]), Color(0.58, 1.0, 0.72))
 	if int(demo_res["born_dependent"]) > 0:
 		_log("+%d Dependent born (consumes Food; unallocatable until later-Age accommodations)." % int(demo_res["born_dependent"]), "info")
 		if not save.seen_dependent_tutorial:
@@ -868,8 +1182,10 @@ func end_turn() -> void:
 	var new_g: Dictionary = demo_res["born_genius"]
 	if not new_g.is_empty():
 		_log("A Named Genius was born: %s (%s)!" % [String(new_g["name"]), String(new_g["discipline"])], "gold")
+		harvest_popup.emit(Vector2i.ZERO, "★ GENIUS BORN: %s!" % String(new_g["name"]), Color(1.0, 0.88, 0.36))
 	if int(demo_res["died_mortality"]) > 0:
 		_log("MORTALITY! -%d human perished (net Pop rate %.1f/turn — build Food, Shelters, Warmth, or Medicine)!" % [int(demo_res["died_mortality"]), float(demo["net"])], "danger")
+		harvest_popup.emit(Vector2i.ZERO, "-%d Human (Mortality)" % int(demo_res["died_mortality"]), Color(1.0, 0.42, 0.38))
 		if population.is_extinct():
 			var active_cats := horizon.get_active_cataclysms()
 			var fatal_cause: Dictionary = active_cats[0] if not active_cats.is_empty() else (data.get_threat("starvation_cascade") if starved_this_turn else data.get_threat("genetic_bottleneck"))
@@ -879,19 +1195,23 @@ func end_turn() -> void:
 	# 5. Tick Extinction Horizon threats & Active Multi-Turn Cataclysms!
 	var ctx := _build_threat_context(mods, tech_eff)
 	var events := horizon.tick_dawn(current_age, ctx)
+	var dawn_highlights: Array[String] = []
 	for ev in events:
 		var outcome := String(ev["outcome"])
 		var th: Dictionary = ev["threat"]
 		if outcome == "averted" or outcome == "cataclysm_survived":
 			_log(String(ev["message"]), "gold")
+			dawn_highlights.append("Survived %s" % String(th["name"]))
 		elif outcome == "cataclysm_started":
 			_log(String(ev["message"]), "danger")
+			dawn_highlights.append("%s Erupted!" % String(th["name"]))
 		elif outcome == "cataclysm_tick_hold":
 			_log(String(ev["message"]), "warn")
 		elif outcome == "cataclysm_tick_fail":
 			var lost_c := population.apply_casualties(float(ev.get("casualty_ratio", 0.35)), hex_map, 0)
 			deck.inject_burden("burden_famine_panic")
 			_log("%s (-%d humans!)" % [String(ev["message"]), lost_c], "danger")
+			dawn_highlights.append("%s (-%d pop)" % [String(th["name"]), lost_c])
 			if population.is_extinct():
 				_trigger_extinction(th)
 				return
@@ -915,6 +1235,7 @@ func end_turn() -> void:
 			deck.inject_burden("burden_famine_panic")
 			var extra := (" · Razed %s!" % razed_name) if not razed_name.is_empty() else ""
 			_log("%s (-%d humans%s)" % [String(ev["message"]), lost, extra], "danger")
+			dawn_highlights.append("%s (-%d pop)" % [String(th["name"]), lost])
 			if population.is_extinct():
 				_trigger_extinction(th)
 				return
@@ -929,7 +1250,9 @@ func end_turn() -> void:
 			return
 
 	# 6. Prepare next Turn — Hand does NOT discard or replenish unless an effect grants +Draw/turn!
+	var finished_turn := turn_number
 	turn_number += 1
+	var next_season_name := ""
 	if current_age >= 2:
 		var soil_res := hex_map.update_soil_fertility(int(tech_eff.get("soil_recovery_bonus", 0)))
 		var dep_list: Array = soil_res.get("depleted", [])
@@ -937,7 +1260,25 @@ func end_turn() -> void:
 			_log("Soil depleted on %d dryland farm%s! Rotate fallow or build an Irrigation Canal." % [dep_list.size(), "" if dep_list.size() == 1 else "s"], "warn")
 		season_index = (season_index + 1) % 4
 		var next_s := get_season_info()
-		_log("Season turned to %s (%s)." % [String(next_s["name"]), String(next_s["effect_short"])], "info")
+		next_season_name = String(next_s["name"])
+		_log("Season turned to %s (%s)." % [next_season_name, String(next_s["effect_short"])], "info")
+
+	last_dawn_summary = {
+		"turn": finished_turn,
+		"food_gain": int(yields["food"]),
+		"mat_gain": int(yields["materials"]),
+		"ins_gain": int(yields["insight"]),
+		"upkeep": upkeep,
+		"cat_food_drain": cat_food_drain,
+		"spoiled": spoiled_this_turn,
+		"starved": starved_this_turn,
+		"born_normal": int(demo_res["born_normal"]),
+		"born_dependent": int(demo_res["born_dependent"]),
+		"born_genius": String(new_g.get("name", "")),
+		"died_mortality": int(demo_res["died_mortality"]),
+		"season_name": next_season_name,
+		"highlights": dawn_highlights,
+	}
 
 	ap = max_ap
 	var turn_draw := get_turn_draw_count()
@@ -950,6 +1291,8 @@ func end_turn() -> void:
 	hex_map.update_frost_overlay(get_effective_frost_intensity())
 	in_shop_phase = true
 
+	_maybe_trigger_dilemma(false)
+	check_milestones()
 	_check_age_ready()
 	save_active_run()
 	state_changed.emit()
@@ -996,6 +1339,7 @@ func complete_reformation(chosen_relic_id: String) -> void:
 	_log("Entered %s! Earth map zoomed out to %d hexes (Origin Capital bonuses preserved)." % [String(age_data["name"]), hex_map.tiles.size()], "gold")
 	if current_age == 2:
 		_log("NEW AGE 2 MECHANICS: 4-Turn Seasons, Granary Storage Cap (%d Food), & Soil Fertility / Irrigation Chaining!" % get_food_storage_cap(), "gold")
+	check_milestones()
 	age_zoomed_out.emit(current_age, cap_bonuses)
 	save_active_run()
 	state_changed.emit()
@@ -1113,6 +1457,15 @@ func debug_cycle_season() -> void:
 	state_changed.emit()
 
 
+func debug_trigger_dilemma() -> bool:
+	active_dilemma.clear()
+	var ok := _maybe_trigger_dilemma(true)
+	if ok:
+		_log("[DEV] Triggered Tribal Dilemma: %s!" % String(active_dilemma.get("title", "")), "gold")
+		state_changed.emit()
+	return ok
+
+
 func _apply_accumulated_insight() -> void:
 	var avail := float(resources["insight"])
 	if avail <= 0.0:
@@ -1146,7 +1499,9 @@ func _apply_accumulated_insight() -> void:
 				ap += 1
 				msg += " ★ EUREKA! (+3 Food, +2 Mat, +1 AP)"
 			_log(msg, "gold")
+			harvest_popup.emit(Vector2i.ZERO, "★ DISCOVERED: %s!" % String(t["name"]), Color(0.56, 0.94, 1.0))
 			tech_discovered.emit(t, eureka, by_name)
+			check_milestones()
 			_check_age_ready()
 			tech_tree.ensure_active_tech(current_age)
 		else:
@@ -1166,6 +1521,9 @@ func _build_threat_context(mods: Dictionary, tech_eff: Dictionary) -> Dictionary
 		var td: Dictionary = card.get("threat_defense", {})
 		for dk in td:
 			defenses[dk] = int(defenses.get(dk, 0)) + int(td[dk]) * int(t["level"])
+		var syn := hex_map.get_adjacency_synergies(c, bid, data)
+		if int(syn.get("predator_def", 0)) > 0:
+			defenses["predator_surge"] = int(defenses.get("predator_surge", 0)) + int(syn["predator_def"])
 
 	return {
 		"food": int(resources["food"]),
@@ -1270,6 +1628,14 @@ func save_active_run() -> void:
 		"ap": ap,
 		"max_ap": max_ap,
 		"turn_bonus_warmth": turn_bonus_warmth,
+		"turn_bonus_clarity": turn_bonus_clarity,
+		"last_dawn_summary": last_dawn_summary.duplicate(true),
+		"active_dilemma": active_dilemma.duplicate(true),
+		"seen_dilemmas": Array(seen_dilemmas),
+		"next_dilemma_turn": next_dilemma_turn,
+		"claimed_milestones": Array(claimed_milestones),
+		"milestone_ep_earned": milestone_ep_earned,
+		"danger_tiles_conquered": danger_tiles_conquered,
 		"event_log": event_log.duplicate(true),
 		"hex_map": {
 			"radius": hex_map.radius,
@@ -1350,6 +1716,14 @@ func restore_active_run() -> bool:
 	ap = int(snap.get("ap", 3))
 	max_ap = int(snap.get("max_ap", 3))
 	turn_bonus_warmth = int(snap.get("turn_bonus_warmth", 0))
+	turn_bonus_clarity = float(snap.get("turn_bonus_clarity", 0.0))
+	last_dawn_summary = snap.get("last_dawn_summary", {}).duplicate(true)
+	active_dilemma = snap.get("active_dilemma", {}).duplicate(true)
+	seen_dilemmas = _to_string_array(snap.get("seen_dilemmas", []))
+	next_dilemma_turn = int(snap.get("next_dilemma_turn", 3))
+	claimed_milestones = _to_string_array(snap.get("claimed_milestones", []))
+	milestone_ep_earned = int(snap.get("milestone_ep_earned", 0))
+	danger_tiles_conquered = int(snap.get("danger_tiles_conquered", 0))
 	event_log = snap.get("event_log", []).duplicate(true)
 	last_run_summary.clear()
 

@@ -6,6 +6,12 @@
       "subtitle": "Cradle of Savanna, Mountains & Lakes",
       "description": "Rich plains, rift lakes, and volcanic highlands with mild winters, though dense bushland harbors apex predators.",
       "start_bonus": {"food": 2, "warmth": 1},
+      "trait": {
+        "name": "Savanna Vitality",
+        "badge": "★ Savanna Vitality: +15% Pop Growth · +1 Food on Plains",
+        "short": "+15% Growth, +1 Plains Food",
+        "effects": {"growth_mult": 0.15, "plains_food_bonus": 1}
+      },
       "biome_weights": {
         "plains": 0.34,
         "forest": 0.22,
@@ -28,6 +34,12 @@
       "subtitle": "Fertile Riverbanks & Arid Dunes",
       "description": "Winding rivers cutting through alluvial plains and arid deserts — ideal for agriculture once Irrigation tames the sands.",
       "start_bonus": {"food": 2, "materials": 2},
+      "trait": {
+        "name": "Alluvial Abundance",
+        "badge": "★ Alluvial Abundance: +1 Fresh Water Food · +4 Food Cap",
+        "short": "+1 Water Food, +4 Food Cap",
+        "effects": {"freshwater_food_bonus": 1, "food_storage_cap": 4}
+      },
       "biome_weights": {
         "plains": 0.36,
         "hills": 0.18,
@@ -50,6 +62,12 @@
       "subtitle": "Timbered Peaks & Azure Seas",
       "description": "Rugged limestone mountains, forested hills, and open Mediterranean waters — rich in stone and sheltered coves.",
       "start_bonus": {"materials": 2, "food": 2},
+      "trait": {
+        "name": "Maritime Foresight",
+        "badge": "★ Maritime Foresight: +15% Horizon Clarity · +1 Hills/Coast Mat",
+        "short": "+15% Clarity, +1 Hills/Coast Mat",
+        "effects": {"horizon_clarity": 0.15, "hills_coast_mat_bonus": 1}
+      },
       "biome_weights": {
         "hills": 0.24,
         "forest": 0.22,

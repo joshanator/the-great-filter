@@ -368,7 +368,10 @@ func _populate_regions() -> void:
 	region_picker.clear()
 	region_picker.add_item("Random Birthplace", 0)
 	for i in range(data.regions.size()):
-		region_picker.add_item(String(data.regions[i]["name"]), i + 1)
+		var reg: Dictionary = data.regions[i]
+		var tshort := String(reg.get("trait", {}).get("short", ""))
+		var label := String(reg["name"]) + (" (%s)" % tshort if not tshort.is_empty() else "")
+		region_picker.add_item(label, i + 1)
 
 
 func _build_layout() -> void:

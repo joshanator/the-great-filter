@@ -523,6 +523,76 @@ func has_adjacent_biome(coord: Vector2i, target_biome: String) -> bool:
 	return false
 
 
+static func _evaluate_pair_synergy(bid: String, neighbor_bid: String) -> Dictionary:
+	# Directed synergy received by `bid` when adjacent to `neighbor_bid`.
+	if bid.is_empty() or neighbor_bid.is_empty():
+		return {}
+	if (bid == "forager_camp" or bid == "river_farmstead") and neighbor_bid == "granary":
+		return {"food": 2, "text": "+2 Food"}
+	if (bid == "forager_camp" or bid == "river_farmstead") and neighbor_bid == "irrigation_canal":
+		return {"food": 2, "text": "+2 Food"}
+	if (bid == "hearth_fire" or bid == "stone_shelter") and (neighbor_bid == "cave_shelter" or neighbor_bid == "stone_shelter"):
+		return {"warmth": 1, "text": "+1 Warmth"}
+	if (bid == "flint_workshop" or bid == "pottery_kiln") and (neighbor_bid == "stone_gatherer" or neighbor_bid == "flint_workshop"):
+		return {"materials": 2, "text": "+2 Mat"}
+	if (bid == "storyteller_circle" or bid == "elder_hall" or bid == "clay_archive") and (neighbor_bid == "hearth_fire" or neighbor_bid == "watchtower"):
+		return {"insight": 2, "text": "+2 Insight"}
+	if bid == "hunting_party" and neighbor_bid == "watchtower":
+		return {"food": 1, "predator_def": 1, "text": "+1 Food, +1 Pred Def"}
+	if bid == "herb_apothecary" and (neighbor_bid == "cave_shelter" or neighbor_bid == "stone_shelter" or neighbor_bid == "elder_hall"):
+		return {"insight": 1, "mortality_reduction": 0.10, "text": "+1 Insight, -0.10 Mort"}
+	return {}
+
+
+func get_adjacency_synergies(coord: Vector2i, candidate_bid: String = "", data: DataLoader = null) -> Dictionary:
+	var out := {
+		"food": 0,
+		"materials": 0,
+		"insight": 0,
+		"warmth": 0,
+		"predator_def": 0,
+		"mortality_reduction": 0.0,
+		"links": [],
+	}
+	if not tiles.has(coord):
+		return out
+	var bid := candidate_bid if not candidate_bid.is_empty() else String(tiles[coord].get("building_id", ""))
+	if bid.is_empty():
+		return out
+	for n in get_neighbors(coord):
+		var nbid := String(tiles[n].get("building_id", ""))
+		var syn := _evaluate_pair_synergy(bid, nbid)
+		if syn.is_empty():
+			continue
+		out["food"] = int(out["food"]) + int(syn.get("food", 0))
+		out["materials"] = int(out["materials"]) + int(syn.get("materials", 0))
+		out["insight"] = int(out["insight"]) + int(syn.get("insight", 0))
+		out["warmth"] = int(out["warmth"]) + int(syn.get("warmth", 0))
+		out["predator_def"] = int(out["predator_def"]) + int(syn.get("predator_def", 0))
+		out["mortality_reduction"] = float(out["mortality_reduction"]) + float(syn.get("mortality_reduction", 0.0))
+		var nname := String(data.get_card(nbid).get("name", nbid)) if data != null else nbid.replace("_", " ").capitalize()
+		out["links"].append({"neighbor": n, "neighbor_name": nname, "text": String(syn["text"]), "direction": "self"})
+	return out
+
+
+func get_placement_synergy_preview(coord: Vector2i, card_id: String, data: DataLoader = null) -> Dictionary:
+	# Shows BOTH synergies gained by the placed card AND synergies newly granted to existing neighbors!
+	var res := get_adjacency_synergies(coord, card_id, data)
+	if not tiles.has(coord) or card_id.is_empty():
+		return res
+	var already_links: Array = res["links"]
+	for n in get_neighbors(coord):
+		var nbid := String(tiles[n].get("building_id", ""))
+		if nbid.is_empty():
+			continue
+		var rev := _evaluate_pair_synergy(nbid, card_id)
+		if rev.is_empty():
+			continue
+		var nname := String(data.get_card(nbid).get("name", nbid)) if data != null else nbid.replace("_", " ").capitalize()
+		already_links.append({"neighbor": n, "neighbor_name": nname, "text": "%s to %s" % [String(rev["text"]), nname], "direction": "grants"})
+	return res
+
+
 func update_frost_overlay(frost_level: float) -> void:
 	# Northernmost tiles (lower r) freeze first as Ice Age approaches!
 	for c in tiles:

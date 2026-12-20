@@ -18,6 +18,8 @@ var threats_by_id: Dictionary = {}
 var genome_strands: Array = []
 var genome_nodes: Array = []
 var genome_by_id: Dictionary = {}
+var dilemmas: Array = []
+var dilemmas_by_id: Dictionary = {}
 
 
 func load_all(base_path: String = "res://data") -> bool:
@@ -27,6 +29,7 @@ func load_all(base_path: String = "res://data") -> bool:
 	var techs_data := _read_json(base_path + "/techs.json")
 	var threats_data := _read_json(base_path + "/threats.json")
 	var genome_data := _read_json(base_path + "/genome.json")
+	var dilemmas_data := _read_json(base_path + "/dilemmas.json")
 
 	if ages_data.is_empty() or regions_data.is_empty() or cards_data.is_empty() \
 		or techs_data.is_empty() or threats_data.is_empty() or genome_data.is_empty():
@@ -66,6 +69,11 @@ func load_all(base_path: String = "res://data") -> bool:
 	for g in genome_nodes:
 		genome_by_id[String(g["id"])] = g
 
+	dilemmas = dilemmas_data.get("dilemmas", [])
+	dilemmas_by_id.clear()
+	for d in dilemmas:
+		dilemmas_by_id[String(d["id"])] = d
+
 	return true
 
 
@@ -91,6 +99,10 @@ func get_region(region_id: String) -> Dictionary:
 
 func get_genome_node(node_id: String) -> Dictionary:
 	return genome_by_id.get(node_id, {})
+
+
+func get_dilemma(dilemma_id: String) -> Dictionary:
+	return dilemmas_by_id.get(dilemma_id, {})
 
 
 func _read_json(path: String) -> Dictionary:

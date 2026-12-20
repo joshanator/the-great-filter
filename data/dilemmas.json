@@ -1,0 +1,246 @@
+{
+  "dilemmas": [
+    {
+      "id": "stargazing_child",
+      "age_min": 1,
+      "age_max": 2,
+      "genius_opportunity": true,
+      "title": "The Stargazing Child",
+      "subtitle": "GENIUS MENTORSHIP DILEMMA",
+      "body": "A quiet youth spends every night scratching lunar cycles and geometric patterns into riverbank clay instead of hauling firewood. The elders argue over whether the tribe can afford a dreamer.",
+      "choices": [
+        {
+          "label": "Sponsor Their Studies",
+          "cost": {"food": 3, "materials": 2},
+          "summary": "-3 Food, -2 Mat  →  ★ Birth a Math Named Genius! (+3 Insight)",
+          "accent": "gold",
+          "effects": {"spawn_genius": "Math", "insight": 3}
+        },
+        {
+          "label": "Assign Them to the Gatherers",
+          "cost": {},
+          "summary": "+1 Normal Human ready to staff immediately",
+          "accent": "emerald",
+          "effects": {"spawn_normal": 1}
+        },
+        {
+          "label": "Post Them as Night Watch",
+          "cost": {},
+          "summary": "+4 Insight & +15% Horizon Clarity this turn",
+          "accent": "cyan",
+          "effects": {"insight": 4, "clarity_bonus": 0.15}
+        }
+      ]
+    },
+    {
+      "id": "stranded_travelers",
+      "age_min": 1,
+      "age_max": 2,
+      "genius_opportunity": false,
+      "title": "Stranded Travelers at the Ridge",
+      "subtitle": "SURVIVAL DILEMMA",
+      "body": "Three frostbitten wanderers stumble into camp carrying an injured elder. Their pack holds cured pelts and flint tools, yet winter stores are already thin.",
+      "choices": [
+        {
+          "label": "Welcome Everyone Into Camp",
+          "cost": {"food": 3},
+          "summary": "-3 Food  →  +1 Normal Human, +1 Dependent, -1 SOC Risk",
+          "accent": "emerald",
+          "effects": {"spawn_normal": 1, "spawn_dependent": 1, "risk": {"soc": -1}}
+        },
+        {
+          "label": "Trade Pelts & Guide Them On",
+          "cost": {},
+          "summary": "+3 Warmth this turn & +3 Insight from distant tales",
+          "accent": "cyan",
+          "effects": {"turn_warmth": 3, "insight": 3}
+        },
+        {
+          "label": "Seize Their Flint & Drive Them Off",
+          "cost": {},
+          "summary": "+4 Materials, but +2 SOC Risk on the Horizon",
+          "accent": "danger",
+          "effects": {"materials": 4, "risk": {"soc": 2}}
+        }
+      ]
+    },
+    {
+      "id": "elders_vigil",
+      "age_min": 1,
+      "age_max": 2,
+      "genius_opportunity": true,
+      "title": "The Elder's Final Tale",
+      "subtitle": "GENIUS MENTORSHIP DILEMMA",
+      "body": "The oldest storyteller in the valley is fading. They offer to pass down an unbroken oral history of seasons, herbs, and star-paths—if the tribe pauses work to listen.",
+      "choices": [
+        {
+          "label": "Hold a Sacred Vigil",
+          "cost": {"food": 2},
+          "summary": "-2 Food, -1 AP  →  ★ Birth a Society Named Genius! (+5 Insight)",
+          "accent": "gold",
+          "effects": {"ap_cost": 1, "spawn_genius": "Society", "insight": 5}
+        },
+        {
+          "label": "Record What You Can at Dusk",
+          "cost": {},
+          "summary": "+5 Insight without losing labor",
+          "accent": "cyan",
+          "effects": {"insight": 5}
+        },
+        {
+          "label": "Press On With the Harvest",
+          "cost": {},
+          "summary": "+4 Food & +2 Materials immediately",
+          "accent": "emerald",
+          "effects": {"food": 4, "materials": 2}
+        }
+      ]
+    },
+    {
+      "id": "mammoth_graveyard",
+      "age_min": 1,
+      "age_max": 1,
+      "genius_opportunity": false,
+      "title": "The Mammoth Bone Ravine",
+      "subtitle": "EXPEDITION DILEMMA",
+      "body": "Scouts discover a frozen ravine piled high with ancient tusks and sinew—enough material to build half a village, though stalkers prowl the cliffs above.",
+      "choices": [
+        {
+          "label": "Mount a Deep Salvage Run",
+          "cost": {},
+          "summary": "+6 Materials, +4 Food (30% chance of -1 Human ambush!)",
+          "accent": "gold",
+          "effects": {"materials": 6, "food": 4, "casualty_chance": 0.30}
+        },
+        {
+          "label": "Harvest Only the Outer Rim",
+          "cost": {},
+          "summary": "+3 Materials & +2 Warmth (100% Safe)",
+          "accent": "emerald",
+          "effects": {"materials": 3, "turn_warmth": 2}
+        },
+        {
+          "label": "Study the Tracks & Anatomy",
+          "cost": {},
+          "summary": "+4 Insight & -1 GEO Risk",
+          "accent": "cyan",
+          "effects": {"insight": 4, "risk": {"geo": -1}}
+        }
+      ]
+    },
+    {
+      "id": "blighted_grain",
+      "age_min": 1,
+      "age_max": 2,
+      "genius_opportunity": false,
+      "title": "Blighted Wild Grain",
+      "subtitle": "SURVIVAL DILEMMA",
+      "body": "A dark rust fungus has crept across a dense patch of wild wheat. Burning it now costs precious calories, while eating it risks sickness spreading through camp.",
+      "choices": [
+        {
+          "label": "Burn the Infected Fields",
+          "cost": {"food": 2},
+          "summary": "-2 Food  →  -2 BIO Risk & +2 Warmth this turn",
+          "accent": "emerald",
+          "effects": {"turn_warmth": 2, "risk": {"bio": -2}}
+        },
+        {
+          "label": "Salvage Every Edible Stalk",
+          "cost": {},
+          "summary": "+6 Food now, but +2 BIO Risk & adds Famine Panic to Discard",
+          "accent": "danger",
+          "effects": {"food": 6, "risk": {"bio": 2}, "burden": "burden_famine_panic"}
+        },
+        {
+          "label": "Examine the Spores Carefully",
+          "cost": {},
+          "summary": "+4 Insight & -1 BIO Risk",
+          "accent": "cyan",
+          "effects": {"insight": 4, "risk": {"bio": -1}}
+        }
+      ]
+    },
+    {
+      "id": "obsessive_tinkerer",
+      "age_min": 2,
+      "age_max": 2,
+      "genius_opportunity": true,
+      "title": "The Kiln Obsessive",
+      "subtitle": "GENIUS MENTORSHIP DILEMMA",
+      "body": "An apprentice potter keeps melting green rocks inside the hottest firing pits, ruining batch after batch of jars—yet swears gleaming metal can be drawn straight from stone.",
+      "choices": [
+        {
+          "label": "Fund Their Ore Experiments",
+          "cost": {"materials": 4},
+          "summary": "-4 Materials  →  ★ Birth an Engineering Named Genius! (+4 Insight)",
+          "accent": "gold",
+          "effects": {"spawn_genius": "Engineering", "insight": 4}
+        },
+        {
+          "label": "Put Them Back on Grain Jars",
+          "cost": {},
+          "summary": "+5 Materials & +4 Food immediately",
+          "accent": "emerald",
+          "effects": {"materials": 5, "food": 4}
+        }
+      ]
+    },
+    {
+      "id": "starving_clan",
+      "age_min": 2,
+      "age_max": 2,
+      "genius_opportunity": false,
+      "title": "Refugees of the Parched Basin",
+      "subtitle": "AGRARIAN CRISIS DILEMMA",
+      "body": "A neighboring clan arrives at your canal banks carrying empty baskets. Their dryland fields have turned to dust, and they beg to join your valley.",
+      "choices": [
+        {
+          "label": "Open the Granaries & Adopt Them",
+          "cost": {"food": 5},
+          "summary": "-5 Food  →  +2 Normal Humans & -2 SOC Risk",
+          "accent": "emerald",
+          "effects": {"spawn_normal": 2, "risk": {"soc": -2}}
+        },
+        {
+          "label": "Trade Water Rights for Tools",
+          "cost": {},
+          "summary": "+5 Materials & +3 Insight",
+          "accent": "cyan",
+          "effects": {"materials": 5, "insight": 3}
+        },
+        {
+          "label": "Fortify the Boundary Wall",
+          "cost": {},
+          "summary": "+3 Food saved, but +2 SOC Risk",
+          "accent": "danger",
+          "effects": {"food": 3, "risk": {"soc": 2}}
+        }
+      ]
+    },
+    {
+      "id": "fevered_healer",
+      "age_min": 2,
+      "age_max": 2,
+      "genius_opportunity": true,
+      "title": "The Fevered Herbalist",
+      "subtitle": "GENIUS MENTORSHIP DILEMMA",
+      "body": "A village midwife notices that households boiling canal water and brewing willow bark survive seasonal fevers untouched. Documenting every remedy requires dedicated supplies.",
+      "choices": [
+        {
+          "label": "Establish a Remedy Archive",
+          "cost": {"food": 3, "materials": 2},
+          "summary": "-3 Food, -2 Mat  →  ★ Birth a Biology Named Genius! (-2 BIO Risk)",
+          "accent": "gold",
+          "effects": {"spawn_genius": "Biology", "risk": {"bio": -2}, "insight": 3}
+        },
+        {
+          "label": "Distribute Remedies Immediately",
+          "cost": {},
+          "summary": "+4 Food & -2 BIO Risk",
+          "accent": "emerald",
+          "effects": {"food": 4, "risk": {"bio": -2}}
+        }
+      ]
+    }
+  ]
+}

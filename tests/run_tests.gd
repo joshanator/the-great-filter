@@ -515,7 +515,7 @@ func _init() -> void:
 	# 7i. Age 2 Signature Mechanics: Seasons, Granary Storage Cap/Spoilage, Soil Fertility & Irrigation Chaining
 	var fresh_save_agr := SaveManager.new("user://test_agrarian_save.json")
 	var gs_agr := GameState.new(data, fresh_save_agr, steam, 77777)
-	gs_agr.start_new_run("mesopotamia_fertile_crescent")
+	gs_agr.start_new_run("east_african_rift")
 	_assert(not gs_agr.is_agrarian_mechanics_active() and gs_agr.get_food_storage_cap() == -1,
 		"Age 1 keeps agrarian Seasons & Food Storage Cap inactive (primal baseline loop)")
 
@@ -629,6 +629,86 @@ func _init() -> void:
 		"Save/Load restores exact Age 2 season_index and per-hex Soil Fertility")
 	if FileAccess.file_exists("user://test_agrarian_save.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_agrarian_save.json"))
+
+	# 7j. Pass A & Pass B: Readiness Ratios, Tribal AP Actions, Dawn Summary, Adjacency Synergies, Dilemmas, Region Traits & Run EP Milestones
+	var fresh_save_ab := SaveManager.new("user://test_pass_ab_save.json")
+	var gs_ab := GameState.new(data, fresh_save_ab, steam, 88888)
+	gs_ab.start_new_run("mesopotamian_bend")
+	gs_ab.finish_shop_phase()
+	_assert(data.dilemmas.size() >= 8, "Loaded >= 8 Tribal Survival Dilemmas (%d)" % data.dilemmas.size())
+
+	# Region Traits (Tigris-Euphrates Bend -> +4 Food Cap in Age 2, Aegean -> +15% Clarity)
+	var gs_med := GameState.new(data, fresh_save_ab, steam, 88888)
+	gs_med.start_new_run("mediterranean_cove")
+	_assert(gs_med.get_horizon_clarity() >= 0.15, "Aegean & Levant Cove trait grants +15%% Horizon Clarity (%.2f)" % gs_med.get_horizon_clarity())
+	gs_ab.debug_jump_to_age(2)
+	_assert(gs_ab.get_food_storage_cap() == GameState.BASE_FOOD_STORAGE_CAP + 4,
+		"Tigris-Euphrates Bend trait grants +4 Food Storage Cap (%d)" % gs_ab.get_food_storage_cap())
+	gs_ab.start_new_run("east_african_rift")
+	gs_ab.finish_shop_phase()
+
+	# Tribal AP Actions: Forage, Scout, Observe
+	var ap_before_ab := gs_ab.ap
+	var f_res := gs_ab.perform_tribal_action("forage")
+	_assert(f_res["ok"] and gs_ab.ap == ap_before_ab - 1 and int(gs_ab.resources["food"]) >= 2 and int(gs_ab.resources["materials"]) >= 1,
+		"Tribal Forage (1 AP) grants immediate +2 Food & +1 Mat")
+	var hand_before_sc := gs_ab.deck.hand.size()
+	var clar_before := gs_ab.get_horizon_clarity()
+	var sc_act := gs_ab.perform_tribal_action("scout")
+	_assert(sc_act["ok"] and gs_ab.deck.hand.size() == hand_before_sc + 1 and gs_ab.get_horizon_clarity() >= clar_before + 0.14,
+		"Tribal Scout (1 AP) draws +1 Card & boosts Horizon Clarity (+15%%)")
+	var obs_act := gs_ab.perform_tribal_action("observe")
+	_assert(obs_act["ok"] and gs_ab.ap == 0, "Tribal Observe (1 AP) spends AP and feeds +3 Insight into Active Research")
+
+	# Live Horizon Readiness Meter ratio (0..1)
+	var proj_ctx := gs_ab.get_projected_threat_context()
+	var first_th: Dictionary = gs_ab.horizon.active_threats[0]
+	var rstat := gs_ab.horizon.get_threshold_status(first_th, proj_ctx)
+	_assert(rstat.has("ratio") and float(rstat["ratio"]) >= 0.0 and float(rstat["ratio"]) <= 1.0,
+		"ExtinctionHorizon.get_threshold_status() returns live readiness ratio (%.2f)" % float(rstat["ratio"]))
+
+	# Building-to-Building Hex Adjacency Synergies (Forager Camp + Granary = +2 Food; Storyteller + Hearth = +2 Insight)
+	var c0 := Vector2i.ZERO
+	var c1: Vector2i = gs_ab.hex_map.get_neighbors(c0)[0]
+	gs_ab.hex_map.tiles[c0]["building_id"] = "forager_camp"
+	gs_ab.hex_map.tiles[c0]["level"] = 1
+	gs_ab.hex_map.tiles[c0]["staffed_normals"] = 1
+	var y_no_syn := gs_ab.get_projected_yields()
+	var sprev := gs_ab.hex_map.get_placement_synergy_preview(c1, "granary", data)
+	_assert(not sprev.get("links", []).is_empty(), "Hovering Granary next to Forager Camp previews +2 Food adjacency synergy!")
+	gs_ab.hex_map.tiles[c1]["building_id"] = "granary"
+	gs_ab.hex_map.tiles[c1]["level"] = 1
+	var y_with_syn := gs_ab.get_projected_yields()
+	_assert(int(y_with_syn["food"]) >= int(y_no_syn["food"]) + 4,
+		"Building Granary adjacent to Forager Camp adds Granary (+2) + Adjacency Synergy (+2 Food): %d -> %d" % [y_no_syn["food"], y_with_syn["food"]])
+
+	# Last Turn Dawn Summary populated on end_turn()
+	gs_ab.resources["food"] = 10
+	gs_ab.end_turn()
+	_assert(not gs_ab.last_dawn_summary.is_empty() and int(gs_ab.last_dawn_summary.get("turn", 0)) == 1,
+		"end_turn() populates Last Turn Dawn Summary strip for the Turn 2 Shop")
+	gs_ab.finish_shop_phase()
+
+	# Tribal Survival Dilemma (Intentional Named Genius Mentorship!)
+	gs_ab.population.geniuses.clear()
+	gs_ab.resources["food"] = 10
+	gs_ab.resources["materials"] = 10
+	var dil_ok := gs_ab.debug_trigger_dilemma()
+	_assert(dil_ok and not gs_ab.active_dilemma.is_empty() and bool(gs_ab.active_dilemma.get("genius_opportunity", false)),
+		"With 0 Geniuses, Tribal Dilemma prioritizes an intentional Named Genius Mentorship dilemma (%s)" % String(gs_ab.active_dilemma.get("title", "")))
+	var d_res := gs_ab.resolve_dilemma(0)
+	_assert(d_res["ok"] and gs_ab.active_dilemma.is_empty() and gs_ab.population.geniuses.size() >= 1,
+		"Choosing Genius Mentorship dilemma option intentionally births a Named Genius (%s)!" % String(gs_ab.population.geniuses[0]["name"]))
+
+	# Run EP Milestones claimed & credited in RunScorer
+	gs_ab.check_milestones()
+	_assert("first_settlement" in gs_ab.claimed_milestones and gs_ab.milestone_ep_earned >= 5,
+		"Run Legacy Milestones unlock mid-run and bank bonus EP (+%d EP from %d milestones)" % [gs_ab.milestone_ep_earned, gs_ab.claimed_milestones.size()])
+	var ab_sum := gs_ab.force_trigger_extinction_for_test("glacial_snap")
+	_assert(int(ab_sum.get("milestone_ep", 0)) == gs_ab.milestone_ep_earned and int(ab_sum["total_ep_earned"]) >= int(ab_sum["base_ep"]) + gs_ab.milestone_ep_earned,
+		"RunScorer adds Run Legacy Milestone EP (+%d) into total Evolution Points!" % int(ab_sum.get("milestone_ep", 0)))
+	if FileAccess.file_exists("user://test_pass_ab_save.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_pass_ab_save.json"))
 
 	# 8. Smoke-load scenes/main.tscn (verifies all 3D visual scripts, shaders & HUD compile cleanly!)
 	var packed := load("res://scenes/main.tscn")

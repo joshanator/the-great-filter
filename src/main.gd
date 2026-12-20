@@ -16,7 +16,10 @@ var cosmic_env: Environment
 
 var diorama_world: DioramaWorld
 var genome_helix: GenomeHelix3D
+const SfxManagerScript := preload("res://src/audio/sfx_manager.gd")
+
 var ui_layer: CanvasLayer
+var sfx: Node
 var home_screen: HomeScreen
 var main_hud: MainHUD
 var genome_ui: GenomeUI
@@ -39,6 +42,10 @@ func _ready() -> void:
 
 	state = GameState.new(data, save, steam)
 
+	sfx = SfxManagerScript.new()
+	sfx.name = "SfxManager"
+	add_child(sfx)
+
 	_build_environments()
 
 	# 3D Earth Hex Diorama Scene
@@ -59,6 +66,7 @@ func _ready() -> void:
 
 	main_hud = MainHUD.new()
 	main_hud.visible = false
+	main_hud.sfx = sfx
 	ui_layer.add_child(main_hud)
 	main_hud.bind(state, diorama_world)
 
@@ -71,6 +79,13 @@ func _ready() -> void:
 	home_screen.name = "HomeScreen"
 	ui_layer.add_child(home_screen)
 	home_screen.bind(profile_mgr, data)
+
+	# Wire procedural SFX to key game simulation milestones & events
+	state.tech_discovered.connect(func(_t: Dictionary, eureka: bool, _by: String): sfx.play("eureka" if eureka else "discover"))
+	state.milestone_unlocked.connect(func(_title: String, _ep: int): sfx.play("milestone"))
+	state.deck_reshuffled.connect(func(_cnt: int): sfx.play("card"))
+	state.tile_event_triggered.connect(func(_t: String, _m: String, sev: String): sfx.play("danger" if sev == "danger" else "eureka"))
+	state.run_ended.connect(func(_s: Dictionary): sfx.play("danger"))
 
 	# Wire transitions
 	home_screen.continue_run_requested.connect(_continue_saved_run)
