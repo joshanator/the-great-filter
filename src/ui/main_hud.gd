@@ -19,6 +19,8 @@ var armed_card_index: int = -1
 var selected_hex: Vector2i = Vector2i(999, 999)
 var hovered_hex: Vector2i = Vector2i(999, 999)
 var _pending_downgrade_hex: Vector2i = Vector2i(999, 999)
+var shop_peeking: bool = false
+var _was_in_shop_phase: bool = false
 
 # Floating over-hex 3D-to-2D staffing widgets + live hover placement tooltip
 var hex_overlays_layer: Control
@@ -31,12 +33,17 @@ var age_label: Label
 var resource_label: Label
 var ap_label: Label
 var pop_label: Label
+var auto_staff_btn: Button
+var end_turn_btn: Button
+var tech_open_btn: Button
+var open_tree_mini_btn: Button
 var advance_age_btn: Button
 var research_lbl: Label
 var research_bar: ProgressBar
 var toast_panel: PanelContainer
 var toast_lbl: Label
 var _toast_timer: float = 0.0
+var peek_banner: PanelContainer
 
 # Right Horizon panel
 var threats_box: VBoxContainer
@@ -56,6 +63,7 @@ var hint_lbl: Label
 
 # Modals
 var shop_modal: PanelContainer
+var shop_wealth_lbl: Label
 var shop_grid: GridContainer
 var shop_prune_box: HBoxContainer
 var shop_reroll_btn: Button
@@ -92,8 +100,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey:
 		var ke := event as InputEventKey
 		if ke.pressed and not ke.echo and ke.keycode == KEY_ESCAPE:
-			if shop_modal.visible:
-				shop_modal.visible = false
+			if state != null and state.in_shop_phase and state.run_active and not state.awaiting_reformation:
+				shop_peeking = not shop_peeking
+				refresh()
 			elif tech_modal.visible:
 				tech_modal.visible = false
 			elif armed_card_index >= 0:
@@ -206,8 +215,25 @@ func refresh() -> void:
 	# Update clear Active Research progress bar right in the top HUD!
 	_refresh_research_strip(int(proj["insight"]))
 
+	# Auto-open Shop at the beginning of every turn (reset peek state on phase entry!)
+	if state.in_shop_phase and not _was_in_shop_phase:
+		shop_peeking = false
+		tech_modal.visible = false
+		armed_card_index = -1
+		card_selected_for_preview.emit(-1)
+	_was_in_shop_phase = state.in_shop_phase
+
+	var locked_by_shop := state.in_shop_phase and state.run_active and not state.awaiting_reformation
+	shop_modal.visible = locked_by_shop and not shop_peeking
+	peek_banner.visible = locked_by_shop and shop_peeking
+
+	auto_staff_btn.disabled = locked_by_shop
+	end_turn_btn.disabled = locked_by_shop
+	tech_open_btn.disabled = locked_by_shop
+	open_tree_mini_btn.disabled = locked_by_shop
+
 	var can_adv := state.tech_tree.can_advance_age(state.current_age)
-	advance_age_btn.visible = can_adv and not state.awaiting_reformation
+	advance_age_btn.visible = can_adv and not state.awaiting_reformation and not locked_by_shop
 	advance_age_btn.text = "★ ADVANCE TO AGE %d! ★" % (state.current_age + 1)
 
 	_rebuild_hex_staffing_overlays()
@@ -308,7 +334,7 @@ func _rebuild_hex_staffing_overlays() -> void:
 			minus_btn.text = "◀"
 			minus_btn.custom_minimum_size = Vector2(22, 22)
 			minus_btn.add_theme_font_size_override("font_size", 11)
-			minus_btn.disabled = filled <= 0
+			minus_btn.disabled = state.in_shop_phase or (filled <= 0)
 			ThemeFactory.apply_button_style(minus_btn, "stone")
 			minus_btn.pressed.connect(func(): state.unassign_human(coord))
 			hb.add_child(minus_btn)
@@ -324,7 +350,7 @@ func _rebuild_hex_staffing_overlays() -> void:
 			plus_btn.text = "▶"
 			plus_btn.custom_minimum_size = Vector2(22, 22)
 			plus_btn.add_theme_font_size_override("font_size", 11)
-			var can_add := (filled < max_slots) and ((slot_type == "specialist" and idle_s > 0) or (slot_type == "normal" and (idle_n > 0 or idle_s > 0)))
+			var can_add := (not state.in_shop_phase) and (filled < max_slots) and ((slot_type == "specialist" and idle_s > 0) or (slot_type == "normal" and (idle_n > 0 or idle_s > 0)))
 			plus_btn.disabled = not can_add
 			ThemeFactory.apply_button_style(plus_btn, "emerald" if (slot_type == "normal" and idle_n > 0) or (slot_type == "specialist" and idle_s > 0) else "danger")
 			plus_btn.pressed.connect(func(): _quick_add_staff(coord, slot_type))
@@ -427,7 +453,7 @@ func _refresh_hand() -> void:
 			if int(state.resources.get(rk, 0)) < int(rcost[rk]):
 				res_ok = false
 				break
-		var playable := ap_ok and res_ok
+		var playable := (not state.in_shop_phase) and ap_ok and res_ok
 		if not is_struct:
 			playable = state.can_play_card(i)["ok"]
 		var cw := CardWidget.new()
@@ -438,7 +464,9 @@ func _refresh_hand() -> void:
 	deck_counts_lbl.text = "Draw: %d  |  Discard: %d  |  Deck: %d" % [
 		state.deck.draw_pile.size(), state.deck.discard_pile.size(), state.deck.get_all_deck_cards().size()
 	]
-	if armed_card_index >= 0 and armed_card_index < state.deck.hand.size():
+	if state.in_shop_phase:
+		hint_lbl.text = "SHOP PHASE (PEEKING MAP) — Inspect freely; finish the Beginning-of-Turn Shop above to unlock actions!"
+	elif armed_card_index >= 0 and armed_card_index < state.deck.hand.size():
 		var ac := state.data.get_card(state.deck.hand[armed_card_index])
 		var b_list: Array[String] = []
 		for b in ac.get("biomes", []):
@@ -560,14 +588,14 @@ func _refresh_hex_inspector() -> void:
 			var btn_n := Button.new()
 			btn_n.text = "+Normal"
 			ThemeFactory.apply_button_style(btn_n, "emerald")
-			btn_n.disabled = (slot_type == "specialist") or (state.population.get_idle_normals(state.hex_map) <= 0)
+			btn_n.disabled = state.in_shop_phase or (slot_type == "specialist") or (state.population.get_idle_normals(state.hex_map) <= 0)
 			btn_n.pressed.connect(func(): state.assign_human(selected_hex, "normal", false))
 			hex_staff_box.add_child(btn_n)
 
 			var btn_s := Button.new()
 			btn_s.text = "+Specialist"
 			ThemeFactory.apply_button_style(btn_s, "gold" if slot_type == "specialist" else "danger")
-			btn_s.disabled = state.population.get_idle_specialists(state.hex_map) <= 0
+			btn_s.disabled = state.in_shop_phase or (state.population.get_idle_specialists(state.hex_map) <= 0)
 			btn_s.pressed.connect(func():
 				var res := state.assign_human(selected_hex, "specialist", false)
 				if bool(res.get("needs_downgrade_confirm", false)):
@@ -579,6 +607,7 @@ func _refresh_hex_inspector() -> void:
 		if filled > 0:
 			var btn_u := Button.new()
 			btn_u.text = "-Unassign"
+			btn_u.disabled = state.in_shop_phase
 			ThemeFactory.apply_button_style(btn_u, "stone")
 			btn_u.pressed.connect(func(): state.unassign_human(selected_hex))
 			hex_staff_box.add_child(btn_u)
@@ -615,6 +644,9 @@ func _on_tech_discovered(tech: Dictionary, eureka: bool, by_name: String) -> voi
 
 
 func _on_card_clicked(hand_idx: int) -> void:
+	if state.in_shop_phase:
+		hint_lbl.text = "Finish the Beginning-of-Turn Shop first before playing cards!"
+		return
 	if hand_idx < 0 or hand_idx >= state.deck.hand.size():
 		return
 	var card := state.data.get_card(state.deck.hand[hand_idx])
@@ -634,7 +666,7 @@ func _on_card_clicked(hand_idx: int) -> void:
 
 func _on_hex_clicked(coord: Vector2i) -> void:
 	selected_hex = coord
-	if armed_card_index >= 0 and armed_card_index < state.deck.hand.size():
+	if not state.in_shop_phase and armed_card_index >= 0 and armed_card_index < state.deck.hand.size():
 		var idx := armed_card_index
 		armed_card_index = -1
 		card_selected_for_preview.emit(-1)
@@ -648,6 +680,10 @@ func _on_hex_clicked(coord: Vector2i) -> void:
 
 
 func _refresh_shop_modal() -> void:
+	if shop_wealth_lbl != null:
+		shop_wealth_lbl.text = "TURN %d SHOP  ·  Available Wealth: %d W  (Buy, Reroll, Prune, or Skip — Shop closes once you start your turn)" % [
+			state.turn_number, int(state.resources["wealth"])
+		]
 	for ch in shop_grid.get_children():
 		ch.queue_free()
 	var mods := state.genome.get_modifiers()
@@ -900,11 +936,11 @@ func _build_ui() -> void:
 	pop_label.add_theme_color_override("font_color", Color(0.84, 0.92, 0.80))
 	pop_row.add_child(pop_label)
 
-	var auto_btn := Button.new()
-	auto_btn.text = "Auto-Staff"
-	ThemeFactory.apply_button_style(auto_btn, "emerald")
-	auto_btn.pressed.connect(func(): state.auto_staff_idle())
-	pop_row.add_child(auto_btn)
+	auto_staff_btn = Button.new()
+	auto_staff_btn.text = "Auto-Staff"
+	ThemeFactory.apply_button_style(auto_staff_btn, "emerald")
+	auto_staff_btn.pressed.connect(func(): state.auto_staff_idle())
+	pop_row.add_child(auto_staff_btn)
 
 	# Dedicated Active Research Bar so Insight's purpose is 100% obvious at a glance!
 	var res_row := HBoxContainer.new()
@@ -923,16 +959,15 @@ func _build_ui() -> void:
 	research_bar.custom_minimum_size = Vector2(180, 14)
 	res_row.add_child(research_bar)
 
-	var open_tree_mini := Button.new()
-	open_tree_mini.text = "Tech Tree ▶"
-	open_tree_mini.add_theme_font_size_override("font_size", 11)
-	ThemeFactory.apply_button_style(open_tree_mini, "emerald")
-	open_tree_mini.pressed.connect(func():
-		shop_modal.visible = false
+	open_tree_mini_btn = Button.new()
+	open_tree_mini_btn.text = "Tech Tree ▶"
+	open_tree_mini_btn.add_theme_font_size_override("font_size", 11)
+	ThemeFactory.apply_button_style(open_tree_mini_btn, "emerald")
+	open_tree_mini_btn.pressed.connect(func():
 		tech_modal.visible = true
 		_refresh_tech_modal()
 	)
-	res_row.add_child(open_tree_mini)
+	res_row.add_child(open_tree_mini_btn)
 
 	# Discovery Toast Banner (top-center)
 	toast_panel = PanelContainer.new()
@@ -952,6 +987,46 @@ func _build_ui() -> void:
 	toast_lbl.add_theme_font_size_override("font_size", 14)
 	toast_lbl.add_theme_color_override("font_color", Color(1.0, 0.95, 0.72))
 	toast_panel.add_child(toast_lbl)
+
+	# Shop Peek Banner (shown when hiding Beginning-of-Turn Shop to inspect map!)
+	peek_banner = PanelContainer.new()
+	peek_banner.name = "PeekBanner"
+	peek_banner.visible = false
+	peek_banner.anchor_left = 0.5
+	peek_banner.anchor_right = 0.5
+	peek_banner.offset_left = -360
+	peek_banner.offset_right = 360
+	peek_banner.offset_top = 156
+	peek_banner.offset_bottom = 208
+	peek_banner.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.22, 0.15, 0.08, 0.96), Color(1.0, 0.82, 0.32, 1.0), 10))
+	add_child(peek_banner)
+	var ph := HBoxContainer.new()
+	ph.add_theme_constant_override("separation", 12)
+	peek_banner.add_child(ph)
+	var pl := Label.new()
+	pl.text = "👁  PEEKING MAP — Actions locked during Turn Shop"
+	pl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pl.add_theme_font_size_override("font_size", 13)
+	pl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.55))
+	ph.add_child(pl)
+	var reopen_btn := Button.new()
+	reopen_btn.name = "ReopenShopBtn"
+	reopen_btn.text = "Reopen Shop"
+	ThemeFactory.apply_button_style(reopen_btn, "gold")
+	reopen_btn.pressed.connect(func():
+		shop_peeking = false
+		refresh()
+	)
+	ph.add_child(reopen_btn)
+	var peek_done_btn := Button.new()
+	peek_done_btn.name = "PeekDoneShopBtn"
+	peek_done_btn.text = "Done Shopping ▶"
+	ThemeFactory.apply_button_style(peek_done_btn, "emerald")
+	peek_done_btn.pressed.connect(func():
+		shop_peeking = false
+		state.finish_shop_phase()
+	)
+	ph.add_child(peek_done_btn)
 
 	# 2. Top-Right Extinction Horizon Radar
 	var horizon_panel := PanelContainer.new()
@@ -988,18 +1063,18 @@ func _build_ui() -> void:
 	risk_label.add_theme_color_override("font_color", Color(0.90, 0.74, 0.62))
 	hv.add_child(risk_label)
 
-	var end_btn := Button.new()
-	end_btn.name = "EndTurnBtn"
-	end_btn.text = "END TURN  ▶"
-	end_btn.custom_minimum_size = Vector2(0, 44)
-	end_btn.add_theme_font_size_override("font_size", 17)
-	ThemeFactory.apply_button_style(end_btn, "gold")
-	end_btn.pressed.connect(func():
+	end_turn_btn = Button.new()
+	end_turn_btn.name = "EndTurnBtn"
+	end_turn_btn.text = "END TURN  ▶"
+	end_turn_btn.custom_minimum_size = Vector2(0, 44)
+	end_turn_btn.add_theme_font_size_override("font_size", 17)
+	ThemeFactory.apply_button_style(end_turn_btn, "gold")
+	end_turn_btn.pressed.connect(func():
 		armed_card_index = -1
 		card_selected_for_preview.emit(-1)
 		state.end_turn()
 	)
-	hv.add_child(end_btn)
+	hv.add_child(end_turn_btn)
 
 	# 3. Left Hex Inspector & Compact Chronicle
 	hex_panel = PanelContainer.new()
@@ -1057,7 +1132,7 @@ func _build_ui() -> void:
 	hint_lbl.add_theme_color_override("font_color", Color(0.98, 0.90, 0.64))
 	hint_panel.add_child(hint_lbl)
 
-	# 4. Bottom Action Strip + Interactive Card Hand
+	# 4. Bottom Action Strip + Interactive Card Hand (no mid-turn Shop button — Shop runs at turn start!)
 	var action_strip := HBoxContainer.new()
 	action_strip.anchor_left = 0.0
 	action_strip.anchor_right = 1.0
@@ -1075,29 +1150,16 @@ func _build_ui() -> void:
 	deck_counts_lbl.add_theme_color_override("font_color", Color(0.96, 0.90, 0.76))
 	action_strip.add_child(deck_counts_lbl)
 
-	var shop_btn := Button.new()
-	shop_btn.name = "ShopBtn"
-	shop_btn.text = "Card Shop & Prune"
-	ThemeFactory.apply_button_style(shop_btn, "gold")
-	shop_btn.pressed.connect(func():
-		tech_modal.visible = false
-		shop_modal.visible = not shop_modal.visible
-		if shop_modal.visible:
-			_refresh_shop_modal()
-	)
-	action_strip.add_child(shop_btn)
-
-	var tech_btn := Button.new()
-	tech_btn.name = "TechBtn"
-	tech_btn.text = "Tech Tree"
-	ThemeFactory.apply_button_style(tech_btn, "emerald")
-	tech_btn.pressed.connect(func():
-		shop_modal.visible = false
+	tech_open_btn = Button.new()
+	tech_open_btn.name = "TechBtn"
+	tech_open_btn.text = "Tech Tree"
+	ThemeFactory.apply_button_style(tech_open_btn, "emerald")
+	tech_open_btn.pressed.connect(func():
 		tech_modal.visible = not tech_modal.visible
 		if tech_modal.visible:
 			_refresh_tech_modal()
 	)
-	action_strip.add_child(tech_btn)
+	action_strip.add_child(tech_open_btn)
 
 	advance_age_btn = Button.new()
 	advance_age_btn.visible = false
@@ -1135,15 +1197,22 @@ func _build_ui() -> void:
 
 
 func _build_modals() -> void:
-	# Shop Modal
-	shop_modal = _make_modal("CIVILIZATION CARD SHOP & DECK PRUNING", 960, 560)
+	# Beginning-of-Turn Shop Modal (closable = false; use Peek Map or Done Shopping!)
+	shop_modal = _make_modal("BEGINNING-OF-TURN CARD SHOP & DECK PRUNING", 990, 610, false)
 	var sv: VBoxContainer = shop_modal.get_node("Body")
+
+	shop_wealth_lbl = Label.new()
+	shop_wealth_lbl.add_theme_font_size_override("font_size", 14)
+	shop_wealth_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.42))
+	sv.add_child(shop_wealth_lbl)
+
 	shop_grid = GridContainer.new()
 	shop_grid.columns = 5
 	shop_grid.add_theme_constant_override("h_separation", 12)
 	sv.add_child(shop_grid)
 
 	var sbar := HBoxContainer.new()
+	sbar.add_theme_constant_override("separation", 12)
 	sv.add_child(sbar)
 	shop_reroll_btn = Button.new()
 	ThemeFactory.apply_button_style(shop_reroll_btn, "gold")
@@ -1159,11 +1228,39 @@ func _build_modals() -> void:
 	sv.add_child(plbl)
 
 	var pscroll := ScrollContainer.new()
-	pscroll.custom_minimum_size = Vector2(0, 62)
+	pscroll.custom_minimum_size = Vector2(0, 56)
 	sv.add_child(pscroll)
 	shop_prune_box = HBoxContainer.new()
 	shop_prune_box.add_theme_constant_override("separation", 8)
 	pscroll.add_child(shop_prune_box)
+
+	var shop_footer := HBoxContainer.new()
+	shop_footer.add_theme_constant_override("separation", 14)
+	shop_footer.alignment = BoxContainer.ALIGNMENT_END
+	sv.add_child(shop_footer)
+
+	var peek_btn := Button.new()
+	peek_btn.name = "PeekMapBtn"
+	peek_btn.text = "👁  Hide & Peek Map (ESC)"
+	peek_btn.custom_minimum_size = Vector2(220, 44)
+	ThemeFactory.apply_button_style(peek_btn, "stone")
+	peek_btn.pressed.connect(func():
+		shop_peeking = true
+		refresh()
+	)
+	shop_footer.add_child(peek_btn)
+
+	var done_shop_btn := Button.new()
+	done_shop_btn.name = "DoneShopBtn"
+	done_shop_btn.text = "Done Shopping → Start Turn  ▶"
+	done_shop_btn.custom_minimum_size = Vector2(270, 44)
+	done_shop_btn.add_theme_font_size_override("font_size", 16)
+	ThemeFactory.apply_button_style(done_shop_btn, "emerald")
+	done_shop_btn.pressed.connect(func():
+		shop_peeking = false
+		state.finish_shop_phase()
+	)
+	shop_footer.add_child(done_shop_btn)
 
 	# Visual Branching Tech Tree Modal!
 	tech_modal = _make_modal("HISTORICAL TECH TREE  //  INSIGHT PROGRESSION", 1100, 710)

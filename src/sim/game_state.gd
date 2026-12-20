@@ -25,6 +25,7 @@ var horizon: ExtinctionHorizon
 
 var run_active: bool = false
 var awaiting_reformation: bool = false
+var in_shop_phase: bool = false
 var turn_number: int = 1
 var current_age: int = 1
 var current_region: Dictionary = {}
@@ -66,6 +67,7 @@ func start_new_run(chosen_region_id: String = "") -> void:
 	var mods := genome.get_modifiers()
 	run_active = true
 	awaiting_reformation = false
+	in_shop_phase = true
 	turn_number = 1
 	current_age = 1
 	event_log.clear()
@@ -110,6 +112,13 @@ func start_new_run(chosen_region_id: String = "") -> void:
 	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, true)
 
 	_log("Humanity awakens in %s with %d humans!" % [String(current_region["name"]), start_humans], "info")
+	state_changed.emit()
+
+
+func finish_shop_phase() -> void:
+	if not in_shop_phase:
+		return
+	in_shop_phase = false
 	state_changed.emit()
 
 
@@ -212,6 +221,8 @@ func get_projected_yields() -> Dictionary:
 func can_play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999)) -> Dictionary:
 	if not run_active or awaiting_reformation:
 		return {"ok": false, "reason": "Cannot play right now"}
+	if in_shop_phase:
+		return {"ok": false, "reason": "Finish the Beginning-of-Turn Shop first!"}
 	if hand_index < 0 or hand_index >= deck.hand.size():
 		return {"ok": false, "reason": "Invalid card index"}
 	var cid := deck.hand[hand_index]
@@ -303,6 +314,8 @@ func play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999)) -> 
 
 
 func assign_human(coord: Vector2i, human_class: String, allow_downgrade: bool = false) -> Dictionary:
+	if in_shop_phase:
+		return {"ok": false, "reason": "Finish the Beginning-of-Turn Shop first!"}
 	var res := population.assign_to_hex(hex_map, coord, human_class, allow_downgrade)
 	if res["ok"]:
 		if bool(res.get("downgraded", false)):
@@ -312,6 +325,8 @@ func assign_human(coord: Vector2i, human_class: String, allow_downgrade: bool = 
 
 
 func unassign_human(coord: Vector2i) -> bool:
+	if in_shop_phase:
+		return false
 	var ok := population.unassign_from_hex(hex_map, coord)
 	if ok:
 		state_changed.emit()
@@ -319,6 +334,8 @@ func unassign_human(coord: Vector2i) -> bool:
 
 
 func auto_staff_idle() -> int:
+	if in_shop_phase:
+		return 0
 	var count := population.auto_staff_idle(hex_map)
 	if count > 0:
 		state_changed.emit()
@@ -345,6 +362,8 @@ func assign_lead_genius(genius_id: String) -> bool:
 
 
 func buy_shop_card(slot_idx: int) -> Dictionary:
+	if not in_shop_phase:
+		return {"ok": false, "reason": "Shop is closed until the start of next turn"}
 	if slot_idx < 0 or slot_idx >= deck.shop_offers.size():
 		return {"ok": false, "reason": "Invalid shop slot"}
 	var offer: Dictionary = deck.shop_offers[slot_idx]
@@ -364,6 +383,8 @@ func buy_shop_card(slot_idx: int) -> Dictionary:
 
 
 func reroll_shop() -> Dictionary:
+	if not in_shop_phase:
+		return {"ok": false, "reason": "Shop is closed until the start of next turn"}
 	if int(resources["wealth"]) < deck.reroll_cost:
 		return {"ok": false, "reason": "Need %d Wealth to reroll" % deck.reroll_cost}
 	resources["wealth"] -= deck.reroll_cost
@@ -385,6 +406,8 @@ func prune_deck_card(card_id: String, use_free_purge: bool = false) -> Dictionar
 			return {"ok": true}
 		return {"ok": false, "reason": "Card not in deck"}
 
+	if not in_shop_phase:
+		return {"ok": false, "reason": "Shop is closed until the start of next turn"}
 	var mods := genome.get_modifiers()
 	var cost := deck.get_prune_cost(float(mods["prune_discount"]))
 	if int(resources["wealth"]) < cost:
@@ -399,6 +422,8 @@ func prune_deck_card(card_id: String, use_free_purge: bool = false) -> Dictionar
 
 
 func freeze_shop_slot(slot_idx: int) -> bool:
+	if not in_shop_phase:
+		return false
 	var mods := genome.get_modifiers()
 	if int(mods["shop_freeze"]) <= 0:
 		return false
@@ -410,7 +435,7 @@ func freeze_shop_slot(slot_idx: int) -> bool:
 
 
 func end_turn() -> void:
-	if not run_active or awaiting_reformation:
+	if not run_active or awaiting_reformation or in_shop_phase:
 		return
 
 	var mods := genome.get_modifiers()
@@ -498,20 +523,21 @@ func end_turn() -> void:
 			_trigger_extinction(th)
 			return
 
-	# 6. Prepare next Turn
+	# 6. Prepare next Turn — opens Beginning-of-Turn Card Shop!
 	turn_number += 1
 	deck.end_turn_discard()
 	ap = max_ap
 	deck.draw_hand(int(tech_eff["hand_size_bonus"]), false)
 	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, true)
 	hex_map.update_frost_overlay(horizon.get_frost_intensity())
+	in_shop_phase = true
 
 	_check_age_ready()
 	state_changed.emit()
 
 
 func begin_age_advance() -> bool:
-	if not tech_tree.can_advance_age(current_age):
+	if in_shop_phase or not tech_tree.can_advance_age(current_age):
 		return false
 	awaiting_reformation = true
 	deck.prepare_age_reformation(current_age + 1)

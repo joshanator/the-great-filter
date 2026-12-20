@@ -25,11 +25,19 @@ func _init() -> void:
 	var gs := GameState.new(data, save, steam, 12345)
 	gs.start_new_run("mesopotamian_bend")
 
-	# 1. Start state & Adam & Eve
+	# 1. Start state & Beginning-of-Turn Shop Phase lock!
 	_assert(gs.hex_map.tiles.size() == 19, "Age 1 Dawn Valley has 19 hexes")
 	_assert(gs.population.normal_total == 2, "Starts with 2 Normal humans (Adam & Eve)")
 	_assert(gs.deck.hand.size() == 5, "Opening hand draws 5 cards")
 	_assert(gs.horizon.active_threats.size() >= 2, "Extinction Horizon seeded with >= 2 threats")
+	_assert(gs.in_shop_phase, "Turn 1 begins in Beginning-of-Turn Shop Phase")
+	_assert(not gs.can_play_card(0, Vector2i.ZERO)["ok"], "Playing cards is blocked until Shop Phase is finished")
+	gs.resources["wealth"] = 20
+	var buy_res := gs.buy_shop_card(0)
+	_assert(buy_res["ok"], "Bought card during Beginning-of-Turn Shop Phase")
+	gs.finish_shop_phase()
+	_assert(not gs.in_shop_phase, "finish_shop_phase() exits Shop Phase and unlocks Turn Play")
+	_assert(not gs.buy_shop_card(1)["ok"], "Shop is closed for the rest of the turn once addressed")
 
 	# 2. Persistent building card + Vertical Stacking (Lv 1 -> Lv 2) + Era Evolution (50% refund)
 	gs.resources["materials"] = 20
@@ -99,12 +107,8 @@ func _init() -> void:
 	_assert(gs.population.cohort_scale == 10, "Population promoted to 10x Clan Cohort scale")
 	_assert(int(gs.hex_map.origin_capital_bonuses["food"]) >= 2, "Origin Capital inherited Age 1 passive bonuses")
 
-	# 6. Building-driven Specialist conversion (-1 idle Normal -> +1 Specialist/turn) + Shop + Multi-turn
-	gs.resources["wealth"] = 20
+	# 6. Building-driven Specialist conversion (-1 idle Normal -> +1 Specialist/turn) + Auto-Shop on Turn 2!
 	gs.resources["food"] = 25
-	var buy_res := gs.buy_shop_card(0)
-	_assert(buy_res["ok"], "Bought card from per-turn Wealth Shop")
-	# Place & staff a Village Elder Hall on center Plains hex with idle Normals available
 	gs.population.normal_total = 4
 	gs.population.specialist_total = 0
 	gs.hex_map.place_structure(Vector2i.ZERO, data.get_card("elder_hall"))
@@ -112,6 +116,7 @@ func _init() -> void:
 	_assert(int(gs.get_projected_yields()["specialist_convert"]) == 1, "Staffed Elder Hall projects +1 Specialist/turn conversion")
 	gs.end_turn()
 	_assert(gs.turn_number == 2, "Turn advanced cleanly through Harvest, Upkeep, Growth & Horizon tick")
+	_assert(gs.in_shop_phase, "Turn 2 automatically opened Beginning-of-Turn Shop Phase!")
 	_assert(gs.population.specialist_total == 1, "Staffed Elder Hall converted -1 idle Normal -> +1 Specialist on turn end!")
 
 	# 7. Extinction -> Run Scoring -> EP -> 3D Genome Purchase -> Run 2 carries DNA upgrades!
