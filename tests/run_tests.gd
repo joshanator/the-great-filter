@@ -155,7 +155,23 @@ func _init() -> void:
 	_assert(String(g_eng["name"]) in engraved and String(g_math["name"]) in engraved,
 		"Chronicle engraved both contributing Geniuses (%s)" % engraved)
 
-	# 5. 2-of-3 Keystone Age Advancement + Age 2 Map Zoom-Out (19 -> 37 hexes) + Cohort 10x!
+	# 5. 2-of-3 Keystone Age Advancement + Age 2 Map Expansion (19 -> 37 hexes) preserving ALL buildings (now outdated!)
+	var age1_shelter_hex := neighbor_hex
+	var age1_story_hex := gs.hex_map.get_neighbors(target)[1]
+	gs.hex_map.tiles[age1_shelter_hex]["biome"] = "plains"
+	gs.hex_map.tiles[age1_shelter_hex]["feature"] = ""
+	gs.hex_map.tiles[age1_story_hex]["biome"] = "plains"
+	gs.hex_map.tiles[age1_story_hex]["feature"] = ""
+	gs.hex_map.place_structure(age1_shelter_hex, data.get_card("cave_shelter"), gs.tech_tree.discovered, data)
+	gs.hex_map.place_structure(age1_story_hex, data.get_card("storyteller_circle"), gs.tech_tree.discovered, data)
+	gs.population.normal_total = 4
+	gs.assign_human(age1_story_hex, "normal", false)
+	var cap_age1_with_cave := gs.population.get_housing_cap(gs.hex_map, 1)
+	var draw_age1_with_story := gs.get_turn_draw_count()
+	var ins_age1_story := int(gs.get_projected_yields()["per_tile"].get(age1_story_hex, {}).get("insight", 0))
+	_assert(cap_age1_with_cave == 8 and ins_age1_story == 4 and draw_age1_with_story >= 4,
+		"Age 1 buildings operate at 100%% efficiency in Age 1 (Cap:%d, Story Ins:%d, Draw:%d)" % [cap_age1_with_cave, ins_age1_story, draw_age1_with_story])
+
 	gs.tech_tree.force_unlock("controlled_fire", 1)
 	_assert(gs.tech_tree.can_advance_age(1), "2 of 3 Age 1 Keystones unlocks Age 2 Advancement")
 	_assert(gs.begin_age_advance(), "Entered Age Transition Reformation")
@@ -163,16 +179,31 @@ func _init() -> void:
 	var relic_choice := gs.deck.reformation_choices[0]
 	gs.complete_reformation(relic_choice)
 	_assert(gs.current_age == 2, "Advanced to Age 2 (Agrarian Age)")
-	_assert(gs.hex_map.tiles.size() == 37, "Earth diorama zoomed out from 19 -> 37 hexes!")
+	_assert(gs.hex_map.tiles.size() == 37, "Earth diorama expanded from 19 -> 37 hexes!")
 	_assert(gs.population.cohort_scale == 10, "Population promoted to 10x Clan Cohort scale")
-	_assert(int(gs.hex_map.origin_capital_bonuses["food"]) >= 2, "Origin Capital inherited Age 1 passive bonuses")
+	_assert(String(gs.hex_map.tiles[target]["building_id"]) == "river_farmstead"
+		and String(gs.hex_map.tiles[age1_shelter_hex]["building_id"]) == "cave_shelter"
+		and String(gs.hex_map.tiles[age1_story_hex]["building_id"]) == "storyteller_circle",
+		"ALL Age 1 buildings survived Age 2 transition intact (NOT destroyed!)")
+	_assert(int(gs.hex_map.tiles[age1_story_hex]["staffed_normals"]) == 1,
+		"Workers remained staffed on preserved buildings across Age transition!")
+	# Outdated Age 1 buildings drop to 35% efficiency in Age 2 (effectively trash compared to Age 2!)
+	var cap_age2_old_cave := gs.population.get_housing_cap(gs.hex_map, 2)
+	var ins_age2_old_story := int(gs.get_projected_yields()["per_tile"].get(age1_story_hex, {}).get("insight", 0))
+	var draw_age2_old_story := gs.get_turn_draw_count()
+	_assert(cap_age2_old_cave == 6 and ins_age2_old_story == 1 and draw_age2_old_story == draw_age1_with_story - 1,
+		"Outdated Age 1 buildings dropped to 35%% efficiency in Age 2 (Cave Cap +3->+1, Story Ins 4->1 & lost +1 Draw/t!)")
 
-	# 6. Building-driven Specialist conversion (-1 idle Normal -> +1 Specialist/turn) + Auto-Shop on Turn 2!
+	# 6. Overbuild/Replace outdated Age 1 structure with Age 2 Elder Hall + Specialist conversion + Auto-Shop on Turn 2!
 	gs.resources["food"] = 25
-	gs.population.normal_total = 4
+	gs.resources["materials"] = 20
+	gs.population.normal_total = 5
 	gs.population.specialist_total = 0
-	gs.hex_map.place_structure(Vector2i.ZERO, data.get_card("elder_hall"))
-	gs.assign_human(Vector2i.ZERO, "normal", false) # 1 Normal staffing Elder Hall, 3 idle Normals
+	var rep_chk := gs.hex_map.can_place_structure(age1_shelter_hex, data.get_card("elder_hall"), gs.tech_tree.discovered, data)
+	_assert(rep_chk["ok"] and String(rep_chk["mode"]) == "replace" and float(rep_chk["refund_ratio"]) == 0.25,
+		"Age 2 Elder Hall can cleanly Replace outdated Age 1 Cave Shelter with 25%% salvage discount!")
+	gs.hex_map.place_structure(age1_shelter_hex, data.get_card("elder_hall"), gs.tech_tree.discovered, data)
+	gs.assign_human(age1_shelter_hex, "normal", false) # 1 Normal staffing Elder Hall
 	_assert(int(gs.get_projected_yields()["specialist_convert"]) == 1, "Staffed Elder Hall projects +1 Specialist/turn conversion")
 	gs.end_turn()
 	_assert(gs.turn_number == 2, "Turn advanced cleanly through Harvest, Upkeep, Growth & Horizon tick")

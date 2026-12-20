@@ -349,7 +349,7 @@ func _refresh_tile_highlights() -> void:
 	var is_struct_preview := String(preview_card.get("type", "")) == "STRUCTURE"
 	var synergy_neighbors: Dictionary = {}
 	if is_struct_preview and state.hex_map.has_tile(hovered_hex):
-		var hchk := state.hex_map.can_place_structure(hovered_hex, preview_card, state.tech_tree.discovered)
+		var hchk := state.hex_map.can_place_structure(hovered_hex, preview_card, state.tech_tree.discovered, state.data)
 		if bool(hchk["ok"]):
 			var sprev := state.hex_map.get_placement_synergy_preview(hovered_hex, String(preview_card["id"]), state.data)
 			for lnk in sprev.get("links", []):
@@ -364,7 +364,7 @@ func _refresh_tile_highlights() -> void:
 		var strength := 0.0
 
 		if is_struct_preview:
-			var check := state.hex_map.can_place_structure(coord, preview_card, state.tech_tree.discovered)
+			var check := state.hex_map.can_place_structure(coord, preview_card, state.tech_tree.discovered, state.data)
 			if synergy_neighbors.has(coord):
 				col = Color(1.0, 0.88, 0.28) # Radiant Gold = Active Adjacency Synergy Partner!
 				strength = 0.92
@@ -379,6 +379,9 @@ func _refresh_tile_highlights() -> void:
 				elif mode == "evolve":
 					col = Color(0.28, 0.90, 1.0) # Cyan = Era Evolve!
 					strength = 0.95 if coord == hovered_hex else 0.62
+				elif mode == "replace":
+					col = Color(0.98, 0.72, 0.28) # Amber-Gold = Overbuild Outdated Structure (-25% salvage)!
+					strength = 0.95 if coord == hovered_hex else 0.60
 				else:
 					col = Color(0.42, 1.0, 0.78) # Luminous Mint = Safe Build!
 					strength = 0.95 if coord == hovered_hex else 0.62

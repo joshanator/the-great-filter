@@ -76,7 +76,7 @@ func get_food_upkeep(food_upkeep_mult: float) -> int:
 	return maxi(1, int(ceil(adjusted)))
 
 
-func get_housing_cap(hex_map: HexMap) -> int:
+func get_housing_cap(hex_map: HexMap, current_age: int = 1) -> int:
 	var cap := 5 # Natural valley base capacity
 	for c in hex_map.tiles:
 		var t: Dictionary = hex_map.tiles[c]
@@ -85,7 +85,12 @@ func get_housing_cap(hex_map: HexMap) -> int:
 			continue
 		var card := data.get_card(bid)
 		if card.has("housing"):
-			cap += int(card["housing"]) * int(t["level"])
+			var raw := int(card["housing"]) * int(t["level"])
+			var eff := HexMap.get_building_era_efficiency(int(card.get("age", 1)), current_age)
+			if eff < 1.0:
+				cap += maxi(1, int(floor(float(raw) * eff)))
+			else:
+				cap += raw
 	return cap
 
 
@@ -238,9 +243,10 @@ func project_demographics(
 	growth_mult: float,
 	mortality_reduction: float,
 	cold_exposure: bool = false,
-	plague_or_ash: bool = false
+	plague_or_ash: bool = false,
+	current_age: int = 1
 ) -> Dictionary:
-	var cap := get_housing_cap(hex_map)
+	var cap := get_housing_cap(hex_map, current_age)
 	var non_genius := normal_total + specialist_total + dependent_total
 
 	# 1. Births per turn (requires Food > 0 and available Housing Cap)
@@ -272,9 +278,9 @@ func project_demographics(
 	}
 
 
-func process_demographics(demo: Dictionary, hex_map: HexMap, dependent_reduction: float, genius_bonus: float) -> Dictionary:
+func process_demographics(demo: Dictionary, hex_map: HexMap, dependent_reduction: float, genius_bonus: float, current_age: int = 1) -> Dictionary:
 	var result := {"born_normal": 0, "born_dependent": 0, "born_genius": {}, "died_mortality": 0}
-	var cap := get_housing_cap(hex_map)
+	var cap := get_housing_cap(hex_map, current_age)
 	pop_bank += float(demo.get("net", 0.0))
 
 	# Positive accumulation -> Births!

@@ -368,7 +368,7 @@ func refresh() -> void:
 	var idle_n := state.population.get_idle_normals(state.hex_map)
 	var idle_s := state.population.get_idle_specialists(state.hex_map)
 	var idle_tot := idle_n + idle_s
-	var cap := state.population.get_housing_cap(state.hex_map)
+	var cap := state.population.get_housing_cap(state.hex_map, state.current_age)
 	var pop_tot := state.population.normal_total + state.population.specialist_total + state.population.dependent_total
 	var spec_rate := int(proj.get("specialist_convert", 0))
 	var net_pop := float(demo["net"])
@@ -673,6 +673,8 @@ func _rebuild_hex_staffing_overlays() -> void:
 			continue
 		var card := state.data.get_card(bid)
 		var lvl := int(t["level"])
+		var era_eff := HexMap.get_building_era_efficiency(int(card.get("age", 1)), state.current_age)
+		var is_outdated := era_eff < 1.0
 		var max_slots := state.population.get_max_slots_for_tile(t, card)
 		var filled := int(t["staffed_normals"]) + int(t["staffed_specialists"])
 		var slot_type := String(card.get("slot_type", "none"))
@@ -681,7 +683,10 @@ func _rebuild_hex_staffing_overlays() -> void:
 		pill.name = "HexOverlay_%d_%d" % [coord.x, coord.y]
 		var border := Color(0.75, 0.62, 0.34, 0.90)
 		var bg := Color(0.12, 0.10, 0.09, 0.90)
-		if max_slots > 0:
+		if is_outdated:
+			border = Color(0.76, 0.50, 0.24, 0.92) # Muted rust-amber: outdated prior-Age structure!
+			bg = Color(0.18, 0.12, 0.08, 0.92)
+		elif max_slots > 0:
 			if filled == 0:
 				border = Color(0.98, 0.56, 0.22, 1.0) # Urgent amber: unstaffed!
 				bg = Color(0.24, 0.13, 0.08, 0.94)
@@ -696,6 +701,10 @@ func _rebuild_hex_staffing_overlays() -> void:
 		sb.content_margin_top = 3
 		sb.content_margin_bottom = 3
 		pill.add_theme_stylebox_override("panel", sb)
+		if is_outdated:
+			pill.tooltip_text = "Outdated Age %d building (%d%% efficiency in Age %d). Evolve or overbuild with an Age %d structure!" % [
+				int(card.get("age", 1)), int(round(era_eff * 100.0)), state.current_age, state.current_age
+			]
 		hex_overlays_layer.add_child(pill)
 
 		var hb := HBoxContainer.new()
@@ -704,9 +713,9 @@ func _rebuild_hex_staffing_overlays() -> void:
 
 		var short_name := String(card["name"]).split(" ")[0]
 		var name_lbl := Label.new()
-		name_lbl.text = "%s L%d" % [short_name, lvl]
+		name_lbl.text = "%s L%d%s" % [short_name, lvl, " [OLD]" if is_outdated else ""]
 		name_lbl.add_theme_font_size_override("font_size", 11)
-		name_lbl.add_theme_color_override("font_color", Color(0.96, 0.90, 0.76))
+		name_lbl.add_theme_color_override("font_color", Color(0.96, 0.72, 0.42) if is_outdated else Color(0.96, 0.90, 0.76))
 		hb.add_child(name_lbl)
 
 		if max_slots > 0:
@@ -1028,6 +1037,11 @@ func _refresh_hover_tooltip() -> void:
 				border = Color(0.32, 0.92, 1.0)
 				bg = Color(0.09, 0.20, 0.26, 0.96)
 				txt = "⚡ EVOLVE → %s (-50%% Refund!)  [%s]" % [String(card["name"]), cost_str]
+			elif mode == "replace":
+				var old_name := String(state.data.get_card(bid).get("name", "Outdated"))
+				border = Color(0.98, 0.76, 0.30)
+				bg = Color(0.24, 0.16, 0.08, 0.96)
+				txt = "↻ REPLACE Outdated %s → %s (-25%% Salvage)  [%s]" % [old_name, String(card["name"]), cost_str]
 			elif not finfo.is_empty():
 				var pstr := HexMap.format_payout(finfo.get("immediate_payout", {}))
 				border = Color(0.42, 0.98, 0.62)
@@ -1091,10 +1105,14 @@ func _refresh_hover_tooltip() -> void:
 		elif not finfo.is_empty():
 			var fw_tag := "  ·  ~ Fresh Water" if fresh else ""
 			var bldg_tag := ""
+			var old_note := ""
 			if not bid.is_empty():
 				var c := state.data.get_card(bid)
+				var eeff := HexMap.get_building_era_efficiency(int(c.get("age", 1)), state.current_age)
 				bldg_tag = "  ·  %s Lv %d" % [String(c["name"]), int(t["level"])]
-			var txt := "★ %s (%s)%s%s\n%s" % [String(finfo["name"]), bname, fw_tag, bldg_tag, String(finfo["summary"])]
+				if eeff < 1.0:
+					old_note = "\n⚠ OUTDATED (Age %d · %d%% output) — Evolve or overbuild with an Age %d structure!" % [int(c.get("age", 1)), int(round(eeff * 100.0)), state.current_age]
+			var txt := "★ %s (%s)%s%s\n%s%s" % [String(finfo["name"]), bname, fw_tag, bldg_tag, String(finfo["summary"]), old_note]
 			hover_tooltip_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.09, 0.19, 0.12, 0.95), Color(0.42, 0.94, 0.58, 0.95), 8))
 			hover_tooltip_lbl.text = txt
 			hover_tooltip_lbl.add_theme_color_override("font_color", Color(0.86, 1.0, 0.88))
@@ -1114,7 +1132,10 @@ func _refresh_hover_tooltip() -> void:
 				txt += "  ·  Soil: %s %d/3 (%s Food)" % [String(sinfo["label"]), int(sinfo["level"]), fd_str]
 			if not bid.is_empty():
 				var c := state.data.get_card(bid)
+				var eeff := HexMap.get_building_era_efficiency(int(c.get("age", 1)), state.current_age)
 				txt += "  ·  %s Lv %d" % [String(c["name"]), int(t["level"])]
+				if eeff < 1.0:
+					txt += "\n⚠ OUTDATED (Age %d · %d%% output) — Evolve or overbuild with an Age %d structure!" % [int(c.get("age", 1)), int(round(eeff * 100.0)), state.current_age]
 			else:
 				match biome:
 					"hills": txt += " (+1 Materials for Quarries)"
@@ -1184,7 +1205,7 @@ func _refresh_hex_inspector() -> void:
 			feat_txt = "\n★ %s: %s" % [String(finfo["name"]), String(finfo["summary"])]
 		var cap_txt := ""
 		if bool(t.get("is_capital", false)) and state.current_age >= 2:
-			cap_txt = "\nOrigin Capital Passive: " + str(state.hex_map.origin_capital_bonuses)
+			cap_txt = "\nOrigin Capital Heritage: " + str(state.hex_map.origin_capital_bonuses)
 		var fw_txt := "\n~ Canal Irrigated: Chained Fresh Water & permanent Rich Soil (3/3)!" if canal_irr else ("\n~ Fresh Water edge: +1 Food for Forager Camps; unlocks River Farmstead & Irrigation." if fresh else "")
 		hex_info_lbl.text = "Empty %s terrain (Frost: %d%%). Select a Structure card to build here.%s%s%s%s" % [
 			biome, int(round(float(t.get("frost", 0.0)) * 100.0)), soil_line, feat_txt, fw_txt, cap_txt
@@ -1192,6 +1213,12 @@ func _refresh_hex_inspector() -> void:
 		return
 
 	var card := state.data.get_card(bid)
+	var era_eff := HexMap.get_building_era_efficiency(int(card.get("age", 1)), state.current_age)
+	var outdated_line := ""
+	if era_eff < 1.0:
+		outdated_line = "\n⚠ OUTDATED (Age %d · %d%% output in Age %d) — Evolve (-50%%) or overbuild (-25%% salvage)!" % [
+			int(card.get("age", 1)), int(round(era_eff * 100.0)), state.current_age
+		]
 	var max_slots := state.population.get_max_slots_for_tile(t, card)
 	var filled := int(t["staffed_normals"]) + int(t["staffed_specialists"])
 	var slot_type := String(card.get("slot_type", "none"))
@@ -1204,11 +1231,12 @@ func _refresh_hex_inspector() -> void:
 		for lnk in syn_links:
 			sp.append("%s (%s)" % [String(lnk["text"]), String(lnk["neighbor_name"])])
 		syn_line = "\n★ Synergies: " + ", ".join(sp)
-	hex_info_lbl.text = "%s (Lv %d / 3)\nStaffed: %d / %d (%s)%s%s%s\n%s" % [
+	hex_info_lbl.text = "%s (Lv %d / 3)\nStaffed: %d / %d (%s)%s%s%s%s\n%s" % [
 		String(card["name"]),
 		int(t["level"]),
 		filled, max_slots,
 		slot_type.capitalize() if max_slots > 0 else "Unstaffed",
+		outdated_line,
 		soil_line,
 		bonus_line,
 		syn_line,

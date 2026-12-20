@@ -310,7 +310,8 @@ func get_horizon_clarity() -> float:
 			continue
 		var card := data.get_card(bid)
 		if card.has("horizon_clarity") and _is_tile_staffed(t, card):
-			clarity += float(card["horizon_clarity"])
+			var era_eff := HexMap.get_building_era_efficiency(int(card.get("age", 1)), current_age)
+			clarity += float(card["horizon_clarity"]) * era_eff
 	return clampf(clarity, 0.0, 0.95)
 
 
@@ -336,16 +337,17 @@ func get_projected_yields() -> Dictionary:
 			continue
 		var card := data.get_card(bid)
 		var lvl := int(t["level"])
+		var era_eff := HexMap.get_building_era_efficiency(int(card.get("age", 1)), current_age)
 		var max_slots := population.get_max_slots_for_tile(t, card)
 		var filled := int(t["staffed_normals"]) + int(t["staffed_specialists"])
 		var tile_out := {"food": 0, "materials": 0, "insight": 0, "warmth": 0}
 
 		if card.has("warmth_passive"):
-			var wp := int(card["warmth_passive"]) * lvl
+			var wp := int(floor(float(int(card["warmth_passive"]) * lvl) * era_eff))
 			out["warmth"] += wp
 			tile_out["warmth"] += wp
 		if card.has("mortality_reduction") and (max_slots <= 0 or filled > 0):
-			out["mortality_reduction"] = float(out["mortality_reduction"]) + float(card["mortality_reduction"]) * float(lvl)
+			out["mortality_reduction"] = float(out["mortality_reduction"]) + float(card["mortality_reduction"]) * float(lvl) * era_eff
 
 		# Unstaffed buildings with 0 workers produce nothing (except passive 0-slot structures!)
 		if max_slots > 0 and filled <= 0:
@@ -353,7 +355,7 @@ func get_projected_yields() -> Dictionary:
 				out["per_tile"][c] = tile_out
 			continue
 
-		if card.has("specialist_convert_per_turn"):
+		if card.has("specialist_convert_per_turn") and era_eff >= 1.0:
 			out["specialist_convert"] += int(card["specialist_convert_per_turn"]) * maxi(1, filled)
 
 		# Proportional per-worker output + Full-Crew Synergy Bonus (+15%/+25% when fully staffed on Lv2+)!
@@ -387,7 +389,10 @@ func get_projected_yields() -> Dictionary:
 					val *= (1.0 + float(tech_eff["river_food_mult"]))
 				if rkey == "food" and float(t.get("frost", 0.0)) >= 0.45:
 					val = maxf(0.0, val - 1.0)
+				val *= era_eff
 				var iv := int(round(val))
+				if era_eff < 1.0 and float(yields[rkey]) > 0.0 and iv <= 0 and val >= 0.30:
+					iv = 1
 				out[rkey] += iv
 				tile_out[rkey] = int(tile_out.get(rkey, 0)) + iv
 
@@ -397,21 +402,21 @@ func get_projected_yields() -> Dictionary:
 			if String(t["biome"]) == ab or hex_map.has_adjacent_biome(c, ab):
 				var ar := String(adj["resource"])
 				if out.has(ar):
-					var aa := int(adj["amount"])
+					var aa := int(floor(float(int(adj["amount"])) * era_eff))
 					out[ar] += aa
 					tile_out[ar] = int(tile_out.get(ar, 0)) + aa
 
-		# Building-to-Building Hex Adjacency Synergies!
+		# Building-to-Building Hex Adjacency Synergies (heavily scaled down on outdated structures!)
 		var syn := hex_map.get_adjacency_synergies(c, bid, data)
 		for sk: String in ["food", "materials", "insight", "warmth"]:
-			var sv := int(syn.get(sk, 0))
+			var sv := int(floor(float(int(syn.get(sk, 0))) * era_eff))
 			if sv > 0:
 				out[sk] += sv
 				tile_out[sk] = int(tile_out.get(sk, 0)) + sv
 		if float(syn.get("mortality_reduction", 0.0)) > 0.0:
-			out["mortality_reduction"] = float(out["mortality_reduction"]) + float(syn["mortality_reduction"])
+			out["mortality_reduction"] = float(out["mortality_reduction"]) + float(syn["mortality_reduction"]) * era_eff
 
-		if lvl >= 3 and (max_slots <= 0 or filled >= max_slots):
+		if lvl >= 3 and era_eff >= 1.0 and (max_slots <= 0 or filled >= max_slots):
 			if bid == "forager_camp":
 				out["food"] += 1
 				tile_out["food"] += 1
@@ -489,7 +494,8 @@ func get_projected_demographics(yields_override: Dictionary = {}) -> Dictionary:
 		(float(mods["growth_mult"]) + float(reg_eff.get("growth_mult", 0.0))) * float(yields.get("season_growth_mult", 1.0)),
 		float(yields.get("mortality_reduction", 0.0)),
 		cold_exposure,
-		plague_or_ash
+		plague_or_ash,
+		current_age
 	)
 
 
@@ -510,7 +516,7 @@ func get_turn_draw_count() -> int:
 		if bid.is_empty():
 			continue
 		var card := data.get_card(bid)
-		if card.has("draw_per_turn") and _is_tile_staffed(t, card):
+		if card.has("draw_per_turn") and int(card.get("age", 1)) >= current_age and _is_tile_staffed(t, card):
 			total += int(card["draw_per_turn"])
 	return total
 
@@ -536,7 +542,7 @@ func can_play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999))
 	var refund_ratio := 0.0
 	var mode := "effect"
 	if String(card.get("type", "")) == "STRUCTURE":
-		var check := hex_map.can_place_structure(target_coord, card, tech_tree.discovered)
+		var check := hex_map.can_place_structure(target_coord, card, tech_tree.discovered, data)
 		if not check["ok"]:
 			return check
 		mode = String(check["mode"])
@@ -596,10 +602,11 @@ func play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999)) -> 
 			else:
 				conquest_outcome = "conquered"
 
-		var place_res := hex_map.place_structure(target_coord, card, tech_tree.discovered)
+		var place_res := hex_map.place_structure(target_coord, card, tech_tree.discovered, data)
 		if not place_res["ok"]:
 			return place_res
-		var verb := "Built" if place_res["mode"] == "build" else ("Upgraded to Lv %d" % int(hex_map.tiles[target_coord]["level"]) if place_res["mode"] == "stack" else "Evolved into")
+		var pmode := String(place_res["mode"])
+		var verb := "Built" if pmode == "build" else ("Upgraded to Lv %d" % int(hex_map.tiles[target_coord]["level"]) if pmode == "stack" else ("Evolved into" if pmode == "evolve" else "Replaced outdated %s with" % String(place_res.get("replaced_name", "structure"))))
 		_log("%s %s at (%d, %d)" % [verb, String(card["name"]), target_coord.x, target_coord.y], "info")
 
 		if conquest_outcome == "conquered":
@@ -1163,10 +1170,11 @@ func end_turn() -> void:
 			continue
 		var card := data.get_card(bid)
 		if _is_tile_staffed(t, card):
-			genius_bonus += float(card.get("genius_chance_bonus", 0.0))
-			dep_reduce += float(card.get("dependent_reduction", 0.0))
+			var era_eff := HexMap.get_building_era_efficiency(int(card.get("age", 1)), current_age)
+			genius_bonus += float(card.get("genius_chance_bonus", 0.0)) * era_eff
+			dep_reduce += float(card.get("dependent_reduction", 0.0)) * era_eff
 
-	var demo_res := population.process_demographics(demo, hex_map, dep_reduce, genius_bonus)
+	var demo_res := population.process_demographics(demo, hex_map, dep_reduce, genius_bonus, current_age)
 	if int(demo_res["born_normal"]) > 0:
 		_log("Population grew! +%d Normal human ready to allocate." % int(demo_res["born_normal"]), "good")
 		harvest_popup.emit(Vector2i.ZERO, "+%d Human Born!" % int(demo_res["born_normal"]), Color(0.58, 1.0, 0.72))
@@ -1320,8 +1328,7 @@ func complete_reformation(chosen_relic_id: String) -> void:
 	var new_radius := int(age_data.get("map_radius", 3))
 	var new_scale := int(age_data.get("cohort_scale", 10))
 
-	# Powers-of-Ten Map Zoom-Out & Population Cohort Promotion!
-	population.clear_all_assignments(hex_map)
+	# Powers-of-Ten Map Zoom-Out & Population Cohort Promotion (preserving all built structures & staffing!)
 	var cap_bonuses := hex_map.zoom_out_for_new_age(new_radius, current_region, rng, data)
 	population.promote_cohort_scale(new_scale)
 
@@ -1334,7 +1341,7 @@ func complete_reformation(chosen_relic_id: String) -> void:
 	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, true)
 	tech_tree.ensure_active_tech(current_age)
 
-	_log("Entered %s! Earth map zoomed out to %d hexes (Origin Capital bonuses preserved)." % [String(age_data["name"]), hex_map.tiles.size()], "gold")
+	_log("Entered %s! Earth map expanded to %d hexes — existing buildings preserved (outdated at 35%% output; evolve or overbuild with Age %d tech!)." % [String(age_data["name"]), hex_map.tiles.size(), current_age], "gold")
 	if current_age == 2:
 		_log("NEW AGE 2 MECHANICS: 4-Turn Seasons, Granary Storage Cap (%d Food), & Soil Fertility / Irrigation Chaining!" % get_food_storage_cap(), "gold")
 	check_milestones()
@@ -1377,14 +1384,12 @@ func debug_jump_to_age(target_age: int) -> bool:
 		for tid in to_remove:
 			tech_tree.discovered.erase(tid)
 
-	population.clear_all_assignments(hex_map)
 	var new_radius := int(age_data.get("map_radius", 2))
 	var new_scale := int(age_data.get("cohort_scale", 1))
 	if target_age > prev_age:
 		hex_map.zoom_out_for_new_age(new_radius, current_region, rng, data)
-		hex_map.origin_capital_bonuses["food"] = maxi(int(hex_map.origin_capital_bonuses.get("food", 0)), 2)
-		hex_map.origin_capital_bonuses["warmth"] = maxi(int(hex_map.origin_capital_bonuses.get("warmth", 0)), 2)
 	else:
+		population.clear_all_assignments(hex_map)
 		hex_map.generate(new_radius, current_region, rng, target_age > 1)
 	population.cohort_scale = new_scale
 	population._update_peak()
@@ -1516,11 +1521,16 @@ func _build_threat_context(mods: Dictionary, tech_eff: Dictionary) -> Dictionary
 		var card := data.get_card(bid)
 		if not _is_tile_staffed(t, card):
 			continue
+		var era_eff := HexMap.get_building_era_efficiency(int(card.get("age", 1)), current_age)
 		var td: Dictionary = card.get("threat_defense", {})
 		for dk in td:
-			defenses[dk] = int(defenses.get(dk, 0)) + int(td[dk]) * int(t["level"])
+			var raw_d := int(td[dk]) * int(t["level"])
+			var scaled_d := int(floor(float(raw_d) * era_eff))
+			if era_eff < 1.0 and raw_d > 0 and scaled_d == 0:
+				scaled_d = 1
+			defenses[dk] = int(defenses.get(dk, 0)) + scaled_d
 		var syn := hex_map.get_adjacency_synergies(c, bid, data)
-		if int(syn.get("predator_def", 0)) > 0:
+		if int(syn.get("predator_def", 0)) > 0 and era_eff >= 1.0:
 			defenses["predator_surge"] = int(defenses.get("predator_surge", 0)) + int(syn["predator_def"])
 
 	return {

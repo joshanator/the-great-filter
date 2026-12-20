@@ -168,33 +168,234 @@ func generate(map_radius: int, region: Dictionary, rng: RandomNumberGenerator, p
 	_populate_tile_features(center_neighbors, rng)
 
 
+static func get_building_era_efficiency(building_age: int, current_age: int) -> float:
+	var gap := current_age - building_age
+	if gap <= 0:
+		return 1.0
+	if gap == 1:
+		return 0.35
+	return 0.15
+
+
 func zoom_out_for_new_age(new_radius: int, region: Dictionary, rng: RandomNumberGenerator, data: DataLoader) -> Dictionary:
-	# Condense top yields from the previous valley into permanent Origin Capital bonuses!
-	var totals := {"food": 0, "materials": 0, "insight": 0, "warmth": 0}
+	# Preserve the existing inner valley and EVERY built structure intact, then expand a new outer frontier ring!
 	var built_count := 0
 	for coord in tiles:
-		var t: Dictionary = tiles[coord]
-		var bid := String(t["building_id"])
-		if bid.is_empty():
-			continue
-		built_count += 1
-		var card := data.get_card(bid)
-		var lvl := int(t["level"])
-		var yields: Dictionary = card.get("yields", {})
-		for k in yields:
-			if totals.has(k):
-				totals[k] += int(yields[k]) * lvl
-		if card.has("warmth_passive"):
-			totals["warmth"] += int(card["warmth_passive"]) * lvl
-
-	for k in origin_capital_bonuses:
-		origin_capital_bonuses[k] += int(ceil(float(totals[k]) * 0.25))
+		if not String(tiles[coord].get("building_id", "")).is_empty():
+			built_count += 1
 	if built_count > 0:
-		origin_capital_bonuses["food"] = maxi(int(origin_capital_bonuses["food"]), 2)
-		origin_capital_bonuses["warmth"] = maxi(int(origin_capital_bonuses["warmth"]), 2)
+		origin_capital_bonuses["food"] = maxi(int(origin_capital_bonuses.get("food", 0)), 1)
+		origin_capital_bonuses["warmth"] = maxi(int(origin_capital_bonuses.get("warmth", 0)), 1)
 
-	generate(new_radius, region, rng, true)
+	if tiles.is_empty() or new_radius <= radius:
+		generate(new_radius, region, rng, true)
+		return origin_capital_bonuses.duplicate()
+
+	var old_radius := radius
+	radius = new_radius
+	var weights: Dictionary = region.get("biome_weights", {
+		"plains": 0.36, "forest": 0.24, "hills": 0.18, "coast": 0.06
+	})
+
+	var new_coords: Array[Vector2i] = []
+	for q in range(-radius, radius + 1):
+		var r1: int = maxi(-radius, -q - radius)
+		var r2: int = mini(radius, -q + radius)
+		for r in range(r1, r2 + 1):
+			var c := Vector2i(q, r)
+			if tiles.has(c):
+				continue
+			var biome := _pick_land_biome(weights, rng)
+			tiles[c] = {
+				"coord": c,
+				"biome": biome,
+				"elevation": _biome_elevation(biome, rng),
+				"has_river": false,
+				"feature": "",
+				"feature_claimed": false,
+				"building_id": "",
+				"level": 0,
+				"staffed_normals": 0,
+				"staffed_specialists": 0,
+				"staffed_genius_id": "",
+				"is_capital": false,
+				"frost": 0.0,
+				"soil": 1 if biome == "desert" else 3,
+				"damaged": false,
+			}
+			new_coords.append(c)
+
+	var reserved: Dictionary = {}
+	var ocean_target: int = int(region.get("ocean_count", 2))
+	var lake_target: int = int(region.get("lake_count", 1))
+	var mountain_target: int = int(region.get("mountain_count", 2))
+	var desert_target: int = int(region.get("desert_count", 1))
+
+	# 1. Expand Oceans along the outer rim (preferring hexes adjacent to existing inner Ocean tiles!)
+	var rim_pool: Array[Vector2i] = []
+	for c in new_coords:
+		if hex_distance(c, Vector2i.ZERO) == radius:
+			rim_pool.append(c)
+	var ocean_coords: Array[Vector2i] = []
+	if not rim_pool.is_empty() and ocean_target > 0:
+		var seed_ocean := Vector2i(999, 999)
+		for c in rim_pool:
+			for n in get_neighbors(c):
+				if hex_distance(n, Vector2i.ZERO) <= old_radius and String(tiles[n]["biome"]) == "ocean":
+					seed_ocean = c
+					break
+			if seed_ocean != Vector2i(999, 999):
+				break
+		if seed_ocean == Vector2i(999, 999):
+			seed_ocean = rim_pool[rng.randi_range(0, rim_pool.size() - 1)]
+		ocean_coords.append(seed_ocean)
+		_set_tile_biome(seed_ocean, "ocean", rng)
+		reserved[seed_ocean] = true
+		while ocean_coords.size() < ocean_target:
+			var candidates: Array[Vector2i] = []
+			for oc in ocean_coords:
+				for n in get_neighbors(oc):
+					if (n in rim_pool) and not reserved.has(n) and not (n in candidates):
+						candidates.append(n)
+			if candidates.is_empty():
+				break
+			var nxt: Vector2i = candidates[rng.randi_range(0, candidates.size() - 1)]
+			ocean_coords.append(nxt)
+			_set_tile_biome(nxt, "ocean", rng)
+			reserved[nxt] = true
+		for oc in ocean_coords:
+			for n in get_neighbors(oc):
+				if (n in new_coords) and not reserved.has(n) and rng.randf() < 0.45:
+					_set_tile_biome(n, "coast", rng)
+					break
+
+	# 2. Place frontier Mountain peaks
+	var mtn_pool: Array[Vector2i] = []
+	for c in new_coords:
+		if not reserved.has(c):
+			mtn_pool.append(c)
+	_shuffle_coords(mtn_pool, rng)
+	var mtn_placed := 0
+	for c in mtn_pool:
+		if mtn_placed >= mountain_target:
+			break
+		_set_tile_biome(c, "mountain", rng)
+		reserved[c] = true
+		mtn_placed += 1
+
+	# 3. Place frontier Lakes (freshwater basins not touching ocean)
+	var lake_pool: Array[Vector2i] = []
+	for c in new_coords:
+		if reserved.has(c):
+			continue
+		var touches_ocean := false
+		for n in get_neighbors(c):
+			if String(tiles[n]["biome"]) == "ocean":
+				touches_ocean = true
+				break
+		if not touches_ocean:
+			lake_pool.append(c)
+	_shuffle_coords(lake_pool, rng)
+	var lake_placed := 0
+	for c in lake_pool:
+		if lake_placed >= lake_target:
+			break
+		_set_tile_biome(c, "lake", rng)
+		reserved[c] = true
+		lake_placed += 1
+
+	# 4. Place frontier Deserts (unlockable via Age 2 Irrigation!)
+	var desert_pool: Array[Vector2i] = []
+	for c in new_coords:
+		if not reserved.has(c):
+			desert_pool.append(c)
+	_shuffle_coords(desert_pool, rng)
+	var desert_placed := 0
+	for c in desert_pool:
+		if desert_placed >= desert_target:
+			break
+		_set_tile_biome(c, "desert", rng)
+		reserved[c] = true
+		desert_placed += 1
+
+	# 5. Extend a freshwater tributary edge into the newly discovered frontier ring
+	_extend_river_into_ring(new_coords, rng)
+
+	# 6. Populate frontier Resources & Dangerous Fauna ONLY on the newly discovered outer ring
+	_populate_frontier_features(new_coords, rng)
+	sync_irrigation_soil()
 	return origin_capital_bonuses.duplicate()
+
+
+func _extend_river_into_ring(new_coords: Array[Vector2i], rng: RandomNumberGenerator) -> void:
+	# Find an inner land hex that already borders a river and extend 2-3 edge segments outward into new_coords
+	var new_set: Dictionary = {}
+	for c in new_coords:
+		new_set[c] = true
+	var start_edges: Array = []
+	for c in new_coords:
+		if _is_water_biome(String(tiles[c]["biome"])):
+			continue
+		for n in get_neighbors(c):
+			if not new_set.has(n) and bool(tiles[n].get("has_river", false)) and not _is_water_biome(String(tiles[n]["biome"])):
+				start_edges.append([c, n])
+	if start_edges.is_empty():
+		# Fallback: register 2 adjacent land edges inside the new ring
+		for c in new_coords:
+			if _is_water_biome(String(tiles[c]["biome"])):
+				continue
+			for n in get_neighbors(c):
+				if new_set.has(n) and not _is_water_biome(String(tiles[n]["biome"])):
+					start_edges.append([c, n])
+					break
+			if start_edges.size() >= 2:
+				break
+	if start_edges.is_empty():
+		return
+	var first_pair: Array = start_edges[rng.randi_range(0, start_edges.size() - 1)]
+	register_river_edge(first_pair[0] as Vector2i, first_pair[1] as Vector2i)
+	var cur: Vector2i = first_pair[0] as Vector2i
+	var added := 1
+	for _step in range(3):
+		if added >= 3:
+			break
+		var next_cands: Array[Vector2i] = []
+		for n in get_neighbors(cur):
+			if new_set.has(n) and not _is_water_biome(String(tiles[n]["biome"])) and not has_river_between(cur, n):
+				next_cands.append(n)
+		if next_cands.is_empty():
+			break
+		var nxt: Vector2i = next_cands[rng.randi_range(0, next_cands.size() - 1)]
+		register_river_edge(cur, nxt)
+		cur = nxt
+		added += 1
+
+
+func _populate_frontier_features(new_coords: Array[Vector2i], rng: RandomNumberGenerator) -> void:
+	var usable_land: Array[Vector2i] = []
+	for c in new_coords:
+		var b := String(tiles[c]["biome"])
+		if b == "plains" or b == "forest" or b == "hills" or b == "coast":
+			usable_land.append(c)
+	_shuffle_coords(usable_land, rng)
+	var resource_order: Array[String] = ["wild_game", "wild_berries", "flint_deposit"]
+	for fid in resource_order:
+		for c in usable_land:
+			if not String(tiles[c]["feature"]).is_empty():
+				continue
+			var b := String(tiles[c]["biome"])
+			if (fid == "wild_game" and (b == "plains" or b == "forest")) \
+					or (fid == "wild_berries" and (b == "forest" or b == "plains")) \
+					or (fid == "flint_deposit" and (b == "hills" or b == "coast" or b == "plains")):
+				tiles[c]["feature"] = fid
+				break
+	var danger_order: Array[String] = ["mammoth_herd", "venomous_wilds"]
+	for dfid in danger_order:
+		for c in usable_land:
+			if not String(tiles[c]["feature"]).is_empty():
+				continue
+			tiles[c]["feature"] = dfid
+			break
 
 
 func get_tile(coord: Vector2i) -> Dictionary:
@@ -425,8 +626,8 @@ func register_river_edge(a: Vector2i, b: Vector2i) -> void:
 		tiles[b]["has_river"] = true
 
 
-func can_place_structure(coord: Vector2i, card: Dictionary, discovered_techs: Dictionary = {}) -> Dictionary:
-	# Returns {ok: bool, mode: "build"|"stack"|"evolve", reason: String, refund_ratio: float}
+func can_place_structure(coord: Vector2i, card: Dictionary, discovered_techs: Dictionary = {}, data: DataLoader = null) -> Dictionary:
+	# Returns {ok: bool, mode: "build"|"stack"|"evolve"|"replace", reason: String, refund_ratio: float}
 	if not tiles.has(coord):
 		return {"ok": false, "mode": "", "reason": "Invalid hex"}
 	var tile: Dictionary = tiles[coord]
@@ -461,11 +662,19 @@ func can_place_structure(coord: Vector2i, card: Dictionary, discovered_techs: Di
 	if not evolves_from.is_empty() and existing_id == evolves_from:
 		return {"ok": true, "mode": "evolve", "reason": "", "refund_ratio": 0.5}
 
-	return {"ok": false, "mode": "", "reason": "Hex occupied by another building (stack matching card or evolve)"}
+	# Any higher-Age structure can cleanly Replace (overbuild) an outdated earlier-Age building with 25% salvage discount!
+	if data != null:
+		var existing_card := data.get_card(existing_id)
+		var existing_age := int(existing_card.get("age", 1))
+		var new_age := int(card.get("age", 1))
+		if new_age > existing_age:
+			return {"ok": true, "mode": "replace", "reason": "", "refund_ratio": 0.25, "replaced_name": String(existing_card.get("name", existing_id))}
+
+	return {"ok": false, "mode": "", "reason": "Hex occupied by another building (stack matching card, evolve, or overbuild with higher-Age tech)"}
 
 
-func place_structure(coord: Vector2i, card: Dictionary, discovered_techs: Dictionary = {}) -> Dictionary:
-	var check := can_place_structure(coord, card, discovered_techs)
+func place_structure(coord: Vector2i, card: Dictionary, discovered_techs: Dictionary = {}, data: DataLoader = null) -> Dictionary:
+	var check := can_place_structure(coord, card, discovered_techs, data)
 	if not check["ok"]:
 		return check
 
@@ -480,6 +689,29 @@ func place_structure(coord: Vector2i, card: Dictionary, discovered_techs: Dictio
 		var prev_level := int(tile["level"])
 		tile["building_id"] = String(card["id"])
 		tile["level"] = maxi(1, mini(2, prev_level)) # Lv 3 carries over as Lv 2 evolved!
+	elif mode == "replace":
+		tile["building_id"] = String(card["id"])
+		tile["level"] = 1
+
+	# Clamp/unassign workers if the new or evolved structure has fewer slots or a different slot class
+	if mode == "evolve" or mode == "replace":
+		var base_slots := int(card.get("slots", 0))
+		var max_slots := (base_slots * int(tile["level"])) if bool(card.get("stackable", false)) else base_slots
+		var slot_type := String(card.get("slot_type", "none"))
+		if max_slots <= 0:
+			tile["staffed_normals"] = 0
+			tile["staffed_specialists"] = 0
+		else:
+			if slot_type == "specialist":
+				tile["staffed_normals"] = 0
+			var cur_tot := int(tile["staffed_normals"]) + int(tile["staffed_specialists"])
+			while cur_tot > max_slots:
+				if int(tile["staffed_normals"]) > 0:
+					tile["staffed_normals"] = int(tile["staffed_normals"]) - 1
+				elif int(tile["staffed_specialists"]) > 0:
+					tile["staffed_specialists"] = int(tile["staffed_specialists"]) - 1
+				cur_tot -= 1
+
 	tile["damaged"] = false
 	if String(card["id"]) == "irrigation_canal":
 		sync_irrigation_soil()
