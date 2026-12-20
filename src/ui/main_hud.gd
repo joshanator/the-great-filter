@@ -64,9 +64,18 @@ var downgrade_dialog: ConfirmationDialog
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sync_viewport_size()
+	get_viewport().size_changed.connect(_sync_viewport_size)
 	_build_ui()
+
+
+func _sync_viewport_size() -> void:
+	var vp := get_viewport()
+	if vp != null:
+		position = Vector2.ZERO
+		size = vp.get_visible_rect().size
 
 
 func bind(game_state: GameState, world: DioramaWorld) -> void:
@@ -332,12 +341,15 @@ func _on_card_clicked(hand_idx: int) -> void:
 func _on_hex_clicked(coord: Vector2i) -> void:
 	selected_hex = coord
 	if armed_card_index >= 0 and armed_card_index < state.deck.hand.size():
-		var res := state.play_card(armed_card_index, coord)
-		if res["ok"]:
-			armed_card_index = -1
-			card_selected_for_preview.emit(-1)
-		else:
+		var idx := armed_card_index
+		armed_card_index = -1
+		card_selected_for_preview.emit(-1)
+		var res := state.play_card(idx, coord)
+		if not res["ok"]:
+			armed_card_index = idx
+			card_selected_for_preview.emit(idx)
 			hint_lbl.text = "Cannot build there: " + String(res.get("reason", ""))
+			_refresh_hand()
 	_refresh_hex_inspector()
 
 
@@ -676,13 +688,33 @@ func _build_ui() -> void:
 	var log_panel := PanelContainer.new()
 	log_panel.offset_left = 16
 	log_panel.offset_top = 334
-	log_panel.offset_right = 340
-	log_panel.offset_bottom = 520
-	log_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.11, 0.10, 0.09, 0.82), Color(0.55, 0.44, 0.28, 0.70)))
+	log_panel.offset_right = 330
+	log_panel.offset_bottom = 456
+	log_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.11, 0.10, 0.09, 0.80), Color(0.55, 0.44, 0.28, 0.65)))
 	add_child(log_panel)
 	log_box = VBoxContainer.new()
-	log_box.add_theme_constant_override("separation", 4)
+	log_box.add_theme_constant_override("separation", 3)
 	log_panel.add_child(log_box)
+
+	# Subtle centered hint pill cleanly above action strip
+	var hint_panel := PanelContainer.new()
+	hint_panel.anchor_left = 0.5
+	hint_panel.anchor_right = 0.5
+	hint_panel.anchor_top = 1.0
+	hint_panel.anchor_bottom = 1.0
+	hint_panel.offset_left = -390
+	hint_panel.offset_right = 390
+	hint_panel.offset_top = -308
+	hint_panel.offset_bottom = -276
+	hint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.12, 0.10, 0.09, 0.82), Color(0.72, 0.56, 0.30, 0.65), 14))
+	add_child(hint_panel)
+	hint_lbl = Label.new()
+	hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hint_lbl.add_theme_font_size_override("font_size", 12)
+	hint_lbl.add_theme_color_override("font_color", Color(0.98, 0.90, 0.64))
+	hint_panel.add_child(hint_lbl)
 
 	# 4. Bottom Action Strip + Interactive Card Hand
 	var action_strip := HBoxContainer.new()
@@ -703,6 +735,7 @@ func _build_ui() -> void:
 	action_strip.add_child(deck_counts_lbl)
 
 	var shop_btn := Button.new()
+	shop_btn.name = "ShopBtn"
 	shop_btn.text = "Card Shop & Prune"
 	ThemeFactory.apply_button_style(shop_btn, "gold")
 	shop_btn.pressed.connect(func():
@@ -714,6 +747,7 @@ func _build_ui() -> void:
 	action_strip.add_child(shop_btn)
 
 	var tech_btn := Button.new()
+	tech_btn.name = "TechBtn"
 	tech_btn.text = "Historical Achievements"
 	ThemeFactory.apply_button_style(tech_btn, "emerald")
 	tech_btn.pressed.connect(func():
@@ -734,12 +768,8 @@ func _build_ui() -> void:
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	action_strip.add_child(sp)
 
-	hint_lbl = Label.new()
-	hint_lbl.add_theme_font_size_override("font_size", 12)
-	hint_lbl.add_theme_color_override("font_color", Color(0.95, 0.88, 0.65))
-	action_strip.add_child(hint_lbl)
-
 	var genome_btn := Button.new()
+	genome_btn.name = "GenomeBtn"
 	genome_btn.text = "3D Genome Helix"
 	ThemeFactory.apply_button_style(genome_btn, "stone")
 	genome_btn.pressed.connect(func(): open_genome_requested.emit())

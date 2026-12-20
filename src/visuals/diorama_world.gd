@@ -129,9 +129,9 @@ func rebuild_map(animate_pop: bool = true) -> void:
 			tw.tween_property(hex_root, "scale", Vector3.ONE, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		idx += 1
 
-	# Fit camera distance nicely to map radius
-	target_cam_distance = 8.6 if state.hex_map.radius <= 2 else 12.2
-	cam_focus = Vector3.ZERO
+	# Fit camera distance nicely above the bottom card hand
+	target_cam_distance = 10.6 if state.hex_map.radius <= 2 else 14.0
+	cam_focus = Vector3(0.0, -0.35, 0.55)
 	sync_visuals()
 
 
@@ -267,12 +267,12 @@ func _refresh_tile_highlights() -> void:
 			if check["ok"]:
 				var mode := String(check["mode"])
 				if mode == "stack":
-					col = Color(1.0, 0.85, 0.25) # Gold = Stack Level Up!
+					col = Color(1.0, 0.84, 0.22) # Gold = Stack Level Up!
 				elif mode == "evolve":
 					col = Color(0.28, 0.90, 1.0) # Cyan = Era Evolve!
 				else:
-					col = Color(0.32, 0.95, 0.50) # Emerald = Build!
-				strength = 0.82 if coord == hovered_hex else 0.42
+					col = Color(0.42, 1.0, 0.78) # Luminous Mint = Build!
+				strength = 0.95 if coord == hovered_hex else 0.62
 			elif coord == hovered_hex:
 				col = Color(0.95, 0.28, 0.25)
 				strength = 0.65
@@ -379,45 +379,33 @@ func _raycast_hex(screen_pos: Vector2) -> Vector2i:
 	return Vector2i(999, 999)
 
 
-func _setup_environment() -> void:
-	world_env = WorldEnvironment.new()
-	var env := Environment.new()
-	env.background_mode = Environment.BG_SKY
-	var sky := Sky.new()
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.32, 0.48, 0.68)
-	sky_mat.sky_horizon_color = Color(0.84, 0.80, 0.72)
-	sky_mat.ground_bottom_color = Color(0.62, 0.68, 0.74)
-	sky_mat.ground_horizon_color = Color(0.82, 0.80, 0.74)
-	sky.sky_material = sky_mat
-	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.72
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.glow_enabled = true
-	env.glow_intensity = 0.55
-	env.glow_bloom = 0.22
-	env.fog_enabled = true
-	env.fog_light_color = Color(0.82, 0.84, 0.86)
-	env.fog_density = 0.008
-	world_env.environment = env
-	add_child(world_env)
+func set_active(active: bool) -> void:
+	visible = active
+	if sun_light != null:
+		sun_light.visible = active
+	if camera != null and active:
+		camera.current = true
 
-	# Warm golden-hour diorama sun
+
+func _setup_environment() -> void:
+	# Warm golden-hour diorama sun (calibrated for crisp contrast, zero blowout!)
 	sun_light = DirectionalLight3D.new()
-	sun_light.light_color = Color(1.0, 0.93, 0.80)
-	sun_light.light_energy = 1.45
+	sun_light.light_color = Color(1.0, 0.90, 0.74)
+	sun_light.light_energy = 0.88
 	sun_light.shadow_enabled = true
-	sun_light.rotation_degrees = Vector3(-48.0, 35.0, 0.0)
+	sun_light.shadow_opacity = 0.72
+	sun_light.rotation_degrees = Vector3(-46.0, 38.0, 0.0)
 	add_child(sun_light)
 
 	camera_pivot = Node3D.new()
 	add_child(camera_pivot)
 	camera = Camera3D.new()
-	camera.fov = 42.0
+	camera.fov = 40.0
 	camera.near = 0.1
 	camera.far = 150.0
 	camera_pivot.add_child(camera)
+	cam_distance = 10.2
+	target_cam_distance = 10.2
 	_update_camera_transform()
 
 

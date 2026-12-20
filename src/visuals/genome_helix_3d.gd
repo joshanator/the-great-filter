@@ -299,30 +299,28 @@ func _raycast_node(screen_pos: Vector2) -> String:
 	return ""
 
 
-func _setup_cosmic_environment() -> void:
-	world_env = WorldEnvironment.new()
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.03, 0.05, 0.09)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.18, 0.28, 0.42)
-	env.ambient_light_energy = 0.8
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.glow_enabled = true
-	env.glow_intensity = 0.95
-	env.glow_bloom = 0.35
-	world_env.environment = env
-	add_child(world_env)
+var rim_light: DirectionalLight3D
 
-	var rim := DirectionalLight3D.new()
-	rim.light_color = Color(0.65, 0.85, 1.0)
-	rim.light_energy = 1.2
-	rim.rotation_degrees = Vector3(-25.0, 35.0, 0.0)
-	add_child(rim)
+
+func set_active(active: bool) -> void:
+	visible = active
+	if rim_light != null:
+		rim_light.visible = active
+	if camera != null and active:
+		camera.current = true
+
+
+func _setup_cosmic_environment() -> void:
+	rim_light = DirectionalLight3D.new()
+	rim_light.light_color = Color(0.55, 0.82, 1.0)
+	rim_light.light_energy = 0.95
+	rim_light.visible = false
+	rim_light.rotation_degrees = Vector3(-25.0, 35.0, 0.0)
+	add_child(rim_light)
 
 	camera = Camera3D.new()
 	camera.fov = 45.0
-	camera.position = Vector3(0.0, 0.0, 9.2)
+	camera.position = Vector3(0.0, 0.0, 9.6)
 	add_child(camera)
 
 

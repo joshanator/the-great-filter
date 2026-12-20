@@ -27,9 +27,18 @@ var current_filter: String = "all"
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sync_viewport_size()
+	get_viewport().size_changed.connect(_sync_viewport_size)
 	_build_layout()
+
+
+func _sync_viewport_size() -> void:
+	var vp := get_viewport()
+	if vp != null:
+		position = Vector2.ZERO
+		size = vp.get_visible_rect().size
 
 
 func bind(genome_tree: GenomeTree, loader: DataLoader, save_mgr: SaveManager, helix: GenomeHelix3D) -> void:
@@ -195,9 +204,9 @@ func _build_layout() -> void:
 	left_panel.anchor_bottom = 1.0
 	left_panel.offset_left = 20
 	left_panel.offset_top = 104
-	left_panel.offset_right = 330
+	left_panel.offset_right = 374
 	left_panel.offset_bottom = -24
-	left_panel.add_theme_stylebox_override("panel", _glass_box(Color(0.05, 0.09, 0.15, 0.80), Color(0.28, 0.56, 0.82, 0.55)))
+	left_panel.add_theme_stylebox_override("panel", _glass_box(Color(0.05, 0.09, 0.15, 0.82), Color(0.28, 0.56, 0.82, 0.55)))
 	add_child(left_panel)
 
 	var lv := VBoxContainer.new()
@@ -223,10 +232,12 @@ func _build_layout() -> void:
 		filter_bar.add_child(fb)
 
 	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	lv.add_child(scroll)
 
 	strand_list_box = VBoxContainer.new()
+	strand_list_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	strand_list_box.add_theme_constant_override("separation", 5)
 	scroll.add_child(strand_list_box)
 

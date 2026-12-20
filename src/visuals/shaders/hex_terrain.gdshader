@@ -1,12 +1,12 @@
 shader_type spatial;
-render_mode diffuse_burley, specular_schlick_ggx;
+render_mode diffuse_lambert, specular_schlick_ggx;
 
-uniform vec4 top_color : source_color = vec4(0.42, 0.62, 0.30, 1.0);
-uniform vec4 cliff_top_color : source_color = vec4(0.48, 0.34, 0.22, 1.0);
-uniform vec4 cliff_bottom_color : source_color = vec4(0.24, 0.17, 0.12, 1.0);
+uniform vec4 top_color : source_color = vec4(0.32, 0.50, 0.21, 1.0);
+uniform vec4 cliff_top_color : source_color = vec4(0.42, 0.28, 0.17, 1.0);
+uniform vec4 cliff_bottom_color : source_color = vec4(0.18, 0.12, 0.08, 1.0);
 uniform float frost_amount : hint_range(0.0, 1.0) = 0.0;
 uniform float ash_amount : hint_range(0.0, 1.0) = 0.0;
-uniform vec4 highlight_color : source_color = vec4(1.0, 0.88, 0.45, 1.0);
+uniform vec4 highlight_color : source_color = vec4(1.0, 0.85, 0.35, 1.0);
 uniform float highlight_strength : hint_range(0.0, 1.0) = 0.0;
 
 varying vec3 local_pos;
@@ -24,29 +24,37 @@ void vertex() {
 }
 
 void fragment() {
-	float grain = (hash21(floor(local_pos.xz * 12.0)) - 0.5) * 0.06;
-	float is_top = smoothstep(0.45, 0.72, local_nrm.y);
+	float grain = (hash21(floor(local_pos.xz * 10.0)) - 0.5) * 0.055;
+	float is_top = smoothstep(0.50, 0.78, local_nrm.y);
+	float dist_r = length(local_pos.xz);
 
-	// Layered earthy cliff sides for that tactile floating diorama look
-	float stratum = smoothstep(-0.75, 0.05, local_pos.y);
+	// Crisp subtle hex-edge bevel shading so adjacent tiles read like a handcrafted diorama
+	float edge_shade = 1.0 - smoothstep(0.76, 0.96, dist_r) * 0.18;
+
+	// Layered terracotta-to-dark-earth cliff strata on vertical sides
+	float stratum = smoothstep(-0.95, -0.02, local_pos.y);
 	vec3 cliff_col = mix(cliff_bottom_color.rgb, cliff_top_color.rgb, stratum);
-	cliff_col += sin(local_pos.y * 22.0) * 0.025;
+	float band = step(0.0, sin(local_pos.y * 16.0)) * 0.035;
+	cliff_col += vec3(band, band * 0.8, band * 0.6);
 
-	vec3 surf_col = top_color.rgb + vec3(grain);
+	vec3 surf_col = (top_color.rgb + vec3(grain)) * edge_shade;
 
-	// Creeping Ice Age frost shader on top surfaces
-	float frost_mask = clamp(frost_amount * 1.25 + grain * 2.5, 0.0, 1.0);
-	vec3 snow_col = vec3(0.86, 0.93, 0.99);
-	surf_col = mix(surf_col, snow_col, frost_mask * 0.88);
+	// Creeping Ice Age frost shader (only visible when frost_amount > 0.02!)
+	float frost_mask = smoothstep(0.05, 0.95, frost_amount + grain * 1.4);
+	vec3 snow_col = vec3(0.74, 0.85, 0.94);
+	surf_col = mix(surf_col, snow_col, frost_mask * 0.85 * step(0.02, frost_amount));
 
 	// Volcanic winter ash tint
-	surf_col = mix(surf_col, vec3(0.22, 0.21, 0.24), ash_amount * 0.65);
+	surf_col = mix(surf_col, vec3(0.18, 0.17, 0.20), ash_amount * 0.65);
 
+	float pulse = 0.85 + 0.15 * sin(TIME * 4.5);
+	float rim_ring = smoothstep(0.68, 0.92, dist_r);
+	float hl = highlight_strength * is_top;
 	vec3 final_albedo = mix(cliff_col, surf_col, is_top);
-	final_albedo = mix(final_albedo, highlight_color.rgb, highlight_strength * is_top * 0.55);
+	final_albedo = mix(final_albedo, highlight_color.rgb, hl * (0.35 + rim_ring * 0.45) * pulse);
 
 	ALBEDO = final_albedo;
-	ROUGHNESS = mix(0.88, 0.42, frost_mask * is_top);
+	ROUGHNESS = mix(0.92, 0.50, frost_mask * is_top * step(0.02, frost_amount));
 	METALLIC = 0.0;
-	EMISSION = highlight_color.rgb * highlight_strength * is_top * 0.42;
+	EMISSION = highlight_color.rgb * hl * (0.28 + rim_ring * 0.55) * pulse;
 }

@@ -2,9 +2,9 @@ class_name HexMeshFactory
 extends RefCounted
 
 ## Procedural stylized 3D diorama asset generator (zero paid assets):
-##   - Beveled hexagonal terrain prisms with layered earth cliff sides
-##   - Biome props (pine forests, mossy boulders, water planes)
-##   - Distinct low-poly 3D buildings across Milestone 1 chains with Lv 1/2/3 visual upgrades!
+##   - Snugly interlocking beveled hexagonal terrain prisms with layered earth cliff sides
+##   - Rich biome props (lush layered pine forests, dark slate crags, recessed turquoise rivers)
+##   - Distinct high-contrast low-poly 3D buildings with Lv 1/2/3 visual upgrades!
 
 const HEX_TERRAIN_SHADER := preload("res://src/visuals/shaders/hex_terrain.gdshader")
 const WATER_SHADER := preload("res://src/visuals/shaders/stylized_water.gdshader")
@@ -14,24 +14,24 @@ static var _cached_hex_mesh: ArrayMesh = null
 
 static func get_biome_color(biome: String) -> Color:
 	match biome:
-		"plains": return Color(0.50, 0.67, 0.31)
-		"forest": return Color(0.28, 0.50, 0.25)
-		"river": return Color(0.36, 0.58, 0.34)
-		"hills": return Color(0.55, 0.53, 0.42)
-		"coast": return Color(0.68, 0.66, 0.48)
-		"desert": return Color(0.78, 0.65, 0.40)
-		_: return Color(0.45, 0.62, 0.32)
+		"plains": return Color(0.36, 0.53, 0.20)
+		"forest": return Color(0.20, 0.38, 0.16)
+		"river": return Color(0.24, 0.44, 0.22)
+		"hills": return Color(0.42, 0.39, 0.31)
+		"coast": return Color(0.56, 0.51, 0.34)
+		"desert": return Color(0.66, 0.50, 0.27)
+		_: return Color(0.34, 0.50, 0.20)
 
 
-static func get_hex_prism_mesh(radius: float = 0.98, depth: float = 0.85) -> ArrayMesh:
+static func get_hex_prism_mesh(radius: float = 0.99, depth: float = 1.05) -> ArrayMesh:
 	if _cached_hex_mesh != null:
 		return _cached_hex_mesh
 
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
-	var inner_r := radius * 0.90
-	var bevel_y := -0.05
+	var inner_r := radius * 0.92
+	var bevel_y := -0.045
 	var top_pts: Array[Vector3] = []
 	var rim_pts: Array[Vector3] = []
 	var bot_pts: Array[Vector3] = []
@@ -42,7 +42,7 @@ static func get_hex_prism_mesh(radius: float = 0.98, depth: float = 0.85) -> Arr
 		var sa := sin(angle)
 		top_pts.append(Vector3(ca * inner_r, 0.0, sa * inner_r))
 		rim_pts.append(Vector3(ca * radius, bevel_y, sa * radius))
-		bot_pts.append(Vector3(ca * radius * 0.92, -depth, sa * radius * 0.92))
+		bot_pts.append(Vector3(ca * radius * 0.94, -depth, sa * radius * 0.94))
 
 	# Flat beveled top cap
 	var center := Vector3(0.0, 0.0, 0.0)
@@ -59,7 +59,7 @@ static func get_hex_prism_mesh(radius: float = 0.98, depth: float = 0.85) -> Arr
 	for i in range(6):
 		var nxt := (i + 1) % 6
 		var nrm := (top_pts[i] + top_pts[nxt]).normalized()
-		nrm = (nrm * 0.4 + Vector3.UP * 0.9).normalized()
+		nrm = (nrm * 0.45 + Vector3.UP * 0.85).normalized()
 		_add_quad(st, top_pts[i], rim_pts[i], rim_pts[nxt], top_pts[nxt], nrm)
 
 	# Steep cliff sides
@@ -87,30 +87,32 @@ static func create_biome_props(biome: String, seed_val: int) -> Node3D:
 	rng.seed = seed_val
 
 	if biome == "forest":
-		var count := rng.randi_range(4, 6)
+		var count := rng.randi_range(5, 7)
 		for i in range(count):
-			var angle := float(i) * (TAU / float(count)) + rng.randf_range(-0.25, 0.25)
-			var dist := rng.randf_range(0.32, 0.64)
-			var tree := _make_pine_tree(rng.randf_range(0.85, 1.25))
+			var angle := float(i) * (TAU / float(count)) + rng.randf_range(-0.22, 0.22)
+			var dist := rng.randf_range(0.28, 0.64)
+			var tree := _make_pine_tree(rng.randf_range(0.95, 1.38))
 			tree.position = Vector3(cos(angle) * dist, 0.0, sin(angle) * dist)
 			root.add_child(tree)
 	elif biome == "hills":
-		for i in range(3):
+		var rock_cols := [Color(0.38, 0.36, 0.33), Color(0.46, 0.43, 0.38), Color(0.32, 0.31, 0.29)]
+		for i in range(4):
 			var rock := MeshInstance3D.new()
-			var sph := SphereMesh.new()
-			sph.radius = rng.randf_range(0.14, 0.24)
-			sph.height = sph.radius * 1.4
-			sph.radial_segments = 6
-			sph.rings = 3
-			rock.mesh = sph
-			rock.material_override = _flat_mat(Color(0.50, 0.49, 0.46), 0.9)
-			var ang := float(i) * 2.1 + rng.randf_range(-0.3, 0.3)
-			rock.position = Vector3(cos(ang) * 0.48, sph.radius * 0.4, sin(ang) * 0.48)
+			var cone := CylinderMesh.new()
+			cone.top_radius = rng.randf_range(0.04, 0.10)
+			cone.bottom_radius = rng.randf_range(0.18, 0.28)
+			cone.height = rng.randf_range(0.24, 0.42)
+			cone.radial_segments = 6
+			rock.mesh = cone
+			rock.material_override = _flat_mat(rock_cols[i % rock_cols.size()], 0.92)
+			var ang := float(i) * 1.6 + rng.randf_range(-0.25, 0.25)
+			var dist := rng.randf_range(0.22, 0.50)
+			rock.position = Vector3(cos(ang) * dist, cone.height * 0.45, sin(ang) * dist)
 			root.add_child(rock)
 	elif biome == "river" or biome == "coast":
 		var water := MeshInstance3D.new()
 		var cyl := CylinderMesh.new()
-		cyl.top_radius = 0.88 if biome == "coast" else 0.46
+		cyl.top_radius = 0.88 if biome == "coast" else 0.56
 		cyl.bottom_radius = cyl.top_radius
 		cyl.height = 0.05
 		cyl.radial_segments = 6
@@ -119,114 +121,121 @@ static func create_biome_props(biome: String, seed_val: int) -> Node3D:
 		wmat.shader = WATER_SHADER
 		water.material_override = wmat
 		water.name = "WaterPlane"
-		water.position = Vector3(0.0, 0.02, 0.0)
+		water.position = Vector3(0.0, 0.025, 0.0)
 		root.add_child(water)
+		if biome == "river":
+			for i in range(3):
+				var a := float(i) * 2.1 + 0.4
+				var bush := _make_pine_tree(0.55)
+				bush.position = Vector3(cos(a) * 0.68, 0.0, sin(a) * 0.68)
+				root.add_child(bush)
 	elif biome == "plains":
-		for i in range(3):
-			var tuft := _make_pine_tree(0.45)
-			var ang := rng.randf_range(0.0, TAU)
-			tuft.position = Vector3(cos(ang) * 0.62, 0.0, sin(ang) * 0.62)
+		for i in range(4):
+			var tuft := _make_pine_tree(rng.randf_range(0.42, 0.62))
+			var ang := float(i) * 1.55 + rng.randf_range(-0.3, 0.3)
+			tuft.position = Vector3(cos(ang) * 0.65, 0.0, sin(ang) * 0.65)
 			root.add_child(tuft)
 	return root
 
 
 static func create_building_mesh(mesh_type: String, level: int, staffed: bool) -> Node3D:
 	var root := Node3D.new()
-	var dim_factor := 1.0 if staffed else 0.68
-	var wood := _flat_mat(Color(0.54, 0.36, 0.21) * dim_factor, 0.85)
-	var stone := _flat_mat(Color(0.62, 0.60, 0.56) * dim_factor, 0.85)
-	var thatch := _flat_mat(Color(0.80, 0.66, 0.34) * dim_factor, 0.9)
-	var gold := _flat_mat(Color(0.95, 0.78, 0.30), 0.35, 0.4)
-	var fire_mat := _emissive_mat(Color(1.0, 0.55, 0.14), 2.4 if staffed else 0.4)
+	var dim_factor := 1.0 if staffed else 0.65
+	var wood := _flat_mat(Color(0.42, 0.26, 0.14) * dim_factor, 0.88)
+	var dark_wood := _flat_mat(Color(0.26, 0.16, 0.09) * dim_factor, 0.90)
+	var stone := _flat_mat(Color(0.48, 0.46, 0.42) * dim_factor, 0.88)
+	var thatch := _flat_mat(Color(0.72, 0.56, 0.24) * dim_factor, 0.92)
+	var clay := _flat_mat(Color(0.66, 0.34, 0.20) * dim_factor, 0.85)
+	var gold := _flat_mat(Color(0.92, 0.72, 0.22), 0.32, 0.45)
+	var fire_mat := _emissive_mat(Color(1.0, 0.50, 0.12), 1.9 if staffed else 0.3)
 
 	match mesh_type:
 		"hearth":
-			# Ring of stones + glowing bonfire + warm OmniLight3D!
-			for i in range(6):
-				var a := float(i) * (TAU / 6.0)
-				root.add_child(_box(Vector3(0.10, 0.07, 0.10), stone, Vector3(cos(a) * 0.24, 0.035, sin(a) * 0.24)))
-			var flame := _cone(0.16, 0.32 + 0.08 * float(level - 1), fire_mat, Vector3(0.0, 0.16, 0.0))
-			root.add_child(flame)
+			for i in range(7):
+				var a := float(i) * (TAU / 7.0)
+				root.add_child(_box(Vector3(0.12, 0.09, 0.12), stone, Vector3(cos(a) * 0.26, 0.045, sin(a) * 0.26)))
+			root.add_child(_box(Vector3(0.28, 0.06, 0.08), dark_wood, Vector3(0.0, 0.04, 0.0)))
+			root.add_child(_cone(0.18, 0.38 + 0.10 * float(level - 1), fire_mat, Vector3(0.0, 0.20, 0.0)))
 			if staffed:
 				var light := OmniLight3D.new()
-				light.light_color = Color(1.0, 0.62, 0.24)
-				light.light_energy = 1.6 + 0.4 * float(level)
-				light.omni_range = 2.6
-				light.position = Vector3(0.0, 0.42, 0.0)
+				light.light_color = Color(1.0, 0.58, 0.22)
+				light.light_energy = 1.2 + 0.3 * float(level)
+				light.omni_range = 2.4
+				light.position = Vector3(0.0, 0.45, 0.0)
 				root.add_child(light)
 		"cave":
 			var dome := MeshInstance3D.new()
 			var sph := SphereMesh.new()
-			sph.radius = 0.34 + 0.04 * float(level - 1)
-			sph.height = 0.52
+			sph.radius = 0.40 + 0.05 * float(level - 1)
+			sph.height = 0.62
 			sph.radial_segments = 8
 			sph.rings = 4
 			dome.mesh = sph
 			dome.material_override = stone
-			dome.position = Vector3(0.0, 0.15, 0.0)
+			dome.position = Vector3(0.0, 0.18, 0.0)
 			root.add_child(dome)
-			root.add_child(_box(Vector3(0.20, 0.20, 0.18), _flat_mat(Color(0.09, 0.08, 0.10), 1.0), Vector3(0.0, 0.10, 0.26)))
+			root.add_child(_box(Vector3(0.24, 0.24, 0.20), _flat_mat(Color(0.06, 0.05, 0.07), 1.0), Vector3(0.0, 0.12, 0.30)))
 		"camp", "farm":
-			# Stylized thatched hut / farmhouse
-			root.add_child(_box(Vector3(0.38, 0.24, 0.34), wood, Vector3(0.0, 0.12, 0.0)))
-			root.add_child(_cone(0.34, 0.28, thatch, Vector3(0.0, 0.36, 0.0)))
+			root.add_child(_box(Vector3(0.44, 0.28, 0.38), wood, Vector3(0.0, 0.14, 0.0)))
+			root.add_child(_cone(0.40, 0.32, thatch, Vector3(0.0, 0.42, 0.0)))
+			root.add_child(_box(Vector3(0.12, 0.18, 0.05), dark_wood, Vector3(0.0, 0.09, 0.19)))
 			if mesh_type == "farm":
-				# Golden wheat rows!
 				for row in range(-1, 2):
-					root.add_child(_box(Vector3(0.52, 0.06, 0.08), _flat_mat(Color(0.86, 0.72, 0.24) * dim_factor, 0.9), Vector3(0.0, 0.03, 0.34 + float(row) * 0.12)))
+					root.add_child(_box(Vector3(0.58, 0.07, 0.09), _flat_mat(Color(0.76, 0.60, 0.18) * dim_factor, 0.9), Vector3(0.0, 0.035, 0.36 + float(row) * 0.13)))
 		"quarry", "workshop":
-			root.add_child(_box(Vector3(0.32, 0.22, 0.28), stone, Vector3(-0.14, 0.11, 0.0)))
-			root.add_child(_box(Vector3(0.24, 0.32, 0.22), stone, Vector3(0.16, 0.16, -0.06)))
-			root.add_child(_box(Vector3(0.46, 0.06, 0.08), wood, Vector3(0.0, 0.34, 0.0)))
+			root.add_child(_box(Vector3(0.36, 0.26, 0.32), stone, Vector3(-0.15, 0.13, 0.0)))
+			root.add_child(_box(Vector3(0.28, 0.38, 0.26), stone, Vector3(0.18, 0.19, -0.06)))
+			root.add_child(_box(Vector3(0.54, 0.07, 0.09), dark_wood, Vector3(0.0, 0.40, 0.0)))
+			root.add_child(_box(Vector3(0.07, 0.40, 0.07), dark_wood, Vector3(-0.24, 0.20, 0.16)))
+			root.add_child(_box(Vector3(0.07, 0.40, 0.07), dark_wood, Vector3(0.24, 0.20, 0.16)))
 		"tower":
-			root.add_child(_box(Vector3(0.22, 0.56 + 0.12 * float(level - 1), 0.22), wood, Vector3(0.0, 0.28, 0.0)))
-			root.add_child(_box(Vector3(0.34, 0.08, 0.34), wood, Vector3(0.0, 0.56, 0.0)))
-			root.add_child(_cone(0.26, 0.22, thatch, Vector3(0.0, 0.72, 0.0)))
+			root.add_child(_box(Vector3(0.26, 0.64 + 0.14 * float(level - 1), 0.26), wood, Vector3(0.0, 0.32, 0.0)))
+			root.add_child(_box(Vector3(0.40, 0.09, 0.40), dark_wood, Vector3(0.0, 0.64, 0.0)))
+			root.add_child(_cone(0.30, 0.26, thatch, Vector3(0.0, 0.80, 0.0)))
 		"circle", "hall", "archive":
-			var accent := _flat_mat(Color(0.26, 0.54, 0.80) * dim_factor, 0.5) if mesh_type == "archive" else thatch
-			root.add_child(_cyl(0.38, 0.08, stone, Vector3(0.0, 0.04, 0.0)))
-			for i in range(5):
-				var a := float(i) * (TAU / 5.0)
-				root.add_child(_box(Vector3(0.07, 0.30, 0.07), stone, Vector3(cos(a) * 0.28, 0.19, sin(a) * 0.28)))
-			root.add_child(_cone(0.36, 0.24, accent, Vector3(0.0, 0.44, 0.0)))
+			var accent := _flat_mat(Color(0.20, 0.48, 0.74) * dim_factor, 0.5) if mesh_type == "archive" else clay
+			root.add_child(_cyl(0.44, 0.10, stone, Vector3(0.0, 0.05, 0.0)))
+			for i in range(6):
+				var a := float(i) * (TAU / 6.0)
+				root.add_child(_box(Vector3(0.08, 0.34, 0.08), stone, Vector3(cos(a) * 0.32, 0.22, sin(a) * 0.32)))
+			root.add_child(_cone(0.42, 0.28, accent, Vector3(0.0, 0.50, 0.0)))
 		"granary", "stone_house", "apothecary":
-			var roof_col := _flat_mat(Color(0.28, 0.68, 0.44) * dim_factor, 0.7) if mesh_type == "apothecary" else _flat_mat(Color(0.74, 0.40, 0.24) * dim_factor, 0.8)
-			root.add_child(_cyl(0.28, 0.36, stone, Vector3(0.0, 0.18, 0.0)))
-			root.add_child(_cone(0.33, 0.26, roof_col, Vector3(0.0, 0.48, 0.0)))
+			var roof_col := _flat_mat(Color(0.22, 0.58, 0.36) * dim_factor, 0.75) if mesh_type == "apothecary" else clay
+			root.add_child(_cyl(0.32, 0.42, stone, Vector3(0.0, 0.21, 0.0)))
+			root.add_child(_cone(0.38, 0.30, roof_col, Vector3(0.0, 0.56, 0.0)))
 		"canal":
-			root.add_child(_box(Vector3(0.68, 0.08, 0.28), _flat_mat(Color(0.20, 0.66, 0.78), 0.2), Vector3(0.0, 0.04, 0.0)))
-			root.add_child(_box(Vector3(0.72, 0.12, 0.08), stone, Vector3(0.0, 0.06, 0.18)))
-			root.add_child(_box(Vector3(0.72, 0.12, 0.08), stone, Vector3(0.0, 0.06, -0.18)))
+			root.add_child(_box(Vector3(0.74, 0.09, 0.30), _flat_mat(Color(0.14, 0.54, 0.68), 0.2), Vector3(0.0, 0.045, 0.0)))
+			root.add_child(_box(Vector3(0.78, 0.14, 0.09), stone, Vector3(0.0, 0.07, 0.20)))
+			root.add_child(_box(Vector3(0.78, 0.14, 0.09), stone, Vector3(0.0, 0.07, -0.20)))
 		_:
-			root.add_child(_box(Vector3(0.34, 0.26, 0.34), wood, Vector3(0.0, 0.13, 0.0)))
-			root.add_child(_cone(0.30, 0.24, thatch, Vector3(0.0, 0.36, 0.0)))
+			root.add_child(_box(Vector3(0.40, 0.30, 0.40), wood, Vector3(0.0, 0.15, 0.0)))
+			root.add_child(_cone(0.36, 0.28, thatch, Vector3(0.0, 0.42, 0.0)))
 
-	# Visual Level 2 & Level 3 Masterwork flair!
 	if level >= 2:
-		root.add_child(_box(Vector3(0.16, 0.16, 0.16), stone, Vector3(0.34, 0.08, 0.22)))
+		root.add_child(_box(Vector3(0.18, 0.18, 0.18), clay, Vector3(0.36, 0.09, 0.24)))
 	if level >= 3:
-		# Glowing golden masterwork crest floating subtly above Lv 3 tiles!
-		root.add_child(_cone(0.09, 0.20, gold, Vector3(0.0, 0.82, 0.0)))
+		root.add_child(_cone(0.11, 0.24, gold, Vector3(0.0, 0.90, 0.0)))
 
 	return root
 
 
 static func create_capital_monument() -> Node3D:
 	var root := Node3D.new()
-	var stone := _flat_mat(Color(0.72, 0.68, 0.58), 0.75)
-	var gold := _emissive_mat(Color(1.0, 0.84, 0.35), 1.3)
-	root.add_child(_cyl(0.42, 0.10, stone, Vector3(0.0, 0.05, 0.0)))
-	root.add_child(_box(Vector3(0.18, 0.48, 0.18), stone, Vector3(0.0, 0.34, 0.0)))
-	root.add_child(_cone(0.14, 0.22, gold, Vector3(0.0, 0.68, 0.0)))
+	var stone := _flat_mat(Color(0.56, 0.52, 0.44), 0.78)
+	var gold := _emissive_mat(Color(0.98, 0.78, 0.26), 1.1)
+	root.add_child(_cyl(0.46, 0.12, stone, Vector3(0.0, 0.06, 0.0)))
+	root.add_child(_box(Vector3(0.20, 0.54, 0.20), stone, Vector3(0.0, 0.38, 0.0)))
+	root.add_child(_cone(0.16, 0.24, gold, Vector3(0.0, 0.76, 0.0)))
 	return root
 
 
 static func _make_pine_tree(scale_val: float) -> Node3D:
 	var t := Node3D.new()
-	t.add_child(_cyl(0.04, 0.14, _flat_mat(Color(0.38, 0.25, 0.14), 0.9), Vector3(0.0, 0.07, 0.0)))
-	var leaf_mat := _flat_mat(Color(0.18, 0.42, 0.20), 0.88)
-	t.add_child(_cone(0.14, 0.26, leaf_mat, Vector3(0.0, 0.22, 0.0)))
-	t.add_child(_cone(0.10, 0.22, leaf_mat, Vector3(0.0, 0.34, 0.0)))
+	t.add_child(_cyl(0.045, 0.16, _flat_mat(Color(0.30, 0.19, 0.10), 0.92), Vector3(0.0, 0.08, 0.0)))
+	var leaf_dark := _flat_mat(Color(0.11, 0.30, 0.13), 0.90)
+	var leaf_mid := _flat_mat(Color(0.16, 0.38, 0.17), 0.88)
+	t.add_child(_cone(0.16, 0.28, leaf_dark, Vector3(0.0, 0.24, 0.0)))
+	t.add_child(_cone(0.12, 0.24, leaf_mid, Vector3(0.0, 0.38, 0.0)))
 	t.scale = Vector3.ONE * scale_val
 	return t
 
@@ -267,7 +276,7 @@ static func _cyl(rad: float, h: float, mat: Material, pos: Vector3) -> MeshInsta
 	return mi
 
 
-static func _flat_mat(col: Color, rough: float = 0.8, metal: float = 0.0) -> StandardMaterial3D:
+static func _flat_mat(col: Color, rough: float = 0.85, metal: float = 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = col
 	m.roughness = rough
@@ -275,7 +284,7 @@ static func _flat_mat(col: Color, rough: float = 0.8, metal: float = 0.0) -> Sta
 	return m
 
 
-static func _emissive_mat(col: Color, energy: float = 1.5) -> StandardMaterial3D:
+static func _emissive_mat(col: Color, energy: float = 1.4) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = col
 	m.emission_enabled = true

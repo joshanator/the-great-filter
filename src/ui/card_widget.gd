@@ -134,25 +134,39 @@ func setup(p_hand_index: int, p_card: Dictionary, selected: bool, playable: bool
 		rlbl.add_theme_color_override("font_color", Color(1.0, 0.56, 0.36))
 		v.add_child(rlbl)
 
-	modulate = Color(1.0, 1.0, 1.0, 1.0) if playable else Color(0.70, 0.70, 0.72, 0.88)
+	modulate = Color(1.0, 1.0, 1.0, 1.0) if playable else Color(0.72, 0.72, 0.75, 0.90)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	_set_children_mouse_ignore(self)
+	pivot_offset = Vector2(custom_minimum_size.x * 0.5, custom_minimum_size.y)
+	if is_selected:
+		scale = Vector2(1.06, 1.06)
 	mouse_entered.connect(_on_mouse_entered)
 	mouse_exited.connect(_on_mouse_exited)
+
+
+func _set_children_mouse_ignore(node: Node) -> void:
+	for ch in node.get_children():
+		if ch is Control:
+			(ch as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_set_children_mouse_ignore(ch)
 
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
+			accept_event()
 			card_clicked.emit(hand_index)
 
 
 func _on_mouse_entered() -> void:
 	var tw := create_tween()
-	tw.tween_property(self, "position:y", -18.0, 0.12).set_ease(Tween.EASE_OUT)
+	tw.tween_property(self, "scale", Vector2(1.08, 1.08), 0.11).set_ease(Tween.EASE_OUT)
 	card_hovered.emit(hand_index, true)
 
 
 func _on_mouse_exited() -> void:
+	var target_s := Vector2(1.06, 1.06) if is_selected else Vector2.ONE
 	var tw := create_tween()
-	tw.tween_property(self, "position:y", -12.0 if is_selected else 0.0, 0.12).set_ease(Tween.EASE_OUT)
+	tw.tween_property(self, "scale", target_s, 0.11).set_ease(Tween.EASE_OUT)
 	card_hovered.emit(hand_index, false)

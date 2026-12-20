@@ -194,7 +194,8 @@ func get_frost_intensity() -> float:
 	for inst in active_threats:
 		if String(inst.get("visual_tag", "")) == "frost":
 			var eta := float(inst["true_eta"])
-			best = max(best, clampf(1.0 - (eta / 12.0), 0.15, 1.0))
+			if eta <= 7.0:
+				best = maxf(best, clampf((8.0 - eta) / 7.0, 0.12, 1.0))
 	return best
 
 

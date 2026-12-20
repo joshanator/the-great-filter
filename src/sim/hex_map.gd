@@ -130,7 +130,7 @@ static func hex_distance(a: Vector2i, b: Vector2i) -> int:
 	return (abs(dq) + abs(dq + dr) + abs(dr)) / 2
 
 
-static func axial_to_world(coord: Vector2i, hex_size: float = 1.05) -> Vector3:
+static func axial_to_world(coord: Vector2i, hex_size: float = 1.00) -> Vector3:
 	# Pointy-top axial to 3D XZ coordinates
 	var x := hex_size * sqrt(3.0) * (float(coord.x) + float(coord.y) * 0.5)
 	var z := hex_size * 1.5 * float(coord.y)
