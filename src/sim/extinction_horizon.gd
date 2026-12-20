@@ -397,34 +397,57 @@ func _resolve_threat(inst: Dictionary, ctx: Dictionary) -> Dictionary:
 	}
 
 
-func _check_threshold(inst: Dictionary, ctx: Dictionary) -> bool:
+func get_threshold_status(inst: Dictionary, ctx: Dictionary) -> Dictionary:
 	var thresh: Dictionary = inst.get("threshold", {})
 	if thresh.is_empty():
-		return false
+		return {"has_check": false, "passed": false, "summary": ""}
 	var esc_mult := 1.0 + float(filters_averted) * 0.35
 	var ttype := String(thresh.get("type", ""))
 	if ttype == "resource":
 		var key := String(thresh.get("key", "warmth"))
-		var have := float(ctx.get(key, 0))
+		var have := int(round(float(ctx.get(key, 0))))
 		var per_pop := float(thresh.get("per_pop", 0.0))
 		var min_flat := float(thresh.get("min_flat", 0.0))
 		var pop := float(ctx.get("total_tokens", 2))
 		var needed: float = maxf(min_flat, ceil(pop * per_pop)) * esc_mult
 		if key == "warmth":
 			needed *= (1.0 - clampf(float(ctx.get("cold_resistance", 0.0)), 0.0, 0.65))
-		return have >= needed
+		var need_i := maxi(1, int(ceil(needed)))
+		var klabel: String = "Mat" if key == "materials" else key.capitalize()
+		return {"has_check": true, "passed": float(have) >= needed, "summary": "%s %d / %d" % [klabel, have, need_i]}
 	elif ttype == "defense":
 		var dkey := String(thresh.get("key", ""))
 		var defenses: Dictionary = ctx.get("defenses", {})
-		return int(defenses.get(dkey, 0)) >= int(thresh.get("amount", 1))
+		var have := int(defenses.get(dkey, 0))
+		var need := int(thresh.get("amount", 1))
+		var dlabel: String = dkey.replace("_", " ").capitalize()
+		if dkey == "predator_surge":
+			dlabel = "Predator Def"
+		elif dkey == "megadrought":
+			dlabel = "Drought Def"
+		elif dkey == "supervolcano":
+			dlabel = "Volcanic Def"
+		elif dkey == "zoonotic_plague":
+			dlabel = "Plague Def"
+		return {"has_check": true, "passed": have >= need, "summary": "%s %d / %d" % [dlabel, have, need]}
 	elif ttype == "population":
-		return int(ctx.get("total_tokens", 0)) >= int(thresh.get("min_pop", 7))
+		var have := int(ctx.get("total_tokens", 0))
+		var need := int(thresh.get("min_pop", 7))
+		return {"has_check": true, "passed": have >= need, "summary": "Pop %d / %d" % [have, need]}
 	elif ttype == "biome_diversity":
-		return int(ctx.get("built_biomes", 0)) >= int(thresh.get("min_biomes", 3))
+		var have := int(ctx.get("built_biomes", 0))
+		var need := int(thresh.get("min_biomes", 3))
+		return {"has_check": true, "passed": have >= need, "summary": "Biomes %d / %d" % [have, need]}
 	elif ttype == "tech":
 		var discovered: Dictionary = ctx.get("discovered_techs", {})
-		return discovered.has(String(thresh.get("tech_id", "")))
-	return false
+		var tid := String(thresh.get("tech_id", ""))
+		var ok := discovered.has(tid)
+		return {"has_check": true, "passed": ok, "summary": "Tech: %s" % tid.replace("_", " ").capitalize()}
+	return {"has_check": false, "passed": false, "summary": ""}
+
+
+func _check_threshold(inst: Dictionary, ctx: Dictionary) -> bool:
+	return bool(get_threshold_status(inst, ctx)["passed"])
 
 
 func _weighted_pick(pool: Array) -> Dictionary:

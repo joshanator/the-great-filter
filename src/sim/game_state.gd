@@ -1008,6 +1008,17 @@ func _build_threat_context(mods: Dictionary, tech_eff: Dictionary) -> Dictionary
 	}
 
 
+func get_projected_threat_context() -> Dictionary:
+	var mods := genome.get_modifiers()
+	var tech_eff := tech_tree.get_aggregate_effects()
+	var ctx := _build_threat_context(mods, tech_eff)
+	var proj := get_projected_yields()
+	ctx["warmth"] = maxi(0, int(proj["warmth"]) + (2 if int(mods["cold_adaptation"]) > 0 else 0) + turn_bonus_warmth)
+	ctx["food"] = maxi(0, int(resources["food"]) + int(proj["food"]) - int(proj["food_upkeep"]) - int(proj.get("cataclysm_food_drain", 0)))
+	ctx["materials"] = maxi(0, int(resources["materials"]) + int(proj["materials"]) - int(proj.get("cataclysm_mat_drain", 0)))
+	return ctx
+
+
 func _is_tile_staffed(tile: Dictionary, card: Dictionary) -> bool:
 	var slots := population.get_max_slots_for_tile(tile, card)
 	if slots <= 0:

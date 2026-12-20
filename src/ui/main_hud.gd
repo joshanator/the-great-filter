@@ -29,8 +29,11 @@ var hex_overlay_widgets: Dictionary = {} # Vector2i -> {panel: PanelContainer, w
 var hover_tooltip_panel: PanelContainer
 var hover_tooltip_lbl: Label
 
-# Top bar labels & Active Research strip
+# Top bar labels, stat chips & Active Research strip
+var age_badge_lbl: Label
+var turn_badge_lbl: Label
 var age_label: Label
+var top_stats_row: HBoxContainer
 var resource_label: Label
 var ap_label: Label
 var pop_label: Label
@@ -41,6 +44,8 @@ var open_tree_mini_btn: Button
 var advance_age_btn: Button
 var research_lbl: Label
 var research_bar: ProgressBar
+var keystone_pill: PanelContainer
+var genius_ready_pill: PanelContainer
 var toast_panel: PanelContainer
 var toast_lbl: Label
 var _toast_timer: float = 0.0
@@ -49,7 +54,9 @@ var cataclysm_banner: PanelContainer
 var cataclysm_lbl: Label
 
 # Right Horizon panel
+var horizon_clarity_pill: PanelContainer
 var threats_box: VBoxContainer
+var risk_chips_row: HBoxContainer
 var risk_label: Label
 
 # Left Hex Inspector & Log
@@ -71,9 +78,11 @@ var shuffle_fx_layer: Control
 
 # Modals
 var shop_modal: PanelContainer
+var shop_stats_row: HBoxContainer
 var shop_wealth_lbl: Label
 var shop_odds_row: HBoxContainer
-var shop_grid: GridContainer
+var shop_grid: HBoxContainer
+var shop_prune_cost_lbl: Label
 var shop_prune_box: HBoxContainer
 var shop_reroll_btn: Button
 
@@ -196,7 +205,7 @@ func _process(delta: float) -> void:
 		var screen_pt := cam.unproject_position(wp)
 		var is_feat := bool(entry.get("is_feature", false))
 		var under_top := screen_pt.y < 164.0 and screen_pt.x < 1140.0
-		var under_horizon := screen_pt.x > size.x - 455.0 and screen_pt.y < 410.0
+		var under_horizon := screen_pt.x > size.x - 462.0 and screen_pt.y < 424.0
 		var under_bottom := screen_pt.y > size.y - 235.0
 		if under_top or under_horizon or under_bottom or (is_feat and tip_showing and coord == hovered_hex):
 			panel.visible = false
@@ -223,13 +232,19 @@ func refresh() -> void:
 		return
 
 	var age_data := state.data.get_age(state.current_age)
-	age_label.text = "AGE %d: %s  |  TURN %d  |  %s  (%s)" % [
-		state.current_age,
-		String(age_data.get("name", "Dawn Age")).to_upper(),
-		state.turn_number,
+	if age_badge_lbl != null:
+		age_badge_lbl.text = "AGE %d · %s" % [state.current_age, String(age_data.get("name", "Dawn Age")).to_upper()]
+	if turn_badge_lbl != null:
+		turn_badge_lbl.text = "TURN %d" % state.turn_number
+	age_label.text = "%s  ·  %s" % [
 		String(state.current_region.get("name", "Earth")),
 		String(age_data.get("cohort_label", "1x")),
 	]
+
+	var orbs := ""
+	for i in range(state.max_ap):
+		orbs += "●" if i < state.ap else "○"
+	ap_label.text = "⚡ AP %d/%d  %s" % [state.ap, state.max_ap, orbs]
 
 	var proj := state.get_projected_yields()
 	var demo := state.get_projected_demographics(proj)
@@ -239,46 +254,99 @@ func refresh() -> void:
 	var mat_sign := "+" if net_mat >= 0 else ""
 	var mods := state.genome.get_modifiers()
 	var proj_warmth := maxi(0, int(proj["warmth"]) + (2 if int(mods["cold_adaptation"]) > 0 else 0) + state.turn_bonus_warmth)
-	resource_label.text = "Food: %d (%s%d)   |   Mat: %d (%s%d)   |   Warmth: %d (%d/t)   |   Insight: +%d/turn" % [
-		int(state.resources["food"]), food_sign, net_food,
-		int(state.resources["materials"]), mat_sign, net_mat,
-		int(state.resources["warmth"]), proj_warmth,
-		int(proj["insight"]),
-	]
 	var active_cats := state.horizon.get_active_cataclysms()
-	if not active_cats.is_empty() and (net_food < 0 or net_mat < 0):
-		resource_label.add_theme_color_override("font_color", Color(1.0, 0.56, 0.48))
-	else:
-		resource_label.add_theme_color_override("font_color", Color(0.96, 0.92, 0.84))
-	ap_label.text = "AP: %d / %d" % [state.ap, state.max_ap]
 
 	var idle_n := state.population.get_idle_normals(state.hex_map)
 	var idle_s := state.population.get_idle_specialists(state.hex_map)
 	var cap := state.population.get_housing_cap(state.hex_map)
+	var pop_tot := state.population.normal_total + state.population.specialist_total + state.population.dependent_total
 	var spec_rate := int(proj.get("specialist_convert", 0))
-	var spec_rate_txt := " [+%d/t]" % spec_rate if spec_rate > 0 else ""
 	var net_pop := float(demo["net"])
 	var births_pt := float(demo["births"])
 	var mort_pt := float(demo["mortality"])
 	var pop_sign := "+" if net_pop >= 0.0 else ""
-	pop_label.text = "Pop: %d/%d (%s%.1f/t · B:+%.1f M:-%.1f)  ·  Normal: %d (%d idle)  ·  Spec: %d (%d idle)%s  ·  Geniuses: %d  ·  Dep: %d" % [
-		state.population.normal_total + state.population.specialist_total + state.population.dependent_total,
-		cap,
-		pop_sign, net_pop, births_pt, mort_pt,
-		state.population.normal_total, idle_n,
-		state.population.specialist_total, idle_s, spec_rate_txt,
-		state.population.geniuses.size(),
-		state.population.dependent_total,
-	]
-	pop_label.tooltip_text = "People per turn = Births (+%.2f/t) minus Mortality (-%.2f/t) = %s%.2f/t\nProgress Bank: %.2f (at +1.0 -> +1 human born; at -1.0 -> -1 human dies of mortality!)\nReduce Mortality with Cave/Stone Shelters, Herb Apothecary, Warmth & Food." % [
-		births_pt, mort_pt, pop_sign, net_pop, float(demo["bank"])
-	]
-	if net_pop < -0.05:
-		pop_label.add_theme_color_override("font_color", Color(1.0, 0.46, 0.42))
-	elif net_pop >= 0.10:
-		pop_label.add_theme_color_override("font_color", Color(0.56, 0.96, 0.72))
-	else:
-		pop_label.add_theme_color_override("font_color", Color(0.95, 0.86, 0.56))
+
+	# Rebuild color-coded Top Bar Resource & Population chips
+	if top_stats_row != null:
+		for ch in top_stats_row.get_children():
+			ch.queue_free()
+
+		var food_danger := net_food < 0 and int(state.resources["food"]) + net_food <= 0
+		var food_chip := ThemeFactory.make_chip(
+			"FOOD  %d (%s%d)" % [int(state.resources["food"]), food_sign, net_food],
+			Color(0.28, 0.09, 0.10, 0.94) if food_danger else Color(0.08, 0.21, 0.14, 0.92),
+			Color(1.0, 0.36, 0.32, 0.95) if food_danger else Color(0.36, 0.88, 0.56, 0.85),
+			Color(1.0, 0.72, 0.68) if food_danger else Color(0.76, 1.0, 0.84),
+			12, 9, 4
+		)
+		food_chip.tooltip_text = "Food Stockpile: %d  |  Harvest: +%d/t  |  Upkeep: -%d/t%s" % [
+			int(state.resources["food"]), int(proj["food"]), int(proj["food_upkeep"]),
+			("  |  Cataclysm Drain: -%d/t" % int(proj.get("cataclysm_food_drain", 0))) if int(proj.get("cataclysm_food_drain", 0)) > 0 else ""
+		]
+		top_stats_row.add_child(food_chip)
+
+		var mat_danger := net_mat < 0
+		var mat_chip := ThemeFactory.make_chip(
+			"MAT  %d (%s%d)" % [int(state.resources["materials"]), mat_sign, net_mat],
+			Color(0.26, 0.11, 0.10, 0.92) if mat_danger else Color(0.20, 0.16, 0.10, 0.92),
+			Color(0.96, 0.44, 0.36, 0.90) if mat_danger else Color(0.84, 0.68, 0.38, 0.82),
+			Color(1.0, 0.76, 0.68) if mat_danger else Color(0.98, 0.90, 0.68),
+			12, 9, 4
+		)
+		mat_chip.tooltip_text = "Materials Stockpile: %d  |  Harvest: +%d/t" % [int(state.resources["materials"]), int(proj["materials"])]
+		top_stats_row.add_child(mat_chip)
+
+		var warm_chip := ThemeFactory.make_chip(
+			"WARMTH  %d/t" % proj_warmth,
+			Color(0.25, 0.13, 0.08, 0.92),
+			Color(0.96, 0.56, 0.24, 0.84),
+			Color(1.0, 0.82, 0.54),
+			12, 9, 4
+		)
+		warm_chip.tooltip_text = "Projected Turn Warmth: %d (defends against Ice Age frost & cold mortality)." % proj_warmth
+		top_stats_row.add_child(warm_chip)
+
+		var ins_chip := ThemeFactory.make_chip(
+			"INSIGHT  +%d/t" % int(proj["insight"]),
+			Color(0.08, 0.16, 0.26, 0.92),
+			Color(0.36, 0.80, 1.0, 0.84),
+			Color(0.70, 0.94, 1.0),
+			12, 9, 4
+		)
+		ins_chip.tooltip_text = "Insight (+%d/turn) fills your Active Tech Tree research automatically every turn." % int(proj["insight"])
+		top_stats_row.add_child(ins_chip)
+
+		var pop_bg := Color(0.26, 0.09, 0.10, 0.94) if net_pop < -0.05 else (Color(0.08, 0.21, 0.15, 0.92) if net_pop >= 0.10 else Color(0.20, 0.17, 0.10, 0.92))
+		var pop_bd := Color(1.0, 0.38, 0.34, 0.92) if net_pop < -0.05 else (Color(0.40, 0.92, 0.62, 0.85) if net_pop >= 0.10 else Color(0.88, 0.74, 0.38, 0.82))
+		var pop_fg := Color(1.0, 0.76, 0.72) if net_pop < -0.05 else (Color(0.76, 1.0, 0.84) if net_pop >= 0.10 else Color(0.98, 0.92, 0.66))
+		var pop_chip := ThemeFactory.make_chip(
+			"POP  %d/%d (%s%.1f/t)" % [pop_tot, cap, pop_sign, net_pop],
+			pop_bg, pop_bd, pop_fg, 12, 9, 4
+		)
+		pop_chip.tooltip_text = "People/turn = Births (+%.2f/t) minus Mortality (-%.2f/t) = %s%.2f/t\nProgress Bank: %.2f (+1.0 = +1 birth; -1.0 = -1 death!)\nReduce Mortality with Shelters, Apothecary, Warmth & Food." % [
+			births_pt, mort_pt, pop_sign, net_pop, float(demo["bank"])
+		]
+		top_stats_row.add_child(pop_chip)
+
+		var spec_rate_txt := " (+%d/t)" % spec_rate if spec_rate > 0 else ""
+		var wf_txt := "N:%d (%d idle) · S:%d%s · ★G:%d · Dep:%d" % [
+			state.population.normal_total, idle_n,
+			state.population.specialist_total, spec_rate_txt,
+			state.population.geniuses.size(),
+			state.population.dependent_total,
+		]
+		var wf_chip := ThemeFactory.make_chip(
+			wf_txt,
+			Color(0.14, 0.12, 0.11, 0.90),
+			Color(0.76, 0.64, 0.38, 0.72) if state.population.geniuses.size() > 0 else Color(0.48, 0.44, 0.38, 0.65),
+			Color(1.0, 0.92, 0.68) if state.population.geniuses.size() > 0 else Color(0.90, 0.88, 0.82),
+			11, 9, 4
+		)
+		wf_chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		wf_chip.tooltip_text = "Workforce Breakdown — Normals: %d (%d idle) | Specialists: %d (%d idle) | Living Geniuses: %d | Dependents: %d" % [
+			state.population.normal_total, idle_n, state.population.specialist_total, idle_s, state.population.geniuses.size(), state.population.dependent_total
+		]
+		top_stats_row.add_child(wf_chip)
 
 	# Update clear Active Research progress bar right in the top HUD!
 	_refresh_research_strip(int(proj["insight"]))
@@ -301,9 +369,9 @@ func refresh() -> void:
 		var show_cat := (not active_cats.is_empty()) and state.run_active and not dep_open and not shop_modal.visible and not tech_modal.visible and not reform_modal.visible and not summary_modal.visible
 		cataclysm_banner.visible = show_cat
 		if show_cat:
-			var top_offset := 214.0 if peek_banner.visible else 156.0
+			var top_offset := 204.0 if peek_banner.visible else 144.0
 			cataclysm_banner.offset_top = top_offset
-			cataclysm_banner.offset_bottom = top_offset + 52.0
+			cataclysm_banner.offset_bottom = top_offset + 62.0
 			var parts: Array[String] = []
 			for cinst in active_cats:
 				var rem := int(cinst.get("turns_remaining", 1))
@@ -313,6 +381,7 @@ func refresh() -> void:
 
 	auto_staff_btn.disabled = locked_by_shop
 	end_turn_btn.disabled = locked_by_shop
+	end_turn_btn.text = "END TURN  ▶  (%d AP left)" % state.ap if (state.ap > 0 and not locked_by_shop) else "END TURN  ▶"
 	tech_open_btn.disabled = locked_by_shop
 	open_tree_mini_btn.disabled = locked_by_shop
 
@@ -340,18 +409,31 @@ func refresh() -> void:
 func _refresh_research_strip(insight_per_turn: int) -> void:
 	var tid := state.tech_tree.active_tech_id
 	var k_cur := state.tech_tree.count_keystones_for_age(state.current_age)
+	var g_cnt := state.population.geniuses.size()
+	if keystone_pill != null:
+		var klbl := keystone_pill.get_node("Label") as Label
+		klbl.text = "◆ Keystones %d/2" % k_cur
+		var kdone := k_cur >= 2
+		keystone_pill.add_theme_stylebox_override("panel", ThemeFactory.pill_box(
+			Color(0.10, 0.24, 0.16, 0.94) if kdone else Color(0.20, 0.16, 0.08, 0.92),
+			Color(0.45, 0.96, 0.66, 0.92) if kdone else Color(0.86, 0.70, 0.34, 0.80),
+			5, 7, 2
+		))
+	if genius_ready_pill != null:
+		genius_ready_pill.visible = g_cnt > 0
+		if g_cnt > 0:
+			(genius_ready_pill.get_node("Label") as Label).text = "★ %d Genius Ready" % g_cnt
+
 	if tid.is_empty():
-		research_lbl.text = "🔬 Tech Research: All current-Age techs complete! (Keystones: %d/2)" % k_cur
+		research_lbl.text = "Research: All Age %d techs complete!" % state.current_age
 		research_bar.max_value = 1.0
 		research_bar.value = 1.0
 		return
 	var t := state.data.get_tech(tid)
 	var cost := float(t.get("insight_cost", 10))
 	var prog := float(state.tech_tree.progress.get(tid, 0.0))
-	var g_cnt := state.population.geniuses.size()
-	var g_txt := "  ·  ★ %d Genius ready!" % g_cnt if g_cnt > 0 else ""
-	research_lbl.text = "🔬 Researching: %s  [%d / %d Insight · +%d/turn]%s   (Age Keystones: %d/2)" % [
-		String(t["name"]), int(floor(prog)), int(cost), insight_per_turn, g_txt, k_cur
+	research_lbl.text = "Researching: %s  (%d / %d Insight · +%d/t)" % [
+		String(t["name"]), int(floor(prog)), int(cost), insight_per_turn
 	]
 	research_bar.max_value = cost
 	research_bar.value = prog
@@ -495,6 +577,11 @@ func _refresh_horizon() -> void:
 	for ch in threats_box.get_children():
 		ch.queue_free()
 	var clarity := state.get_horizon_clarity()
+	if horizon_clarity_pill != null:
+		var clbl := horizon_clarity_pill.get_node("Label") as Label
+		clbl.text = "Clarity %d%%" % int(round(clarity * 100.0))
+
+	var proj_ctx := state.get_projected_threat_context()
 	# Show actively raging Cataclysms first!
 	var ordered: Array = []
 	for inst in state.horizon.active_threats:
@@ -507,42 +594,58 @@ func _refresh_horizon() -> void:
 	for inst in ordered:
 		var win := state.horizon.get_display_window(inst, clarity)
 		var is_active := bool(win.get("active", false))
-		var row := PanelContainer.new()
+		var is_hidden := bool(win.get("hidden", false))
 		var sev := String(inst["severity"])
-		var border := Color(1.0, 0.25, 0.22) if is_active else (Color(0.96, 0.32, 0.25) if sev == "FILTER" else (Color(0.98, 0.68, 0.24) if sev == "CASCADE" else Color(0.86, 0.56, 0.32)))
-		var bg := Color(0.32, 0.08, 0.10, 0.96) if is_active else Color(0.18, 0.11, 0.10, 0.92)
-		if is_active and String(inst.get("visual_tag", "")) == "frost":
-			border = Color(0.45, 0.86, 1.0)
-			bg = Color(0.10, 0.20, 0.30, 0.96)
-		row.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(bg, border, 6))
+		var is_frost := String(inst.get("visual_tag", "")) == "frost"
+
+		var border := Color(1.0, 0.28, 0.24) if is_active else (Color(0.94, 0.36, 0.28) if sev == "FILTER" else (Color(0.86, 0.56, 1.0) if sev == "CASCADE" else Color(0.94, 0.62, 0.26)))
+		var bg := Color(0.26, 0.08, 0.10, 0.96) if is_active else Color(0.13, 0.09, 0.09, 0.94)
+		if is_active and is_frost:
+			border = Color(0.45, 0.88, 1.0)
+			bg = Color(0.08, 0.18, 0.28, 0.96)
+
+		var row := PanelContainer.new()
+		row.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(bg, border, 7, 10, 7))
 		row.tooltip_text = String(inst.get("counter_hint", ""))
 		threats_box.add_child(row)
 
 		var rv := VBoxContainer.new()
-		rv.add_theme_constant_override("separation", 3)
+		rv.add_theme_constant_override("separation", 5)
 		row.add_child(rv)
 
+		# Header row: Severity Badge + Threat Name + ETA Pill
 		var top := HBoxContainer.new()
+		top.add_theme_constant_override("separation", 6)
 		rv.add_child(top)
-		var badge := "⚡ ACTIVE" if is_active else ("[%s]" % sev)
-		if not is_active and sev == "CASCADE":
-			badge = "[CASCADE %d/3]" % int(inst.get("stage", 1))
+
+		var badge_txt := "⚡ ACTIVE" if is_active else (sev if sev != "CASCADE" else "CASCADE %d/3" % int(inst.get("stage", 1)))
+		var badge_bg := Color(0.42, 0.10, 0.12) if (is_active or sev == "FILTER") else (Color(0.24, 0.12, 0.34) if sev == "CASCADE" else Color(0.32, 0.18, 0.08))
+		if is_active and is_frost:
+			badge_bg = Color(0.10, 0.28, 0.42)
+		top.add_child(ThemeFactory.make_chip(badge_txt, badge_bg, border, Color(1.0, 0.95, 0.90), 9, 6, 1))
+
 		var title := Label.new()
-		title.text = "%s %s" % [badge, String(win["label"])]
+		title.text = String(win["label"])
 		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		title.clip_text = true
 		title.add_theme_font_size_override("font_size", 12)
-		title.add_theme_color_override("font_color", Color(1.0, 0.96, 0.88) if is_active else Color(1.0, 0.90, 0.78))
+		title.add_theme_color_override("font_color", Color(1.0, 0.96, 0.88) if is_active else Color(1.0, 0.92, 0.82))
 		top.add_child(title)
 
-		var eta := Label.new()
-		eta.text = String(win["eta_text"])
-		eta.add_theme_font_size_override("font_size", 12)
-		eta.add_theme_color_override("font_color", border)
-		top.add_child(eta)
+		var eta_chip := ThemeFactory.make_chip(
+			String(win["eta_text"]).replace("ETA: ", ""),
+			Color(0.08, 0.07, 0.08, 0.90),
+			border * 0.85,
+			border.lightened(0.20),
+			10, 6, 1
+		)
+		top.add_child(eta_chip)
 
+		# Styled Glowing Countdown Bar (zero default grey!)
 		var bar := ProgressBar.new()
 		bar.show_percentage = false
 		bar.custom_minimum_size = Vector2(0, 7)
+		ThemeFactory.style_progress_bar(bar, border, Color(0.07, 0.06, 0.07, 0.92), border * 0.45, 3)
 		if is_active:
 			var dur_tot := maxi(1, int(inst.get("duration_total", 3)))
 			bar.max_value = float(dur_tot)
@@ -552,22 +655,56 @@ func _refresh_horizon() -> void:
 			bar.value = clampf(12.0 - float(inst["true_eta"]), 1.0, 12.0)
 		rv.add_child(bar)
 
+		# Live Readiness Status Pill (shows exact live progress vs. survival threshold!)
+		if not is_hidden:
+			var rstat: Dictionary = state.horizon.get_threshold_status(inst, proj_ctx)
+			if bool(rstat.get("has_check", false)):
+				var ok := bool(rstat["passed"])
+				var rrow := HBoxContainer.new()
+				rrow.add_theme_constant_override("separation", 6)
+				rv.add_child(rrow)
+				var rchip := ThemeFactory.make_chip(
+					("✓ READY · " if ok else "⚠ AT RISK · ") + String(rstat["summary"]),
+					Color(0.08, 0.24, 0.15, 0.95) if ok else Color(0.32, 0.09, 0.10, 0.95),
+					Color(0.40, 0.94, 0.62, 0.92) if ok else Color(1.0, 0.36, 0.30, 0.92),
+					Color(0.76, 1.0, 0.84) if ok else Color(1.0, 0.78, 0.72),
+					10, 7, 2
+				)
+				rrow.add_child(rchip)
+				if is_active:
+					var act_lbl := Label.new()
+					act_lbl.text = "Depleting every turn!"
+					act_lbl.add_theme_font_size_override("font_size", 10)
+					act_lbl.add_theme_color_override("font_color", Color(1.0, 0.72, 0.56))
+					rrow.add_child(act_lbl)
+
 		var hint := Label.new()
 		if is_active:
-			hint.text = "DEPLETING NOW: " + String(inst.get("active_event", {}).get("summary", String(inst.get("counter_hint", ""))))
-			hint.add_theme_color_override("font_color", Color(1.0, 0.84, 0.72))
+			hint.text = String(inst.get("active_event", {}).get("summary", String(inst.get("counter_hint", ""))))
+			hint.add_theme_color_override("font_color", Color(1.0, 0.86, 0.76))
 		else:
-			hint.text = String(inst.get("counter_hint", "")) if not bool(win["hidden"]) else "Build Watchtower / Calendar to identify!"
-			hint.add_theme_color_override("font_color", Color(0.82, 0.76, 0.68))
+			hint.text = String(inst.get("counter_hint", "")) if not is_hidden else "Build Watchtower or Solar Calendar to identify this anomaly!"
+			hint.add_theme_color_override("font_color", Color(0.78, 0.74, 0.68))
 		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		hint.add_theme_font_size_override("font_size", 10)
 		rv.add_child(hint)
 
+	# Color-coded 6-Vector Risk Footer Chips
 	var rv_dict := state.horizon.risk_vectors
-	risk_label.text = "Risk Vectors — ECO:%d  BIO:%d  SOC:%d  GEO:%d  HUB:%d  |  Clarity: %d%%" % [
-		int(rv_dict["eco"]), int(rv_dict["bio"]), int(rv_dict["soc"]),
-		int(rv_dict["geo"]), int(rv_dict["hub"]), int(round(clarity * 100.0)),
-	]
+	if risk_chips_row != null:
+		for ch in risk_chips_row.get_children():
+			ch.queue_free()
+		var rlbl := Label.new()
+		rlbl.text = "Risks:"
+		rlbl.add_theme_font_size_override("font_size", 10)
+		rlbl.add_theme_color_override("font_color", Color(0.76, 0.68, 0.60))
+		risk_chips_row.add_child(rlbl)
+		for vk: String in ["eco", "bio", "soc", "geo", "hub"]:
+			var val := int(rv_dict.get(vk, 0))
+			var vbg := Color(0.28, 0.09, 0.10, 0.92) if val >= 3 else (Color(0.24, 0.16, 0.08, 0.90) if val >= 1 else Color(0.11, 0.10, 0.10, 0.85))
+			var vbd := Color(1.0, 0.36, 0.30, 0.90) if val >= 3 else (Color(0.92, 0.62, 0.26, 0.80) if val >= 1 else Color(0.32, 0.30, 0.28, 0.55))
+			var vfg := Color(1.0, 0.76, 0.72) if val >= 3 else (Color(1.0, 0.86, 0.56) if val >= 1 else Color(0.62, 0.60, 0.56))
+			risk_chips_row.add_child(ThemeFactory.make_chip("%s %d" % [vk.to_upper(), val], vbg, vbd, vfg, 10, 6, 1))
 
 
 func _refresh_hand() -> void:
@@ -952,46 +1089,56 @@ func _on_hex_clicked(coord: Vector2i) -> void:
 func _refresh_shop_modal() -> void:
 	var max_h := state.get_max_hand_size()
 	var hand_full := state.deck.hand.size() >= max_h
-	if shop_wealth_lbl != null:
-		shop_wealth_lbl.text = "AGE %d · TURN %d SHOP  ·  Stockpile: %d Food  ·  %d Mat  ·  Hand: %d/%d%s" % [
-			state.current_age, state.turn_number, int(state.resources["food"]), int(state.resources["materials"]),
-			state.deck.hand.size(), max_h, " (FULL → Discard)" if hand_full else ""
-		]
+	if shop_stats_row != null:
+		for ch in shop_stats_row.get_children():
+			ch.queue_free()
+		shop_stats_row.add_child(ThemeFactory.make_chip(
+			"AGE %d · TURN %d" % [state.current_age, state.turn_number],
+			Color(0.24, 0.18, 0.08, 0.96), Color(0.96, 0.78, 0.36, 0.92), Color(1.0, 0.92, 0.62), 12, 10, 4
+		))
+		shop_stats_row.add_child(ThemeFactory.make_chip(
+			"FOOD  %d" % int(state.resources["food"]),
+			Color(0.08, 0.21, 0.14, 0.94), Color(0.38, 0.90, 0.58, 0.88), Color(0.76, 1.0, 0.84), 12, 10, 4
+		))
+		shop_stats_row.add_child(ThemeFactory.make_chip(
+			"MAT  %d" % int(state.resources["materials"]),
+			Color(0.20, 0.16, 0.10, 0.94), Color(0.86, 0.70, 0.38, 0.88), Color(0.98, 0.90, 0.68), 12, 10, 4
+		))
+		shop_stats_row.add_child(ThemeFactory.make_chip(
+			"HAND  %d/%d%s" % [state.deck.hand.size(), max_h, " FULL → Discard" if hand_full else ""],
+			Color(0.28, 0.15, 0.08, 0.95) if hand_full else Color(0.10, 0.16, 0.24, 0.94),
+			Color(1.0, 0.66, 0.30, 0.92) if hand_full else Color(0.42, 0.78, 0.96, 0.82),
+			Color(1.0, 0.86, 0.58) if hand_full else Color(0.80, 0.94, 1.0),
+			12, 10, 4
+		))
+
 	if shop_odds_row != null:
 		for ch in shop_odds_row.get_children():
 			ch.queue_free()
 		var olbl := Label.new()
-		olbl.text = "Age %d Shop Rarity Odds:" % state.current_age
-		olbl.add_theme_font_size_override("font_size", 12)
-		olbl.add_theme_color_override("font_color", Color(0.84, 0.80, 0.72))
+		olbl.text = "Age %d Drop Odds:" % state.current_age
+		olbl.add_theme_font_size_override("font_size", 11)
+		olbl.add_theme_color_override("font_color", Color(0.80, 0.76, 0.68))
 		shop_odds_row.add_child(olbl)
 		var odds: Dictionary = state.deck.get_shop_rarity_odds(state.current_age)
 		for tier: String in ["common", "uncommon", "rare", "relic"]:
 			var pct := int(round(float(odds.get(tier, 0.0)) * 100.0))
 			var rm: Dictionary = DeckManager.get_rarity_meta(tier)
-			var pill := PanelContainer.new()
-			var psb := StyleBoxFlat.new()
 			var locked := pct <= 0
-			psb.bg_color = Color(0.12, 0.12, 0.14, 0.80) if locked else (rm["bg"] as Color)
-			psb.border_color = Color(0.32, 0.34, 0.38, 0.65) if locked else (rm["border"] as Color)
-			psb.set_border_width_all(1)
-			psb.set_corner_radius_all(5)
-			psb.content_margin_left = 8
-			psb.content_margin_right = 8
-			psb.content_margin_top = 2
-			psb.content_margin_bottom = 2
-			pill.add_theme_stylebox_override("panel", psb)
-			var pl := Label.new()
-			pl.text = "%s %s %d%%%s" % [
+			var txt := "%s %s %d%%%s" % [
 				String(rm["gem"]),
 				String(rm["label"]).capitalize(),
 				pct,
 				" (Age 2+)" if (locked and tier == "relic") else "",
 			]
-			pl.add_theme_font_size_override("font_size", 11)
-			pl.add_theme_color_override("font_color", Color(0.54, 0.56, 0.60) if locked else (rm["color"] as Color))
-			pill.add_child(pl)
-			shop_odds_row.add_child(pill)
+			shop_odds_row.add_child(ThemeFactory.make_chip(
+				txt,
+				Color(0.11, 0.11, 0.13, 0.84) if locked else (rm["bg"] as Color),
+				Color(0.30, 0.32, 0.36, 0.60) if locked else (rm["border"] as Color),
+				Color(0.52, 0.54, 0.58) if locked else (rm["color"] as Color),
+				11, 8, 2
+			))
+
 	for ch in shop_grid.get_children():
 		ch.queue_free()
 	var mods := state.genome.get_modifiers()
@@ -1011,9 +1158,15 @@ func _refresh_shop_modal() -> void:
 		cw.setup(-1, card, bool(offer["frozen"]), not bool(offer["sold"]), 99, {}, state.data)
 		box.add_child(cw)
 
+		var btn_spacer := Control.new()
+		btn_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		box.add_child(btn_spacer)
+
 		var buy := Button.new()
+		buy.custom_minimum_size = Vector2(206, 34)
+		buy.add_theme_font_size_override("font_size", 12)
 		var cost_label := DeckManager.format_cost(cost_dict)
-		buy.text = "SOLD" if bool(offer["sold"]) else ("Buy (%s · → Discard)" % cost_label if hand_full else "Buy (%s)" % cost_label)
+		buy.text = "✓ SOLD" if bool(offer["sold"]) else ("Buy (%s · → Disc)" % cost_label if hand_full else "Buy · %s" % cost_label)
 		buy.disabled = bool(offer["sold"]) or not state.can_afford(cost_dict)
 		ThemeFactory.apply_button_style(buy, "gold")
 		buy.pressed.connect(func():
@@ -1024,8 +1177,10 @@ func _refresh_shop_modal() -> void:
 
 		if can_freeze and not bool(offer["sold"]):
 			var frz := Button.new()
-			frz.text = "Unfreeze" if bool(offer["frozen"]) else "Freeze"
-			ThemeFactory.apply_button_style(frz, "stone")
+			frz.custom_minimum_size = Vector2(206, 28)
+			frz.add_theme_font_size_override("font_size", 11)
+			frz.text = "◆ Unfreeze Slot" if bool(offer["frozen"]) else "◇ Freeze for Next Turn"
+			ThemeFactory.apply_button_style(frz, "cyan" if bool(offer["frozen"]) else "stone")
 			frz.pressed.connect(func():
 				state.freeze_shop_slot(i)
 				_refresh_shop_modal()
@@ -1035,6 +1190,8 @@ func _refresh_shop_modal() -> void:
 	for ch in shop_prune_box.get_children():
 		ch.queue_free()
 	var prune_cost := state.deck.get_prune_cost(float(mods["prune_discount"]))
+	if shop_prune_cost_lbl != null:
+		shop_prune_cost_lbl.text = "Cost: %d Food" % prune_cost
 	var seen: Dictionary = {}
 	for cid in state.deck.get_all_deck_cards():
 		if seen.has(cid):
@@ -1042,7 +1199,9 @@ func _refresh_shop_modal() -> void:
 		seen[cid] = true
 		var c := state.data.get_card(cid)
 		var pb := Button.new()
-		pb.text = "Prune %s (%d Food)" % [String(c["name"]), prune_cost]
+		pb.text = "✕ %s (%d Food)" % [String(c["name"]), prune_cost]
+		pb.custom_minimum_size = Vector2(0, 32)
+		pb.add_theme_font_size_override("font_size", 11)
 		pb.disabled = int(state.resources["food"]) < prune_cost
 		ThemeFactory.apply_button_style(pb, "danger")
 		pb.pressed.connect(func():
@@ -1266,78 +1425,99 @@ func _build_ui() -> void:
 	hover_tooltip_lbl.add_theme_font_size_override("font_size", 12)
 	hover_tooltip_panel.add_child(hover_tooltip_lbl)
 
-	# 1. Top-Left Resource, Population & Active Research Bar
+	# 1. Top-Left Command Ribbon: Era/Turn Pills, Color-Coded Stat Chips & Illuminated Research Bar
 	var top_panel := PanelContainer.new()
 	top_panel.offset_left = 16
 	top_panel.offset_top = 10
-	top_panel.offset_right = 1120
-	top_panel.offset_bottom = 148
-	top_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel())
+	top_panel.offset_right = 1124
+	top_panel.offset_bottom = 136
+	top_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.11, 0.10, 0.09, 0.95), Color(0.84, 0.66, 0.34, 0.92), 10))
 	add_child(top_panel)
 
 	var tv := VBoxContainer.new()
-	tv.add_theme_constant_override("separation", 4)
+	tv.add_theme_constant_override("separation", 6)
 	top_panel.add_child(tv)
 
+	# Row 1: Age Pill + Turn Pill + Region Subtitle + Glowing Cyan AP Orbs
 	var row1 := HBoxContainer.new()
+	row1.add_theme_constant_override("separation", 8)
 	tv.add_child(row1)
+
+	var age_pill := ThemeFactory.make_chip("AGE 1 · DAWN AGE", Color(0.24, 0.18, 0.08, 0.96), Color(0.96, 0.78, 0.36, 0.95), Color(1.0, 0.92, 0.62), 12, 10, 3)
+	age_badge_lbl = age_pill.get_node("Label") as Label
+	row1.add_child(age_pill)
+
+	var turn_pill := ThemeFactory.make_chip("TURN 1", Color(0.16, 0.14, 0.12, 0.94), Color(0.58, 0.50, 0.36, 0.85), Color(0.96, 0.92, 0.82), 12, 9, 3)
+	turn_badge_lbl = turn_pill.get_node("Label") as Label
+	row1.add_child(turn_pill)
+
 	age_label = Label.new()
 	age_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	age_label.add_theme_font_size_override("font_size", 15)
-	age_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
+	age_label.clip_text = true
+	age_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	age_label.add_theme_font_size_override("font_size", 13)
+	age_label.add_theme_color_override("font_color", Color(0.84, 0.80, 0.72))
 	row1.add_child(age_label)
 
-	ap_label = Label.new()
-	ap_label.add_theme_font_size_override("font_size", 16)
-	ap_label.add_theme_color_override("font_color", Color(0.45, 0.92, 1.0))
-	row1.add_child(ap_label)
+	var ap_pill := ThemeFactory.make_chip("⚡ AP 3/3  ●●●", Color(0.08, 0.19, 0.28, 0.96), Color(0.40, 0.88, 1.0, 0.95), Color(0.66, 0.96, 1.0), 13, 12, 3)
+	ap_label = ap_pill.get_node("Label") as Label
+	row1.add_child(ap_pill)
 
-	resource_label = Label.new()
-	resource_label.add_theme_font_size_override("font_size", 13)
-	resource_label.add_theme_color_override("font_color", Color(0.96, 0.94, 0.88))
-	tv.add_child(resource_label)
+	# Row 2: Color-Coded Resource & Workforce Stat Chips + Auto-Staff Button
+	var mid_row := HBoxContainer.new()
+	mid_row.add_theme_constant_override("separation", 8)
+	tv.add_child(mid_row)
 
-	var pop_row := HBoxContainer.new()
-	pop_row.add_theme_constant_override("separation", 8)
-	tv.add_child(pop_row)
-
-	pop_label = Label.new()
-	pop_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pop_label.clip_text = true
-	pop_label.add_theme_font_size_override("font_size", 12)
-	pop_label.add_theme_color_override("font_color", Color(0.84, 0.92, 0.80))
-	pop_row.add_child(pop_label)
+	top_stats_row = HBoxContainer.new()
+	top_stats_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_stats_row.add_theme_constant_override("separation", 6)
+	mid_row.add_child(top_stats_row)
 
 	auto_staff_btn = Button.new()
 	auto_staff_btn.text = "Auto-Staff"
-	auto_staff_btn.custom_minimum_size = Vector2(106, 0)
+	auto_staff_btn.custom_minimum_size = Vector2(108, 28)
+	auto_staff_btn.add_theme_font_size_override("font_size", 12)
 	ThemeFactory.apply_button_style(auto_staff_btn, "emerald")
 	auto_staff_btn.pressed.connect(func(): state.auto_staff_idle())
-	pop_row.add_child(auto_staff_btn)
+	mid_row.add_child(auto_staff_btn)
 
-	# Dedicated Active Research Bar so Insight's purpose is 100% obvious at a glance!
+	# Row 3: Illuminated Sapphire Active Research Inset Tray
+	var res_tray := PanelContainer.new()
+	res_tray.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(Color(0.07, 0.11, 0.16, 0.92), Color(0.30, 0.66, 0.86, 0.65), 6, 10, 4))
+	res_tray.tooltip_text = "Insight is Science generated each turn by Knowledge buildings. It fills your Active Research bar to unlock Historical Achievements!"
+	tv.add_child(res_tray)
+
 	var res_row := HBoxContainer.new()
-	res_row.add_theme_constant_override("separation", 10)
-	res_row.tooltip_text = "Insight is Science generated each turn by Knowledge buildings & Living Geniuses. It fills this Active Research bar to unlock Historical Achievements on the Tech Tree!"
-	tv.add_child(res_row)
+	res_row.add_theme_constant_override("separation", 8)
+	res_tray.add_child(res_row)
 
 	research_lbl = Label.new()
 	research_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	research_lbl.clip_text = true
+	research_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	research_lbl.add_theme_font_size_override("font_size", 12)
-	research_lbl.add_theme_color_override("font_color", Color(0.55, 0.94, 1.0))
+	research_lbl.add_theme_color_override("font_color", Color(0.70, 0.95, 1.0))
 	res_row.add_child(research_lbl)
+
+	genius_ready_pill = ThemeFactory.make_chip("★ 1 Genius Ready", Color(0.24, 0.14, 0.34, 0.95), Color(0.84, 0.56, 1.0, 0.95), Color(0.98, 0.86, 1.0), 10, 7, 2)
+	genius_ready_pill.visible = false
+	res_row.add_child(genius_ready_pill)
+
+	keystone_pill = ThemeFactory.make_chip("◆ Keystones 0/2", Color(0.20, 0.16, 0.08, 0.92), Color(0.86, 0.70, 0.34, 0.80), Color(1.0, 0.90, 0.54), 10, 7, 2)
+	res_row.add_child(keystone_pill)
 
 	research_bar = ProgressBar.new()
 	research_bar.show_percentage = false
-	research_bar.custom_minimum_size = Vector2(160, 14)
+	research_bar.custom_minimum_size = Vector2(150, 12)
+	research_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ThemeFactory.style_progress_bar(research_bar, Color(0.36, 0.88, 1.0, 1.0), Color(0.05, 0.08, 0.12, 0.96), Color(0.28, 0.58, 0.76, 0.65), 4)
 	res_row.add_child(research_bar)
 
 	open_tree_mini_btn = Button.new()
 	open_tree_mini_btn.text = "Tech Tree ▶"
-	open_tree_mini_btn.custom_minimum_size = Vector2(106, 0)
+	open_tree_mini_btn.custom_minimum_size = Vector2(106, 26)
 	open_tree_mini_btn.add_theme_font_size_override("font_size", 11)
-	ThemeFactory.apply_button_style(open_tree_mini_btn, "emerald")
+	ThemeFactory.apply_button_style(open_tree_mini_btn, "cyan")
 	open_tree_mini_btn.pressed.connect(func():
 		tech_modal.visible = true
 		_refresh_tech_modal()
@@ -1424,40 +1604,55 @@ func _build_ui() -> void:
 	cataclysm_lbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.86))
 	cataclysm_banner.add_child(cataclysm_lbl)
 
-	# 2. Top-Right Extinction Horizon Radar
+	# 2. Top-Right Extinction Horizon Threat Radar
 	var horizon_panel := PanelContainer.new()
 	horizon_panel.anchor_left = 1.0
 	horizon_panel.anchor_right = 1.0
-	horizon_panel.offset_left = -450
+	horizon_panel.offset_left = -454
 	horizon_panel.offset_right = -16
 	horizon_panel.offset_top = 10
-	horizon_panel.offset_bottom = 385
-	horizon_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.16, 0.11, 0.10, 0.93), Color(0.92, 0.44, 0.28, 0.95)))
+	horizon_panel.offset_bottom = 412
+	horizon_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.11, 0.08, 0.08, 0.95), Color(0.92, 0.42, 0.28, 0.94), 10))
 	add_child(horizon_panel)
 
 	var hv := VBoxContainer.new()
 	hv.add_theme_constant_override("separation", 8)
 	horizon_panel.add_child(hv)
 
+	var hheader := PanelContainer.new()
+	hheader.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(Color(0.20, 0.09, 0.09, 0.92), Color(0.86, 0.36, 0.26, 0.65), 6, 10, 5))
+	hv.add_child(hheader)
+
+	var hh_row := HBoxContainer.new()
+	hh_row.add_theme_constant_override("separation", 8)
+	hheader.add_child(hh_row)
+
 	var htitle := Label.new()
 	htitle.text = "⚠  EXTINCTION HORIZON"
-	htitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	htitle.add_theme_font_size_override("font_size", 17)
-	htitle.add_theme_color_override("font_color", Color(1.0, 0.72, 0.42))
-	hv.add_child(htitle)
+	htitle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	htitle.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	htitle.add_theme_font_size_override("font_size", 15)
+	htitle.add_theme_color_override("font_color", Color(1.0, 0.78, 0.46))
+	hh_row.add_child(htitle)
+
+	horizon_clarity_pill = ThemeFactory.make_chip("Clarity 0%", Color(0.08, 0.17, 0.26, 0.94), Color(0.38, 0.82, 1.0, 0.85), Color(0.72, 0.94, 1.0), 10, 8, 2)
+	horizon_clarity_pill.tooltip_text = "Horizon Clarity shrinks ETA uncertainty and reveals hidden geologic threats. Build Watchtowers & discover Solar Calendar!"
+	hh_row.add_child(horizon_clarity_pill)
 
 	var hscroll := ScrollContainer.new()
 	hscroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	hv.add_child(hscroll)
 	threats_box = VBoxContainer.new()
 	threats_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	threats_box.add_theme_constant_override("separation", 6)
+	threats_box.add_theme_constant_override("separation", 7)
 	hscroll.add_child(threats_box)
 
-	risk_label = Label.new()
-	risk_label.add_theme_font_size_override("font_size", 11)
-	risk_label.add_theme_color_override("font_color", Color(0.90, 0.74, 0.62))
-	hv.add_child(risk_label)
+	var risk_tray := PanelContainer.new()
+	risk_tray.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(Color(0.08, 0.07, 0.07, 0.88), Color(0.45, 0.32, 0.26, 0.48), 6, 8, 4))
+	hv.add_child(risk_tray)
+	risk_chips_row = HBoxContainer.new()
+	risk_chips_row.add_theme_constant_override("separation", 5)
+	risk_tray.add_child(risk_chips_row)
 
 	end_turn_btn = Button.new()
 	end_turn_btn.name = "EndTurnBtn"
@@ -1658,57 +1853,102 @@ func _build_ui() -> void:
 
 func _build_modals() -> void:
 	# Beginning-of-Turn Shop Modal (closable = false; use Peek Map or Done Shopping!)
-	shop_modal = _make_modal("BEGINNING-OF-TURN CARD SHOP & DECK PRUNING", 1120, 700, false)
+	shop_modal = _make_modal("BEGINNING-OF-TURN CARD SHOP & DECK PRUNING", 1140, 675, false)
 	var sv: VBoxContainer = shop_modal.get_node("Body")
 
-	shop_wealth_lbl = Label.new()
-	shop_wealth_lbl.add_theme_font_size_override("font_size", 14)
-	shop_wealth_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.42))
-	sv.add_child(shop_wealth_lbl)
+	# Header Bar: Stockpile & Hand Pills on left + Reroll Shop cleanly on right
+	var shop_hdr := PanelContainer.new()
+	shop_hdr.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(Color(0.08, 0.08, 0.09, 0.94), Color(0.62, 0.48, 0.26, 0.65), 7, 10, 7))
+	sv.add_child(shop_hdr)
 
-	shop_odds_row = HBoxContainer.new()
-	shop_odds_row.name = "ShopOddsRow"
-	shop_odds_row.add_theme_constant_override("separation", 8)
-	sv.add_child(shop_odds_row)
+	var hdr_row := HBoxContainer.new()
+	hdr_row.add_theme_constant_override("separation", 10)
+	shop_hdr.add_child(hdr_row)
 
-	shop_grid = GridContainer.new()
-	shop_grid.columns = 5
-	shop_grid.add_theme_constant_override("h_separation", 14)
-	sv.add_child(shop_grid)
+	shop_stats_row = HBoxContainer.new()
+	shop_stats_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shop_stats_row.add_theme_constant_override("separation", 8)
+	hdr_row.add_child(shop_stats_row)
 
-	var sbar := HBoxContainer.new()
-	sbar.add_theme_constant_override("separation", 12)
-	sv.add_child(sbar)
 	shop_reroll_btn = Button.new()
-	shop_reroll_btn.custom_minimum_size = Vector2(210, 36)
+	shop_reroll_btn.custom_minimum_size = Vector2(205, 34)
+	shop_reroll_btn.add_theme_font_size_override("font_size", 12)
 	ThemeFactory.apply_button_style(shop_reroll_btn, "gold")
 	shop_reroll_btn.pressed.connect(func():
 		state.reroll_shop()
 		_refresh_shop_modal()
 	)
-	sbar.add_child(shop_reroll_btn)
+	hdr_row.add_child(shop_reroll_btn)
 
+	# Rarity Drop Odds Sub-Ribbon
+	var odds_panel := PanelContainer.new()
+	odds_panel.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(Color(0.07, 0.07, 0.09, 0.85), Color(0.38, 0.34, 0.32, 0.50), 6, 10, 4))
+	sv.add_child(odds_panel)
+
+	shop_odds_row = HBoxContainer.new()
+	shop_odds_row.name = "ShopOddsRow"
+	shop_odds_row.add_theme_constant_override("separation", 8)
+	odds_panel.add_child(shop_odds_row)
+
+	# Centered Recessed Card Draft Vault
+	var shelf_panel := PanelContainer.new()
+	shelf_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	shelf_panel.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(Color(0.06, 0.06, 0.07, 0.90), Color(0.68, 0.54, 0.28, 0.55), 8, 14, 12))
+	sv.add_child(shelf_panel)
+
+	var shelf_center := CenterContainer.new()
+	shelf_panel.add_child(shelf_center)
+
+	shop_grid = HBoxContainer.new()
+	shop_grid.alignment = BoxContainer.ALIGNMENT_CENTER
+	shop_grid.add_theme_constant_override("separation", 16)
+	shelf_center.add_child(shop_grid)
+
+	# Recessed Deck Pruning Tray
+	var prune_panel := PanelContainer.new()
+	prune_panel.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(Color(0.12, 0.07, 0.07, 0.90), Color(0.76, 0.32, 0.28, 0.60), 7, 10, 7))
+	sv.add_child(prune_panel)
+
+	var pv := VBoxContainer.new()
+	pv.add_theme_constant_override("separation", 6)
+	prune_panel.add_child(pv)
+
+	var phdr := HBoxContainer.new()
+	phdr.add_theme_constant_override("separation", 8)
+	pv.add_child(phdr)
 	var plbl := Label.new()
-	plbl.text = "Prune / Burn Obsolete Cards from Your Deck:"
-	plbl.add_theme_color_override("font_color", Color(1.0, 0.72, 0.56))
-	sv.add_child(plbl)
+	plbl.text = "PRUNE / BURN OBSOLETE CARDS FROM YOUR DECK"
+	plbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	plbl.add_theme_font_size_override("font_size", 11)
+	plbl.add_theme_color_override("font_color", Color(1.0, 0.74, 0.62))
+	phdr.add_child(plbl)
+	var pcost_chip := ThemeFactory.make_chip("Cost: 3 Food", Color(0.28, 0.10, 0.10, 0.94), Color(0.92, 0.42, 0.36, 0.85), Color(1.0, 0.82, 0.76), 10, 8, 2)
+	shop_prune_cost_lbl = pcost_chip.get_node("Label") as Label
+	phdr.add_child(pcost_chip)
 
 	var pscroll := ScrollContainer.new()
-	pscroll.custom_minimum_size = Vector2(0, 56)
-	sv.add_child(pscroll)
+	pscroll.custom_minimum_size = Vector2(0, 44)
+	pv.add_child(pscroll)
 	shop_prune_box = HBoxContainer.new()
 	shop_prune_box.add_theme_constant_override("separation", 8)
 	pscroll.add_child(shop_prune_box)
 
 	var shop_footer := HBoxContainer.new()
-	shop_footer.add_theme_constant_override("separation", 14)
-	shop_footer.alignment = BoxContainer.ALIGNMENT_END
+	shop_footer.add_theme_constant_override("separation", 12)
 	sv.add_child(shop_footer)
+
+	var ftip := Label.new()
+	ftip.text = "Drafted cards go straight into your Hand (or Discard if Hand is full)."
+	ftip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ftip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	ftip.add_theme_font_size_override("font_size", 11)
+	ftip.add_theme_color_override("font_color", Color(0.74, 0.70, 0.64))
+	shop_footer.add_child(ftip)
 
 	var peek_btn := Button.new()
 	peek_btn.name = "PeekMapBtn"
 	peek_btn.text = "👁  Hide & Peek Map (ESC)"
-	peek_btn.custom_minimum_size = Vector2(220, 44)
+	peek_btn.custom_minimum_size = Vector2(220, 42)
 	ThemeFactory.apply_button_style(peek_btn, "stone")
 	peek_btn.pressed.connect(func():
 		shop_peeking = true
@@ -1719,8 +1959,8 @@ func _build_modals() -> void:
 	var done_shop_btn := Button.new()
 	done_shop_btn.name = "DoneShopBtn"
 	done_shop_btn.text = "Done Shopping → Start Turn  ▶"
-	done_shop_btn.custom_minimum_size = Vector2(270, 44)
-	done_shop_btn.add_theme_font_size_override("font_size", 16)
+	done_shop_btn.custom_minimum_size = Vector2(270, 42)
+	done_shop_btn.add_theme_font_size_override("font_size", 15)
 	ThemeFactory.apply_button_style(done_shop_btn, "emerald")
 	done_shop_btn.pressed.connect(func():
 		shop_peeking = false

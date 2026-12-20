@@ -1,11 +1,20 @@
 class_name GenomeUI
 extends Control
 
-## Sleek cosmic translucent glass overlay for the 3D Human Genome Helix screen.
+## Bioluminescent cosmic glass overlay for the 3D Human Genome Helix screen.
 
 signal next_run_requested(region_id: String)
 signal return_to_game_requested()
 signal open_home_requested()
+
+const FILTER_DEFS: Array = [
+	["all", "All"],
+	["physiology", "Phys"],
+	["cognition", "Cog"],
+	["demographics", "Demo"],
+	["epigenetic", "Deck"],
+	["keystone", "Gold"],
+]
 
 var genome: GenomeTree
 var data: DataLoader
@@ -14,21 +23,29 @@ var helix_3d: GenomeHelix3D
 var run_is_active: bool = false
 
 var ep_label: Label
-var stats_label: Label
+var stats_chips_row: HBoxContainer
+var sequenced_count_lbl: Label
+var filter_buttons: Dictionary = {} # strand_id -> Button
 var strand_list_box: VBoxContainer
+
+var right_panel: PanelContainer
+var node_strand_chip: PanelContainer
+var node_state_chip: PanelContainer
 var node_title_label: Label
-var node_strand_label: Label
 var node_rank_label: Label
+var node_cost_label: Label
 var node_desc_label: Label
-var node_prereq_label: Label
+var node_prereq_chip: PanelContainer
 var sequence_btn: Button
 var toggle_btn: Button
+
 var region_picker: OptionButton
 var region_row: HBoxContainer
 var return_btn: Button
 var next_btn: Button
 var selected_node_id: String = ""
 var current_filter: String = "all"
+var _strand_colors: Dictionary = {}
 
 
 func _ready() -> void:
@@ -68,6 +85,9 @@ func bind(genome_tree: GenomeTree, loader: DataLoader, save_mgr: SaveManager, he
 	data = loader
 	save = save_mgr
 	helix_3d = helix
+	_strand_colors.clear()
+	for s in data.genome_strands:
+		_strand_colors[String(s["id"])] = Color.from_string(String(s["color"]), Color(0.42, 0.88, 1.0))
 	helix_3d.node_selected.connect(_on_3d_node_selected)
 	if not data.genome_nodes.is_empty():
 		selected_node_id = String(data.genome_nodes[0]["id"])
@@ -75,20 +95,66 @@ func bind(genome_tree: GenomeTree, loader: DataLoader, save_mgr: SaveManager, he
 	refresh()
 
 
+func _get_strand_color(strand_id: String) -> Color:
+	if strand_id == "all":
+		return Color(0.42, 0.88, 1.0)
+	return _strand_colors.get(strand_id, Color(0.42, 0.88, 1.0)) as Color
+
+
+func _style_filter_buttons() -> void:
+	for fid: String in filter_buttons:
+		var fb: Button = filter_buttons[fid]
+		var col := _get_strand_color(fid)
+		var is_sel := (fid == current_filter)
+		var bg := Color(col.r * 0.24, col.g * 0.24, col.b * 0.28, 0.94) if is_sel else Color(0.06, 0.10, 0.17, 0.82)
+		var hover_bg := Color(col.r * 0.30, col.g * 0.30, col.b * 0.34, 0.96) if is_sel else Color(0.10, 0.16, 0.26, 0.92)
+		var border := col if is_sel else Color(col.r, col.g, col.b, 0.42)
+		fb.add_theme_stylebox_override("normal", _cosmic_btn_box(bg, border, 2 if is_sel else 1, 6, 8, 4))
+		fb.add_theme_stylebox_override("hover", _cosmic_btn_box(hover_bg, col, 2 if is_sel else 1, 6, 8, 4))
+		fb.add_theme_stylebox_override("pressed", _cosmic_btn_box(bg.darkened(0.2), col, 2, 6, 8, 4))
+		fb.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		fb.add_theme_color_override("font_color", Color(1.0, 0.98, 0.92) if is_sel else col.lightened(0.25))
+		fb.add_theme_color_override("font_hover_color", Color(1.0, 1.0, 1.0))
+
+
 func refresh() -> void:
 	if genome == null or data == null:
 		return
-	ep_label.text = "EVOLUTION POINTS:  %d EP" % save.evolution_points
-	stats_label.text = "Runs: %d  |  Best Score: %d  |  Extinctions Archived: %d/%d  |  Chronicle: %d/%d" % [
-		save.total_runs,
-		save.best_score,
-		save.extinction_archive.size(),
-		data.threats.size(),
-		save.tech_chronicle.size(),
-		data.techs.size(),
-	]
 
-	# Populate clickable strand node list on left
+	ep_label.text = "★  %d EP" % save.evolution_points
+
+	# Top stat chips
+	if stats_chips_row != null:
+		for ch in stats_chips_row.get_children():
+			ch.queue_free()
+		stats_chips_row.add_child(ThemeFactory.make_chip(
+			"RUNS  %d" % save.total_runs,
+			Color(0.08, 0.14, 0.24, 0.90), Color(0.36, 0.62, 0.88, 0.65), Color(0.84, 0.92, 1.0), 11, 9, 3
+		))
+		stats_chips_row.add_child(ThemeFactory.make_chip(
+			"BEST SCORE  %d" % save.best_score,
+			Color(0.18, 0.14, 0.06, 0.90), Color(0.92, 0.74, 0.30, 0.72), Color(1.0, 0.90, 0.56), 11, 9, 3
+		))
+		stats_chips_row.add_child(ThemeFactory.make_chip(
+			"EXTINCTIONS  %d/%d" % [save.extinction_archive.size(), data.threats.size()],
+			Color(0.22, 0.08, 0.10, 0.90), Color(0.88, 0.36, 0.34, 0.68), Color(1.0, 0.78, 0.74), 11, 9, 3
+		))
+		stats_chips_row.add_child(ThemeFactory.make_chip(
+			"CHRONICLE  %d/%d" % [save.tech_chronicle.size(), data.techs.size()],
+			Color(0.07, 0.18, 0.22, 0.90), Color(0.34, 0.82, 0.92, 0.68), Color(0.76, 0.96, 1.0), 11, 9, 3
+		))
+
+	_style_filter_buttons()
+
+	# Sequenced total badge
+	var total_seq := 0
+	for node in data.genome_nodes:
+		if genome.get_rank(String(node["id"])) > 0:
+			total_seq += 1
+	if sequenced_count_lbl != null:
+		sequenced_count_lbl.text = "%d / %d Sequenced" % [total_seq, data.genome_nodes.size()]
+
+	# Populate styled clickable strand node rows on left
 	for ch in strand_list_box.get_children():
 		ch.queue_free()
 
@@ -99,72 +165,194 @@ func refresh() -> void:
 		var nid := String(node["id"])
 		var rank := genome.get_rank(nid)
 		var max_r := int(node.get("max_rank", 1))
-		var status := ""
-		if rank >= max_r:
-			status = " [MAX]"
-		elif rank > 0:
-			status = " [%d/%d]" % [rank, max_r]
-		elif genome.can_purchase(nid):
-			status = " (%d EP)" % genome.get_next_cost(nid)
-		elif not genome.is_unlocked(nid):
-			status = " [LOCKED]"
-		else:
-			status = " (%d EP)" % genome.get_next_cost(nid)
+		var can_buy := genome.can_purchase(nid)
+		var is_unlocked := genome.is_unlocked(nid)
+		var is_sel := (nid == selected_node_id)
+		var scol := _get_strand_color(strand)
 
-		var btn := Button.new()
-		btn.text = String(node["name"]) + status
-		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		btn.custom_minimum_size = Vector2(260, 32)
-		if nid == selected_node_id:
-			btn.add_theme_color_override("font_color", Color(1.0, 0.92, 0.50))
-		elif genome.can_purchase(nid):
-			btn.add_theme_color_override("font_color", Color(0.45, 0.96, 0.85))
+		var badge_txt := ""
+		var badge_bg := Color(0.10, 0.13, 0.20, 0.90)
+		var badge_border := Color(0.35, 0.42, 0.54, 0.55)
+		var badge_fg := Color(0.68, 0.74, 0.82)
+		if rank >= max_r:
+			badge_txt = "✓ MAX"
+			badge_bg = Color(0.08, 0.24, 0.16, 0.94)
+			badge_border = Color(0.38, 0.92, 0.62, 0.85)
+			badge_fg = Color(0.70, 1.0, 0.82)
 		elif rank > 0:
-			btn.add_theme_color_override("font_color", Color(0.95, 0.88, 0.65))
-		btn.pressed.connect(func():
+			badge_txt = "★ %d/%d" % [rank, max_r]
+			badge_bg = Color(0.24, 0.18, 0.06, 0.94)
+			badge_border = Color(0.96, 0.80, 0.36, 0.85)
+			badge_fg = Color(1.0, 0.92, 0.58)
+		elif can_buy:
+			badge_txt = "%d EP" % genome.get_next_cost(nid)
+			badge_bg = Color(0.07, 0.24, 0.28, 0.94)
+			badge_border = Color(0.36, 0.94, 0.92, 0.88)
+			badge_fg = Color(0.72, 1.0, 0.96)
+		elif not is_unlocked:
+			badge_txt = "LOCKED"
+			badge_bg = Color(0.08, 0.09, 0.13, 0.84)
+			badge_border = Color(0.26, 0.30, 0.38, 0.45)
+			badge_fg = Color(0.50, 0.54, 0.62)
+		else:
+			badge_txt = "%d EP" % genome.get_next_cost(nid)
+
+		var row_btn := Button.new()
+		row_btn.text = ""
+		row_btn.custom_minimum_size = Vector2(316, 40)
+		row_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+
+		var row_bg := Color(0.16, 0.14, 0.08, 0.95) if is_sel else (
+			Color(0.07, 0.14, 0.22, 0.90) if can_buy else (
+				Color(0.06, 0.10, 0.17, 0.84) if is_unlocked else Color(0.05, 0.07, 0.11, 0.72)
+			)
+		)
+		var row_border := Color(1.0, 0.86, 0.42, 0.96) if is_sel else (
+			Color(scol.r, scol.g, scol.b, 0.72) if (can_buy or rank > 0) else Color(0.24, 0.34, 0.46, 0.44)
+		)
+		row_btn.add_theme_stylebox_override("normal", _cosmic_btn_box(row_bg, row_border, 2 if is_sel else 1, 7, 10, 6))
+		row_btn.add_theme_stylebox_override("hover", _cosmic_btn_box(row_bg.lightened(0.08), Color(1.0, 0.90, 0.52) if is_sel else scol, 2 if is_sel else 1, 7, 10, 6))
+		row_btn.add_theme_stylebox_override("pressed", _cosmic_btn_box(row_bg.darkened(0.12), scol, 2, 7, 10, 6))
+		row_btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		row_btn.pressed.connect(func():
 			selected_node_id = nid
 			if helix_3d != null:
 				helix_3d.select_node(nid)
 			refresh()
 		)
-		strand_list_box.add_child(btn)
+
+		var rh := HBoxContainer.new()
+		rh.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		rh.offset_left = 10
+		rh.offset_right = -8
+		rh.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		rh.add_theme_constant_override("separation", 8)
+		row_btn.add_child(rh)
+
+		var dot := Label.new()
+		dot.text = "◆" if rank > 0 else "●"
+		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		dot.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		dot.add_theme_font_size_override("font_size", 11)
+		dot.add_theme_color_override("font_color", Color(1.0, 0.88, 0.42) if is_sel else (scol if is_unlocked else Color(0.36, 0.42, 0.50)))
+		rh.add_child(dot)
+
+		var name_lbl := Label.new()
+		name_lbl.text = String(node["name"])
+		name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		name_lbl.add_theme_font_size_override("font_size", 13)
+		name_lbl.add_theme_color_override("font_color",
+			Color(1.0, 0.95, 0.72) if is_sel else (
+				Color(0.92, 0.98, 1.0) if (can_buy or rank > 0) else (
+					Color(0.76, 0.82, 0.90) if is_unlocked else Color(0.52, 0.58, 0.66)
+				)
+			)
+		)
+		rh.add_child(name_lbl)
+
+		var badge := ThemeFactory.make_chip(badge_txt, badge_bg, badge_border, badge_fg, 10, 7, 2)
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		rh.add_child(badge)
+
+		strand_list_box.add_child(row_btn)
 
 	# Update right-side Nucleotide Inspector
 	var n := data.get_genome_node(selected_node_id)
 	if not n.is_empty():
 		var rank := genome.get_rank(selected_node_id)
 		var max_r := int(n.get("max_rank", 1))
+		var strand := String(n["strand"])
+		var scol := _get_strand_color(strand)
+		var can_buy := genome.can_purchase(selected_node_id)
+		var is_unlocked := genome.is_unlocked(selected_node_id)
+		var next_cost := genome.get_next_cost(selected_node_id)
+
+		if right_panel != null:
+			var border_col := Color(1.0, 0.84, 0.36, 0.86) if rank > 0 else Color(scol.r, scol.g, scol.b, 0.78)
+			right_panel.add_theme_stylebox_override("panel", _glass_box(Color(0.05, 0.09, 0.16, 0.92), border_col, 10, 16, 14))
+
+		_update_chip(
+			node_strand_chip,
+			"◆ %s  ·  TIER %d" % [strand.to_upper(), int(n.get("tier", 1))],
+			Color(scol.r * 0.22, scol.g * 0.22, scol.b * 0.26, 0.92),
+			Color(scol.r, scol.g, scol.b, 0.82),
+			scol.lightened(0.32)
+		)
+
+		if rank >= max_r:
+			_update_chip(node_state_chip, "✓ MAXED", Color(0.08, 0.26, 0.16, 0.94), Color(0.38, 0.92, 0.62, 0.88), Color(0.76, 1.0, 0.86))
+		elif rank > 0:
+			_update_chip(node_state_chip, "★ SEQUENCED", Color(0.26, 0.19, 0.06, 0.94), Color(0.98, 0.82, 0.36, 0.90), Color(1.0, 0.92, 0.60))
+		elif can_buy:
+			_update_chip(node_state_chip, "READY", Color(0.07, 0.24, 0.28, 0.94), Color(0.38, 0.94, 0.94, 0.90), Color(0.76, 1.0, 0.98))
+		elif not is_unlocked:
+			_update_chip(node_state_chip, "LOCKED", Color(0.14, 0.10, 0.12, 0.90), Color(0.58, 0.34, 0.36, 0.70), Color(0.84, 0.62, 0.64))
+		else:
+			_update_chip(node_state_chip, "NEED EP", Color(0.12, 0.14, 0.20, 0.90), Color(0.44, 0.52, 0.66, 0.65), Color(0.76, 0.82, 0.90))
+
 		node_title_label.text = String(n["name"]).to_upper()
-		node_strand_label.text = "STRAND: " + String(n["strand"]).to_upper() + "  //  TIER " + str(n.get("tier", 1))
+
 		var pips := ""
 		for i in range(max_r):
 			pips += "◆ " if i < rank else "◇ "
-		node_rank_label.text = "RANK %d / %d   %s" % [rank, max_r, pips]
+		node_rank_label.text = "RANK %d / %d   %s" % [rank, max_r, pips.strip_edges()]
+		if node_cost_label != null:
+			node_cost_label.text = "MAX RANK" if next_cost < 0 else ("Next: %d EP" % next_cost)
+			node_cost_label.add_theme_color_override("font_color",
+				Color(0.52, 0.96, 0.68) if next_cost < 0 else (
+					Color(1.0, 0.90, 0.44) if can_buy else Color(0.72, 0.78, 0.88)
+				)
+			)
+
 		node_desc_label.text = String(n["description"])
 
 		var prereqs: Array = n.get("prereqs", [])
 		if prereqs.is_empty():
-			node_prereq_label.text = "Prerequisites: None"
+			_update_chip(
+				node_prereq_chip,
+				"✓ Root Nucleotide — No Prerequisites",
+				Color(0.08, 0.20, 0.16, 0.88), Color(0.34, 0.78, 0.56, 0.72), Color(0.72, 0.96, 0.82)
+			)
 		else:
 			var pnames: Array[String] = []
 			for pid in prereqs:
 				pnames.append(String(data.get_genome_node(String(pid)).get("name", pid)))
-			node_prereq_label.text = "Requires: " + ", ".join(pnames)
+			if is_unlocked:
+				_update_chip(
+					node_prereq_chip,
+					"✓ Unlocked via: " + ", ".join(pnames),
+					Color(0.08, 0.20, 0.16, 0.88), Color(0.34, 0.78, 0.56, 0.72), Color(0.72, 0.96, 0.82)
+				)
+			else:
+				_update_chip(
+					node_prereq_chip,
+					"⚠ Requires: " + ", ".join(pnames),
+					Color(0.24, 0.11, 0.10, 0.90), Color(0.92, 0.44, 0.36, 0.78), Color(1.0, 0.80, 0.74)
+				)
 
-		var next_cost := genome.get_next_cost(selected_node_id)
 		if next_cost < 0:
-			sequence_btn.text = "FULLY SEQUENCED"
+			sequence_btn.text = "✓  FULLY SEQUENCED"
 			sequence_btn.disabled = true
-		elif not genome.is_unlocked(selected_node_id):
-			sequence_btn.text = "LOCKED (%d EP)" % next_cost
+			ThemeFactory.apply_button_style(sequence_btn, "emerald")
+		elif not is_unlocked:
+			sequence_btn.text = "LOCKED  (%d EP)" % next_cost
 			sequence_btn.disabled = true
+			ThemeFactory.apply_button_style(sequence_btn, "stone")
 		else:
-			sequence_btn.text = "SEQUENCE GENE  (%d EP)" % next_cost
-			sequence_btn.disabled = not genome.can_purchase(selected_node_id)
+			sequence_btn.text = "★  SEQUENCE GENE  ·  %d EP" % next_cost
+			sequence_btn.disabled = not can_buy
+			ThemeFactory.apply_button_style(sequence_btn, "gold")
 
 		toggle_btn.visible = rank > 0
 		if rank > 0:
-			toggle_btn.text = "ACTIVE (Click to Disable)" if genome.is_active(selected_node_id) else "DISABLED (Click to Enable)"
+			var active_now := genome.is_active(selected_node_id)
+			toggle_btn.text = "● GENE ACTIVE  (Click to Disable)" if active_now else "○ GENE DISABLED  (Click to Enable)"
+			ThemeFactory.apply_button_style(toggle_btn, "emerald" if active_now else "stone")
 
 	# Show Birthplace Selector only if Chosen Cradle DNA is active!
 	var mods := genome.get_modifiers()
@@ -184,132 +372,219 @@ func _populate_regions() -> void:
 
 
 func _build_layout() -> void:
-	# Top Header Bar
+	# 1. Top Cosmic Header Bar
 	var top_panel := PanelContainer.new()
 	top_panel.anchor_left = 0.0
 	top_panel.anchor_right = 1.0
 	top_panel.offset_left = 20
-	top_panel.offset_top = 16
+	top_panel.offset_top = 14
 	top_panel.offset_right = -20
-	top_panel.offset_bottom = 86
-	top_panel.add_theme_stylebox_override("panel", _glass_box(Color(0.06, 0.10, 0.17, 0.82), Color(0.32, 0.72, 0.96, 0.65)))
+	top_panel.offset_bottom = 92
+	top_panel.add_theme_stylebox_override("panel", _glass_box(Color(0.04, 0.08, 0.14, 0.88), Color(0.32, 0.78, 0.98, 0.72), 10, 18, 10))
 	add_child(top_panel)
 
 	var top_hbox := HBoxContainer.new()
-	top_hbox.add_theme_constant_override("separation", 24)
+	top_hbox.add_theme_constant_override("separation", 18)
 	top_panel.add_child(top_hbox)
 
 	var left_v := VBoxContainer.new()
 	left_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left_v.add_theme_constant_override("separation", 6)
 	top_hbox.add_child(left_v)
 
-	var title := Label.new()
-	title.text = "HUMAN GENOME SEQUENCING  //  THE GREAT FILTER"
-	title.add_theme_font_size_override("font_size", 22)
-	title.add_theme_color_override("font_color", Color(0.95, 0.92, 0.78))
-	left_v.add_child(title)
+	var title_row := HBoxContainer.new()
+	title_row.add_theme_constant_override("separation", 12)
+	left_v.add_child(title_row)
 
-	stats_label = Label.new()
-	stats_label.add_theme_font_size_override("font_size", 13)
-	stats_label.add_theme_color_override("font_color", Color(0.68, 0.80, 0.92))
-	left_v.add_child(stats_label)
+	var title := Label.new()
+	title.text = "HUMAN GENOME SEQUENCING"
+	title.add_theme_font_size_override("font_size", 20)
+	title.add_theme_color_override("font_color", Color(0.98, 0.94, 0.80))
+	title_row.add_child(title)
+
+	var sub_chip := ThemeFactory.make_chip(
+		"DOUBLE HELIX  ·  META-PROGRESSION",
+		Color(0.07, 0.18, 0.26, 0.90), Color(0.32, 0.78, 0.98, 0.72), Color(0.72, 0.94, 1.0), 10, 8, 2
+	)
+	sub_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	title_row.add_child(sub_chip)
+
+	var drag_hint := Label.new()
+	drag_hint.text = "Drag 3D Helix to Spin  ·  Scroll to Pan  ·  Click Base-Pairs"
+	drag_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	drag_hint.add_theme_font_size_override("font_size", 11)
+	drag_hint.add_theme_color_override("font_color", Color(0.58, 0.74, 0.88))
+	title_row.add_child(drag_hint)
+
+	stats_chips_row = HBoxContainer.new()
+	stats_chips_row.add_theme_constant_override("separation", 8)
+	left_v.add_child(stats_chips_row)
+
+	# Right glowing Evolution Points Medallion
+	var ep_card := PanelContainer.new()
+	ep_card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ep_card.add_theme_stylebox_override("panel", _glass_box(Color(0.20, 0.14, 0.05, 0.94), Color(1.0, 0.84, 0.36, 0.95), 9, 16, 6))
+	top_hbox.add_child(ep_card)
+
+	var ep_v := VBoxContainer.new()
+	ep_v.add_theme_constant_override("separation", 0)
+	ep_card.add_child(ep_v)
+
+	var ep_sub := Label.new()
+	ep_sub.text = "EVOLUTION POINTS"
+	ep_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ep_sub.add_theme_font_size_override("font_size", 9)
+	ep_sub.add_theme_color_override("font_color", Color(0.92, 0.82, 0.56))
+	ep_v.add_child(ep_sub)
 
 	ep_label = Label.new()
-	ep_label.add_theme_font_size_override("font_size", 24)
-	ep_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.36))
-	ep_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	top_hbox.add_child(ep_label)
+	ep_label.text = "★  0 EP"
+	ep_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ep_label.add_theme_font_size_override("font_size", 22)
+	ep_label.add_theme_color_override("font_color", Color(1.0, 0.90, 0.42))
+	ep_v.add_child(ep_label)
 
-	# Left Strand Filter + Node List Panel
+	# 2. Left Strand Filter + Node List Sidebar
 	var left_panel := PanelContainer.new()
 	left_panel.anchor_top = 0.0
 	left_panel.anchor_bottom = 1.0
 	left_panel.offset_left = 20
-	left_panel.offset_top = 104
-	left_panel.offset_right = 374
-	left_panel.offset_bottom = -24
-	left_panel.add_theme_stylebox_override("panel", _glass_box(Color(0.05, 0.09, 0.15, 0.82), Color(0.28, 0.56, 0.82, 0.55)))
+	left_panel.offset_top = 108
+	left_panel.offset_right = 382
+	left_panel.offset_bottom = -22
+	left_panel.add_theme_stylebox_override("panel", _glass_box(Color(0.04, 0.08, 0.14, 0.86), Color(0.28, 0.62, 0.88, 0.60), 10, 14, 12))
 	add_child(left_panel)
 
 	var lv := VBoxContainer.new()
-	lv.add_theme_constant_override("separation", 8)
+	lv.add_theme_constant_override("separation", 10)
 	left_panel.add_child(lv)
 
+	var lh := HBoxContainer.new()
+	lv.add_child(lh)
+
 	var fl_lbl := Label.new()
-	fl_lbl.text = "GENETIC STRANDS (Drag 3D Helix to Spin)"
+	fl_lbl.text = "GENETIC STRANDS"
+	fl_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	fl_lbl.add_theme_font_size_override("font_size", 13)
-	fl_lbl.add_theme_color_override("font_color", Color(0.65, 0.85, 1.0))
-	lv.add_child(fl_lbl)
+	fl_lbl.add_theme_color_override("font_color", Color(0.68, 0.90, 1.0))
+	lh.add_child(fl_lbl)
+
+	var seq_pill := ThemeFactory.make_chip("0 / 0 Sequenced", Color(0.08, 0.14, 0.24, 0.90), Color(0.36, 0.68, 0.92, 0.65), Color(0.82, 0.94, 1.0), 10, 8, 2)
+	sequenced_count_lbl = seq_pill.get_node("Label") as Label
+	lh.add_child(seq_pill)
 
 	var filter_bar := GridContainer.new()
 	filter_bar.columns = 3
+	filter_bar.add_theme_constant_override("h_separation", 6)
+	filter_bar.add_theme_constant_override("v_separation", 6)
 	lv.add_child(filter_bar)
-	for f in [["all", "All"], ["physiology", "Phys"], ["cognition", "Cog"], ["demographics", "Demo"], ["epigenetic", "Deck"], ["keystone", "Gold"]]:
+	for f in FILTER_DEFS:
+		var fid := String(f[0])
 		var fb := Button.new()
-		fb.text = f[1]
+		fb.text = String(f[1])
+		fb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		fb.custom_minimum_size = Vector2(0, 30)
+		fb.add_theme_font_size_override("font_size", 12)
+		fb.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		fb.pressed.connect(func():
-			current_filter = f[0]
+			current_filter = fid
 			refresh()
 		)
 		filter_bar.add_child(fb)
+		filter_buttons[fid] = fb
+
+	var list_tray := PanelContainer.new()
+	list_tray.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	list_tray.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(Color(0.03, 0.05, 0.10, 0.78), Color(0.22, 0.44, 0.66, 0.42), 8, 6, 6))
+	lv.add_child(list_tray)
 
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	lv.add_child(scroll)
+	list_tray.add_child(scroll)
 
 	strand_list_box = VBoxContainer.new()
 	strand_list_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	strand_list_box.add_theme_constant_override("separation", 5)
 	scroll.add_child(strand_list_box)
 
-	# Right Selected Nucleotide Inspector Panel
-	var right_panel := PanelContainer.new()
+	# 3. Right Selected Nucleotide Inspector Card
+	right_panel = PanelContainer.new()
 	right_panel.anchor_left = 1.0
 	right_panel.anchor_right = 1.0
 	right_panel.anchor_top = 0.5
 	right_panel.anchor_bottom = 0.5
-	right_panel.offset_left = -380
-	right_panel.offset_right = -24
-	right_panel.offset_top = -190
-	right_panel.offset_bottom = 170
-	right_panel.add_theme_stylebox_override("panel", _glass_box(Color(0.06, 0.11, 0.19, 0.88), Color(1.0, 0.84, 0.36, 0.72)))
+	right_panel.offset_left = -396
+	right_panel.offset_right = -20
+	right_panel.offset_top = -194
+	right_panel.offset_bottom = 174
+	right_panel.add_theme_stylebox_override("panel", _glass_box(Color(0.05, 0.09, 0.16, 0.92), Color(1.0, 0.84, 0.36, 0.78), 10, 16, 14))
 	add_child(right_panel)
 
 	var rv := VBoxContainer.new()
-	rv.add_theme_constant_override("separation", 12)
+	rv.add_theme_constant_override("separation", 10)
 	right_panel.add_child(rv)
 
-	node_strand_label = Label.new()
-	node_strand_label.add_theme_font_size_override("font_size", 12)
-	node_strand_label.add_theme_color_override("font_color", Color(0.45, 0.85, 1.0))
-	rv.add_child(node_strand_label)
+	var badge_row := HBoxContainer.new()
+	badge_row.add_theme_constant_override("separation", 8)
+	rv.add_child(badge_row)
+
+	node_strand_chip = ThemeFactory.make_chip("◆ STRAND · TIER 1", Color(0.08, 0.18, 0.28, 0.92), Color(0.38, 0.84, 1.0, 0.80), Color(0.80, 0.96, 1.0), 10, 8, 3)
+	badge_row.add_child(node_strand_chip)
+
+	var b_spacer := Control.new()
+	b_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	badge_row.add_child(b_spacer)
+
+	node_state_chip = ThemeFactory.make_chip("READY", Color(0.08, 0.24, 0.28, 0.92), Color(0.38, 0.94, 0.94, 0.85), Color(0.76, 1.0, 0.98), 10, 8, 3)
+	badge_row.add_child(node_state_chip)
 
 	node_title_label = Label.new()
-	node_title_label.add_theme_font_size_override("font_size", 22)
-	node_title_label.add_theme_color_override("font_color", Color(1.0, 0.94, 0.74))
+	node_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	node_title_label.add_theme_font_size_override("font_size", 21)
+	node_title_label.add_theme_color_override("font_color", Color(1.0, 0.95, 0.76))
 	rv.add_child(node_title_label)
 
+	var rank_well := PanelContainer.new()
+	rank_well.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(Color(0.04, 0.07, 0.13, 0.86), Color(0.46, 0.62, 0.82, 0.42), 7, 10, 6))
+	rv.add_child(rank_well)
+
+	var rank_h := HBoxContainer.new()
+	rank_well.add_child(rank_h)
+
 	node_rank_label = Label.new()
-	node_rank_label.add_theme_font_size_override("font_size", 15)
-	node_rank_label.add_theme_color_override("font_color", Color(1.0, 0.84, 0.35))
-	rv.add_child(node_rank_label)
+	node_rank_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	node_rank_label.add_theme_font_size_override("font_size", 14)
+	node_rank_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.38))
+	rank_h.add_child(node_rank_label)
+
+	node_cost_label = Label.new()
+	node_cost_label.add_theme_font_size_override("font_size", 12)
+	node_cost_label.add_theme_color_override("font_color", Color(0.84, 0.92, 1.0))
+	rank_h.add_child(node_cost_label)
+
+	var desc_well := PanelContainer.new()
+	desc_well.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	desc_well.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(Color(0.03, 0.06, 0.11, 0.88), Color(0.28, 0.46, 0.68, 0.45), 7, 12, 10))
+	rv.add_child(desc_well)
 
 	node_desc_label = Label.new()
 	node_desc_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	node_desc_label.custom_minimum_size = Vector2(320, 70)
-	node_desc_label.add_theme_font_size_override("font_size", 15)
-	rv.add_child(node_desc_label)
+	node_desc_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	node_desc_label.custom_minimum_size = Vector2(316, 68)
+	node_desc_label.add_theme_font_size_override("font_size", 14)
+	node_desc_label.add_theme_color_override("font_color", Color(0.90, 0.94, 0.98))
+	desc_well.add_child(node_desc_label)
 
-	node_prereq_label = Label.new()
-	node_prereq_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	node_prereq_label.add_theme_font_size_override("font_size", 13)
-	node_prereq_label.add_theme_color_override("font_color", Color(0.75, 0.78, 0.85))
-	rv.add_child(node_prereq_label)
+	node_prereq_chip = ThemeFactory.make_chip("✓ Root Nucleotide", Color(0.08, 0.20, 0.16, 0.88), Color(0.34, 0.78, 0.56, 0.72), Color(0.72, 0.96, 0.82), 11, 10, 5)
+	var pre_lbl := node_prereq_chip.get_node("Label") as Label
+	pre_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rv.add_child(node_prereq_chip)
 
 	sequence_btn = Button.new()
-	sequence_btn.custom_minimum_size = Vector2(0, 46)
-	sequence_btn.add_theme_font_size_override("font_size", 17)
+	sequence_btn.custom_minimum_size = Vector2(0, 48)
+	sequence_btn.add_theme_font_size_override("font_size", 16)
+	ThemeFactory.apply_button_style(sequence_btn, "gold")
 	sequence_btn.pressed.connect(func():
 		if genome.purchase(selected_node_id):
 			if helix_3d != null:
@@ -320,6 +595,9 @@ func _build_layout() -> void:
 	rv.add_child(sequence_btn)
 
 	toggle_btn = Button.new()
+	toggle_btn.custom_minimum_size = Vector2(0, 34)
+	toggle_btn.add_theme_font_size_override("font_size", 12)
+	ThemeFactory.apply_button_style(toggle_btn, "emerald")
 	toggle_btn.pressed.connect(func():
 		genome.toggle_node(selected_node_id)
 		if helix_3d != null:
@@ -328,54 +606,64 @@ func _build_layout() -> void:
 	)
 	rv.add_child(toggle_btn)
 
-	# Bottom-right Return to Game / Launch Next Run bar
+	# 4. Bottom-right Cosmic Action Dock (shrinks cleanly to fit visible buttons)
+	var dock_panel := PanelContainer.new()
+	dock_panel.anchor_left = 1.0
+	dock_panel.anchor_right = 1.0
+	dock_panel.anchor_top = 1.0
+	dock_panel.anchor_bottom = 1.0
+	dock_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	dock_panel.offset_left = -20
+	dock_panel.offset_right = -20
+	dock_panel.offset_top = -84
+	dock_panel.offset_bottom = -18
+	dock_panel.add_theme_stylebox_override("panel", _glass_box(Color(0.04, 0.08, 0.14, 0.88), Color(0.30, 0.64, 0.90, 0.62), 10, 12, 8))
+	add_child(dock_panel)
+
 	var launch_box := HBoxContainer.new()
-	launch_box.anchor_left = 1.0
-	launch_box.anchor_right = 1.0
-	launch_box.anchor_top = 1.0
-	launch_box.anchor_bottom = 1.0
-	launch_box.offset_left = -780
-	launch_box.offset_right = -24
-	launch_box.offset_top = -78
-	launch_box.offset_bottom = -20
 	launch_box.alignment = BoxContainer.ALIGNMENT_END
-	launch_box.add_theme_constant_override("separation", 12)
-	add_child(launch_box)
+	launch_box.add_theme_constant_override("separation", 10)
+	dock_panel.add_child(launch_box)
 
 	region_row = HBoxContainer.new()
 	region_row.visible = false
+	region_row.add_theme_constant_override("separation", 6)
 	var rlbl := Label.new()
 	rlbl.text = "Cradle:"
+	rlbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	rlbl.add_theme_font_size_override("font_size", 12)
+	rlbl.add_theme_color_override("font_color", Color(0.76, 0.88, 1.0))
 	region_row.add_child(rlbl)
 	region_picker = OptionButton.new()
-	region_picker.custom_minimum_size = Vector2(210, 42)
+	region_picker.custom_minimum_size = Vector2(180, 42)
+	ThemeFactory.apply_button_style(region_picker, "stone")
 	region_row.add_child(region_picker)
 	launch_box.add_child(region_row)
 
 	var home_btn := Button.new()
 	home_btn.name = "GenomeHomeBtn"
 	home_btn.text = "HOME / PROFILES"
-	home_btn.custom_minimum_size = Vector2(180, 52)
-	home_btn.add_theme_font_size_override("font_size", 15)
-	home_btn.add_theme_stylebox_override("normal", _glass_box(Color(0.14, 0.16, 0.24, 0.94), Color(0.62, 0.72, 0.88, 0.90)))
+	home_btn.custom_minimum_size = Vector2(168, 46)
+	home_btn.add_theme_font_size_override("font_size", 13)
+	ThemeFactory.apply_button_style(home_btn, "stone")
 	home_btn.pressed.connect(func(): open_home_requested.emit())
 	launch_box.add_child(home_btn)
 
 	return_btn = Button.new()
 	return_btn.name = "ReturnGameBtn"
 	return_btn.text = "◀  RETURN TO GAME (ESC)"
-	return_btn.custom_minimum_size = Vector2(250, 52)
-	return_btn.add_theme_font_size_override("font_size", 17)
-	return_btn.add_theme_stylebox_override("normal", _glass_box(Color(0.10, 0.36, 0.44, 0.94), Color(0.40, 0.92, 1.0, 1.0)))
+	return_btn.custom_minimum_size = Vector2(236, 46)
+	return_btn.add_theme_font_size_override("font_size", 15)
+	ThemeFactory.apply_button_style(return_btn, "cyan")
 	return_btn.pressed.connect(func(): return_to_game_requested.emit())
 	launch_box.add_child(return_btn)
 
 	next_btn = Button.new()
 	next_btn.name = "NextRunBtn"
 	next_btn.text = "BEGIN NEXT RUN  ▶"
-	next_btn.custom_minimum_size = Vector2(220, 52)
-	next_btn.add_theme_font_size_override("font_size", 17)
-	next_btn.add_theme_stylebox_override("normal", _glass_box(Color(0.68, 0.48, 0.14, 0.92), Color(1.0, 0.88, 0.45, 1.0)))
+	next_btn.custom_minimum_size = Vector2(214, 46)
+	next_btn.add_theme_font_size_override("font_size", 15)
+	ThemeFactory.apply_button_style(next_btn, "gold")
 	next_btn.pressed.connect(func():
 		var rid := ""
 		if region_row.visible and region_picker.selected > 0:
@@ -387,14 +675,39 @@ func _build_layout() -> void:
 	launch_box.add_child(next_btn)
 
 
-func _glass_box(bg: Color, border: Color) -> StyleBoxFlat:
+func _update_chip(chip: PanelContainer, text: String, bg: Color, border: Color, fg: Color) -> void:
+	if chip == null:
+		return
+	chip.add_theme_stylebox_override("panel", ThemeFactory.pill_box(bg, border, 6, 8, 3))
+	var lbl := chip.get_node_or_null("Label") as Label
+	if lbl != null:
+		lbl.text = text
+		lbl.add_theme_color_override("font_color", fg)
+
+
+func _cosmic_btn_box(bg: Color, border: Color, border_w: int = 1, radius: int = 6, pad_x: int = 10, pad_y: int = 5) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = border
+	sb.set_border_width_all(border_w)
+	sb.set_corner_radius_all(radius)
+	sb.content_margin_left = pad_x
+	sb.content_margin_right = pad_x
+	sb.content_margin_top = pad_y
+	sb.content_margin_bottom = pad_y
+	return sb
+
+
+func _glass_box(bg: Color, border: Color, radius: int = 9, pad_x: int = 14, pad_y: int = 10) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg
 	sb.border_color = border
 	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(8)
-	sb.content_margin_left = 14
-	sb.content_margin_right = 14
-	sb.content_margin_top = 10
-	sb.content_margin_bottom = 10
+	sb.set_corner_radius_all(radius)
+	sb.shadow_color = Color(0.0, 0.0, 0.0, 0.50)
+	sb.shadow_size = 10
+	sb.content_margin_left = pad_x
+	sb.content_margin_right = pad_x
+	sb.content_margin_top = pad_y
+	sb.content_margin_bottom = pad_y
 	return sb
