@@ -83,7 +83,7 @@ func get_modifiers() -> Dictionary:
 		"specialist_keep_normal_chance": 0.0,
 		"growth_mult": 0.0,
 		"dependent_reduction": 0.0,
-		"starting_wealth": 0,
+		"starting_stockpile": 0,
 		"genius_keep_chance": 0.0,
 		"hand_size_bonus": 0,
 		"prune_discount": 0.0,

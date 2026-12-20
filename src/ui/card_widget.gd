@@ -190,7 +190,29 @@ func setup(
 	desc.add_theme_color_override("font_color", Color(0.88, 0.85, 0.78))
 	v.add_child(desc)
 
-	# 5. Risk Footprint footer
+	# 5. Burn / Repeatable & Risk Footprint footer
+	var footer := HBoxContainer.new()
+	footer.add_theme_constant_override("separation", 4)
+	v.add_child(footer)
+
+	var kws: Array = card_data.get("keywords", [])
+	var tag_lbl := Label.new()
+	if "exhaust" in kws:
+		tag_lbl.text = "🔥 BURNS ON PLAY"
+		tag_lbl.add_theme_color_override("font_color", Color(1.0, 0.52, 0.30))
+	elif ctype == "STRUCTURE":
+		tag_lbl.text = "♻ Repeatable"
+		tag_lbl.add_theme_color_override("font_color", Color(0.54, 0.90, 0.78))
+	else:
+		tag_lbl.text = "♻ Cycles"
+		tag_lbl.add_theme_color_override("font_color", Color(0.68, 0.76, 0.84))
+	tag_lbl.add_theme_font_size_override("font_size", 10)
+	footer.add_child(tag_lbl)
+
+	var fsp := Control.new()
+	fsp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	footer.add_child(fsp)
+
 	var risk: Dictionary = card_data.get("risk", {})
 	if not risk.is_empty():
 		var rparts: Array[String] = []
@@ -198,10 +220,10 @@ func setup(
 			var val := int(risk[rk])
 			rparts.append("%s%d %s" % ["▲+" if val > 0 else "▼", val, rk.to_upper()])
 		var rlbl := Label.new()
-		rlbl.text = "Risk: " + " ".join(rparts)
+		rlbl.text = " ".join(rparts)
 		rlbl.add_theme_font_size_override("font_size", 10)
 		rlbl.add_theme_color_override("font_color", Color(1.0, 0.56, 0.36))
-		v.add_child(rlbl)
+		footer.add_child(rlbl)
 
 	modulate = Color(1.0, 1.0, 1.0, 1.0) if playable else Color(0.76, 0.72, 0.72, 0.92)
 	mouse_filter = Control.MOUSE_FILTER_STOP

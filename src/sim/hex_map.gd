@@ -16,7 +16,7 @@ const AXIAL_DIRS: Array[Vector2i] = [
 var radius: int = 2
 var region_id: String = "east_african_rift"
 var tiles: Dictionary = {} # Vector2i -> Dictionary tile state
-var origin_capital_bonuses: Dictionary = {"food": 0, "materials": 0, "wealth": 0, "insight": 0, "warmth": 0}
+var origin_capital_bonuses: Dictionary = {"food": 0, "materials": 0, "insight": 0, "warmth": 0}
 var origin_capital_name: String = "Cradle Hearth"
 
 
@@ -24,7 +24,7 @@ func generate(map_radius: int, region: Dictionary, rng: RandomNumberGenerator, p
 	radius = map_radius
 	region_id = String(region.get("id", "east_african_rift"))
 	if not preserve_capital:
-		origin_capital_bonuses = {"food": 0, "materials": 0, "wealth": 0, "insight": 0, "warmth": 0}
+		origin_capital_bonuses = {"food": 0, "materials": 0, "insight": 0, "warmth": 0}
 		origin_capital_name = String(region.get("name", "Cradle Hearth"))
 
 	tiles.clear()
@@ -80,7 +80,7 @@ func generate(map_radius: int, region: Dictionary, rng: RandomNumberGenerator, p
 
 func zoom_out_for_new_age(new_radius: int, region: Dictionary, rng: RandomNumberGenerator, data: DataLoader) -> Dictionary:
 	# Condense top yields from the previous valley into permanent Origin Capital bonuses!
-	var totals := {"food": 0, "materials": 0, "wealth": 0, "insight": 0, "warmth": 0}
+	var totals := {"food": 0, "materials": 0, "insight": 0, "warmth": 0}
 	var built_count := 0
 	for coord in tiles:
 		var t: Dictionary = tiles[coord]

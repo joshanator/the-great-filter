@@ -125,19 +125,19 @@
       "prereqs": ["fertile_lineage"],
       "effect_type": "dependent_reduction",
       "values": [0.20, 0.40],
-      "description": "Lowers Dependent birth & injury ratio by 20% / 40%."
+      "description": "Lowers Dependent ratio by 20% / 40% and reduces base Mortality by 0.10 / 0.20 per turn."
     },
     {
-      "id": "generational_wealth",
-      "name": "Generational Wealth",
+      "id": "ancestral_stockpile",
+      "name": "Ancestral Stockpile",
       "strand": "demographics",
       "tier": 3,
       "max_rank": 1,
       "costs": [30],
       "prereqs": ["sturdy_constitution"],
-      "effect_type": "starting_wealth",
+      "effect_type": "starting_stockpile",
       "values": [3],
-      "description": "+3 starting Wealth and +1 passive Wealth/turn from your Origin Capital."
+      "description": "+3 starting Materials, +2 starting Food, and +1 passive Materials/turn from your Origin Capital."
     },
     {
       "id": "polymath_lineage",
@@ -146,7 +146,7 @@
       "tier": 4,
       "max_rank": 1,
       "costs": [80],
-      "prereqs": ["generational_wealth"],
+      "prereqs": ["ancestral_stockpile"],
       "effect_type": "genius_keep_chance",
       "values": [0.50],
       "description": "Living Named Geniuses generate +50% more Insight when leading Tech Tree research!"
@@ -173,7 +173,7 @@
       "prereqs": ["ancestral_memory"],
       "effect_type": "prune_discount",
       "values": [0.50],
-      "description": "50% cheaper Card Pruning in the per-turn Civilization Shop."
+      "description": "50% cheaper Card Pruning (Food cost) in the per-turn Civilization Shop."
     },
     {
       "id": "chosen_cradle",
@@ -218,7 +218,7 @@
       "tier": 3,
       "max_rank": 1,
       "costs": [60],
-      "prereqs": ["physical_fortitude", "generational_wealth"],
+      "prereqs": ["physical_fortitude", "ancestral_stockpile"],
       "effect_type": "extra_starting_human",
       "values": [1],
       "description": "GOLD BRIDGE: Start Turn 1 with 3 Normal Humans instead of 2!"

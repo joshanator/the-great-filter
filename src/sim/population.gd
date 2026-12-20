@@ -14,8 +14,7 @@ var geniuses: Array = [] # Array of {id: String, name: String, discipline: Strin
 
 var cohort_scale: int = 1 # 1 in Age 1, 10 in Age 2, etc.
 var peak_population_actual: int = 2
-var growth_progress: float = 0.0
-var growth_threshold: float = 10.0
+var pop_bank: float = 0.0 # Accumulates net Pop/turn (Births - Mortality): >= +1.0 spawns human, <= -1.0 kills human!
 var specialist_downgrades_this_run: int = 0
 var _genius_counter: int = 0
 
@@ -35,7 +34,7 @@ func reset(starting_normals: int = 2) -> void:
 	geniuses.clear()
 	cohort_scale = 1
 	peak_population_actual = starting_normals
-	growth_progress = 0.0
+	pop_bank = 0.0
 	specialist_downgrades_this_run = 0
 	_genius_counter = 0
 
@@ -233,34 +232,97 @@ func consume_genius(genius_id: String, keep_chance: float = 0.0) -> Dictionary:
 	return {"found": false, "genius": {}, "kept": false}
 
 
-func process_growth(food_surplus: int, hex_map: HexMap, growth_mult: float, dependent_reduction: float, genius_bonus: float) -> Dictionary:
-	var result := {"born_normal": 0, "born_dependent": 0, "born_genius": {}}
+func project_demographics(
+	projected_food_after_upkeep: int,
+	hex_map: HexMap,
+	growth_mult: float,
+	mortality_reduction: float,
+	cold_exposure: bool = false,
+	plague_or_ash: bool = false
+) -> Dictionary:
 	var cap := get_housing_cap(hex_map)
-	if normal_total + specialist_total + dependent_total >= cap:
-		return result
-	if food_surplus <= 0:
-		return result
+	var non_genius := normal_total + specialist_total + dependent_total
 
-	var gain: float = (3.5 + minf(float(food_surplus), 12.0) * 0.6) * (1.0 + growth_mult)
-	growth_progress += gain
-	if growth_progress >= growth_threshold:
-		growth_progress -= growth_threshold
-		# Chance of a Dependent vs Normal birth (28% base, reduced by Herbalism / Sturdy Constitution DNA)
+	# 1. Births per turn (requires Food > 0 and available Housing Cap)
+	var births := 0.0
+	if projected_food_after_upkeep > 0 and non_genius < cap:
+		births = (0.45 + minf(float(projected_food_after_upkeep), 10.0) * 0.045) * (1.0 + growth_mult)
+		if cold_exposure:
+			births *= 0.55
+
+	# 2. Mortality per turn (base wilderness harshness + overcrowding + exposure + plague/ash + starvation)
+	var base_mort := maxf(0.05, 0.25 - mortality_reduction)
+	var extra_mort := 0.0
+	if non_genius > cap:
+		extra_mort += 0.30
+	if cold_exposure:
+		extra_mort += 0.55
+	if plague_or_ash:
+		extra_mort += 0.50
+	if projected_food_after_upkeep <= 0:
+		extra_mort += 0.75
+
+	var mortality := base_mort + extra_mort
+	var net := births - mortality
+	return {
+		"births": births,
+		"mortality": mortality,
+		"net": net,
+		"bank": pop_bank,
+	}
+
+
+func process_demographics(demo: Dictionary, hex_map: HexMap, dependent_reduction: float, genius_bonus: float) -> Dictionary:
+	var result := {"born_normal": 0, "born_dependent": 0, "born_genius": {}, "died_mortality": 0}
+	var cap := get_housing_cap(hex_map)
+	pop_bank += float(demo.get("net", 0.0))
+
+	# Positive accumulation -> Births!
+	while pop_bank >= 1.0 and (normal_total + specialist_total + dependent_total) < cap:
+		pop_bank -= 1.0
 		var dep_chance := clampf(0.28 * (1.0 - dependent_reduction), 0.05, 0.40)
 		if normal_total >= 2 and rng.randf() < dep_chance:
 			dependent_total += 1
-			result["born_dependent"] = 1
+			result["born_dependent"] = int(result["born_dependent"]) + 1
 		else:
 			normal_total += 1
-			result["born_normal"] = 1
+			result["born_normal"] = int(result["born_normal"]) + 1
 
 		# Check Named Genius spark!
 		var g_chance := clampf(0.18 + genius_bonus, 0.05, 0.85)
 		if geniuses.size() < 3 and rng.randf() < g_chance:
 			result["born_genius"] = spawn_genius()
 
+	# Negative accumulation -> Mortality deaths!
+	while pop_bank <= -1.0 and not is_extinct():
+		pop_bank += 1.0
+		if _kill_one_human(hex_map):
+			result["died_mortality"] = int(result["died_mortality"]) + 1
+
+	pop_bank = clampf(pop_bank, -0.99, 0.99)
 	_update_peak()
 	return result
+
+
+func _kill_one_human(hex_map: HexMap) -> bool:
+	var killed := false
+	if dependent_total > 0 and rng.randf() < 0.50:
+		dependent_total -= 1
+		killed = true
+	elif normal_total > 0:
+		normal_total -= 1
+		killed = true
+	elif specialist_total > 0:
+		specialist_total -= 1
+		killed = true
+	elif dependent_total > 0:
+		dependent_total -= 1
+		killed = true
+	if killed:
+		_clamp_assignments(hex_map)
+		if normal_total + specialist_total + dependent_total <= 0:
+			geniuses.clear()
+	return killed
 
 
 func apply_casualties(ratio: float, hex_map: HexMap, min_survivors: int = 0) -> int:

@@ -32,25 +32,28 @@ func _init() -> void:
 	_assert(gs.horizon.active_threats.size() >= 2, "Extinction Horizon seeded with >= 2 threats")
 	_assert(gs.in_shop_phase, "Turn 1 begins in Beginning-of-Turn Shop Phase")
 	_assert(not gs.can_play_card(0, Vector2i.ZERO)["ok"], "Playing cards is blocked until Shop Phase is finished")
-	gs.resources["wealth"] = 20
+	_assert(not gs.resources.has("wealth"), "Wealth currency completely removed from resources")
+	gs.resources["food"] = 20
+	gs.resources["materials"] = 20
 	var buy_res := gs.buy_shop_card(0)
-	_assert(buy_res["ok"], "Bought card during Beginning-of-Turn Shop Phase")
+	_assert(buy_res["ok"], "Bought card during Beginning-of-Turn Shop Phase using Food/Materials")
 	gs.finish_shop_phase()
 	_assert(not gs.in_shop_phase, "finish_shop_phase() exits Shop Phase and unlocks Turn Play")
 	_assert(not gs.buy_shop_card(1)["ok"], "Shop is closed for the rest of the turn once addressed")
 
-	# 2. Persistent building card + Vertical Stacking (Lv 1 -> Lv 2) + Era Evolution (50% refund)
+	# 2. Repeatable basic buildings vs Burning buildings + Vertical Stacking + Era Evolution (50% refund)
 	gs.resources["materials"] = 20
 	gs.deck.hand.clear()
 	gs.deck.hand.append("forager_camp")
 	gs.deck.hand.append("forager_camp")
 	gs.deck.hand.append("river_farmstead")
-	gs.ap = 3
+	gs.deck.hand.append("hearth_fire")
+	gs.ap = 4
 	var target := Vector2i.ZERO # Plains center hex
 	var r1 := gs.play_card(0, target)
 	_assert(r1["ok"], "Built Forager Camp at origin")
 	_assert(int(gs.hex_map.tiles[target]["level"]) == 1, "Forager Camp is Lv 1")
-	_assert("forager_camp" in gs.deck.discard_pile, "Building card stayed in deck (went to discard)")
+	_assert("forager_camp" in gs.deck.discard_pile, "Basic staple Forager Camp stayed repeatable (went to discard)")
 
 	var r2 := gs.play_card(0, target)
 	_assert(r2["ok"], "Stacked 2nd Forager Camp onto same hex")
@@ -59,8 +62,16 @@ func _init() -> void:
 	var mat_before_evolve := int(gs.resources["materials"])
 	var r3 := gs.play_card(0, target)
 	_assert(r3["ok"], "Evolved Forager Camp into River Farmstead")
+	_assert("river_farmstead" in gs.deck.exhaust_pile, "Advanced building card (River Farmstead) BURNED into exhaust pile on build!")
 	_assert(String(gs.hex_map.tiles[target]["building_id"]) == "river_farmstead", "Hex building morphed to River Farmstead")
 	_assert(mat_before_evolve - int(gs.resources["materials"]) == 2, "Era Evolution applied 50% Material refund (4 -> 2)")
+	var neighbor_hex := gs.hex_map.get_neighbors(target)[0]
+	var r_hearth := gs.play_card(0, neighbor_hex)
+	_assert(r_hearth["ok"] and ("hearth_fire" in gs.deck.exhaust_pile), "Hearth Fire BURNED into exhaust pile on build!")
+	# Clear hearth so later tests start from expected state
+	gs.hex_map.tiles[neighbor_hex]["building_id"] = ""
+	gs.hex_map.tiles[neighbor_hex]["level"] = 0
+	gs.hex_map.tiles[neighbor_hex]["staffed_normals"] = 0
 
 	# 3. 4 Human Classes: Multi-slot Lv2 staffing + Dependent Food-only block + Specialist permanent downgrade
 	_assert(gs.population.get_max_slots_for_tile(gs.hex_map.tiles[target], gs.data.get_card("river_farmstead")) == 2, "Lv 2 River Farmstead scales to 2 staffing slots (1/2 -> 2/2)")
@@ -152,6 +163,19 @@ func _init() -> void:
 	_assert(int(gs_cat.resources["food"]) < food_before_storm_turn - 2, "Active Ice Age depleted Food surplus during storm turn")
 	_assert(int(gs_cat.resources["materials"]) == mat_before_storm_turn - 4, "Active Ice Age depleted Materials (-3 card cost -1 storm drain) during storm turn")
 	_assert(gs_cat.horizon.filters_averted >= 1, "Surviving all remaining storm turns breaks the Ice Age and awards Filter survival!")
+
+	# 6c. People as a Resource: Births - Mortality per turn (mortality drops rate NEGATIVE & kills humans!)
+	gs_cat.finish_shop_phase()
+	gs_cat.resources["food"] = 12
+	var healthy_demo := gs_cat.get_projected_demographics()
+	_assert(float(healthy_demo["net"]) > 0.0, "Well-fed tribe projects positive Pop/turn (+%.2f/t)" % float(healthy_demo["net"]))
+	gs_cat.resources["food"] = 0
+	var starving_demo := gs_cat.get_projected_demographics()
+	_assert(float(starving_demo["net"]) < 0.0, "Starvation + wilderness mortality drops Pop/turn NEGATIVE (%.2f/t)!" % float(starving_demo["net"]))
+	gs_cat.population.normal_total = 3
+	gs_cat.population.pop_bank = -0.6
+	var mort_res := gs_cat.population.process_demographics(starving_demo, gs_cat.hex_map, 0.0, 0.0)
+	_assert(int(mort_res["died_mortality"]) >= 1 and gs_cat.population.normal_total == 2, "Negative Pop/turn mortality bank <= -1.0 claims a human life!")
 	if FileAccess.file_exists("user://test_tgf_cat.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_tgf_cat.json"))
 

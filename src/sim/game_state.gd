@@ -30,13 +30,12 @@ var turn_number: int = 1
 var current_age: int = 1
 var current_region: Dictionary = {}
 
-# Resources (4 Timeless Core + Active Era Strategic Resource)
+# Resources (Food, Materials, Insight, Warmth — plus Humans!)
 var resources: Dictionary = {
-	"food": 6,
-	"materials": 5,
-	"wealth": 3,
+	"food": 5,
+	"materials": 4,
 	"insight": 0,
-	"warmth": 2,
+	"warmth": 0,
 }
 var ap: int = 3
 var max_ap: int = 3
@@ -90,10 +89,10 @@ func start_new_run(chosen_region_id: String = "") -> void:
 	tech_tree.reset()
 	horizon.reset(current_region)
 
+	var stockpile := int(mods["starting_stockpile"])
 	resources = {
-		"food": 4 + int(current_region.get("start_bonus", {}).get("food", 0)) / 2,
-		"materials": 3 + int(current_region.get("start_bonus", {}).get("materials", 0)) / 2,
-		"wealth": 2 + int(current_region.get("start_bonus", {}).get("wealth", 0)) / 2 + int(mods["starting_wealth"]),
+		"food": 5 + int(current_region.get("start_bonus", {}).get("food", 0)) / 2 + (2 if stockpile > 0 else 0),
+		"materials": 4 + int(current_region.get("start_bonus", {}).get("materials", 0)) / 2 + stockpile,
 		"insight": 0,
 		"warmth": (2 if int(mods["cold_adaptation"]) > 0 else 0),
 	}
@@ -143,13 +142,13 @@ func get_projected_yields() -> Dictionary:
 	var mods := genome.get_modifiers()
 	var tech_eff := tech_tree.get_aggregate_effects()
 	var out := {
-		"food": int(hex_map.origin_capital_bonuses.get("food", 0)),
-		"materials": int(hex_map.origin_capital_bonuses.get("materials", 0)) + int(tech_eff["passive_materials"]) + (1 if int(mods["physical_fortitude"]) > 0 else 0),
-		"wealth": int(hex_map.origin_capital_bonuses.get("wealth", 0)) + int(tech_eff["passive_wealth"]) + (1 if int(mods["starting_wealth"]) > 0 else 0),
+		"food": int(hex_map.origin_capital_bonuses.get("food", 0)) + int(tech_eff["passive_food"]),
+		"materials": int(hex_map.origin_capital_bonuses.get("materials", 0)) + int(tech_eff["passive_materials"]) + (1 if int(mods["physical_fortitude"]) > 0 else 0) + (1 if int(mods["starting_stockpile"]) > 0 else 0),
 		"insight": int(hex_map.origin_capital_bonuses.get("insight", 0)),
 		"warmth": int(hex_map.origin_capital_bonuses.get("warmth", 0)) + int(tech_eff["passive_warmth"]),
 		"food_upkeep": population.get_food_upkeep(float(mods["food_upkeep_mult"])),
 		"specialist_convert": 0,
+		"mortality_reduction": float(tech_eff["mortality_reduction"]) + float(mods["dependent_reduction"]) * 0.5,
 	}
 
 	# Living Named Geniuses actively lead your Tech Tree research (never burned!)
@@ -168,6 +167,8 @@ func get_projected_yields() -> Dictionary:
 
 		if card.has("warmth_passive"):
 			out["warmth"] += int(card["warmth_passive"]) * lvl
+		if card.has("mortality_reduction") and (max_slots <= 0 or filled > 0):
+			out["mortality_reduction"] = float(out["mortality_reduction"]) + float(card["mortality_reduction"]) * float(lvl)
 
 		# Unstaffed buildings with 0 workers produce nothing (except passive 0-slot structures!)
 		if max_slots > 0 and filled <= 0:
@@ -176,7 +177,7 @@ func get_projected_yields() -> Dictionary:
 		if card.has("specialist_convert_per_turn"):
 			out["specialist_convert"] += int(card["specialist_convert_per_turn"]) * maxi(1, filled)
 
-		# Proportional per-worker output + Full-Crew Synergy Bonus (+20% when fully staffed on Lv2+)!
+		# Proportional per-worker output + Full-Crew Synergy Bonus (+15%/+25% when fully staffed on Lv2+)!
 		var mult := 1.0
 		if max_slots <= 0:
 			mult = float(lvl)
@@ -213,9 +214,9 @@ func get_projected_yields() -> Dictionary:
 			if bid == "forager_camp":
 				out["food"] += 1
 			elif bid == "stone_gatherer":
-				out["wealth"] += 1
+				out["materials"] += 1
 			elif bid == "river_farmstead":
-				out["wealth"] += 2
+				out["food"] += 2
 
 	out["food"] = int(round(float(out["food"]) * (1.0 + float(tech_eff["food_mult"]))))
 	out["insight"] = int(round(float(out["insight"]) * (1.0 + float(tech_eff["insight_mult"]) + float(mods["insight_mult"]))))
@@ -227,8 +228,40 @@ func get_projected_yields() -> Dictionary:
 		out["warmth"] = maxi(0, int(out["warmth"]) - int(cat["warmth_penalty"]))
 	out["cataclysm_food_drain"] = int(cat["drain_food"])
 	out["cataclysm_mat_drain"] = int(cat["drain_materials"])
-	out["cataclysm_wealth_drain"] = int(cat["drain_wealth"])
 	return out
+
+
+func get_projected_demographics(yields_override: Dictionary = {}) -> Dictionary:
+	var yields: Dictionary = yields_override if not yields_override.is_empty() else get_projected_yields()
+	var mods := genome.get_modifiers()
+	var food_after := int(resources["food"]) + int(yields["food"]) - int(yields["food_upkeep"]) - int(yields.get("cataclysm_food_drain", 0))
+	var proj_warmth := maxi(0, int(yields["warmth"]) + (2 if int(mods["cold_adaptation"]) > 0 else 0) + turn_bonus_warmth)
+	var cold_exposure := false
+	var plague_or_ash := false
+	var needed_warmth := maxi(4, int(ceil(float(population.get_total_tokens()) * 1.2)))
+	if horizon.get_frost_intensity() >= 0.65 and proj_warmth < needed_warmth:
+		cold_exposure = true
+	for inst in horizon.get_active_cataclysms():
+		var vtag := String(inst.get("visual_tag", ""))
+		if vtag == "frost" and proj_warmth < needed_warmth:
+			cold_exposure = true
+		if vtag == "plague" or vtag == "ash":
+			plague_or_ash = true
+	return population.project_demographics(
+		food_after,
+		hex_map,
+		float(mods["growth_mult"]),
+		float(yields.get("mortality_reduction", 0.0)),
+		cold_exposure,
+		plague_or_ash
+	)
+
+
+func can_afford(cost: Dictionary) -> bool:
+	for rk in cost:
+		if int(resources.get(rk, 0)) < int(cost[rk]):
+			return false
+	return true
 
 
 func can_play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999)) -> Dictionary:
@@ -307,7 +340,7 @@ func play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999)) -> 
 
 	# Apply instant effects (Policies, Relics, Countermeasures, Burdens)
 	var eff: Dictionary = card.get("effect", {})
-	for k in ["food", "materials", "wealth", "insight", "warmth"]:
+	for k in ["food", "materials", "insight", "warmth"]:
 		if eff.has(k):
 			resources[k] = max(0, int(resources.get(k, 0)) + int(eff[k]))
 			if k == "warmth":
@@ -389,15 +422,16 @@ func buy_shop_card(slot_idx: int) -> Dictionary:
 	var offer: Dictionary = deck.shop_offers[slot_idx]
 	if bool(offer["sold"]):
 		return {"ok": false, "reason": "Already sold"}
-	var cost := int(offer["cost"])
-	if int(resources["wealth"]) < cost:
-		return {"ok": false, "reason": "Need %d Wealth" % cost}
-	resources["wealth"] -= cost
+	var cost: Dictionary = offer["cost"]
+	if not can_afford(cost):
+		return {"ok": false, "reason": "Need %s" % DeckManager.format_cost(cost)}
+	for rk in cost:
+		resources[rk] = int(resources.get(rk, 0)) - int(cost[rk])
 	offer["sold"] = true
 	offer["frozen"] = false
 	deck.add_card_to_discard(String(offer["card_id"]))
 	var card := data.get_card(String(offer["card_id"]))
-	_log("Drafted %s into your deck (-%d Wealth)." % [String(card["name"]), cost], "info")
+	_log("Drafted %s into your deck (-%s)." % [String(card["name"]), DeckManager.format_cost(cost)], "info")
 	state_changed.emit()
 	return {"ok": true}
 
@@ -405,9 +439,9 @@ func buy_shop_card(slot_idx: int) -> Dictionary:
 func reroll_shop() -> Dictionary:
 	if not in_shop_phase:
 		return {"ok": false, "reason": "Shop is closed until the start of next turn"}
-	if int(resources["wealth"]) < deck.reroll_cost:
-		return {"ok": false, "reason": "Need %d Wealth to reroll" % deck.reroll_cost}
-	resources["wealth"] -= deck.reroll_cost
+	if int(resources["food"]) < deck.reroll_cost:
+		return {"ok": false, "reason": "Need %d Food to reroll" % deck.reroll_cost}
+	resources["food"] -= deck.reroll_cost
 	deck.reroll_cost += 1
 	var mods := genome.get_modifiers()
 	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, false)
@@ -430,13 +464,13 @@ func prune_deck_card(card_id: String, use_free_purge: bool = false) -> Dictionar
 		return {"ok": false, "reason": "Shop is closed until the start of next turn"}
 	var mods := genome.get_modifiers()
 	var cost := deck.get_prune_cost(float(mods["prune_discount"]))
-	if int(resources["wealth"]) < cost:
-		return {"ok": false, "reason": "Need %d Wealth to prune" % cost}
+	if int(resources["food"]) < cost:
+		return {"ok": false, "reason": "Need %d Food to prune" % cost}
 	if not deck.remove_card_from_deck(card_id):
 		return {"ok": false, "reason": "Card not found in deck"}
-	resources["wealth"] -= cost
+	resources["food"] -= cost
 	deck.prunes_this_age += 1
-	_log("Pruned %s from deck (-%d Wealth)." % [String(data.get_card(card_id).get("name", card_id)), cost], "info")
+	_log("Pruned %s from deck (-%d Food)." % [String(data.get_card(card_id).get("name", card_id)), cost], "info")
 	state_changed.emit()
 	return {"ok": true}
 
@@ -463,13 +497,12 @@ func end_turn() -> void:
 
 	# 1. Harvest staffed hex yields (already includes Active Cataclysm yield slashes!)
 	var yields := get_projected_yields()
+	var demo := get_projected_demographics(yields)
 	var cat_food_drain := int(yields.get("cataclysm_food_drain", 0))
 	var cat_mat_drain := int(yields.get("cataclysm_mat_drain", 0))
-	var cat_wealth_drain := int(yields.get("cataclysm_wealth_drain", 0))
 
 	resources["food"] += int(yields["food"])
 	resources["materials"] = maxi(0, int(resources["materials"]) + int(yields["materials"]) - cat_mat_drain)
-	resources["wealth"] = maxi(0, int(resources["wealth"]) + int(yields["wealth"]) - cat_wealth_drain)
 	resources["insight"] += int(yields["insight"])
 	resources["warmth"] = maxi(0, int(yields["warmth"]) + (2 if int(mods["cold_adaptation"]) > 0 else 0) + turn_bonus_warmth)
 	turn_bonus_warmth = 0
@@ -511,7 +544,7 @@ func end_turn() -> void:
 	# 3. Apply accumulated Insight to active Historical Achievement
 	_apply_accumulated_insight()
 
-	# 4. Population growth & Named Genius chance
+	# 4. Population Births minus Mortality (visible per-turn demographics — mortality can go negative!)
 	var genius_bonus := float(mods["genius_chance_bonus"]) + float(tech_eff["genius_chance"])
 	var dep_reduce := float(mods["dependent_reduction"]) + float(tech_eff["dependent_rate_reduction"])
 	for c in hex_map.tiles:
@@ -524,14 +557,21 @@ func end_turn() -> void:
 			genius_bonus += float(card.get("genius_chance_bonus", 0.0))
 			dep_reduce += float(card.get("dependent_reduction", 0.0))
 
-	var growth_res := population.process_growth(int(resources["food"]), hex_map, float(mods["growth_mult"]), dep_reduce, genius_bonus)
-	if int(growth_res["born_normal"]) > 0:
-		_log("Population grew! +1 Normal human ready to allocate.", "good")
-	if int(growth_res["born_dependent"]) > 0:
-		_log("+1 Dependent born (consumes Food; unallocatable until later-Age accommodations).", "info")
-	var new_g: Dictionary = growth_res["born_genius"]
+	var demo_res := population.process_demographics(demo, hex_map, dep_reduce, genius_bonus)
+	if int(demo_res["born_normal"]) > 0:
+		_log("Population grew! +%d Normal human ready to allocate." % int(demo_res["born_normal"]), "good")
+	if int(demo_res["born_dependent"]) > 0:
+		_log("+%d Dependent born (consumes Food; unallocatable until later-Age accommodations)." % int(demo_res["born_dependent"]), "info")
+	var new_g: Dictionary = demo_res["born_genius"]
 	if not new_g.is_empty():
 		_log("A Named Genius was born: %s (%s)!" % [String(new_g["name"]), String(new_g["discipline"])], "gold")
+	if int(demo_res["died_mortality"]) > 0:
+		_log("MORTALITY! -%d human perished (net Pop rate %.1f/turn — build Shelters, Warmth, or Medicine)!" % [int(demo_res["died_mortality"]), float(demo["net"])], "danger")
+		if population.is_extinct():
+			var active_cats := horizon.get_active_cataclysms()
+			var fatal_cause: Dictionary = active_cats[0] if not active_cats.is_empty() else data.get_threat("genetic_bottleneck")
+			_trigger_extinction(fatal_cause)
+			return
 
 	# 5. Tick Extinction Horizon threats & Active Multi-Turn Cataclysms!
 	var ctx := _build_threat_context(mods, tech_eff)
@@ -685,9 +725,10 @@ func _apply_accumulated_insight() -> void:
 			if not by_name.is_empty():
 				msg += " (Led by %s)" % by_name
 			if eureka:
-				resources["wealth"] += 3
+				resources["food"] += 3
+				resources["materials"] += 2
 				ap += 1
-				msg += " ★ EUREKA! (+3 Wealth, +1 AP)"
+				msg += " ★ EUREKA! (+3 Food, +2 Mat, +1 AP)"
 			_log(msg, "gold")
 			tech_discovered.emit(t, eureka, by_name)
 			_check_age_ready()

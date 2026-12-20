@@ -96,8 +96,8 @@
       "keystone": false,
       "prereqs": ["spoken_language"],
       "unlocks_cards": [],
-      "effects": {"passive_wealth": 2, "genius_chance": 0.25},
-      "description": "★ Genius Breakthrough. +2 Wealth/turn and +25% Genius spawn chance."
+      "effects": {"passive_materials": 2, "genius_chance": 0.25},
+      "description": "★ Genius Breakthrough. +2 Materials/turn and +25% Genius spawn chance."
     },
     {
       "id": "counting_tally",
@@ -148,8 +148,8 @@
       "keystone": true,
       "prereqs": ["controlled_fire"],
       "unlocks_cards": ["granary", "pottery_kiln"],
-      "effects": {"passive_wealth": 1},
-      "description": "Unlocks Granary & Pottery Kiln; +1 Wealth/turn."
+      "effects": {"passive_food": 1},
+      "description": "Unlocks Granary & Pottery Kiln; +1 preserved Food/turn."
     },
     {
       "id": "animal_domestication",
@@ -187,8 +187,8 @@
       "keystone": false,
       "prereqs": ["tailored_clothing"],
       "unlocks_cards": [],
-      "effects": {"passive_warmth": 3, "passive_wealth": 1},
-      "description": "+3 passive Warmth & +1 Wealth per turn. Strong vs Major Glaciation."
+      "effects": {"passive_warmth": 3, "mortality_reduction": 0.15},
+      "description": "+3 passive Warmth & -0.15/t Mortality. Strong vs Major Glaciation."
     },
     {
       "id": "village_governance",

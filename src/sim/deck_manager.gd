@@ -216,11 +216,27 @@ func prepare_age_reformation(new_age: int) -> void:
 		reformation_choices.append(relics[i])
 
 
+static func format_cost(cost: Dictionary) -> String:
+	var parts: Array[String] = []
+	for k in ["food", "materials", "insight"]:
+		var rk := String(k)
+		if cost.has(rk) and int(cost[rk]) > 0:
+			var label: String = "Food" if rk == "food" else ("Mat" if rk == "materials" else rk.capitalize())
+			parts.append("%d %s" % [int(cost[rk]), label])
+	return ", ".join(parts) if not parts.is_empty() else "Free"
+
+
 func _append_shop_offer(card_id: String) -> void:
 	var card := data.get_card(card_id)
+	var raw_cost = card.get("shop_cost", {"food": 3})
+	var cost_dict: Dictionary = {}
+	if typeof(raw_cost) == TYPE_DICTIONARY:
+		cost_dict = raw_cost.duplicate(true)
+	else:
+		cost_dict = {"food": int(raw_cost)}
 	shop_offers.append({
 		"card_id": card_id,
-		"cost": int(card.get("shop_cost", 4)),
+		"cost": cost_dict,
 		"frozen": false,
 		"sold": false,
 	})

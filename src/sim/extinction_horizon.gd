@@ -117,7 +117,6 @@ func get_active_cataclysm_modifiers() -> Dictionary:
 	var warmth_pen := 0
 	var d_food := 0
 	var d_mat := 0
-	var d_wealth := 0
 	var count := 0
 	for inst in active_threats:
 		if not bool(inst.get("active", false)):
@@ -129,14 +128,12 @@ func get_active_cataclysm_modifiers() -> Dictionary:
 		var dr: Dictionary = ae.get("drain", {})
 		d_food += int(dr.get("food", 0))
 		d_mat += int(dr.get("materials", 0))
-		d_wealth += int(dr.get("wealth", 0))
 	return {
 		"active_count": count,
 		"food_yield_mult": clampf(food_mult, 0.15, 1.0),
 		"warmth_penalty": warmth_pen,
 		"drain_food": d_food,
 		"drain_materials": d_mat,
-		"drain_wealth": d_wealth,
 	}
 
 

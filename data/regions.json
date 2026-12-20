@@ -38,8 +38,8 @@
       "id": "mediterranean_cove",
       "name": "Aegean & Levant Cove",
       "subtitle": "Timbered Hills & Coastline",
-      "description": "Balanced stone hills, coastal wealth, and forests — prime for early trade and stone shelters.",
-      "start_bonus": {"materials": 2, "wealth": 2},
+      "description": "Balanced stone hills, coastal fish, and forests — prime for early foraging and stone shelters.",
+      "start_bonus": {"materials": 2, "food": 2},
       "biome_weights": {
         "coast": 0.22,
         "hills": 0.24,

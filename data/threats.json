@@ -209,11 +209,11 @@
       "active_event": {
         "duration": 3,
         "food_yield_mult": 0.75,
-        "drain": {"food": 2, "wealth": 1},
+        "drain": {"food": 2, "materials": 1},
         "fail_casualty_ratio": 0.30,
-        "summary": "Food -25% · -2 Food/t · -1 Wealth/t · Plague Def >= 3 stops deaths"
+        "summary": "Food -25% · -2 Food/t · -1 Mat/t · +0.5/t Plague Mortality · Def >= 3"
       },
-      "counter_hint": "LASTS 3 TURNS: Food -25%, -2 Food/t, -1 Wealth/t; kills 30%/turn unless Plague Def >= 3 (Herb Apothecary)!",
+      "counter_hint": "LASTS 3 TURNS: Food -25%, -2 Food/t, -1 Mat/t, +0.5/t Mortality; kills 30%/turn unless Plague Def >= 3 (Herb Apothecary)!",
       "visual_tag": "plague",
       "epitaph": "A relentless multi-turn pathogen leapt from domesticated herds and swept every village.",
       "archive_ep": 40

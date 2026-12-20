@@ -8,7 +8,7 @@
     "hearth_fire",
     "hearth_fire",
     "cave_shelter",
-    "barter_trail",
+    "supply_forage",
     "spark_of_curiosity"
   ],
   "cards": [
@@ -18,7 +18,7 @@
       "type": "STRUCTURE",
       "age": 1,
       "rarity": "common",
-      "shop_cost": 3,
+      "shop_cost": {"materials": 2},
       "ap_cost": 1,
       "resource_cost": {"materials": 2},
       "biomes": ["plains", "forest", "river"],
@@ -31,7 +31,7 @@
       "chain": "sustenance",
       "mesh_type": "camp",
       "risk": {},
-      "description": "Staff with 1 Normal for +2 Food (+1 on/by River). Stackable to Lv 3."
+      "description": "Repeatable. Staff with 1 Normal for +2 Food (+1 on/by River). Stackable to Lv 3."
     },
     {
       "id": "stone_gatherer",
@@ -39,7 +39,7 @@
       "type": "STRUCTURE",
       "age": 1,
       "rarity": "common",
-      "shop_cost": 3,
+      "shop_cost": {"food": 2},
       "ap_cost": 1,
       "resource_cost": {"materials": 1},
       "biomes": ["hills", "plains", "forest", "desert"],
@@ -48,11 +48,11 @@
       "yields": {"materials": 2},
       "adjacency_bonus": {"biome": "hills", "resource": "materials", "amount": 1},
       "stackable": true,
-      "lv3_perk": "+1 Wealth per turn",
+      "lv3_perk": "+1 Materials per turn",
       "chain": "industry",
       "mesh_type": "quarry",
       "risk": {},
-      "description": "Staff with 1 Normal for +2 Materials (+1 on Hills). Stackable to Lv 3."
+      "description": "Repeatable. Staff with 1 Normal for +2 Materials (+1 on Hills). Stackable to Lv 3."
     },
     {
       "id": "hearth_fire",
@@ -60,9 +60,10 @@
       "type": "STRUCTURE",
       "age": 1,
       "rarity": "common",
-      "shop_cost": 3,
+      "shop_cost": {"materials": 2},
       "ap_cost": 1,
       "resource_cost": {"materials": 2},
+      "keywords": ["exhaust"],
       "biomes": ["plains", "forest", "river", "hills", "coast"],
       "slot_type": "normal",
       "slots": 1,
@@ -72,7 +73,7 @@
       "chain": "energy",
       "mesh_type": "hearth",
       "risk": {"eco": 1},
-      "description": "Staff with 1 Normal for +2 Warmth. Essential defense against Ice Age frost."
+      "description": "Burns on build. Staff with 1 Normal for +2 Warmth. Essential defense against Ice Age frost."
     },
     {
       "id": "cave_shelter",
@@ -80,34 +81,36 @@
       "type": "STRUCTURE",
       "age": 1,
       "rarity": "common",
-      "shop_cost": 3,
+      "shop_cost": {"materials": 2, "food": 1},
       "ap_cost": 1,
       "resource_cost": {"materials": 2},
+      "keywords": ["exhaust"],
       "biomes": ["hills", "plains", "forest", "river"],
       "slot_type": "none",
       "slots": 0,
       "yields": {},
       "housing": 3,
       "warmth_passive": 1,
+      "mortality_reduction": 0.15,
       "stackable": true,
       "lv3_perk": "-20% Disaster casualties",
       "chain": "shelter",
       "mesh_type": "cave",
       "risk": {},
-      "description": "Unstaffed. Adds +3 Population Cap and +1 passive Warmth."
+      "description": "Burns on build. Unstaffed: +3 Pop Cap, +1 Warmth, and -0.15/t Mortality."
     },
     {
-      "id": "barter_trail",
-      "name": "Barter Trail",
+      "id": "supply_forage",
+      "name": "Supply Cache",
       "type": "POLICY",
       "age": 1,
       "rarity": "common",
-      "shop_cost": 3,
+      "shop_cost": {"materials": 2},
       "ap_cost": 1,
       "resource_cost": {},
-      "effect": {"wealth": 3, "draw": 1},
+      "effect": {"food": 2, "materials": 2, "draw": 1},
       "risk": {},
-      "description": "Gain +3 Wealth and draw 1 card."
+      "description": "Gain +2 Food, +2 Materials, and draw 1 card."
     },
     {
       "id": "spark_of_curiosity",
@@ -115,7 +118,7 @@
       "type": "POLICY",
       "age": 1,
       "rarity": "common",
-      "shop_cost": 3,
+      "shop_cost": {"food": 2},
       "ap_cost": 1,
       "resource_cost": {},
       "effect": {"insight": 4, "genius_bonus_insight": 4},
@@ -128,10 +131,11 @@
       "type": "STRUCTURE",
       "age": 1,
       "rarity": "common",
-      "shop_cost": 4,
+      "shop_cost": {"materials": 3},
       "ap_cost": 1,
       "resource_cost": {"materials": 2},
       "unlock_tech": "stone_knapping",
+      "keywords": ["exhaust"],
       "biomes": ["forest", "plains"],
       "slot_type": "normal",
       "slots": 1,
@@ -141,7 +145,7 @@
       "chain": "sustenance",
       "mesh_type": "camp",
       "risk": {},
-      "description": "+4 Food, +1 Warmth (hides), and defends against Apex Predator Surges."
+      "description": "Burns on build. +4 Food, +1 Warmth (hides), and defends against Apex Predator Surges."
     },
     {
       "id": "watchtower",
@@ -149,9 +153,10 @@
       "type": "STRUCTURE",
       "age": 1,
       "rarity": "uncommon",
-      "shop_cost": 5,
+      "shop_cost": {"materials": 3, "food": 1},
       "ap_cost": 1,
       "resource_cost": {"materials": 3},
+      "keywords": ["exhaust"],
       "biomes": ["hills", "plains", "coast", "forest"],
       "slot_type": "normal",
       "slots": 1,
@@ -161,7 +166,7 @@
       "chain": "foresight",
       "mesh_type": "tower",
       "risk": {},
-      "description": "+2 Insight & shrinks Extinction Horizon ETA uncertainty by 35%."
+      "description": "Burns on build. +2 Insight & shrinks Extinction Horizon ETA uncertainty by 35%."
     },
     {
       "id": "storyteller_circle",
@@ -169,20 +174,21 @@
       "type": "STRUCTURE",
       "age": 1,
       "rarity": "uncommon",
-      "shop_cost": 5,
+      "shop_cost": {"food": 3},
       "ap_cost": 1,
       "resource_cost": {"materials": 2},
       "unlock_tech": "spoken_language",
+      "keywords": ["exhaust"],
       "biomes": ["plains", "river", "forest", "coast"],
       "slot_type": "normal",
       "slots": 1,
-      "yields": {"insight": 4, "wealth": 1},
+      "yields": {"insight": 4, "food": 1},
       "genius_chance_bonus": 0.15,
       "stackable": true,
       "chain": "knowledge",
       "mesh_type": "circle",
       "risk": {},
-      "description": "+4 Insight, +1 Wealth, and +15% Genius spawn chance each growth cycle."
+      "description": "Burns on build. +4 Insight, +1 Food, and +15% Genius spawn chance each birth."
     },
     {
       "id": "flint_workshop",
@@ -190,20 +196,21 @@
       "type": "STRUCTURE",
       "age": 1,
       "rarity": "uncommon",
-      "shop_cost": 5,
+      "shop_cost": {"food": 3, "materials": 2},
       "ap_cost": 1,
       "resource_cost": {"materials": 3},
       "unlock_tech": "controlled_fire",
+      "keywords": ["exhaust"],
       "evolves_from": "stone_gatherer",
       "biomes": ["hills", "plains", "forest"],
       "slot_type": "normal",
       "slots": 1,
-      "yields": {"materials": 5, "wealth": 1},
+      "yields": {"materials": 5},
       "stackable": true,
       "chain": "industry",
       "mesh_type": "workshop",
       "risk": {},
-      "description": "Evolves Stone Gatherer (50% refund). +5 Materials & +1 Wealth."
+      "description": "Burns on build. Evolves Stone Gatherer (50% refund). +5 Materials/turn."
     },
     {
       "id": "spear_defense",
@@ -211,7 +218,7 @@
       "type": "COUNTERMEASURE",
       "age": 1,
       "rarity": "uncommon",
-      "shop_cost": 5,
+      "shop_cost": {"materials": 3},
       "ap_cost": 1,
       "resource_cost": {"materials": 2},
       "unlock_tech": "tracking_spears",
@@ -219,7 +226,7 @@
       "counter_targets": ["predator_surge", "tribal_raids"],
       "counter_mode": "neutralize",
       "risk": {},
-      "description": "Retain. Exhaust. Neutralize Apex Predator Surge or Tribal Raids on the Extinction Horizon!"
+      "description": "Retain. Burns on play. Neutralize Apex Predator Surge or Tribal Raids on the Horizon!"
     },
     {
       "id": "emergency_rations",
@@ -227,7 +234,7 @@
       "type": "POLICY",
       "age": 1,
       "rarity": "common",
-      "shop_cost": 3,
+      "shop_cost": {"materials": 2},
       "ap_cost": 0,
       "resource_cost": {"materials": 2},
       "keywords": ["retain"],
@@ -241,10 +248,11 @@
       "type": "STRUCTURE",
       "age": 2,
       "rarity": "common",
-      "shop_cost": 4,
+      "shop_cost": {"materials": 3, "food": 2},
       "ap_cost": 1,
       "resource_cost": {"materials": 4},
       "unlock_tech": "agriculture",
+      "keywords": ["exhaust"],
       "evolves_from": "forager_camp",
       "biomes": ["river", "plains"],
       "slot_type": "normal",
@@ -252,11 +260,11 @@
       "yields": {"food": 7},
       "adjacency_bonus": {"biome": "river", "resource": "food", "amount": 2},
       "stackable": true,
-      "lv3_perk": "+2 Wealth from grain surplus",
+      "lv3_perk": "+2 Food from grain surplus",
       "chain": "sustenance",
       "mesh_type": "farm",
       "risk": {"eco": 1},
-      "description": "Evolves Forager Camp. +7 Food (+2 on/by River). Fuels Agrarian population boom."
+      "description": "Burns on build. Evolves Forager Camp. +7 Food (+2 on/by River). Fuels Agrarian boom."
     },
     {
       "id": "granary",
@@ -264,10 +272,11 @@
       "type": "STRUCTURE",
       "age": 2,
       "rarity": "uncommon",
-      "shop_cost": 5,
+      "shop_cost": {"materials": 4},
       "ap_cost": 1,
       "resource_cost": {"materials": 4},
       "unlock_tech": "pottery_storage",
+      "keywords": ["exhaust"],
       "biomes": ["plains", "river", "hills"],
       "slot_type": "none",
       "slots": 0,
@@ -277,7 +286,7 @@
       "chain": "shelter",
       "mesh_type": "granary",
       "risk": {},
-      "description": "Unstaffed. +2 passive Food/turn and buffers Megadrought & Volcanic Winter."
+      "description": "Burns on build. Unstaffed: +2 passive Food/turn and buffers Megadrought & Volcanic Winter."
     },
     {
       "id": "irrigation_canal",
@@ -285,10 +294,11 @@
       "type": "STRUCTURE",
       "age": 2,
       "rarity": "uncommon",
-      "shop_cost": 5,
+      "shop_cost": {"materials": 4, "food": 2},
       "ap_cost": 1,
       "resource_cost": {"materials": 4},
       "unlock_tech": "irrigation",
+      "keywords": ["exhaust"],
       "biomes": ["river", "plains"],
       "slot_type": "normal",
       "slots": 1,
@@ -298,7 +308,7 @@
       "chain": "sustenance",
       "mesh_type": "canal",
       "risk": {"eco": -1},
-      "description": "+5 Food, +2 Materials, reduces Ecological Stress, and counters Megadrought."
+      "description": "Burns on build. +5 Food, +2 Materials, lowers Eco-Risk, and counters Megadrought."
     },
     {
       "id": "pottery_kiln",
@@ -306,19 +316,20 @@
       "type": "STRUCTURE",
       "age": 2,
       "rarity": "common",
-      "shop_cost": 4,
+      "shop_cost": {"food": 3, "materials": 1},
       "ap_cost": 1,
       "resource_cost": {"materials": 3},
       "unlock_tech": "pottery_storage",
+      "keywords": ["exhaust"],
       "biomes": ["river", "hills", "plains", "coast"],
       "slot_type": "normal",
       "slots": 1,
-      "yields": {"wealth": 4, "materials": 2},
+      "yields": {"materials": 4, "food": 2},
       "stackable": true,
       "chain": "commerce",
       "mesh_type": "workshop",
       "risk": {},
-      "description": "+4 Wealth and +2 Materials. Engine for the per-turn Shop & Specialist training."
+      "description": "Burns on build. +4 Materials and +2 preserved Food/turn to fuel your Shop & builds."
     },
     {
       "id": "elder_hall",
@@ -326,21 +337,22 @@
       "type": "STRUCTURE",
       "age": 2,
       "rarity": "uncommon",
-      "shop_cost": 5,
+      "shop_cost": {"food": 4, "materials": 2},
       "ap_cost": 1,
       "resource_cost": {"materials": 4},
       "unlock_tech": "village_governance",
+      "keywords": ["exhaust"],
       "evolves_from": "storyteller_circle",
       "biomes": ["plains", "river", "hills", "coast"],
       "slot_type": "normal",
       "slots": 1,
-      "yields": {"insight": 5, "wealth": 2},
+      "yields": {"insight": 5, "materials": 2},
       "specialist_convert_per_turn": 1,
       "stackable": true,
       "chain": "knowledge",
       "mesh_type": "hall",
       "risk": {"soc": -1},
-      "description": "Evolves Storyteller Circle. +5 Insight, +2 Wealth, and converts -1 idle Normal → +1 Specialist/turn while staffed!"
+      "description": "Burns on build. Evolves Storyteller Circle. +5 Insight, +2 Mat, converts -1 idle Normal → +1 Specialist/t!"
     },
     {
       "id": "herb_apothecary",
@@ -348,20 +360,22 @@
       "type": "STRUCTURE",
       "age": 2,
       "rarity": "rare",
-      "shop_cost": 6,
+      "shop_cost": {"food": 4, "materials": 2},
       "ap_cost": 1,
       "resource_cost": {"materials": 4},
+      "keywords": ["exhaust"],
       "biomes": ["forest", "river", "plains"],
       "slot_type": "specialist",
       "slots": 1,
       "yields": {"insight": 5, "food": 2},
       "dependent_reduction": 0.25,
+      "mortality_reduction": 0.30,
       "threat_defense": {"zoonotic_plague": 3},
       "stackable": true,
       "chain": "foresight",
       "mesh_type": "apothecary",
       "risk": {"bio": -2},
-      "description": "Requires 1 Specialist. +5 Insight, reduces Bio-Risk & Dependent injury rate, counters Plague."
+      "description": "Burns on build. 1 Specialist: +5 Insight, -0.30/t Mortality, lowers Bio-Risk, counters Plague."
     },
     {
       "id": "stone_shelter",
@@ -369,10 +383,11 @@
       "type": "STRUCTURE",
       "age": 2,
       "rarity": "uncommon",
-      "shop_cost": 5,
+      "shop_cost": {"materials": 4, "food": 2},
       "ap_cost": 1,
       "resource_cost": {"materials": 5},
       "unlock_tech": "masonry_shelter",
+      "keywords": ["exhaust"],
       "evolves_from": "cave_shelter",
       "biomes": ["hills", "plains", "river", "coast", "forest"],
       "slot_type": "none",
@@ -380,12 +395,13 @@
       "yields": {},
       "housing": 8,
       "warmth_passive": 3,
+      "mortality_reduction": 0.25,
       "threat_defense": {"major_glaciation": 2, "supervolcano": 2, "glacial_snap": 2},
       "stackable": true,
       "chain": "shelter",
       "mesh_type": "stone_house",
       "risk": {},
-      "description": "Evolves Cave Shelter. Unstaffed: +8 Pop Cap, +3 Warmth, shields against Ice Age & Ash."
+      "description": "Burns on build. Evolves Cave Shelter. Unstaffed: +8 Pop Cap, +3 Warmth, -0.25/t Mortality."
     },
     {
       "id": "clay_archive",
@@ -393,9 +409,10 @@
       "type": "STRUCTURE",
       "age": 2,
       "rarity": "rare",
-      "shop_cost": 7,
+      "shop_cost": {"food": 4, "materials": 3},
       "ap_cost": 1,
       "resource_cost": {"materials": 5},
+      "keywords": ["exhaust"],
       "biomes": ["plains", "river", "hills", "coast"],
       "slot_type": "specialist",
       "slots": 1,
@@ -405,7 +422,7 @@
       "chain": "knowledge",
       "mesh_type": "archive",
       "risk": {},
-      "description": "Requires 1 Specialist. +10 Insight and +20% Genius spawn chance!"
+      "description": "Burns on build. Requires 1 Specialist. +10 Insight and +20% Genius spawn chance!"
     },
     {
       "id": "warmth_expedition",
@@ -413,7 +430,7 @@
       "type": "COUNTERMEASURE",
       "age": 1,
       "rarity": "uncommon",
-      "shop_cost": 5,
+      "shop_cost": {"materials": 3, "food": 1},
       "ap_cost": 1,
       "resource_cost": {"materials": 3},
       "keywords": ["retain", "exhaust"],
@@ -422,7 +439,7 @@
       "delay_turns": 3,
       "effect": {"warmth": 5},
       "risk": {"eco": 1},
-      "description": "Retain. Exhaust. Gain +5 Warmth and push back Glacial Snap / Ice Age by 3 turns."
+      "description": "Retain. Burns on play. +5 Warmth; delays Ice Age by 3t or shortens active Ice Age by 2t."
     },
     {
       "id": "rain_ritual_canal",
@@ -430,14 +447,14 @@
       "type": "COUNTERMEASURE",
       "age": 2,
       "rarity": "rare",
-      "shop_cost": 6,
+      "shop_cost": {"materials": 4, "food": 2},
       "ap_cost": 1,
       "resource_cost": {"materials": 4},
       "keywords": ["retain", "exhaust"],
       "counter_targets": ["megadrought", "wildfire_sweep", "soil_salinization"],
       "counter_mode": "neutralize",
       "risk": {},
-      "description": "Retain. Exhaust. Neutralizes Megadrought, Wildfire Sweep, or Soil Salinization!"
+      "description": "Retain. Burns on play. Neutralizes Megadrought, Wildfire Sweep, or Soil Salinization!"
     },
     {
       "id": "relic_first_flame",
@@ -445,7 +462,7 @@
       "type": "RELIC",
       "age": 2,
       "rarity": "relic",
-      "shop_cost": 9,
+      "shop_cost": {"materials": 6},
       "ap_cost": 0,
       "resource_cost": {},
       "keywords": ["innate"],
@@ -459,13 +476,13 @@
       "type": "RELIC",
       "age": 2,
       "rarity": "relic",
-      "shop_cost": 9,
+      "shop_cost": {"food": 6},
       "ap_cost": 1,
       "resource_cost": {},
       "keywords": ["innate"],
-      "effect": {"food": 8, "wealth": 4, "spawn_normal": 1},
+      "effect": {"food": 8, "materials": 4, "spawn_normal": 1},
       "risk": {},
-      "description": "Relic (Innate). Gain +8 Food, +4 Wealth, and immediately grow +1 Normal human!"
+      "description": "Relic (Innate). Gain +8 Food, +4 Materials, and immediately grow +1 Normal human!"
     },
     {
       "id": "relic_oracle_bones",
@@ -473,7 +490,7 @@
       "type": "RELIC",
       "age": 2,
       "rarity": "relic",
-      "shop_cost": 9,
+      "shop_cost": {"materials": 6},
       "ap_cost": 0,
       "resource_cost": {},
       "keywords": ["innate"],
@@ -487,13 +504,13 @@
       "type": "BURDEN",
       "age": 1,
       "rarity": "burden",
-      "shop_cost": 99,
+      "shop_cost": {"food": 99},
       "ap_cost": 1,
       "resource_cost": {},
       "keywords": ["exhaust"],
-      "effect": {"wealth": -1},
+      "effect": {"food": -1},
       "risk": {"soc": 1},
-      "description": "Burden. Clogs your hand. Spend 1 AP & 1 Wealth to Exhaust, or Prune it in the Shop."
+      "description": "Burden. Clogs your hand. Spend 1 AP & 1 Food to Burn, or Prune it in the Shop."
     }
   ]
 }

@@ -188,18 +188,16 @@ func refresh() -> void:
 	]
 
 	var proj := state.get_projected_yields()
+	var demo := state.get_projected_demographics(proj)
 	var net_food := int(proj["food"]) - int(proj["food_upkeep"]) - int(proj.get("cataclysm_food_drain", 0))
 	var net_mat := int(proj["materials"]) - int(proj.get("cataclysm_mat_drain", 0))
-	var net_wealth := int(proj["wealth"]) - int(proj.get("cataclysm_wealth_drain", 0))
 	var food_sign := "+" if net_food >= 0 else ""
 	var mat_sign := "+" if net_mat >= 0 else ""
-	var wealth_sign := "+" if net_wealth >= 0 else ""
 	var mods := state.genome.get_modifiers()
 	var proj_warmth := maxi(0, int(proj["warmth"]) + (2 if int(mods["cold_adaptation"]) > 0 else 0) + state.turn_bonus_warmth)
-	resource_label.text = "Food: %d (%s%d)   |   Mat: %d (%s%d)   |   Wealth: %d (%s%d)   |   Warmth: %d (%d/t)   |   Insight: +%d/turn" % [
+	resource_label.text = "Food: %d (%s%d)   |   Mat: %d (%s%d)   |   Warmth: %d (%d/t)   |   Insight: +%d/turn" % [
 		int(state.resources["food"]), food_sign, net_food,
 		int(state.resources["materials"]), mat_sign, net_mat,
-		int(state.resources["wealth"]), wealth_sign, net_wealth,
 		int(state.resources["warmth"]), proj_warmth,
 		int(proj["insight"]),
 	]
@@ -215,15 +213,28 @@ func refresh() -> void:
 	var cap := state.population.get_housing_cap(state.hex_map)
 	var spec_rate := int(proj.get("specialist_convert", 0))
 	var spec_rate_txt := " [+%d/t]" % spec_rate if spec_rate > 0 else ""
-	pop_label.text = "Pop: %d/%d (%d actual)  ·  Normal: %d (%d idle)  ·  Spec: %d (%d idle)%s  ·  Geniuses: %d  ·  Dependents: %d (Food only)" % [
+	var net_pop := float(demo["net"])
+	var births_pt := float(demo["births"])
+	var mort_pt := float(demo["mortality"])
+	var pop_sign := "+" if net_pop >= 0.0 else ""
+	pop_label.text = "Pop: %d/%d (%s%.1f/t · B:+%.1f M:-%.1f)  ·  Normal: %d (%d idle)  ·  Spec: %d (%d idle)%s  ·  Geniuses: %d  ·  Dep: %d" % [
 		state.population.normal_total + state.population.specialist_total + state.population.dependent_total,
 		cap,
-		state.population.get_actual_population(),
+		pop_sign, net_pop, births_pt, mort_pt,
 		state.population.normal_total, idle_n,
 		state.population.specialist_total, idle_s, spec_rate_txt,
 		state.population.geniuses.size(),
 		state.population.dependent_total,
 	]
+	pop_label.tooltip_text = "People per turn = Births (+%.2f/t) minus Mortality (-%.2f/t) = %s%.2f/t\nProgress Bank: %.2f (at +1.0 -> +1 human born; at -1.0 -> -1 human dies of mortality!)\nReduce Mortality with Cave/Stone Shelters, Herb Apothecary, Warmth & Food." % [
+		births_pt, mort_pt, pop_sign, net_pop, float(demo["bank"])
+	]
+	if net_pop < -0.05:
+		pop_label.add_theme_color_override("font_color", Color(1.0, 0.46, 0.42))
+	elif net_pop >= 0.10:
+		pop_label.add_theme_color_override("font_color", Color(0.56, 0.96, 0.72))
+	else:
+		pop_label.add_theme_color_override("font_color", Color(0.95, 0.86, 0.56))
 
 	# Update clear Active Research progress bar right in the top HUD!
 	_refresh_research_strip(int(proj["insight"]))
@@ -512,8 +523,8 @@ func _refresh_hand() -> void:
 		cw.card_clicked.connect(_on_card_clicked)
 		hand_box.add_child(cw)
 
-	deck_counts_lbl.text = "Draw: %d  |  Discard: %d  |  Deck: %d" % [
-		state.deck.draw_pile.size(), state.deck.discard_pile.size(), state.deck.get_all_deck_cards().size()
+	deck_counts_lbl.text = "Draw: %d  |  Discard: %d  |  Burned: %d  |  Deck: %d" % [
+		state.deck.draw_pile.size(), state.deck.discard_pile.size(), state.deck.exhaust_pile.size(), state.deck.get_all_deck_cards().size()
 	]
 	if state.in_shop_phase:
 		hint_lbl.text = "SHOP PHASE (PEEKING MAP) — Inspect freely; finish the Beginning-of-Turn Shop above to unlock actions!"
@@ -688,7 +699,7 @@ func _on_tech_discovered(tech: Dictionary, eureka: bool, by_name: String) -> voi
 		return
 	var msg := "✨ DISCOVERED: %s — %s" % [String(tech["name"]).to_upper(), String(tech.get("description", ""))]
 	if eureka and not by_name.is_empty():
-		msg = "⚡ EUREKA (%s)! %s (+3 Wealth, +1 AP)" % [by_name, String(tech["name"]).to_upper()]
+		msg = "⚡ EUREKA (%s)! %s (+3 Food, +2 Mat, +1 AP)" % [by_name, String(tech["name"]).to_upper()]
 	toast_lbl.text = msg
 	toast_panel.visible = true
 	_toast_timer = 5.0
@@ -732,19 +743,20 @@ func _on_hex_clicked(coord: Vector2i) -> void:
 
 func _refresh_shop_modal() -> void:
 	if shop_wealth_lbl != null:
-		shop_wealth_lbl.text = "TURN %d SHOP  ·  Available Wealth: %d W  (Buy, Reroll, Prune, or Skip — Shop closes once you start your turn)" % [
-			state.turn_number, int(state.resources["wealth"])
+		shop_wealth_lbl.text = "TURN %d SHOP  ·  Stockpile: %d Food  ·  %d Mat  (Draft with Food/Materials, Reroll, Prune, or Skip)" % [
+			state.turn_number, int(state.resources["food"]), int(state.resources["materials"])
 		]
 	for ch in shop_grid.get_children():
 		ch.queue_free()
 	var mods := state.genome.get_modifiers()
 	var can_freeze := int(mods["shop_freeze"]) > 0
-	shop_reroll_btn.text = "Reroll Shop (%d Wealth)" % state.deck.reroll_cost
-	shop_reroll_btn.disabled = int(state.resources["wealth"]) < state.deck.reroll_cost
+	shop_reroll_btn.text = "Reroll Shop (%d Food)" % state.deck.reroll_cost
+	shop_reroll_btn.disabled = int(state.resources["food"]) < state.deck.reroll_cost
 
 	for i in range(state.deck.shop_offers.size()):
 		var offer: Dictionary = state.deck.shop_offers[i]
 		var card := state.data.get_card(String(offer["card_id"]))
+		var cost_dict: Dictionary = offer["cost"]
 		var box := VBoxContainer.new()
 		box.add_theme_constant_override("separation", 6)
 		shop_grid.add_child(box)
@@ -754,8 +766,8 @@ func _refresh_shop_modal() -> void:
 		box.add_child(cw)
 
 		var buy := Button.new()
-		buy.text = "SOLD" if bool(offer["sold"]) else "Buy (%d W)" % int(offer["cost"])
-		buy.disabled = bool(offer["sold"]) or int(state.resources["wealth"]) < int(offer["cost"])
+		buy.text = "SOLD" if bool(offer["sold"]) else "Buy (%s)" % DeckManager.format_cost(cost_dict)
+		buy.disabled = bool(offer["sold"]) or not state.can_afford(cost_dict)
 		ThemeFactory.apply_button_style(buy, "gold")
 		buy.pressed.connect(func():
 			state.buy_shop_card(i)
@@ -783,8 +795,8 @@ func _refresh_shop_modal() -> void:
 		seen[cid] = true
 		var c := state.data.get_card(cid)
 		var pb := Button.new()
-		pb.text = "Prune %s (%d W)" % [String(c["name"]), prune_cost]
-		pb.disabled = int(state.resources["wealth"]) < prune_cost
+		pb.text = "Prune %s (%d Food)" % [String(c["name"]), prune_cost]
+		pb.disabled = int(state.resources["food"]) < prune_cost
 		ThemeFactory.apply_button_style(pb, "danger")
 		pb.pressed.connect(func():
 			state.prune_deck_card(cid, false)
