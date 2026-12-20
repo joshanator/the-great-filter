@@ -36,6 +36,11 @@ var target_cam_distance: float = 9.5
 var cam_focus: Vector3 = Vector3.ZERO
 var _dragging_orbit: bool = false
 var _dragging_pan: bool = false
+var _left_pressed: bool = false
+var _left_dragged: bool = false
+var _left_press_pos: Vector2 = Vector2.ZERO
+var _pan_grab_world: Vector3 = Vector3.ZERO
+var _pan_grab_valid: bool = false
 var _last_mouse: Vector2 = Vector2.ZERO
 
 
@@ -339,22 +344,48 @@ func _process(delta: float) -> void:
 		cam_yaw -= delta * 1.4
 	if Input.is_key_pressed(KEY_E):
 		cam_yaw += delta * 1.4
-	var pan_speed := delta * 6.0
+	var pan_speed := delta * 6.5
 	var forward := Vector3(-sin(cam_yaw), 0.0, -cos(cam_yaw))
 	var right := Vector3(cos(cam_yaw), 0.0, -sin(cam_yaw))
-	if Input.is_key_pressed(KEY_W):
+	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
 		cam_focus += forward * pan_speed
-	if Input.is_key_pressed(KEY_S):
+	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
 		cam_focus -= forward * pan_speed
-	if Input.is_key_pressed(KEY_A):
+	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
 		cam_focus -= right * pan_speed
-	if Input.is_key_pressed(KEY_D):
+	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
 		cam_focus += right * pan_speed
-	cam_focus.x = clampf(cam_focus.x, -6.0, 6.0)
-	cam_focus.z = clampf(cam_focus.z, -6.0, 6.0)
+	_clamp_cam_focus()
 
 	cam_distance = lerpf(cam_distance, target_cam_distance, delta * 5.0)
 	_update_camera_transform()
+
+
+func _input(event: InputEvent) -> void:
+	if not visible or camera == null:
+		return
+	# Always clear drag states on mouse release even if released over a HUD control!
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if not mb.pressed:
+			if mb.button_index == MOUSE_BUTTON_RIGHT:
+				_dragging_orbit = false
+			elif mb.button_index == MOUSE_BUTTON_MIDDLE:
+				_dragging_pan = false
+				_pan_grab_valid = false
+			elif mb.button_index == MOUSE_BUTTON_LEFT and _left_dragged:
+				_left_pressed = false
+				_left_dragged = false
+				_pan_grab_valid = false
+	elif event is InputEventMouseMotion:
+		var mm := event as InputEventMouseMotion
+		if _dragging_orbit:
+			var delta := mm.position - _last_mouse
+			_last_mouse = mm.position
+			cam_yaw -= delta.x * 0.007
+			cam_pitch = clampf(cam_pitch + delta.y * 0.006, 0.42, 1.32)
+		elif _dragging_pan or _left_dragged:
+			_apply_ground_pan(mm.position)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -364,41 +395,110 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
-			target_cam_distance = clampf(target_cam_distance - 1.0, 4.5, 18.0)
+			target_cam_distance = clampf(target_cam_distance - 1.0, 4.5, 20.0)
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
-			target_cam_distance = clampf(target_cam_distance + 1.0, 4.5, 18.0)
+			target_cam_distance = clampf(target_cam_distance + 1.0, 4.5, 20.0)
 		elif mb.button_index == MOUSE_BUTTON_RIGHT:
 			_dragging_orbit = mb.pressed
 			_last_mouse = mb.position
 		elif mb.button_index == MOUSE_BUTTON_MIDDLE:
 			_dragging_pan = mb.pressed
 			_last_mouse = mb.position
-		elif mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
-			var picked := _raycast_hex(mb.position)
-			if picked != Vector2i(999, 999):
-				selected_hex = picked
-				_refresh_tile_highlights()
-				hex_clicked.emit(picked)
+			if mb.pressed:
+				_begin_ground_pan(mb.position)
+			else:
+				_pan_grab_valid = false
+		elif mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				_left_pressed = true
+				_left_dragged = false
+				_left_press_pos = mb.position
+				_last_mouse = mb.position
+			else:
+				var was_click := _left_pressed and not _left_dragged
+				_left_pressed = false
+				_left_dragged = false
+				_pan_grab_valid = false
+				if was_click:
+					var picked := _raycast_hex(mb.position)
+					if picked != Vector2i(999, 999):
+						selected_hex = picked
+						_refresh_tile_highlights()
+						hex_clicked.emit(picked)
 
 	elif event is InputEventMouseMotion:
 		var mm := event as InputEventMouseMotion
-		if _dragging_orbit:
-			var delta := mm.position - _last_mouse
-			_last_mouse = mm.position
-			cam_yaw -= delta.x * 0.007
-			cam_pitch = clampf(cam_pitch + delta.y * 0.006, 0.42, 1.32)
-		elif _dragging_pan:
-			var delta := mm.position - _last_mouse
-			_last_mouse = mm.position
-			var right := Vector3(cos(cam_yaw), 0.0, -sin(cam_yaw))
-			var forward := Vector3(-sin(cam_yaw), 0.0, -cos(cam_yaw))
-			cam_focus += (-right * delta.x + forward * delta.y) * 0.015
+		if _dragging_orbit or _dragging_pan or _left_dragged:
+			return
+		if _left_pressed:
+			if mm.position.distance_to(_left_press_pos) >= 6.0:
+				_left_dragged = true
+				_begin_ground_pan(_last_mouse)
+				_apply_ground_pan(mm.position)
+			else:
+				_last_mouse = mm.position
 		else:
 			var picked := _raycast_hex(mm.position)
 			if picked != hovered_hex:
 				hovered_hex = picked
 				_refresh_tile_highlights()
 				hex_hovered.emit(picked)
+
+	elif event is InputEventKey:
+		var ke := event as InputEventKey
+		if ke.pressed and not ke.echo and ke.keycode == KEY_HOME:
+			cam_focus = Vector3(0.0, -0.35, 0.55)
+			_update_camera_transform()
+
+
+func _begin_ground_pan(screen_pos: Vector2) -> void:
+	_last_mouse = screen_pos
+	var hit := _screen_to_ground(screen_pos)
+	if hit.y > -50.0:
+		_pan_grab_world = hit
+		_pan_grab_valid = true
+	else:
+		_pan_grab_valid = false
+
+
+func _apply_ground_pan(screen_pos: Vector2) -> void:
+	var delta := screen_pos - _last_mouse
+	_last_mouse = screen_pos
+	var now_world := _screen_to_ground(screen_pos)
+	if _pan_grab_valid and now_world.y > -50.0:
+		cam_focus.x += _pan_grab_world.x - now_world.x
+		cam_focus.z += _pan_grab_world.z - now_world.z
+		_clamp_cam_focus()
+		_update_camera_transform()
+		_pan_grab_world = _screen_to_ground(screen_pos)
+	else:
+		var right := Vector3(cos(cam_yaw), 0.0, -sin(cam_yaw))
+		var forward := Vector3(-sin(cam_yaw), 0.0, -cos(cam_yaw))
+		var scale_factor := cam_distance * 0.0018
+		cam_focus += (-right * delta.x + forward * delta.y) * scale_factor
+		_clamp_cam_focus()
+		_update_camera_transform()
+
+
+func _screen_to_ground(screen_pos: Vector2) -> Vector3:
+	if camera == null:
+		return Vector3(0.0, -100.0, 0.0)
+	var origin := camera.project_ray_origin(screen_pos)
+	var dir := camera.project_ray_normal(screen_pos)
+	if absf(dir.y) < 0.05:
+		return Vector3(0.0, -100.0, 0.0)
+	var plane_y := 0.20
+	var t := (plane_y - origin.y) / dir.y
+	if t < 0.0:
+		return Vector3(0.0, -100.0, 0.0)
+	return origin + dir * t
+
+
+func _clamp_cam_focus() -> void:
+	var rad := state.hex_map.radius if state != null else 2
+	var lim := maxf(6.5, float(rad) * 2.8 + 2.0)
+	cam_focus.x = clampf(cam_focus.x, -lim, lim)
+	cam_focus.z = clampf(cam_focus.z, -lim, lim)
 
 
 func _raycast_hex(screen_pos: Vector2) -> Vector2i:

@@ -225,6 +225,14 @@ func _run_sequence() -> void:
 		hud.dev_panel.visible = false
 		await _wait_frames(4)
 
+	# Verify Left-Click-and-Drag smoothly pans the 3D map!
+	var focus_before := world.cam_focus
+	await _drag_left(Vector2(760, 420), Vector2(540, 310), 10)
+	await _wait_frames(6)
+	var pan_dist := world.cam_focus.distance_to(focus_before)
+	print("[VERIFY] Left-drag pan moved cam_focus by %.2f units (%s -> %s)" % [pan_dist, str(focus_before), str(world.cam_focus)])
+	await _snap("11_after_map_drag.png")
+
 	# Click "Home / Profiles" from live game -> verify auto-save & Continue Run button visible!
 	var home_btn := hud.find_child("HomeBtn", true, false) as Control
 	if home_btn != null:
@@ -237,6 +245,26 @@ func _run_sequence() -> void:
 
 	print("[VERIFY] Visual capture complete -> " + out_dir)
 	get_tree().quit(0)
+
+
+func _drag_left(from_pos: Vector2, to_pos: Vector2, steps: int = 8) -> void:
+	_hover_at(from_pos)
+	var ev_down := InputEventMouseButton.new()
+	ev_down.button_index = MOUSE_BUTTON_LEFT
+	ev_down.pressed = true
+	ev_down.position = from_pos
+	ev_down.global_position = from_pos
+	Input.parse_input_event(ev_down)
+	for i in range(1, steps + 1):
+		var p := from_pos.lerp(to_pos, float(i) / float(steps))
+		_hover_at(p)
+		await _wait_frames(1)
+	var ev_up := InputEventMouseButton.new()
+	ev_up.button_index = MOUSE_BUTTON_LEFT
+	ev_up.pressed = false
+	ev_up.position = to_pos
+	ev_up.global_position = to_pos
+	Input.parse_input_event(ev_up)
 
 
 func _hover_at(pos: Vector2) -> void:

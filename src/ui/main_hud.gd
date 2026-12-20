@@ -558,7 +558,7 @@ func _refresh_hand() -> void:
 		var b_str := "Any Land" if b_list.is_empty() else ", ".join(b_list)
 		hint_lbl.text = "ARMED: %s  |  Valid Biomes: %s  |  Click glowing hex to Build/Stack/Evolve (ESC to cancel)" % [String(ac["name"]), b_str]
 	else:
-		hint_lbl.text = "Tip: Click a Structure card → click a matching glowing hex · Use ◀ 1/3 ▶ above buildings to staff · Right-drag to Orbit"
+		hint_lbl.text = "Tip: Drag map (Left-drag) to Pan · Right-drag to Orbit · Scroll to Zoom · Click card → click hex to Build"
 	_refresh_hover_tooltip()
 
 
