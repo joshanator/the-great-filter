@@ -825,7 +825,7 @@ func _refresh_hand() -> void:
 	var max_h := state.get_max_hand_size()
 	var hand_full := state.deck.hand.size() >= max_h
 	deck_counts_lbl.text = "Hand: %d/%d%s · Draw %d/t" % [state.deck.hand.size(), max_h, " FULL" if hand_full else "", turn_draw]
-	deck_counts_lbl.tooltip_text = "Unplayed cards (except Retain) go to Discard at End Turn, then you draw %d fresh cards (up to Max Hand %d).\nCards drafted when full go to Discard. Upgrade Ancestral Memory in the 3D Genome Helix to raise Hand Size!" % [turn_draw, max_h]
+	deck_counts_lbl.tooltip_text = "Unplayed cards (except Retain) go to Discard at End Turn, then you draw %d fresh cards (up to Max Hand %d).\nBought cards shuffle randomly into your Draw pile. Upgrade Ancestral Memory in the 3D Genome Helix to raise Hand Size!" % [turn_draw, max_h]
 	deck_counts_lbl.add_theme_color_override("font_color", Color(1.0, 0.72, 0.34) if hand_full else Color(0.92, 0.88, 0.78))
 	if deck_view_btn != null:
 		deck_view_btn.text = "Deck (%d)" % state.deck.get_all_deck_cards().size()
@@ -1220,7 +1220,6 @@ func _on_hex_clicked(coord: Vector2i) -> void:
 
 func _refresh_shop_modal() -> void:
 	var max_h := state.get_max_hand_size()
-	var hand_full := state.deck.hand.size() >= max_h
 	if shop_stats_row != null:
 		for ch in shop_stats_row.get_children():
 			ch.queue_free()
@@ -1237,10 +1236,8 @@ func _refresh_shop_modal() -> void:
 			Color(0.20, 0.16, 0.10, 0.94), Color(0.86, 0.70, 0.38, 0.88), Color(0.98, 0.90, 0.68), 12, 10, 4
 		))
 		shop_stats_row.add_child(ThemeFactory.make_chip(
-			"HAND  %d/%d%s" % [state.deck.hand.size(), max_h, " FULL → Discard" if hand_full else ""],
-			Color(0.28, 0.15, 0.08, 0.95) if hand_full else Color(0.10, 0.16, 0.24, 0.94),
-			Color(1.0, 0.66, 0.30, 0.92) if hand_full else Color(0.42, 0.78, 0.96, 0.82),
-			Color(1.0, 0.86, 0.58) if hand_full else Color(0.80, 0.94, 1.0),
+			"DRAW PILE  %d  ·  HAND  %d/%d" % [state.deck.draw_pile.size(), state.deck.hand.size(), max_h],
+			Color(0.10, 0.16, 0.24, 0.94), Color(0.42, 0.78, 0.96, 0.82), Color(0.80, 0.94, 1.0),
 			12, 10, 4
 		))
 
@@ -1335,7 +1332,7 @@ func _refresh_shop_modal() -> void:
 		buy.custom_minimum_size = Vector2(206, 34)
 		buy.add_theme_font_size_override("font_size", 12)
 		var cost_label := DeckManager.format_cost(cost_dict)
-		buy.text = "✓ SOLD" if bool(offer["sold"]) else ("Buy (%s · → Disc)" % cost_label if hand_full else "Buy · %s" % cost_label)
+		buy.text = "✓ SOLD" if bool(offer["sold"]) else "Buy · %s" % cost_label
 		buy.disabled = bool(offer["sold"]) or not state.can_afford(cost_dict)
 		ThemeFactory.apply_button_style(buy, "gold")
 		buy.pressed.connect(func():
@@ -2255,7 +2252,7 @@ func _build_modals() -> void:
 	sv.add_child(shop_footer)
 
 	var ftip := Label.new()
-	ftip.text = "Drafted cards go straight into your Hand (or Discard if Hand is full)."
+	ftip.text = "Bought cards are shuffled randomly into your Draw pile."
 	ftip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ftip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	ftip.add_theme_font_size_override("font_size", 11)

@@ -181,8 +181,11 @@ func _init() -> void:
 	gs.resources["food"] = 20
 	gs.resources["materials"] = 20
 	var hand_before_buy := gs.deck.hand.size()
+	var draw_before_buy := gs.deck.draw_pile.size()
+	var bought_cid := String(gs.deck.shop_offers[0]["card_id"])
 	var buy_res := gs.buy_shop_card(0)
-	_assert(buy_res["ok"] and gs.deck.hand.size() == hand_before_buy + 1, "Bought card during Turn 2 Shop Phase using Food/Materials -> added to hand")
+	_assert(buy_res["ok"] and bool(buy_res.get("to_draw", false)) and gs.deck.hand.size() == hand_before_buy and gs.deck.draw_pile.size() == draw_before_buy + 1 and (bought_cid in gs.deck.draw_pile),
+		"Bought card during Turn 2 Shop Phase shuffles into Draw pile (not direct to hand)")
 	gs.finish_shop_phase()
 	_assert(not gs.in_shop_phase, "finish_shop_phase() exits Shop Phase and unlocks Turn Play")
 	_assert(not gs.buy_shop_card(1)["ok"], "Shop is closed for the rest of the turn once addressed")
@@ -497,21 +500,44 @@ func _init() -> void:
 	var drawn_cap := gs_cap.deck.draw_cards(10, gs_cap.get_max_hand_size())
 	_assert(drawn_cap == 2 and gs_cap.deck.hand.size() == 5 and gs_cap.deck.draw_pile.size() == 5,
 		"Drawing stops strictly at Max Hand Size (5/5) while preserving Draw pile")
-	# Buying a card in Shop (Turn 2+) while at 5/5 routes it cleanly to Discard pile
+	# Buying a card in Shop (Turn 2+) shuffles it randomly into Draw pile (not Hand or Discard)
 	gs_cap.in_shop_phase = true
 	gs_cap.resources["food"] = 20
 	gs_cap.resources["materials"] = 20
+	var draw_before_shop := gs_cap.deck.draw_pile.size()
 	var disc_before := gs_cap.deck.discard_pile.size()
 	var full_buy := gs_cap.buy_shop_card(0)
-	_assert(full_buy["ok"] and bool(full_buy.get("to_discard", false)) and gs_cap.deck.hand.size() == 5 and gs_cap.deck.discard_pile.size() == disc_before + 1,
-		"Buying a Shop card at Max Hand Size (5/5) routes it cleanly to Discard pile")
-	# Playing Supply Cache (Draw 2) while at 5/5 removes it first (4/5) then draws 1 card up to 5/5!
+	_assert(full_buy["ok"] and bool(full_buy.get("to_draw", false)) and gs_cap.deck.hand.size() == 5 and gs_cap.deck.draw_pile.size() == draw_before_shop + 1 and gs_cap.deck.discard_pile.size() == disc_before,
+		"Buying a Shop card inserts it into Draw pile (never Hand or Discard)")
+	# Verify randomized insertion places cards across varied indices in Draw pile
+	var ins_positions: Dictionary = {}
+	for _ri in range(16):
+		ins_positions[gs_cap.deck.add_card_to_draw_pile_random("forager_camp")] = true
+	_assert(ins_positions.size() >= 3, "Bought cards are inserted at randomized positions in Draw pile (%d unique indices)" % ins_positions.size())
+	# Playing action cards (Supply Cache, Spark of Curiosity, Emergency Rations, Relics) BURNS them into exhaust_pile!
 	gs_cap.finish_shop_phase()
+	gs_cap.deck.exhaust_pile.clear()
+	gs_cap.deck.discard_pile.clear()
 	gs_cap.deck.hand[0] = "supply_forage"
 	var draw_before_play := gs_cap.deck.draw_pile.size()
 	var sc_res := gs_cap.play_card(0)
 	_assert(sc_res["ok"] and gs_cap.deck.hand.size() == 5 and gs_cap.deck.draw_pile.size() == draw_before_play - 1,
 		"Playing Draw-2 card at Max Hand Size frees its slot and caps draw cleanly at 5/5")
+	_assert(("supply_forage" in gs_cap.deck.exhaust_pile) and not ("supply_forage" in gs_cap.deck.discard_pile),
+		"Action card (Supply Cache) BURNED into exhaust pile on play!")
+	gs_cap.ap = 3
+	gs_cap.deck.hand[0] = "spark_of_curiosity"
+	var spk_res := gs_cap.play_card(0)
+	_assert(spk_res["ok"] and ("spark_of_curiosity" in gs_cap.deck.exhaust_pile),
+		"Action card (Spark of Curiosity) BURNED into exhaust pile on play!")
+	gs_cap.deck.hand[0] = "emergency_rations"
+	var em_res := gs_cap.play_card(0)
+	_assert(em_res["ok"] and ("emergency_rations" in gs_cap.deck.exhaust_pile),
+		"Action card (Emergency Rations) BURNED into exhaust pile on play!")
+	gs_cap.deck.hand[0] = "relic_first_flame"
+	var rel_res := gs_cap.play_card(0)
+	_assert(rel_res["ok"] and ("relic_first_flame" in gs_cap.deck.exhaust_pile),
+		"Relic action card (Eternal Hearth) BURNED into exhaust pile on play!")
 	# Ancestral Memory DNA Rank 1 raises Max Hand Size from 5 -> 6!
 	fresh_save_cap.evolution_points = 100
 	gs_cap.genome.purchase("ancestral_memory")

@@ -1009,15 +1009,12 @@ func buy_shop_card(slot_idx: int) -> Dictionary:
 		resources[rk] = int(resources.get(rk, 0)) - int(cost[rk])
 	offer["sold"] = true
 	offer["frozen"] = false
-	var max_h := get_max_hand_size()
-	var to_hand := deck.add_card_to_hand(String(offer["card_id"]), max_h)
-	var card := data.get_card(String(offer["card_id"]))
-	if to_hand:
-		_log("Drafted %s into your hand (-%s)." % [String(card["name"]), DeckManager.format_cost(cost)], "info")
-	else:
-		_log("Hand full (%d/%d) — Drafted %s into your Discard pile (-%s)!" % [deck.hand.size(), max_h, String(card["name"]), DeckManager.format_cost(cost)], "warn")
+	var card_id := String(offer["card_id"])
+	deck.add_card_to_draw_pile_random(card_id)
+	var card := data.get_card(card_id)
+	_log("Drafted %s and shuffled it into your Draw pile (-%s)." % [String(card["name"]), DeckManager.format_cost(cost)], "info")
 	state_changed.emit()
-	return {"ok": true, "to_discard": not to_hand}
+	return {"ok": true, "to_draw": true}
 
 
 func reroll_shop() -> Dictionary:

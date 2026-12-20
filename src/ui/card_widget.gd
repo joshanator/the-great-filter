@@ -152,12 +152,12 @@ func setup(
 
 	if "retain" in kws:
 		ribbon.add_child(_make_pill("RETAIN", Color(0.14, 0.20, 0.28), Color(0.68, 0.88, 1.0), 8))
+	if "innate" in kws:
+		ribbon.add_child(_make_pill("INNATE", Color(0.28, 0.22, 0.08), Color(1.0, 0.88, 0.42), 8))
 	if "exhaust" in kws:
 		ribbon.add_child(_make_pill("BURNS", Color(0.32, 0.13, 0.10), Color(1.0, 0.56, 0.36), 8))
 	elif ctype == "STRUCTURE":
 		ribbon.add_child(_make_pill("REPEAT", Color(0.10, 0.22, 0.20), Color(0.50, 0.92, 0.78), 8))
-	elif "innate" in kws:
-		ribbon.add_child(_make_pill("INNATE", Color(0.28, 0.22, 0.08), Color(1.0, 0.88, 0.42), 8))
 
 	# 4. SCANNABLE COLOR-CODED YIELD / EFFECT CHIPS
 	var stat_flow := HFlowContainer.new()

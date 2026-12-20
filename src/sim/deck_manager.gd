@@ -127,10 +127,11 @@ func play_from_hand(hand_index: int) -> String:
 	hand.remove_at(hand_index)
 	var card := data.get_card(cid)
 	var keywords: Array = card.get("keywords", [])
-	if "exhaust" in keywords:
+	var ctype := String(card.get("type", ""))
+	if ("exhaust" in keywords) or (ctype != "STRUCTURE"):
 		exhaust_pile.append(cid)
 	else:
-		# Repeatable cards & cycling policies go to discard!
+		# Repeatable starter structures go to discard!
 		discard_pile.append(cid)
 	return cid
 
@@ -163,6 +164,12 @@ func add_card_to_hand(card_id: String, max_cap: int = -1) -> bool:
 		return true
 	discard_pile.append(card_id)
 	return false
+
+
+func add_card_to_draw_pile_random(card_id: String) -> int:
+	var pos := rng.randi_range(0, draw_pile.size())
+	draw_pile.insert(pos, card_id)
+	return pos
 
 
 func add_card_to_discard(card_id: String) -> void:

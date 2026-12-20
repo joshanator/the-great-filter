@@ -108,9 +108,10 @@
       "shop_cost": {"materials": 2},
       "ap_cost": 1,
       "resource_cost": {},
+      "keywords": ["exhaust"],
       "effect": {"food": 2, "materials": 2, "draw": 2},
       "risk": {},
-      "description": "Gain +2 Food, +2 Materials, and draw 2 cards."
+      "description": "Burns on play. Gain +2 Food, +2 Materials, and draw 2 cards."
     },
     {
       "id": "spark_of_curiosity",
@@ -121,9 +122,10 @@
       "shop_cost": {"food": 2},
       "ap_cost": 1,
       "resource_cost": {},
+      "keywords": ["exhaust"],
       "effect": {"insight": 4, "genius_bonus_insight": 4, "draw": 1},
       "risk": {},
-      "description": "Gain +4 Insight (+4 with a Named Genius) and draw 1 card."
+      "description": "Burns on play. Gain +4 Insight (+4 with a Named Genius) and draw 1 card."
     },
     {
       "id": "hunting_party",
@@ -238,10 +240,10 @@
       "shop_cost": {"materials": 2},
       "ap_cost": 0,
       "resource_cost": {"materials": 2},
-      "keywords": ["retain"],
+      "keywords": ["retain", "exhaust"],
       "effect": {"food": 6},
       "risk": {},
-      "description": "0 AP. Retain. Convert 2 Materials into +6 Food immediately."
+      "description": "0 AP. Retain. Burns on play. Convert 2 Materials into +6 Food immediately."
     },
     {
       "id": "river_farmstead",
@@ -472,10 +474,10 @@
       "shop_cost": {"materials": 6},
       "ap_cost": 0,
       "resource_cost": {},
-      "keywords": ["innate"],
+      "keywords": ["innate", "exhaust"],
       "effect": {"warmth": 4, "insight": 3, "draw": 2},
       "risk": {},
-      "description": "Relic (Innate, 0 AP). Gain +4 Warmth, +3 Insight, and draw 2 cards."
+      "description": "Relic (Innate, 0 AP). Burns on play. Gain +4 Warmth, +3 Insight, and draw 2 cards."
     },
     {
       "id": "relic_fertile_crescent",
@@ -486,10 +488,10 @@
       "shop_cost": {"food": 6},
       "ap_cost": 1,
       "resource_cost": {},
-      "keywords": ["innate"],
+      "keywords": ["innate", "exhaust"],
       "effect": {"food": 8, "materials": 4, "spawn_normal": 1},
       "risk": {},
-      "description": "Relic (Innate). Gain +8 Food, +4 Materials, and immediately grow +1 Normal human!"
+      "description": "Relic (Innate). Burns on play. Gain +8 Food, +4 Materials, and immediately grow +1 Normal human!"
     },
     {
       "id": "relic_oracle_bones",
@@ -500,10 +502,10 @@
       "shop_cost": {"materials": 6},
       "ap_cost": 0,
       "resource_cost": {},
-      "keywords": ["innate"],
+      "keywords": ["innate", "exhaust"],
       "effect": {"insight": 7, "clarity_boost": 0.25},
       "risk": {},
-      "description": "Relic (Innate, 0 AP). +7 Insight and permanently sharpens Extinction Horizon clarity."
+      "description": "Relic (Innate, 0 AP). Burns on play. +7 Insight and permanently sharpens Extinction Horizon clarity."
     },
     {
       "id": "burden_famine_panic",
