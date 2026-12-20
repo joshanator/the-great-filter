@@ -211,6 +211,20 @@ func _run_sequence() -> void:
 		await _wait_frames(10)
 		print("[VERIFY] Returned to live Diorama after clicking Return: main_hud=%s, run_active=%s" % [str(hud.visible), str(state.run_active)])
 
+	# Click "Dev (F9)" button -> click "Age 2: Agrarian Age" -> verify 37-hex zoom-out & Dev drawer!
+	var dev_btn := hud.find_child("DevBtn", true, false) as Control
+	if dev_btn != null:
+		_click_at(dev_btn.get_global_rect().get_center())
+		await _wait_frames(8)
+		var age2_btn := hud.find_child("DevAgeBtn_2", true, false) as Control
+		if age2_btn != null:
+			_click_at(age2_btn.get_global_rect().get_center())
+			await _wait_frames(25)
+			print("[VERIFY] Dev Age Hop -> Age %d | Hexes: %d | DevPanel visible: %s" % [state.current_age, state.hex_map.tiles.size(), str(hud.dev_panel.visible)])
+			await _snap("10_dev_age2_hop.png")
+		hud.dev_panel.visible = false
+		await _wait_frames(4)
+
 	# Click "Home / Profiles" from live game -> verify auto-save & Continue Run button visible!
 	var home_btn := hud.find_child("HomeBtn", true, false) as Control
 	if home_btn != null:

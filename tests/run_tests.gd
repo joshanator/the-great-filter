@@ -348,6 +348,16 @@ func _init() -> void:
 		if FileAccess.file_exists(fpath):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(fpath))
 
+	# 7d. Dev Testing Helper: Instant Age Hopping (Age 1 -> Age 2 -> Age 1)
+	var gs_hop := GameState.new(data, save, steam, 33333)
+	gs_hop.start_new_run("east_african_rift")
+	_assert(gs_hop.debug_jump_to_age(2), "Dev hopper jumped cleanly to Age 2 (Agrarian Age)")
+	_assert(gs_hop.current_age == 2 and gs_hop.hex_map.tiles.size() == 37 and gs_hop.population.cohort_scale == 10, "Age 2 hop zoomed out to 37 hexes & 10x Clan scale")
+	_assert(gs_hop.tech_tree.is_discovered("controlled_fire") and gs_hop.tech_tree.is_discovered("foraging_lore"), "Age 2 hop auto-unlocked Age 1 foundation techs")
+	_assert(not gs_hop.debug_jump_to_age(3), "Unimplemented Age 3 hop safely returns false")
+	_assert(gs_hop.debug_jump_to_age(1), "Dev hopper jumped back to Age 1 (Dawn Age)")
+	_assert(gs_hop.current_age == 1 and gs_hop.hex_map.tiles.size() == 19 and gs_hop.population.cohort_scale == 1, "Age 1 hop restored 19-hex Dawn Valley & 1x scale")
+
 	# 8. Smoke-load scenes/main.tscn (verifies all 3D visual scripts, shaders & HUD compile cleanly!)
 	var packed := load("res://scenes/main.tscn")
 	_assert(packed != null, "scenes/main.tscn loaded with zero GDScript or shader parse errors")

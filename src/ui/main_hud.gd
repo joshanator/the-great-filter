@@ -86,6 +86,8 @@ var reform_purge_lbl: Label
 var summary_modal: PanelContainer
 var summary_text: RichTextLabel
 var dependent_modal: PanelContainer
+var dev_panel: PanelContainer
+var dev_ages_box: VBoxContainer
 
 var downgrade_dialog: ConfirmationDialog
 
@@ -104,12 +106,19 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey:
 		var ke := event as InputEventKey
 		if ke.pressed and not ke.echo:
+			if ke.keycode == KEY_F9 and dev_panel != null:
+				dev_panel.visible = not dev_panel.visible
+				if dev_panel.visible:
+					_refresh_dev_panel()
+				return
 			if dependent_modal != null and dependent_modal.visible and (ke.keycode == KEY_ESCAPE or ke.keycode == KEY_ENTER or ke.keycode == KEY_KP_ENTER):
 				dependent_modal.visible = false
 				refresh()
 				return
 			if ke.keycode == KEY_ESCAPE:
-				if state != null and state.in_shop_phase and state.run_active and not state.awaiting_reformation:
+				if dev_panel != null and dev_panel.visible:
+					dev_panel.visible = false
+				elif state != null and state.in_shop_phase and state.run_active and not state.awaiting_reformation:
 					shop_peeking = not shop_peeking
 					refresh()
 				elif tech_modal.visible:
@@ -1355,6 +1364,18 @@ func _build_ui() -> void:
 	home_btn.pressed.connect(func(): open_home_requested.emit())
 	action_strip.add_child(home_btn)
 
+	var dev_btn := Button.new()
+	dev_btn.name = "DevBtn"
+	dev_btn.text = "Dev (F9)"
+	dev_btn.tooltip_text = "Testing tools: hop between Ages, grant resources, spawn Genius, or unlock Irrigation."
+	ThemeFactory.apply_button_style(dev_btn, "stone")
+	dev_btn.pressed.connect(func():
+		dev_panel.visible = not dev_panel.visible
+		if dev_panel.visible:
+			_refresh_dev_panel()
+	)
+	action_strip.add_child(dev_btn)
+
 	var hand_center := CenterContainer.new()
 	hand_center.anchor_left = 0.0
 	hand_center.anchor_right = 1.0
@@ -1561,6 +1582,114 @@ func _build_modals() -> void:
 			_pending_downgrade_hex = Vector2i(999, 999)
 	)
 	add_child(downgrade_dialog)
+
+	# Compact Centered Dev / Playtest Drawer (Toggle with Dev button or F9)
+	dev_panel = PanelContainer.new()
+	dev_panel.name = "DevPanel"
+	dev_panel.visible = false
+	dev_panel.z_index = 25
+	dev_panel.anchor_left = 0.5
+	dev_panel.anchor_right = 0.5
+	dev_panel.anchor_top = 0.5
+	dev_panel.anchor_bottom = 0.5
+	dev_panel.offset_left = -210
+	dev_panel.offset_right = 210
+	dev_panel.offset_top = -195
+	dev_panel.offset_bottom = 165
+	dev_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.10, 0.11, 0.14, 0.97), Color(0.54, 0.78, 0.98, 0.96), 10))
+	add_child(dev_panel)
+
+	var dev_v := VBoxContainer.new()
+	dev_v.add_theme_constant_override("separation", 7)
+	dev_panel.add_child(dev_v)
+
+	var dev_h := HBoxContainer.new()
+	dev_v.add_child(dev_h)
+	var dtitle := Label.new()
+	dtitle.text = "DEV TOOLS  (TESTING)"
+	dtitle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dtitle.add_theme_font_size_override("font_size", 15)
+	dtitle.add_theme_color_override("font_color", Color(0.58, 0.88, 1.0))
+	dev_h.add_child(dtitle)
+	var dclose := Button.new()
+	dclose.text = "✕"
+	ThemeFactory.apply_button_style(dclose, "danger")
+	dclose.pressed.connect(func(): dev_panel.visible = false)
+	dev_h.add_child(dclose)
+
+	var age_hdr := Label.new()
+	age_hdr.text = "Hop to Age:"
+	age_hdr.add_theme_font_size_override("font_size", 12)
+	age_hdr.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
+	dev_v.add_child(age_hdr)
+
+	dev_ages_box = VBoxContainer.new()
+	dev_ages_box.name = "DevAgesBox"
+	dev_ages_box.add_theme_constant_override("separation", 5)
+	dev_v.add_child(dev_ages_box)
+
+	var help_hdr := Label.new()
+	help_hdr.text = "Quick Test Helpers:"
+	help_hdr.add_theme_font_size_override("font_size", 12)
+	help_hdr.add_theme_color_override("font_color", Color(0.76, 0.88, 0.98))
+	dev_v.add_child(help_hdr)
+
+	var btn_res := Button.new()
+	btn_res.text = "+20 Food & Mat  ·  +15 Insight"
+	ThemeFactory.apply_button_style(btn_res, "stone")
+	btn_res.pressed.connect(func(): state.debug_grant_test_resources())
+	dev_v.add_child(btn_res)
+
+	var btn_gen := Button.new()
+	btn_gen.text = "★ Spawn Living Genius"
+	ThemeFactory.apply_button_style(btn_gen, "stone")
+	btn_gen.pressed.connect(func(): state.debug_spawn_genius())
+	dev_v.add_child(btn_gen)
+
+	var btn_irr := Button.new()
+	btn_irr.text = "Unlock Irrigation (Unlocks Desert)"
+	ThemeFactory.apply_button_style(btn_irr, "stone")
+	btn_irr.pressed.connect(func(): state.debug_unlock_irrigation())
+	dev_v.add_child(btn_irr)
+
+	var btn_shop := Button.new()
+	btn_shop.text = "Re-Open Current Age Shop"
+	ThemeFactory.apply_button_style(btn_shop, "stone")
+	btn_shop.pressed.connect(func():
+		state.in_shop_phase = true
+		shop_peeking = false
+		dev_panel.visible = false
+		state.state_changed.emit()
+	)
+	dev_v.add_child(btn_shop)
+
+
+func _refresh_dev_panel() -> void:
+	if dev_ages_box == null or state == null:
+		return
+	for ch in dev_ages_box.get_children():
+		ch.queue_free()
+	for age_dict in state.data.ages:
+		var aid := int(age_dict["id"])
+		var aname := String(age_dict["name"])
+		var impl := bool(age_dict.get("implemented", true))
+		var is_cur := state.current_age == aid
+		var b := Button.new()
+		b.name = "DevAgeBtn_%d" % aid
+		if impl:
+			b.text = "Age %d: %s%s" % [aid, aname, "  ✓ ACTIVE" if is_cur else ""]
+			ThemeFactory.apply_button_style(b, "gold" if is_cur else "emerald")
+			b.pressed.connect(func():
+				armed_card_index = -1
+				card_selected_for_preview.emit(-1)
+				state.debug_jump_to_age(aid)
+				_refresh_dev_panel()
+			)
+		else:
+			b.text = "Age %d: %s (Coming Soon)" % [aid, aname]
+			b.disabled = true
+			ThemeFactory.apply_button_style(b, "stone")
+		dev_ages_box.add_child(b)
 
 
 func _make_modal(title: String, w: int, h: int, closable: bool = true) -> PanelContainer:

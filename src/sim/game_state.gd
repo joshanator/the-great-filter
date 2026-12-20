@@ -710,6 +710,97 @@ func force_trigger_extinction_for_test(threat_id: String = "glacial_snap") -> Di
 	return _trigger_extinction(th)
 
 
+func debug_jump_to_age(target_age: int) -> bool:
+	var age_data := data.get_age(target_age)
+	if age_data.is_empty() or not bool(age_data.get("implemented", true)):
+		return false
+
+	var prev_age := current_age
+	run_active = true
+	awaiting_reformation = false
+	in_shop_phase = false
+	current_age = target_age
+
+	# Sync age-appropriate tech prerequisites so the target Age is immediately playable
+	if target_age >= 2:
+		for tid in ["controlled_fire", "stone_knapping", "spoken_language", "foraging_lore"]:
+			if not tech_tree.is_discovered(tid):
+				tech_tree.force_unlock(tid, turn_number)
+	elif target_age == 1:
+		var to_remove: Array[String] = []
+		for tid in tech_tree.discovered:
+			var t := data.get_tech(String(tid))
+			if int(t.get("age", 1)) > 1:
+				to_remove.append(String(tid))
+		for tid in to_remove:
+			tech_tree.discovered.erase(tid)
+
+	population.clear_all_assignments(hex_map)
+	var new_radius := int(age_data.get("map_radius", 2))
+	var new_scale := int(age_data.get("cohort_scale", 1))
+	if target_age > prev_age:
+		hex_map.zoom_out_for_new_age(new_radius, current_region, rng, data)
+		hex_map.origin_capital_bonuses["food"] = maxi(int(hex_map.origin_capital_bonuses.get("food", 0)), 2)
+		hex_map.origin_capital_bonuses["warmth"] = maxi(int(hex_map.origin_capital_bonuses.get("warmth", 0)), 2)
+	else:
+		hex_map.generate(new_radius, current_region, rng, target_age > 1)
+	population.cohort_scale = new_scale
+	population._update_peak()
+
+	if target_age >= 2:
+		population.normal_total = maxi(population.normal_total, 5)
+		resources["food"] = maxi(int(resources["food"]), 12)
+		resources["materials"] = maxi(int(resources["materials"]), 12)
+		# Give a couple Age 2 signature cards in hand if room so you can immediately test Age 2 builds!
+		for bonus_cid in ["river_farmstead", "elder_hall"]:
+			if deck.hand.size() < 6 and not (bonus_cid in deck.hand):
+				deck.add_card_to_hand(bonus_cid)
+
+	horizon.reset(current_region)
+	horizon.seed_age_threats(current_age)
+	hex_map.update_frost_overlay(horizon.get_frost_intensity())
+
+	var mods := genome.get_modifiers()
+	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, true)
+	tech_tree.ensure_active_tech(current_age, not population.geniuses.is_empty())
+	ap = max_ap
+
+	_log("[DEV] Hopped to Age %d: %s (%d hexes · %s)!" % [
+		current_age, String(age_data["name"]), hex_map.tiles.size(), String(age_data["cohort_label"])
+	], "gold")
+	age_zoomed_out.emit(current_age, hex_map.origin_capital_bonuses)
+	save_active_run()
+	state_changed.emit()
+	return true
+
+
+func debug_grant_test_resources() -> void:
+	resources["food"] = int(resources["food"]) + 20
+	resources["materials"] = int(resources["materials"]) + 20
+	resources["insight"] = int(resources["insight"]) + 15
+	_apply_accumulated_insight()
+	_log("[DEV] Granted +20 Food, +20 Materials, +15 Insight.", "gold")
+	save_active_run()
+	state_changed.emit()
+
+
+func debug_spawn_genius() -> Dictionary:
+	var g := population.spawn_genius("")
+	_log("[DEV] Spawned Named Genius: %s (%s)!" % [String(g["name"]), String(g["discipline"])], "gold")
+	save_active_run()
+	state_changed.emit()
+	return g
+
+
+func debug_unlock_irrigation() -> void:
+	for tid in ["foraging_lore", "agriculture", "irrigation"]:
+		if not tech_tree.is_discovered(tid):
+			tech_tree.force_unlock(tid, turn_number)
+	_log("[DEV] Unlocked Irrigation — Desert hexes are now buildable!", "gold")
+	save_active_run()
+	state_changed.emit()
+
+
 func _apply_accumulated_insight() -> void:
 	var avail := float(resources["insight"])
 	if avail <= 0.0:
