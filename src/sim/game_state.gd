@@ -98,10 +98,10 @@ func start_new_run(chosen_region_id: String = "") -> void:
 		"warmth": 0,
 	}
 
-	# Gold Bridge: Prometheus Gene starts with Controlled Fire discovered!
+	# Gold Bridge: Prometheus Gene starts with Fire discovered!
 	if int(mods["start_with_fire"]) > 0:
 		tech_tree.force_unlock("controlled_fire", 0)
-		_log("Prometheus Gene active: Controlled Fire unlocked at Dawn!", "gold")
+		_log("Prometheus Gene active: Fire unlocked at Dawn!", "gold")
 
 	tech_tree.ensure_active_tech(current_age)
 	horizon.seed_age_threats(current_age)

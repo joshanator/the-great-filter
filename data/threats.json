@@ -31,7 +31,7 @@
       "casualty_ratio": 0.60,
       "destroys_building": true,
       "food_drain": 3,
-      "counter_hint": "Play Spear Defense, or reach Predator Def >= 3 (Hunting Party + Tracking & Spears) — Failure kills 60% & razes a camp!",
+      "counter_hint": "Play Spear Defense, or reach Predator Def >= 3 (Hunting Party + Spears) — Failure kills 60% & razes a camp!",
       "visual_tag": "predators",
       "epitaph": "Relentless apex predators overran the fragile primordial camps.",
       "archive_ep": 25
@@ -253,7 +253,7 @@
       "casualty_ratio": 0.55,
       "destroys_building": true,
       "food_drain": 3,
-      "counter_hint": "Discover Village Governance or play Spear Defense — Failure kills 55% & razes a hex!",
+      "counter_hint": "Discover Tribal Council or play Spear Defense — Failure kills 55% & razes a hex!",
       "visual_tag": "raids",
       "epitaph": "Factional schisms tore the early settlements apart.",
       "archive_ep": 35

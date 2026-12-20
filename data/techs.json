@@ -10,7 +10,7 @@
   "techs": [
     {
       "id": "controlled_fire",
-      "name": "Controlled Fire",
+      "name": "Fire",
       "age": 1,
       "discipline": "Engineering",
       "insight_cost": 8,
@@ -19,11 +19,11 @@
       "prereqs": [],
       "unlocks_cards": ["flint_workshop"],
       "effects": {"hearth_warmth_bonus": 1},
-      "description": "+1 Warmth from all Hearth Fires. Unlocks Flint Workshop."
+      "description": "Taming flame for heat, light, and cooking. +1 Warmth from Hearth Fires; unlocks Flint Workshop."
     },
     {
       "id": "stone_knapping",
-      "name": "Stone Knapping",
+      "name": "Stone Tools",
       "age": 1,
       "discipline": "Engineering",
       "insight_cost": 8,
@@ -32,11 +32,11 @@
       "prereqs": [],
       "unlocks_cards": ["hunting_party"],
       "effects": {"gatherer_materials_bonus": 1},
-      "description": "+1 Materials from Stone Gatherers. Unlocks Hunting Party."
+      "description": "Chipped flint blades and hand axes. +1 Materials from Stone Gatherers; unlocks Hunting Party."
     },
     {
       "id": "spoken_language",
-      "name": "Spoken Language",
+      "name": "Language",
       "age": 1,
       "discipline": "Society",
       "insight_cost": 10,
@@ -45,11 +45,11 @@
       "prereqs": [],
       "unlocks_cards": ["storyteller_circle"],
       "effects": {"draw_per_turn": 1},
-      "description": "Draw +1 card every turn! Unlocks Storyteller Circle."
+      "description": "Shared speech to coordinate hunts and pass down memory. Draw +1 card/turn; unlocks Storyteller Circle."
     },
     {
       "id": "foraging_lore",
-      "name": "Foraging Lore",
+      "name": "Foraging",
       "age": 1,
       "discipline": "Biology",
       "insight_cost": 7,
@@ -58,11 +58,11 @@
       "prereqs": [],
       "unlocks_cards": [],
       "effects": {"forager_food_bonus": 1},
-      "description": "+1 Food from all Forager Camps."
+      "description": "Recognizing edible roots, seeds, and wild fruits. +1 Food from all Forager Camps."
     },
     {
       "id": "tailored_clothing",
-      "name": "Tailored Clothing",
+      "name": "Clothing",
       "age": 1,
       "discipline": "Engineering",
       "insight_cost": 10,
@@ -71,11 +71,11 @@
       "prereqs": ["controlled_fire"],
       "unlocks_cards": [],
       "effects": {"cold_resistance": 0.30, "passive_warmth": 2},
-      "description": "+2 passive Warmth/turn and -30% Cold/Ice Age casualties."
+      "description": "Animal pelts and scraped hides wrapped against the wind. +2 passive Warmth/t & -30% Cold casualties."
     },
     {
       "id": "tracking_spears",
-      "name": "Tracking & Spears",
+      "name": "Spears",
       "age": 1,
       "discipline": "Engineering",
       "insight_cost": 9,
@@ -84,11 +84,11 @@
       "prereqs": ["stone_knapping"],
       "unlocks_cards": ["spear_defense"],
       "effects": {"predator_defense": 2},
-      "description": "Unlocks Spear Defense Countermeasure card & +2 Predator defense."
+      "description": "Fire-hardened wooden shafts tipped with flint points. Unlocks Spear Defense & +2 Predator defense."
     },
     {
       "id": "cave_art",
-      "name": "Cave Art & Ritual",
+      "name": "Cave Art",
       "age": 1,
       "discipline": "Society",
       "insight_cost": 12,
@@ -97,11 +97,11 @@
       "prereqs": ["spoken_language"],
       "unlocks_cards": [],
       "effects": {"passive_materials": 2, "genius_chance": 0.25},
-      "description": "★ Genius Breakthrough. +2 Materials/turn and +25% Genius spawn chance."
+      "description": "★ Genius Breakthrough. Ochre paintings & symbolic thought. +2 Materials/t & +25% Genius spawn chance."
     },
     {
       "id": "counting_tally",
-      "name": "Counting & Tally Sticks",
+      "name": "Counting",
       "age": 1,
       "discipline": "Math",
       "insight_cost": 12,
@@ -110,11 +110,11 @@
       "prereqs": ["spoken_language"],
       "unlocks_cards": [],
       "effects": {"insight_mult": 0.20, "horizon_clarity": 0.20},
-      "description": "★ Genius Breakthrough. +20% global Insight & +20% Horizon ETA clarity."
+      "description": "★ Genius Breakthrough. Notched bone tallies & early numbers. +20% Insight & +20% Horizon clarity."
     },
     {
       "id": "early_herbalism",
-      "name": "Early Herbalism",
+      "name": "Plant Remedies",
       "age": 1,
       "discipline": "Biology",
       "insight_cost": 9,
@@ -123,7 +123,7 @@
       "prereqs": ["foraging_lore"],
       "unlocks_cards": [],
       "effects": {"dependent_rate_reduction": 0.25},
-      "description": "Reduces Dependent injury/illness birth rate by 25%."
+      "description": "Soothing bark, moss, and wild leaves for wounds and fever. -25% Dependent injury/illness birth rate."
     },
     {
       "id": "agriculture",
@@ -136,11 +136,11 @@
       "prereqs": ["foraging_lore"],
       "unlocks_cards": ["river_farmstead"],
       "effects": {"food_mult": 0.15},
-      "description": "Unlocks River Farmstead & +15% global Food yield."
+      "description": "Intentional sowing of wild grains along fertile banks. Unlocks River Farmstead & +15% Food yield."
     },
     {
       "id": "pottery_storage",
-      "name": "Pottery & Storage",
+      "name": "Pottery",
       "age": 2,
       "discipline": "Engineering",
       "insight_cost": 15,
@@ -149,11 +149,11 @@
       "prereqs": ["controlled_fire"],
       "unlocks_cards": ["granary", "pottery_kiln"],
       "effects": {"passive_food": 1},
-      "description": "Unlocks Granary & Pottery Kiln; +1 preserved Food/turn."
+      "description": "Kiln-fired clay vessels to preserve grain and water. Unlocks Granary & Pottery Kiln; +1 Food/t."
     },
     {
       "id": "animal_domestication",
-      "name": "Animal Domestication",
+      "name": "Domestication",
       "age": 2,
       "discipline": "Biology",
       "insight_cost": 16,
@@ -162,7 +162,7 @@
       "prereqs": ["tracking_spears"],
       "unlocks_cards": [],
       "effects": {"plains_food_bonus": 2},
-      "description": "+2 Food from staffed Plains structures (slight Bio-Risk from dense herds)."
+      "description": "Taming wild goats, sheep, and cattle for steady herds. +2 Food from staffed Plains structures."
     },
     {
       "id": "irrigation",
@@ -175,11 +175,11 @@
       "prereqs": ["agriculture"],
       "unlocks_cards": ["irrigation_canal"],
       "effects": {"river_food_mult": 0.50, "unlock_desert": true},
-      "description": "Unlocks Irrigation Canal & building on Desert hexes; Riverbank/Lake-adjacent hexes yield +50% Food."
+      "description": "Channeling river water across dry plains. Unlocks Irrigation Canal & Desert building; +50% Fresh Water Food."
     },
     {
       "id": "weaving_looms",
-      "name": "Weaving & Looms",
+      "name": "Weaving",
       "age": 2,
       "discipline": "Engineering",
       "insight_cost": 16,
@@ -188,11 +188,11 @@
       "prereqs": ["tailored_clothing"],
       "unlocks_cards": [],
       "effects": {"passive_warmth": 3, "mortality_reduction": 0.15},
-      "description": "+3 passive Warmth & -0.15/t Mortality. Strong vs Major Glaciation."
+      "description": "Spinning flax and wool into layered textiles beyond raw pelts. +3 Warmth & -0.15/t Mortality."
     },
     {
       "id": "village_governance",
-      "name": "Village Governance",
+      "name": "Tribal Council",
       "age": 2,
       "discipline": "Society",
       "insight_cost": 16,
@@ -201,11 +201,11 @@
       "prereqs": ["spoken_language"],
       "unlocks_cards": ["elder_hall"],
       "effects": {"unlock_specialist_training": true},
-      "description": "Unlocks Village Elder Hall so you can train Normal humans into Specialists!"
+      "description": "Shared customs and village elders coordinating labor. Unlocks Village Elder Hall (trains Specialists)."
     },
     {
       "id": "early_calendar",
-      "name": "Early Calendar",
+      "name": "Solar Calendar",
       "age": 2,
       "discipline": "Math",
       "insight_cost": 20,
@@ -214,7 +214,7 @@
       "prereqs": ["counting_tally"],
       "unlocks_cards": [],
       "effects": {"horizon_clarity": 0.30},
-      "description": "★ Genius Breakthrough. Tightens Extinction Horizon ETA uncertainty by +30%."
+      "description": "★ Genius Breakthrough. Tracking solstices and flood seasons. +30% Extinction Horizon ETA clarity."
     },
     {
       "id": "copper_smelting",
@@ -227,11 +227,11 @@
       "prereqs": ["controlled_fire", "pottery_storage"],
       "unlocks_cards": [],
       "effects": {"passive_materials": 3},
-      "description": "★ Genius Breakthrough. +3 Materials/turn. Gateway to Bronze & Iron Metallurgy."
+      "description": "★ Genius Breakthrough. Extracting molten copper from ore in hot kilns. +3 Materials/t (bridge to Bronze Age)."
     },
     {
       "id": "masonry_shelter",
-      "name": "Masonry & Shelter",
+      "name": "Stone Building",
       "age": 2,
       "discipline": "Engineering",
       "insight_cost": 16,
@@ -240,7 +240,7 @@
       "prereqs": ["stone_knapping"],
       "unlocks_cards": ["stone_shelter"],
       "effects": {"disaster_resistance": 0.20},
-      "description": "Unlocks Stone Shelter upgrade & -20% natural disaster casualties."
+      "description": "Stacked fieldstone and sun-dried mudbrick dwellings. Unlocks Stone Shelter & -20% disaster casualties."
     }
   ]
 }

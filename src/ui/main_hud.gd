@@ -540,7 +540,7 @@ func _refresh_hand() -> void:
 	if state.in_shop_phase:
 		hint_lbl.text = "SHOP PHASE (PEEKING MAP) — Inspect freely; finish the Beginning-of-Turn Shop above to unlock actions!"
 	elif state.deck.hand.is_empty():
-		hint_lbl.text = "Hand empty (no auto-draw) — End Turn to harvest & buy cards in Shop, or unlock Spoken Language (+1 Draw/t)!"
+		hint_lbl.text = "Hand empty (no auto-draw) — End Turn to harvest & buy cards in Shop, or unlock Language (+1 Draw/t)!"
 	elif armed_card_index >= 0 and armed_card_index < state.deck.hand.size():
 		var ac := state.data.get_card(state.deck.hand[armed_card_index])
 		var b_list: Array[String] = []
@@ -1537,7 +1537,7 @@ func _build_modals() -> void:
 		"[color=#fde68a]• Food Upkeep:[/color] [color=#e5dfd3]Dependents consume [b]1.5 Food/turn[/b] just like working humans.[/color]\n" + \
 		"[color=#fde68a]• Early Ages:[/color] [color=#e5dfd3]They cannot be assigned to buildings in the Dawn & Agrarian Ages.[/color]\n" + \
 		"[color=#fde68a]• Later Ages:[/color] [color=#e5dfd3]Future medical & societal breakthroughs will unlock accommodations so Dependents can be optimized and flourish.[/color]\n" + \
-		"[color=#93c5fd]• Tip:[/color] [color=#cbd5e1]Maintain extra Food surplus early, or lower Dependent rates with Herbalism, Herb Apothecary, and Sturdy Constitution DNA.[/color]"
+		"[color=#93c5fd]• Tip:[/color] [color=#cbd5e1]Maintain extra Food surplus early, or lower Dependent rates with Plant Remedies, Herb Apothecary, and Sturdy Constitution DNA.[/color]"
 	depv.add_child(dep_rt)
 	var dep_ok := Button.new()
 	dep_ok.name = "DependentOkBtn"

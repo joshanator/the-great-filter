@@ -209,7 +209,7 @@
       "prereqs": ["cold_adaptation", "spark_of_genius"],
       "effect_type": "start_with_fire",
       "values": [1],
-      "description": "GOLD BRIDGE: Start every run with Controlled Fire already discovered (+1 Warmth per Hearth)!"
+      "description": "GOLD BRIDGE: Start every run with Fire already discovered (+1 Warmth per Hearth)!"
     },
     {
       "id": "edens_blessing",
