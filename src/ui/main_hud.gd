@@ -146,6 +146,7 @@ var reform_purge_lbl: Label
 var summary_modal: PanelContainer
 var summary_text: RichTextLabel
 var dependent_modal: PanelContainer
+var modal_dim_backdrop: ColorRect
 
 var card_inspect_backdrop: Control
 var card_inspect_modal: PanelContainer
@@ -1247,7 +1248,7 @@ func _layout_hand_cards(hovered_idx: int = -1, animate: bool = false) -> void:
 		var target_y := base_y - (40.0 if is_hov else (16.0 if is_arm else 0.0))
 		var target_pos := Vector2(target_x, target_y)
 		var target_scale := Vector2(1.10, 1.10) if is_hov else (Vector2(1.04, 1.04) if is_arm else Vector2.ONE)
-		cw.z_index = 60 if is_hov else ((24 + i) if is_arm else (2 + i))
+		cw.z_index = 30 if is_hov else ((16 + i) if is_arm else (2 + i))
 
 		if _hand_tweens.has(i):
 			var old_tw: Tween = _hand_tweens[i] as Tween
@@ -2942,6 +2943,16 @@ func _build_ui() -> void:
 	if menu_popover != null:
 		move_child(menu_popover, -1)
 
+	# Full-screen dimmed backdrop behind Shop & full-screen modals (strictly above hand, HUD & 3D diorama!)
+	modal_dim_backdrop = ColorRect.new()
+	modal_dim_backdrop.name = "ModalDimBackdrop"
+	modal_dim_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	modal_dim_backdrop.color = Color(0.02, 0.02, 0.04, 0.72)
+	modal_dim_backdrop.visible = false
+	modal_dim_backdrop.z_index = 70
+	modal_dim_backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(modal_dim_backdrop)
+
 	_build_modals()
 
 	# Floating 3D-to-2D Harvest & Action Popups layer
@@ -2963,7 +2974,8 @@ func _build_ui() -> void:
 
 func _build_modals() -> void:
 	# Beginning-of-Turn Shop Modal (closable = false; use Peek Map or Done Shopping!)
-	shop_modal = _make_modal("BEGINNING-OF-TURN CARD SHOP & DECK PRUNING", 1140, 695, false)
+	shop_modal = _make_modal("BEGINNING-OF-TURN CARD SHOP & DECK PRUNING", 1120, 654, false)
+	shop_modal.z_index = 74
 	var sv: VBoxContainer = shop_modal.get_node("Body")
 
 	# Header Bar: Stockpile & Hand Pills on left + Reroll Shop cleanly on right
@@ -3226,7 +3238,7 @@ func _build_modals() -> void:
 	dev_panel = PanelContainer.new()
 	dev_panel.name = "DevPanel"
 	dev_panel.visible = false
-	dev_panel.z_index = 25
+	dev_panel.z_index = 76
 	dev_panel.anchor_left = 0.5
 	dev_panel.anchor_right = 0.5
 	dev_panel.anchor_top = 0.5
@@ -3323,7 +3335,7 @@ func _build_modals() -> void:
 	# Tribal Survival Dilemma Modal (Intentional Genius Mentorship & Frostpunk Crisis Choices!)
 	dilemma_modal = _make_modal("TRIBAL COUNCIL DILEMMA", 660, 470, false)
 	dilemma_modal.name = "DilemmaModal"
-	dilemma_modal.z_index = 28
+	dilemma_modal.z_index = 78
 	var dil_v: VBoxContainer = dilemma_modal.get_node("Body")
 	dil_v.add_theme_constant_override("separation", 10)
 
@@ -3355,7 +3367,7 @@ func _build_modals() -> void:
 	# Tabbed Civilization Deck Viewer Modal (Full Deck, Draw Pile, Discard Pile, Burned)
 	deck_modal = _make_modal("CIVILIZATION DECK VIEWER", 1040, 660, true)
 	deck_modal.name = "DeckModal"
-	deck_modal.z_index = 26
+	deck_modal.z_index = 76
 	var dkv: VBoxContainer = deck_modal.get_node("Body")
 
 	deck_tabs_box = HBoxContainer.new()
@@ -3416,7 +3428,7 @@ func _build_modals() -> void:
 	card_inspect_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	card_inspect_backdrop.color = Color(0.03, 0.03, 0.05, 0.72)
 	card_inspect_backdrop.visible = false
-	card_inspect_backdrop.z_index = 65
+	card_inspect_backdrop.z_index = 90
 	card_inspect_backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
 	card_inspect_backdrop.gui_input.connect(func(ev: InputEvent):
 		if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed:
@@ -3901,9 +3913,28 @@ func _refresh_dev_panel() -> void:
 		dev_ages_box.add_child(b)
 
 
+func _sync_modal_dim_backdrop() -> void:
+	if modal_dim_backdrop == null:
+		return
+	var any_open := (
+		(shop_modal != null and shop_modal.visible)
+		or (tech_modal != null and tech_modal.visible)
+		or (deck_modal != null and deck_modal.visible)
+		or (dilemma_modal != null and dilemma_modal.visible)
+		or (reform_modal != null and reform_modal.visible)
+		or (summary_modal != null and summary_modal.visible)
+		or (dependent_modal != null and dependent_modal.visible)
+	)
+	modal_dim_backdrop.visible = any_open
+	if any_open and _hand_hovered_index >= 0:
+		_hand_hovered_index = -1
+		_layout_hand_cards(-1, false)
+
+
 func _make_modal(title: String, w: int, h: int, closable: bool = true) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.visible = false
+	panel.z_index = 74
 	panel.anchor_left = 0.5
 	panel.anchor_right = 0.5
 	panel.anchor_top = 0.5
@@ -3913,6 +3944,7 @@ func _make_modal(title: String, w: int, h: int, closable: bool = true) -> PanelC
 	panel.offset_top = -h * 0.5
 	panel.offset_bottom = h * 0.5
 	panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.12, 0.10, 0.09, 0.97), Color(0.92, 0.74, 0.36, 1.0), 10))
+	panel.visibility_changed.connect(_sync_modal_dim_backdrop)
 	add_child(panel)
 
 	var v := VBoxContainer.new()
