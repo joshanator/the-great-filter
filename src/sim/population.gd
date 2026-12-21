@@ -7,9 +7,34 @@ extends RefCounted
 ##   3. Genius (individually named heroes; never merged into cohorts; burnt on discovery!)
 ##   4. Dependent (consumes Food; unallocatable early until late-game Accommodation techs!)
 
+const DEPENDENT_CATEGORY_ORDER: Array[String] = ["child", "elder", "disabled", "injured"]
+const DEPENDENT_CATEGORY_META: Dictionary = {
+	"child": {
+		"singular": "Child",
+		"plural": "Children",
+		"note": "Too young for heavy labor yet",
+	},
+	"elder": {
+		"singular": "Elder",
+		"plural": "Elders",
+		"note": "Aged beyond hard physical labor",
+	},
+	"disabled": {
+		"singular": "Disabled",
+		"plural": "Disabled",
+		"note": "Physical or developmental disability (later Accommodation techs empower them)",
+	},
+	"injured": {
+		"singular": "Injured / Chronically Ill",
+		"plural": "Injured / Chronically Ill",
+		"note": "Recovering from severe injury or chronic illness (later Medicine helps)",
+	},
+}
+
 var normal_total: int = 2
 var specialist_total: int = 0
 var dependent_total: int = 0
+var dependent_breakdown: Dictionary = {"child": 0, "elder": 0, "disabled": 0, "injured": 0}
 var geniuses: Array = [] # Array of {id: String, name: String, discipline: String, assigned_hex: Vector2i}
 
 var cohort_scale: int = 1 # 1 in Age 1, 10 in Age 2, etc.
@@ -31,12 +56,117 @@ func reset(starting_normals: int = 2) -> void:
 	normal_total = starting_normals
 	specialist_total = 0
 	dependent_total = 0
+	dependent_breakdown = {"child": 0, "elder": 0, "disabled": 0, "injured": 0}
 	geniuses.clear()
 	cohort_scale = 1
 	peak_population_actual = starting_normals
 	pop_bank = 0.0
 	specialist_downgrades_this_run = 0
 	_genius_counter = 0
+
+
+func _roll_dependent_reason() -> String:
+	var r := rng.randf() if rng != null else 0.25
+	if r < 0.50:
+		return "child"
+	elif r < 0.70:
+		return "elder"
+	elif r < 0.90:
+		return "disabled"
+	return "injured"
+
+
+func add_dependent(reason: String = "", count: int = 1) -> String:
+	var last_reason := ""
+	for _i in range(maxi(0, count)):
+		var rk := reason if DEPENDENT_CATEGORY_META.has(reason) else _roll_dependent_reason()
+		dependent_total += 1
+		dependent_breakdown[rk] = int(dependent_breakdown.get(rk, 0)) + 1
+		last_reason = rk
+	return last_reason
+
+
+func remove_one_dependent() -> String:
+	if dependent_total <= 0:
+		return ""
+	sync_dependent_breakdown()
+	dependent_total -= 1
+	var pool: Array[String] = []
+	for rk: String in DEPENDENT_CATEGORY_ORDER:
+		var c := int(dependent_breakdown.get(rk, 0))
+		for _j in range(c):
+			pool.append(rk)
+	if pool.is_empty():
+		return ""
+	var chosen := pool[rng.randi_range(0, pool.size() - 1)] if rng != null else pool[0]
+	dependent_breakdown[chosen] = maxi(0, int(dependent_breakdown.get(chosen, 0)) - 1)
+	return chosen
+
+
+func sync_dependent_breakdown() -> void:
+	# Ensures sum(dependent_breakdown) always strictly equals dependent_total (including legacy saves).
+	var clean: Dictionary = {}
+	var sum_val := 0
+	for rk: String in DEPENDENT_CATEGORY_ORDER:
+		var v := maxi(0, int(dependent_breakdown.get(rk, 0)))
+		clean[rk] = v
+		sum_val += v
+	dependent_breakdown = clean
+	dependent_total = maxi(0, dependent_total)
+	while sum_val < dependent_total:
+		var rk := _roll_dependent_reason()
+		dependent_breakdown[rk] = int(dependent_breakdown[rk]) + 1
+		sum_val += 1
+	while sum_val > dependent_total:
+		for rk: String in DEPENDENT_CATEGORY_ORDER:
+			if sum_val <= dependent_total:
+				break
+			if int(dependent_breakdown[rk]) > 0:
+				dependent_breakdown[rk] = int(dependent_breakdown[rk]) - 1
+				sum_val -= 1
+
+
+func get_dependent_breakdown() -> Dictionary:
+	sync_dependent_breakdown()
+	return dependent_breakdown.duplicate()
+
+
+static func get_dependent_label(reason: String, scaled_count: int = 1) -> String:
+	var meta: Dictionary = DEPENDENT_CATEGORY_META.get(reason, {})
+	if meta.is_empty():
+		return reason.capitalize()
+	return String(meta["singular"]) if scaled_count == 1 else String(meta["plural"])
+
+
+func format_dependent_breakdown_lines() -> Array[String]:
+	sync_dependent_breakdown()
+	var lines: Array[String] = []
+	for rk: String in DEPENDENT_CATEGORY_ORDER:
+		var cnt := int(dependent_breakdown.get(rk, 0))
+		if cnt <= 0:
+			continue
+		var scaled := cnt * cohort_scale
+		var lbl := get_dependent_label(rk, scaled)
+		var note := String(DEPENDENT_CATEGORY_META[rk]["note"])
+		lines.append("• %s: %s — %s" % [lbl, format_pop(scaled), note])
+	return lines
+
+
+func format_dependent_summary_inline() -> String:
+	sync_dependent_breakdown()
+	var total_str := format_pop(dependent_total * cohort_scale)
+	if dependent_total <= 0:
+		return total_str
+	var parts: Array[String] = []
+	for rk: String in DEPENDENT_CATEGORY_ORDER:
+		var cnt := int(dependent_breakdown.get(rk, 0))
+		if cnt <= 0:
+			continue
+		var scaled := cnt * cohort_scale
+		parts.append("%s %s" % [format_pop(scaled), get_dependent_label(rk, scaled)])
+	if parts.is_empty():
+		return total_str
+	return "%s (%s)" % [total_str, ", ".join(parts)]
 
 
 func get_total_tokens() -> int:
@@ -373,7 +503,7 @@ func project_demographics(
 
 
 func process_demographics(demo: Dictionary, hex_map: HexMap, dependent_reduction: float, genius_bonus: float, current_age: int = 1) -> Dictionary:
-	var result := {"born_normal": 0, "born_dependent": 0, "born_genius": {}, "died_mortality": 0}
+	var result := {"born_normal": 0, "born_dependent": 0, "born_dependent_reasons": [] as Array[String], "born_genius": {}, "died_mortality": 0}
 	var cap := get_housing_cap(hex_map, current_age)
 	pop_bank += float(demo.get("net", 0.0))
 
@@ -382,8 +512,9 @@ func process_demographics(demo: Dictionary, hex_map: HexMap, dependent_reduction
 		pop_bank -= 1.0
 		var dep_chance := clampf(0.28 * (1.0 - dependent_reduction), 0.05, 0.40)
 		if normal_total >= 2 and rng.randf() < dep_chance:
-			dependent_total += 1
+			var reason := add_dependent("", 1)
 			result["born_dependent"] = int(result["born_dependent"]) + 1
+			(result["born_dependent_reasons"] as Array[String]).append(reason)
 		else:
 			normal_total += 1
 			result["born_normal"] = int(result["born_normal"]) + 1
@@ -407,7 +538,7 @@ func process_demographics(demo: Dictionary, hex_map: HexMap, dependent_reduction
 func _kill_one_human(hex_map: HexMap) -> bool:
 	var killed := false
 	if dependent_total > 0 and rng.randf() < 0.50:
-		dependent_total -= 1
+		remove_one_dependent()
 		killed = true
 	elif normal_total > 0:
 		normal_total -= 1
@@ -416,7 +547,7 @@ func _kill_one_human(hex_map: HexMap) -> bool:
 		specialist_total -= 1
 		killed = true
 	elif dependent_total > 0:
-		dependent_total -= 1
+		remove_one_dependent()
 		killed = true
 	if killed:
 		_clamp_assignments(hex_map)
@@ -436,7 +567,7 @@ func apply_casualties(ratio: float, hex_map: HexMap, min_survivors: int = 0) -> 
 	for _i in range(losses):
 		# Dependents and Normals hit before Specialists
 		if dependent_total > 0 and rng.randf() < 0.45:
-			dependent_total -= 1
+			remove_one_dependent()
 			actual_lost += 1
 		elif normal_total > 0:
 			normal_total -= 1
@@ -445,7 +576,7 @@ func apply_casualties(ratio: float, hex_map: HexMap, min_survivors: int = 0) -> 
 			specialist_total -= 1
 			actual_lost += 1
 		elif dependent_total > 0:
-			dependent_total -= 1
+			remove_one_dependent()
 			actual_lost += 1
 
 	# Clamp assignments on hexes so assigned count never exceeds living totals
@@ -459,6 +590,7 @@ func wipe_all(hex_map: HexMap) -> void:
 	normal_total = 0
 	specialist_total = 0
 	dependent_total = 0
+	dependent_breakdown = {"child": 0, "elder": 0, "disabled": 0, "injured": 0}
 	geniuses.clear()
 	clear_all_assignments(hex_map)
 

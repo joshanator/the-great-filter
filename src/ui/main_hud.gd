@@ -483,7 +483,7 @@ func refresh() -> void:
 			spec_rate_txt,
 			PopulationManager.format_pop(idle_s * p_scale),
 			state.population.geniuses.size(),
-			PopulationManager.format_pop(state.population.dependent_total * p_scale),
+			state.population.format_dependent_summary_inline(),
 			PopulationManager.format_pop_rate(births_pt, p_scale),
 			PopulationManager.format_pop_rate(mort_pt, p_scale).trim_prefix("+"),
 			rate_scaled,
@@ -510,7 +510,7 @@ func refresh() -> void:
 		]
 		top_stats_row.add_child(able_chip)
 
-		# Dependents Chip (subtly tinted rose whenever Dependents > 0)
+		# Dependents Chip (subtly tinted rose whenever Dependents > 0; hover shows exact breakdown by cause!)
 		if state.population.dependent_total > 0:
 			var dep_scaled := PopulationManager.format_pop(state.population.dependent_total * p_scale)
 			var dep_chip := ThemeFactory.make_stat_cell(
@@ -521,7 +521,12 @@ func refresh() -> void:
 				Color(0.86, 0.44, 0.54, 0.52),
 				12, 15
 			)
-			dep_chip.tooltip_text = "DEPENDENTS: %s (unable to work buildings yet; still require Food upkeep).\nLater-Age Accommodation technologies will allow Dependents to contribute!" % dep_scaled
+			var dep_lines := state.population.format_dependent_breakdown_lines()
+			var breakdown_txt := "\n".join(dep_lines) if not dep_lines.is_empty() else "• Dependents: %s" % dep_scaled
+			dep_chip.tooltip_text = "DEPENDENTS: %s (unable to work buildings yet; still require Food upkeep)\n\nWHY THEY ARE DEPENDENT:\n%s\n\nLater-Age Accommodation & Medicine technologies will allow Dependents to contribute!" % [
+				dep_scaled,
+				breakdown_txt,
+			]
 			top_stats_row.add_child(dep_chip)
 
 	# Update clear Active Research progress bar right in the top HUD!

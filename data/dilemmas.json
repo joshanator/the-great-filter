@@ -44,9 +44,9 @@
         {
           "label": "Welcome Everyone Into Camp",
           "cost": {"food": 3},
-          "summary": "-3 Food  →  +1 Normal Human, +1 Dependent, -1 SOC Risk",
+          "summary": "-3 Food  →  +1 Normal Human, +1 Dependent (Elder), -1 SOC Risk",
           "accent": "emerald",
-          "effects": {"spawn_normal": 1, "spawn_dependent": 1, "risk": {"soc": -1}}
+          "effects": {"spawn_normal": 1, "spawn_dependent": 1, "dependent_reason": "elder", "risk": {"soc": -1}}
         },
         {
           "label": "Trade Pelts & Guide Them On",

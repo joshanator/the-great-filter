@@ -860,9 +860,10 @@ func resolve_dilemma(choice_index: int) -> Dictionary:
 		outcomes.append("+%s Normal" % population.format_units(sn))
 	if eff.has("spawn_dependent"):
 		var sd := int(eff["spawn_dependent"])
-		population.dependent_total += sd
+		var dep_reason := population.add_dependent(String(eff.get("dependent_reason", "")), sd)
 		population._update_peak()
-		outcomes.append("+%s Dependent" % population.format_units(sd))
+		var r_lbl := PopulationManager.get_dependent_label(dep_reason, sd * population.cohort_scale)
+		outcomes.append("+%s Dependent (%s)" % [population.format_units(sd), r_lbl])
 		if not save.seen_dependent_tutorial:
 			save.seen_dependent_tutorial = true
 			save.save_to_disk()
@@ -1269,7 +1270,14 @@ func end_turn() -> void:
 		harvest_popup.emit(Vector2i.ZERO, "+%s Born!" % bn_str, Color(0.58, 1.0, 0.72))
 	if int(demo_res["born_dependent"]) > 0:
 		var bd := int(demo_res["born_dependent"])
-		_log("+%s Dependent born (consumes Food; unallocatable until later-Age accommodations)." % population.format_units(bd), "info")
+		var reasons: Array = demo_res.get("born_dependent_reasons", [])
+		var r_names: Array[String] = []
+		for rk in reasons:
+			var lbl := PopulationManager.get_dependent_label(String(rk), population.cohort_scale)
+			if not (lbl in r_names):
+				r_names.append(lbl)
+		var r_tag := (" — %s" % ", ".join(r_names)) if not r_names.is_empty() else ""
+		_log("+%s Dependent joined%s (consumes Food; hover Dependents for breakdown)." % [population.format_units(bd), r_tag], "info")
 		if not save.seen_dependent_tutorial:
 			save.seen_dependent_tutorial = true
 			save.save_to_disk()
@@ -1820,6 +1828,7 @@ func save_active_run() -> void:
 			"normal_total": population.normal_total,
 			"specialist_total": population.specialist_total,
 			"dependent_total": population.dependent_total,
+			"dependent_breakdown": population.get_dependent_breakdown(),
 			"cohort_scale": population.cohort_scale,
 			"peak_population_actual": population.peak_population_actual,
 			"pop_bank": population.pop_bank,
@@ -1943,6 +1952,8 @@ func restore_active_run() -> bool:
 	population.normal_total = int(pm.get("normal_total", 2))
 	population.specialist_total = int(pm.get("specialist_total", 0))
 	population.dependent_total = int(pm.get("dependent_total", 0))
+	population.dependent_breakdown = pm.get("dependent_breakdown", {}).duplicate(true)
+	population.sync_dependent_breakdown()
 	population.cohort_scale = int(pm.get("cohort_scale", 1))
 	population.peak_population_actual = int(pm.get("peak_population_actual", 2))
 	population.pop_bank = float(pm.get("pop_bank", 0.0))

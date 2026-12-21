@@ -1063,6 +1063,41 @@ func _init() -> void:
 	if FileAccess.file_exists("user://test_max_hand_bldg_save.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_max_hand_bldg_save.json"))
 
+	# 7p. Dependent Cause Breakdown (Child, Elder, Disabled, Injured) & Hover Summary
+	var fresh_save_dep := SaveManager.new("user://test_dep_breakdown_save.json")
+	var gs_dep := GameState.new(data, fresh_save_dep, steam, 55112)
+	gs_dep.start_new_run("east_african_rift")
+	gs_dep.population.add_dependent("child", 2)
+	gs_dep.population.add_dependent("disabled", 1)
+	gs_dep.population.add_dependent("elder", 1)
+	var dbd := gs_dep.population.get_dependent_breakdown()
+	_assert(gs_dep.population.dependent_total == 4 and int(dbd["child"]) == 2 and int(dbd["disabled"]) == 1 and int(dbd["elder"]) == 1,
+		"Dependent breakdown tracks exact causes (2 Children, 1 Disabled, 1 Elder = 4)")
+	var dep_lines := gs_dep.population.format_dependent_breakdown_lines()
+	var dep_inline := gs_dep.population.format_dependent_summary_inline()
+	_assert(dep_lines.size() == 3 and dep_inline.contains("2 Children") and dep_inline.contains("1 Disabled") and dep_inline.contains("1 Elder"),
+		"Dependent hover breakdown lines & inline summary render cleanly (%s)" % dep_inline)
+	# Removing a dependent keeps breakdown sum strictly equal to dependent_total
+	gs_dep.population.remove_one_dependent()
+	var dbd_after := gs_dep.population.get_dependent_breakdown()
+	var sum_after := int(dbd_after["child"]) + int(dbd_after["elder"]) + int(dbd_after["disabled"]) + int(dbd_after["injured"])
+	_assert(gs_dep.population.dependent_total == 3 and sum_after == 3,
+		"Removing a dependent keeps breakdown sum strictly equal to dependent_total (3/3)")
+	# Save & restore preserves exact dependent breakdown
+	gs_dep.save_active_run()
+	var gs_dep_reload := GameState.new(data, fresh_save_dep, steam, 55113)
+	gs_dep_reload.restore_active_run()
+	var dbd_re := gs_dep_reload.population.get_dependent_breakdown()
+	_assert(dbd_re == dbd_after, "Save/Load preserves exact dependent cause breakdown across reload")
+	# Legacy save sync: setting dependent_total directly with empty breakdown auto-populates valid causes
+	gs_dep_reload.population.dependent_breakdown = {}
+	gs_dep_reload.population.dependent_total = 3
+	var dbd_sync := gs_dep_reload.population.get_dependent_breakdown()
+	var sum_sync := int(dbd_sync["child"]) + int(dbd_sync["elder"]) + int(dbd_sync["disabled"]) + int(dbd_sync["injured"])
+	_assert(sum_sync == 3, "Legacy save sync populates valid causes summing strictly to dependent_total (3)")
+	if FileAccess.file_exists("user://test_dep_breakdown_save.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_dep_breakdown_save.json"))
+
 	# 8. Smoke-load scenes/main.tscn (verifies all 3D visual scripts, shaders & HUD compile cleanly!)
 	var packed := load("res://scenes/main.tscn")
 	_assert(packed != null, "scenes/main.tscn loaded with zero GDScript or shader parse errors")
