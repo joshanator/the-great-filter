@@ -267,7 +267,7 @@ func setup(
 			ev_lbl.add_theme_color_override("font_color", Color(0.45, 0.94, 1.0))
 			body_v.add_child(ev_lbl)
 
-		var td: Dictionary = card_data.get("threat_defense", {})
+		var td: Dictionary = card_data.get("threat_defense", card_data.get("defense_bonus", {}))
 		if not td.is_empty():
 			var dparts: Array[String] = []
 			for dk in td:
@@ -326,6 +326,8 @@ func setup(
 
 
 func _populate_stat_chips(flow: HFlowContainer) -> void:
+	if not String(card_data.get("megaproject_id", "")).is_empty():
+		flow.add_child(_make_pill("★ MEGAPROJECT", Color(0.34, 0.24, 0.06), Color(1.0, 0.90, 0.36), 10))
 	var yields: Dictionary = card_data.get("yields", {})
 	if yields.has("food"):
 		flow.add_child(_make_pill("+%d" % int(yields["food"]), Color(0.11, 0.26, 0.15), Color(0.48, 0.96, 0.62), 10, "food"))
@@ -336,18 +338,33 @@ func _populate_stat_chips(flow: HFlowContainer) -> void:
 	if yields.has("insight"):
 		flow.add_child(_make_pill("+%d" % int(yields["insight"]), Color(0.10, 0.20, 0.32), Color(0.54, 0.88, 1.0), 10, "insight"))
 
+	if int(card_data.get("power_output", 0)) > 0:
+		flow.add_child(_make_pill("+%d⚡" % int(card_data["power_output"]), Color(0.26, 0.22, 0.06), Color(1.0, 0.92, 0.36), 10))
+	if int(card_data.get("power_demand", 0)) > 0:
+		flow.add_child(_make_pill("-%d⚡" % int(card_data["power_demand"]), Color(0.24, 0.14, 0.08), Color(1.0, 0.72, 0.38), 10))
+	if card_data.has("carbon_per_turn") and int(card_data["carbon_per_turn"]) != 0:
+		var cb := int(card_data["carbon_per_turn"])
+		flow.add_child(_make_pill("%+d CO2" % cb, Color(0.32, 0.12, 0.08) if cb > 0 else Color(0.08, 0.24, 0.22), Color(1.0, 0.56, 0.36) if cb > 0 else Color(0.44, 0.96, 0.86), 10))
+	if int(card_data.get("compute_output", 0)) > 0:
+		flow.add_child(_make_pill("+%d Comp" % int(card_data["compute_output"]), Color(0.10, 0.18, 0.34), Color(0.46, 0.90, 1.0), 10))
+	if int(card_data.get("alignment_output", 0)) > 0:
+		flow.add_child(_make_pill("+%d Align" % int(card_data["alignment_output"]), Color(0.10, 0.26, 0.20), Color(0.48, 0.98, 0.74), 10))
+	if bool(card_data.get("trade_node", false)):
+		flow.add_child(_make_pill("⚓ Trade Net", Color(0.14, 0.22, 0.30), Color(0.68, 0.92, 1.0), 10))
+
 	var adj: Dictionary = card_data.get("adjacency_bonus", {})
 	if not adj.is_empty():
 		flow.add_child(_make_pill("+%d %s" % [int(adj["amount"]), String(adj["biome"]).capitalize()], Color(0.10, 0.22, 0.26), Color(0.54, 0.94, 0.96)))
 
-	if card_data.has("housing"):
-		var h_str := PopulationManager.format_pop(int(card_data["housing"]) * _cohort_scale)
+	if card_data.has("housing") or card_data.has("housing_cap"):
+		var h_amt := int(card_data.get("housing", card_data.get("housing_cap", 0)))
+		var h_str := PopulationManager.format_pop(h_amt * _cohort_scale)
 		flow.add_child(_make_pill("+%s Cap" % h_str, Color(0.24, 0.20, 0.10), Color(1.0, 0.88, 0.44), 10, "population"))
 	if card_data.has("food_storage_cap"):
 		flow.add_child(_make_pill("+%d Cap" % int(card_data["food_storage_cap"]), Color(0.20, 0.22, 0.08), Color(0.96, 0.90, 0.44), 10, "food"))
 	if card_data.has("max_hand_size_bonus"):
 		flow.add_child(_make_pill("+%d Max" % int(card_data["max_hand_size_bonus"]), Color(0.10, 0.18, 0.28), Color(0.58, 0.90, 1.0), 10, "hand"))
-	if bool(card_data.get("irrigates_neighbors", false)):
+	if bool(card_data.get("irrigates_neighbors", false)) or bool(card_data.get("chains_freshwater", false)):
 		flow.add_child(_make_pill("~Chains Water", Color(0.08, 0.22, 0.28), Color(0.46, 0.94, 1.0)))
 	if card_data.has("warmth_passive"):
 		flow.add_child(_make_pill("+%d" % int(card_data["warmth_passive"]), Color(0.32, 0.17, 0.08), Color(1.0, 0.74, 0.38), 10, "warmth"))
@@ -355,8 +372,9 @@ func _populate_stat_chips(flow: HFlowContainer) -> void:
 		flow.add_child(_make_pill("-%.2f Mort" % float(card_data["mortality_reduction"]), Color(0.10, 0.26, 0.22), Color(0.46, 0.96, 0.82)))
 	if card_data.has("draw_per_turn"):
 		flow.add_child(_make_pill("+%d/t" % int(card_data["draw_per_turn"]), Color(0.14, 0.20, 0.34), Color(0.64, 0.86, 1.0), 10, "draw_pile"))
-	if card_data.has("horizon_clarity"):
-		flow.add_child(_make_pill("+%d%%" % int(round(float(card_data["horizon_clarity"]) * 100.0)), Color(0.20, 0.16, 0.32), Color(0.78, 0.68, 1.0), 10, "clarity"))
+	if card_data.has("horizon_clarity") or card_data.has("clarity_bonus"):
+		var cb_v := float(card_data.get("horizon_clarity", card_data.get("clarity_bonus", 0.0)))
+		flow.add_child(_make_pill("+%d%%" % int(round(cb_v * 100.0)), Color(0.20, 0.16, 0.32), Color(0.78, 0.68, 1.0), 10, "clarity"))
 	if card_data.has("specialist_convert_per_turn"):
 		var sc_str := PopulationManager.format_pop(int(card_data["specialist_convert_per_turn"]) * _cohort_scale)
 		flow.add_child(_make_pill("-%s N → +%s Spec/t" % [sc_str, sc_str], Color(0.26, 0.20, 0.08), Color(1.0, 0.86, 0.42)))

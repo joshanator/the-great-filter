@@ -331,6 +331,230 @@ static func create_building_mesh(mesh_type: String, level: int, staffed: bool) -
 			root.add_child(_box(Vector3(0.74, 0.09, 0.30), _flat_mat(Color(0.14, 0.54, 0.68), 0.2), Vector3(0.0, 0.045, 0.0)))
 			root.add_child(_box(Vector3(0.78, 0.14, 0.09), stone, Vector3(0.0, 0.07, 0.20)))
 			root.add_child(_box(Vector3(0.78, 0.14, 0.09), stone, Vector3(0.0, 0.07, -0.20)))
+		# ── Age 3: Classical & Renaissance ───────────────────────────────────
+		"foundry":
+			var iron := _flat_mat(Color(0.24, 0.26, 0.30) * dim_factor, 0.45, 0.55)
+			var brick := _flat_mat(Color(0.56, 0.24, 0.16) * dim_factor, 0.86)
+			var molten := _emissive_mat(Color(1.0, 0.42, 0.10), 1.8 if staffed else 0.3)
+			root.add_child(_box(Vector3(0.54, 0.30, 0.44), brick, Vector3(-0.06, 0.15, 0.0)))
+			root.add_child(_cyl(0.11, 0.72, iron, Vector3(0.22, 0.36, -0.10)))
+			root.add_child(_box(Vector3(0.20, 0.14, 0.14), molten, Vector3(-0.06, 0.10, 0.22)))
+		"library":
+			var marble := _flat_mat(Color(0.86, 0.84, 0.78) * dim_factor, 0.62)
+			var dome_m := _flat_mat(Color(0.18, 0.50, 0.64) * dim_factor, 0.38, 0.20)
+			root.add_child(_box(Vector3(0.68, 0.10, 0.56), marble, Vector3(0.0, 0.05, 0.0)))
+			root.add_child(_box(Vector3(0.54, 0.30, 0.42), marble, Vector3(0.0, 0.25, 0.0)))
+			for cx in [-0.26, -0.09, 0.09, 0.26]:
+				root.add_child(_cyl(0.035, 0.32, marble, Vector3(cx, 0.26, 0.24)))
+			root.add_child(_cone(0.34, 0.26, dome_m, Vector3(0.0, 0.52, 0.0)))
+			root.add_child(_cone(0.07, 0.14, gold, Vector3(0.0, 0.68, 0.0)))
+		"aqueduct":
+			var marble := _flat_mat(Color(0.82, 0.78, 0.70) * dim_factor, 0.70)
+			var water_m := _emissive_mat(Color(0.20, 0.78, 0.96), 0.75)
+			for ax in [-0.30, -0.10, 0.10, 0.30]:
+				root.add_child(_box(Vector3(0.09, 0.42, 0.16), marble, Vector3(ax, 0.21, 0.0)))
+			root.add_child(_box(Vector3(0.76, 0.12, 0.20), marble, Vector3(0.0, 0.44, 0.0)))
+			root.add_child(_box(Vector3(0.78, 0.05, 0.12), water_m, Vector3(0.0, 0.52, 0.0)))
+		"port":
+			var sail := _flat_mat(Color(0.95, 0.93, 0.88), 0.75)
+			var beacon := _emissive_mat(Color(1.0, 0.84, 0.34), 1.8 if staffed else 0.3)
+			root.add_child(_box(Vector3(0.62, 0.08, 0.22), wood, Vector3(-0.08, 0.08, 0.12)))
+			root.add_child(_box(Vector3(0.32, 0.12, 0.16), dark_wood, Vector3(0.14, 0.10, -0.16)))
+			root.add_child(_cyl(0.02, 0.44, wood, Vector3(0.14, 0.32, -0.16)))
+			root.add_child(_cone(0.16, 0.30, sail, Vector3(0.14, 0.36, -0.16)))
+			root.add_child(_cyl(0.09, 0.52, stone, Vector3(-0.28, 0.28, 0.10)))
+			root.add_child(_box(Vector3(0.10, 0.10, 0.10), beacon, Vector3(-0.28, 0.58, 0.10)))
+		"observatory":
+			var marble := _flat_mat(Color(0.84, 0.82, 0.76) * dim_factor, 0.65)
+			var brass := _flat_mat(Color(0.78, 0.64, 0.32) * dim_factor, 0.32, 0.65)
+			root.add_child(_cyl(0.32, 0.34, marble, Vector3(0.0, 0.17, 0.0)))
+			var dome := MeshInstance3D.new()
+			var sph := SphereMesh.new()
+			sph.radius = 0.30
+			sph.height = 0.50
+			sph.radial_segments = 10
+			sph.rings = 5
+			dome.mesh = sph
+			dome.material_override = brass
+			dome.position = Vector3(0.0, 0.38, 0.0)
+			root.add_child(dome)
+			var scope := _cyl(0.055, 0.42, gold, Vector3(0.14, 0.54, 0.12))
+			scope.rotation_degrees = Vector3(42, 32, -25)
+			root.add_child(scope)
+		# ── Age 4: Industrial & Atomic ───────────────────────────────────────
+		"coal_plant":
+			var soot := _flat_mat(Color(0.24, 0.24, 0.27) * dim_factor, 0.82, 0.35)
+			var brick := _flat_mat(Color(0.50, 0.22, 0.16) * dim_factor, 0.86)
+			var glow := _emissive_mat(Color(1.0, 0.56, 0.14), 1.4 if staffed else 0.2)
+			root.add_child(_box(Vector3(0.56, 0.32, 0.42), soot, Vector3(-0.08, 0.16, 0.04)))
+			root.add_child(_box(Vector3(0.42, 0.08, 0.04), glow, Vector3(-0.08, 0.18, 0.26)))
+			root.add_child(_cyl(0.085, 0.86, brick, Vector3(0.22, 0.43, -0.14)))
+			root.add_child(_cyl(0.075, 0.74, brick, Vector3(0.26, 0.37, 0.10)))
+		"factory":
+			var steel := _flat_mat(Color(0.36, 0.40, 0.46) * dim_factor, 0.45, 0.60)
+			var roof := _flat_mat(Color(0.22, 0.26, 0.32) * dim_factor, 0.60, 0.40)
+			var win := _emissive_mat(Color(1.0, 0.76, 0.32), 1.1 if staffed else 0.2)
+			root.add_child(_box(Vector3(0.68, 0.30, 0.48), steel, Vector3(0.0, 0.15, 0.0)))
+			for rx in [-0.20, 0.0, 0.20]:
+				root.add_child(_box(Vector3(0.16, 0.12, 0.46), roof, Vector3(rx, 0.35, 0.0)))
+			root.add_child(_box(Vector3(0.54, 0.07, 0.04), win, Vector3(0.0, 0.18, 0.25)))
+			root.add_child(_cyl(0.065, 0.72, roof, Vector3(-0.26, 0.36, -0.20)))
+		"nuclear_plant":
+			var conc := _flat_mat(Color(0.72, 0.74, 0.78) * dim_factor, 0.76)
+			var core := _emissive_mat(Color(0.26, 0.88, 1.0), 1.8 if staffed else 0.3)
+			root.add_child(_cyl(0.18, 0.66, conc, Vector3(-0.20, 0.33, -0.06)))
+			root.add_child(_cyl(0.15, 0.56, conc, Vector3(0.22, 0.28, -0.12)))
+			var dome := MeshInstance3D.new()
+			var sph := SphereMesh.new()
+			sph.radius = 0.24
+			sph.height = 0.38
+			sph.radial_segments = 10
+			sph.rings = 5
+			dome.mesh = sph
+			dome.material_override = conc
+			dome.position = Vector3(0.02, 0.18, 0.18)
+			root.add_child(dome)
+			root.add_child(_cyl(0.12, 0.06, core, Vector3(0.02, 0.38, 0.18)))
+		"hospital":
+			var white := _flat_mat(Color(0.92, 0.94, 0.96) * dim_factor, 0.55)
+			var red := _emissive_mat(Color(0.96, 0.22, 0.22), 1.2)
+			var glass := _flat_mat(Color(0.28, 0.62, 0.82) * dim_factor, 0.25, 0.20)
+			root.add_child(_box(Vector3(0.64, 0.42, 0.44), white, Vector3(0.0, 0.21, 0.0)))
+			root.add_child(_box(Vector3(0.56, 0.10, 0.46), glass, Vector3(0.0, 0.26, 0.0)))
+			root.add_child(_box(Vector3(0.24, 0.05, 0.08), red, Vector3(0.0, 0.45, 0.0)))
+			root.add_child(_box(Vector3(0.08, 0.05, 0.24), red, Vector3(0.0, 0.45, 0.0)))
+		"university":
+			var sand := _flat_mat(Color(0.76, 0.66, 0.52) * dim_factor, 0.72)
+			var slate := _flat_mat(Color(0.22, 0.30, 0.42) * dim_factor, 0.58)
+			root.add_child(_box(Vector3(0.68, 0.26, 0.52), sand, Vector3(0.0, 0.13, 0.0)))
+			root.add_child(_box(Vector3(0.20, 0.68, 0.20), sand, Vector3(0.0, 0.34, -0.10)))
+			root.add_child(_cone(0.16, 0.28, slate, Vector3(0.0, 0.80, -0.10)))
+			root.add_child(_box(Vector3(0.10, 0.10, 0.04), gold, Vector3(0.0, 0.56, 0.01)))
+		"launchpad":
+			var pad := _flat_mat(Color(0.36, 0.38, 0.42), 0.85)
+			var gantry := _flat_mat(Color(0.86, 0.34, 0.16), 0.55)
+			var rocket := _flat_mat(Color(0.95, 0.96, 0.98), 0.35, 0.25)
+			var flame := _emissive_mat(Color(1.0, 0.62, 0.18), 1.6 if staffed else 0.2)
+			root.add_child(_cyl(0.42, 0.08, pad, Vector3(0.0, 0.04, 0.0)))
+			root.add_child(_box(Vector3(0.10, 0.82, 0.10), gantry, Vector3(-0.18, 0.44, 0.0)))
+			root.add_child(_cyl(0.09, 0.64, rocket, Vector3(0.04, 0.40, 0.0)))
+			root.add_child(_cone(0.095, 0.24, gantry, Vector3(0.04, 0.84, 0.0)))
+			root.add_child(_cone(0.12, 0.14, flame, Vector3(0.04, 0.10, 0.0)))
+		# ── Age 5: Singularity ───────────────────────────────────────────────
+		"datacenter":
+			var obs := _flat_mat(Color(0.10, 0.14, 0.20) * dim_factor, 0.30, 0.65)
+			var neon := _emissive_mat(Color(0.22, 0.90, 1.0), 1.8 if staffed else 0.3)
+			for ix in [-0.20, 0.0, 0.20]:
+				root.add_child(_box(Vector3(0.14, 0.58 + (0.14 if ix == 0.0 else 0.0), 0.44), obs, Vector3(ix, 0.29, 0.0)))
+				root.add_child(_box(Vector3(0.04, 0.46, 0.46), neon, Vector3(ix, 0.30, 0.0)))
+		"ai_safety":
+			var pearl := _flat_mat(Color(0.88, 0.92, 0.96) * dim_factor, 0.35, 0.30)
+			var safe_glow := _emissive_mat(Color(0.32, 0.98, 0.72), 1.7 if staffed else 0.3)
+			root.add_child(_cyl(0.40, 0.14, pearl, Vector3(0.0, 0.07, 0.0)))
+			root.add_child(_cyl(0.26, 0.38, pearl, Vector3(0.0, 0.32, 0.0)))
+			root.add_child(_cyl(0.32, 0.06, safe_glow, Vector3(0.0, 0.42, 0.0)))
+			root.add_child(_cone(0.18, 0.28, gold, Vector3(0.0, 0.64, 0.0)))
+		"fusion":
+			var pearl := _flat_mat(Color(0.80, 0.84, 0.90) * dim_factor, 0.35, 0.45)
+			var plasma := _emissive_mat(Color(0.58, 0.44, 1.0), 2.2 if staffed else 0.4)
+			root.add_child(_cyl(0.42, 0.14, pearl, Vector3(0.0, 0.07, 0.0)))
+			var torus := MeshInstance3D.new()
+			var tm := TorusMesh.new()
+			tm.inner_radius = 0.18
+			tm.outer_radius = 0.34
+			tm.rings = 16
+			tm.ring_segments = 8
+			torus.mesh = tm
+			torus.material_override = plasma
+			torus.position = Vector3(0.0, 0.30, 0.0)
+			root.add_child(torus)
+			root.add_child(_cyl(0.10, 0.54, pearl, Vector3(0.0, 0.27, 0.0)))
+		"scrubber":
+			var white := _flat_mat(Color(0.84, 0.88, 0.92), 0.45, 0.20)
+			var cyan := _emissive_mat(Color(0.28, 0.92, 0.98), 1.2)
+			for sx in [-0.20, 0.20]:
+				root.add_child(_cyl(0.16, 0.62, white, Vector3(sx, 0.31, 0.0)))
+				root.add_child(_cyl(0.17, 0.08, cyan, Vector3(sx, 0.56, 0.0)))
+		"arcology":
+			var glass := _emissive_mat(Color(0.28, 0.86, 0.74), 0.75)
+			var steel := _flat_mat(Color(0.76, 0.82, 0.86), 0.30, 0.50)
+			root.add_child(_cyl(0.46, 0.10, steel, Vector3(0.0, 0.05, 0.0)))
+			var dome := MeshInstance3D.new()
+			var sph := SphereMesh.new()
+			sph.radius = 0.42
+			sph.height = 0.66
+			sph.radial_segments = 10
+			sph.rings = 5
+			dome.mesh = sph
+			dome.material_override = glass
+			dome.position = Vector3(0.0, 0.22, 0.0)
+			root.add_child(dome)
+			root.add_child(_cone(0.10, 0.46, gold, Vector3(0.0, 0.72, 0.0)))
+		"biotech":
+			var mint := _emissive_mat(Color(0.32, 0.96, 0.68), 1.2 if staffed else 0.3)
+			var white := _flat_mat(Color(0.90, 0.94, 0.96), 0.40)
+			root.add_child(_cyl(0.15, 0.62, white, Vector3(-0.16, 0.31, 0.0)))
+			root.add_child(_cyl(0.15, 0.62, white, Vector3(0.16, 0.31, 0.0)))
+			for hy in [0.16, 0.34, 0.52]:
+				root.add_child(_box(Vector3(0.36, 0.05, 0.08), mint, Vector3(0.0, hy, 0.0)))
+		# ── Age 6: Post-Human Transcendence Megaprojects! ────────────────────
+		"dyson":
+			var sun_gold := _emissive_mat(Color(1.0, 0.82, 0.24), 2.4)
+			var dark := _flat_mat(Color(0.16, 0.18, 0.24), 0.25, 0.80)
+			root.add_child(_cyl(0.46, 0.12, dark, Vector3(0.0, 0.06, 0.0)))
+			root.add_child(_cyl(0.12, 0.95, dark, Vector3(0.0, 0.52, 0.0)))
+			for p_i in range(6):
+				var a := float(p_i) * (TAU / 6.0)
+				var petal := _box(Vector3(0.18, 0.38, 0.05), sun_gold, Vector3(cos(a) * 0.34, 0.62, sin(a) * 0.34))
+				petal.rotation = Vector3(0.35, -a, 0.0)
+				root.add_child(petal)
+			var orb := MeshInstance3D.new()
+			var sp := SphereMesh.new()
+			sp.radius = 0.20
+			sp.height = 0.40
+			orb.mesh = sp
+			orb.material_override = sun_gold
+			orb.position = Vector3(0.0, 1.06, 0.0)
+			root.add_child(orb)
+		"matrioshka":
+			var cyan_core := _emissive_mat(Color(0.28, 0.94, 1.0), 2.4)
+			var gold_ring := _emissive_mat(Color(1.0, 0.80, 0.28), 1.8)
+			var base_m := _flat_mat(Color(0.14, 0.18, 0.28), 0.25, 0.80)
+			root.add_child(_cyl(0.44, 0.12, base_m, Vector3(0.0, 0.06, 0.0)))
+			for r_idx in range(2):
+				var t_mi := MeshInstance3D.new()
+				var tm := TorusMesh.new()
+				tm.inner_radius = 0.28 - float(r_idx) * 0.09
+				tm.outer_radius = 0.36 - float(r_idx) * 0.09
+				t_mi.mesh = tm
+				t_mi.material_override = gold_ring if r_idx == 0 else cyan_core
+				t_mi.position = Vector3(0.0, 0.62, 0.0)
+				t_mi.rotation_degrees = Vector3(45.0 if r_idx == 0 else -45.0, float(r_idx) * 60.0, 28.0)
+				root.add_child(t_mi)
+			var core_s := MeshInstance3D.new()
+			var sp := SphereMesh.new()
+			sp.radius = 0.14
+			sp.height = 0.28
+			core_s.mesh = sp
+			core_s.material_override = cyan_core
+			core_s.position = Vector3(0.0, 0.62, 0.0)
+			root.add_child(core_s)
+		"conduit":
+			var portal := _emissive_mat(Color(0.86, 0.36, 1.0), 2.8)
+			var pylon := _flat_mat(Color(0.14, 0.14, 0.20), 0.22, 0.85)
+			root.add_child(_cyl(0.48, 0.12, pylon, Vector3(0.0, 0.06, 0.0)))
+			root.add_child(_box(Vector3(0.14, 1.08, 0.18), pylon, Vector3(-0.34, 0.56, 0.0)))
+			root.add_child(_box(Vector3(0.14, 1.08, 0.18), pylon, Vector3(0.34, 0.56, 0.0)))
+			root.add_child(_box(Vector3(0.82, 0.14, 0.20), gold, Vector3(0.0, 1.12, 0.0)))
+			var gate := MeshInstance3D.new()
+			var tm := TorusMesh.new()
+			tm.inner_radius = 0.18
+			tm.outer_radius = 0.30
+			gate.mesh = tm
+			gate.material_override = portal
+			gate.position = Vector3(0.0, 0.62, 0.0)
+			gate.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+			root.add_child(gate)
 		_:
 			root.add_child(_box(Vector3(0.40, 0.30, 0.40), wood, Vector3(0.0, 0.15, 0.0)))
 			root.add_child(_cone(0.36, 0.28, thatch, Vector3(0.0, 0.42, 0.0)))
@@ -340,6 +564,50 @@ static func create_building_mesh(mesh_type: String, level: int, staffed: bool) -
 	if level >= 3:
 		root.add_child(_cone(0.11, 0.24, gold, Vector3(0.0, 0.90, 0.0)))
 
+	return root
+
+
+static func create_orbital_dyson_ring(map_radius: int = 5) -> Node3D:
+	# Age 6 Post-Human crowning spectacle: a glowing golden-and-cyan Orbital Dyson Halo Ring
+	# encircling the stylized Earth map in high orbit!
+	var root := Node3D.new()
+	var ring_r := maxf(8.2, float(map_radius) * 1.98 + 1.1)
+	var gold_glow := _emissive_mat(Color(1.0, 0.80, 0.28), 1.65)
+	var cyan_glow := _emissive_mat(Color(0.28, 0.92, 1.0), 1.90)
+	var hull := _flat_mat(Color(0.18, 0.22, 0.30), 0.28, 0.82)
+
+	var main_torus := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = ring_r - 0.14
+	tm.outer_radius = ring_r + 0.14
+	tm.rings = 48
+	tm.ring_segments = 10
+	main_torus.mesh = tm
+	main_torus.material_override = gold_glow
+	root.add_child(main_torus)
+
+	var inner_arc := MeshInstance3D.new()
+	var tm2 := TorusMesh.new()
+	tm2.inner_radius = ring_r - 0.56
+	tm2.outer_radius = ring_r - 0.48
+	tm2.rings = 48
+	tm2.ring_segments = 8
+	inner_arc.mesh = tm2
+	inner_arc.material_override = cyan_glow
+	inner_arc.position = Vector3(0.0, 0.26, 0.0)
+	root.add_child(inner_arc)
+
+	# 12 Orbital Collector Stations spaced evenly around the Dyson Ring!
+	for i in range(12):
+		var a := float(i) * (TAU / 12.0)
+		var st := Node3D.new()
+		st.position = Vector3(cos(a) * ring_r, 0.0, sin(a) * ring_r)
+		st.rotation.y = -a
+		st.add_child(_box(Vector3(0.46, 0.22, 0.88), hull, Vector3.ZERO))
+		st.add_child(_box(Vector3(0.18, 0.08, 1.46), gold_glow if (i % 2 == 0) else cyan_glow, Vector3(0.0, 0.14, 0.0)))
+		root.add_child(st)
+
+	root.position = Vector3(0.0, 2.35, 0.0)
 	return root
 
 
@@ -636,6 +904,65 @@ static func create_feature_mesh(feature_id: String) -> Node3D:
 				var fm := _box(Vector3(0.16, 0.07, 0.09), foam, fpos)
 				fm.rotation_degrees = Vector3(0, 32, 0)
 				root.add_child(fm)
+		"iron_vein":
+			var iron_dark := _flat_mat(Color(0.24, 0.26, 0.30), 0.35, 0.72)
+			var rust := _flat_mat(Color(0.62, 0.30, 0.16), 0.78)
+			root.add_child(_cone(0.22, 0.44, iron_dark, Vector3(0.0, 0.22, 0.0)))
+			root.add_child(_box(Vector3(0.16, 0.22, 0.16), rust, Vector3(-0.20, 0.11, 0.12)))
+			root.add_child(_box(Vector3(0.14, 0.18, 0.14), iron_dark, Vector3(0.20, 0.09, -0.10)))
+		"marble_quarry":
+			var marble := _flat_mat(Color(0.92, 0.90, 0.86), 0.45)
+			var gold_v := _emissive_mat(Color(0.96, 0.82, 0.38), 0.45)
+			root.add_child(_box(Vector3(0.46, 0.16, 0.34), marble, Vector3(-0.06, 0.08, 0.0)))
+			root.add_child(_box(Vector3(0.28, 0.24, 0.22), marble, Vector3(0.14, 0.12, -0.10)))
+			root.add_child(_box(Vector3(0.10, 0.26, 0.10), gold_v, Vector3(-0.22, 0.13, 0.16)))
+		"bandit_pass":
+			var rock := _flat_mat(Color(0.30, 0.24, 0.22), 0.90)
+			var flag := _emissive_mat(Color(0.98, 0.24, 0.18), 1.3)
+			root.add_child(_cone(0.26, 0.42, rock, Vector3(-0.14, 0.21, 0.0)))
+			root.add_child(_cone(0.22, 0.36, rock, Vector3(0.18, 0.18, 0.06)))
+			root.add_child(_box(Vector3(0.14, 0.10, 0.04), flag, Vector3(0.0, 0.44, 0.0)))
+		"coal_seam":
+			var coal := _flat_mat(Color(0.10, 0.11, 0.13), 0.35, 0.25)
+			var ember := _emissive_mat(Color(0.98, 0.48, 0.14), 0.85)
+			root.add_child(_box(Vector3(0.42, 0.24, 0.36), coal, Vector3(0.0, 0.12, 0.0)))
+			root.add_child(_cone(0.18, 0.34, coal, Vector3(-0.18, 0.17, -0.10)))
+			root.add_child(_box(Vector3(0.12, 0.12, 0.12), ember, Vector3(0.18, 0.08, 0.14)))
+		"uranium_deposit":
+			var slate := _flat_mat(Color(0.20, 0.24, 0.26), 0.72)
+			var u_glow := _emissive_mat(Color(0.42, 1.0, 0.32), 2.1)
+			root.add_child(_cone(0.20, 0.38, slate, Vector3(0.0, 0.19, 0.0)))
+			for ui in range(4):
+				var ua := float(ui) * 1.57
+				root.add_child(_cone(0.07, 0.26, u_glow, Vector3(cos(ua) * 0.20, 0.13, sin(ua) * 0.20)))
+		"toxic_smog_basin":
+			var bog := _flat_mat(Color(0.22, 0.24, 0.14), 0.55)
+			var fume := _emissive_mat(Color(0.84, 0.92, 0.18), 1.45)
+			root.add_child(_cyl(0.44, 0.03, bog, Vector3(0.0, 0.015, 0.0)))
+			for si in range(4):
+				var sa := float(si) * 1.57 + 0.4
+				root.add_child(_cyl(0.08, 0.30, fume, Vector3(cos(sa) * 0.22, 0.15, sin(sa) * 0.22)))
+		"silicon_flats":
+			var wafer := _emissive_mat(Color(0.32, 0.86, 1.0), 1.35)
+			var quartz := _flat_mat(Color(0.80, 0.88, 0.94), 0.22, 0.45)
+			root.add_child(_cyl(0.40, 0.04, quartz, Vector3(0.0, 0.02, 0.0)))
+			for qi in range(5):
+				var qa := float(qi) * (TAU / 5.0)
+				root.add_child(_box(Vector3(0.08, 0.34, 0.08), wafer if (qi % 2 == 0) else quartz, Vector3(cos(qa) * 0.20, 0.17, sin(qa) * 0.20)))
+		"geothermal_vent":
+			var basalt := _flat_mat(Color(0.18, 0.16, 0.18), 0.88)
+			var magma := _emissive_mat(Color(1.0, 0.36, 0.12), 2.1)
+			root.add_child(_cone(0.34, 0.30, basalt, Vector3(0.0, 0.15, 0.0)))
+			root.add_child(_cyl(0.14, 0.12, magma, Vector3(0.0, 0.28, 0.0)))
+		"cyber_deadzone":
+			var dark := _flat_mat(Color(0.12, 0.12, 0.16), 0.35, 0.70)
+			var red_ai := _emissive_mat(Color(1.0, 0.16, 0.32), 2.2)
+			root.add_child(_cyl(0.42, 0.03, dark, Vector3(0.0, 0.015, 0.0)))
+			root.add_child(_box(Vector3(0.16, 0.44, 0.16), dark, Vector3(0.0, 0.22, 0.0)))
+			root.add_child(_box(Vector3(0.22, 0.08, 0.22), red_ai, Vector3(0.0, 0.46, 0.0)))
+			for ci in range(4):
+				var ca := float(ci) * 1.57
+				root.add_child(_box(Vector3(0.06, 0.12, 0.06), red_ai, Vector3(cos(ca) * 0.38, 0.08, sin(ca) * 0.38)))
 	return root
 
 

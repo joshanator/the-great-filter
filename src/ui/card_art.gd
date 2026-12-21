@@ -115,6 +115,27 @@ func _draw() -> void:
 		"burden_famine_panic":
 			sky_top = Color(0.12, 0.07, 0.14)
 			sky_bot = Color(0.28, 0.14, 0.22)
+		"foundry", "coal_plant", "factory":
+			sky_top = Color(0.12, 0.08, 0.10)
+			sky_bot = Color(0.46, 0.22, 0.12)
+		"library", "aqueduct", "university":
+			sky_top = Color(0.10, 0.22, 0.36)
+			sky_bot = Color(0.56, 0.48, 0.34)
+		"port":
+			sky_top = Color(0.08, 0.20, 0.38)
+			sky_bot = Color(0.48, 0.44, 0.38)
+		"observatory", "launchpad", "celestial_chart":
+			sky_top = Color(0.04, 0.06, 0.18)
+			sky_bot = Color(0.14, 0.24, 0.44)
+		"nuclear_plant", "fusion", "datacenter":
+			sky_top = Color(0.05, 0.08, 0.18)
+			sky_bot = Color(0.12, 0.32, 0.48)
+		"hospital", "biotech", "arcology", "scrubber", "ai_safety":
+			sky_top = Color(0.06, 0.18, 0.24)
+			sky_bot = Color(0.16, 0.44, 0.42)
+		"dyson", "matrioshka", "conduit", "relic_omega_blueprint":
+			sky_top = Color(0.04, 0.04, 0.14)
+			sky_bot = Color(0.28, 0.16, 0.38)
 		_:
 			if card_type == "POLICY":
 				sky_top = Color(0.08, 0.16, 0.28)
@@ -122,6 +143,9 @@ func _draw() -> void:
 			elif card_type == "RELIC":
 				sky_top = Color(0.22, 0.16, 0.08)
 				sky_bot = Color(0.48, 0.34, 0.14)
+			elif card_type == "COUNTERMEASURE":
+				sky_top = Color(0.16, 0.07, 0.12)
+				sky_bot = Color(0.38, 0.16, 0.16)
 
 	_draw_vertical_gradient(Rect2(0, 0, w, h), sky_top, sky_bot, 10)
 
@@ -178,8 +202,37 @@ func _draw() -> void:
 			_draw_relic_oracle(w, h)
 		"burden_famine_panic":
 			_draw_burden_famine(w, h)
+		# Age 3-6 Bespoke Vector Illustrations!
+		"foundry", "coal_plant", "factory":
+			_draw_industrial_foundry(w, h, key)
+		"library", "university":
+			_draw_classical_library(w, h, key == "university")
+		"aqueduct":
+			_draw_aqueduct(w, h)
+		"port":
+			_draw_trade_port(w, h)
+		"observatory", "celestial_chart":
+			_draw_observatory(w, h)
+		"nuclear_plant":
+			_draw_nuclear_plant(w, h)
+		"hospital", "biotech":
+			_draw_medical_center(w, h, key == "biotech")
+		"launchpad":
+			_draw_launchpad(w, h)
+		"datacenter", "ai_safety":
+			_draw_ai_facility(w, h, key == "ai_safety")
+		"fusion":
+			_draw_fusion_tokamak(w, h)
+		"scrubber", "arcology":
+			_draw_arcology_eco(w, h, key == "scrubber")
+		"dyson":
+			_draw_dyson_swarm(w, h)
+		"matrioshka":
+			_draw_matrioshka_brain(w, h)
+		"conduit":
+			_draw_transcendence_conduit(w, h)
 		_:
-			_draw_generic_emblem(w, h)
+			_draw_era_card_emblem(w, h)
 
 	# 3. Crisp inner vignette & gilded hairline frame
 	draw_rect(Rect2(0.5, 0.5, w - 1.0, h - 1.0), Color(accent_color.r, accent_color.g, accent_color.b, 0.65), false, 1.5)
@@ -441,6 +494,164 @@ func _draw_burden_famine(w: float, h: float) -> void:
 	draw_line(Vector2(w * 0.58, h * 0.66), Vector2(w * 0.46, h * 0.92), Color(0.08, 0.04, 0.08), 2.0)
 	draw_line(Vector2(w * 0.76, h * 0.68), Vector2(w * 0.84, h * 0.94), Color(0.08, 0.04, 0.08), 2.0)
 	draw_circle(Vector2(w * 0.50, h * 0.42), 14.0, Color(0.68, 0.30, 0.64, 0.45))
+
+
+func _draw_industrial_foundry(w: float, h: float, kind: String) -> void:
+	draw_rect(Rect2(0, h * 0.72, w, h * 0.28), Color(0.18, 0.14, 0.14), true)
+	# Twin smokestacks + smoke plumes
+	var stack_x := [0.64, 0.78] if kind != "foundry" else [0.70]
+	for sx in stack_x:
+		draw_rect(Rect2(w * sx, h * 0.18, w * 0.08, h * 0.58), Color(0.30, 0.24, 0.24), true)
+		draw_circle(Vector2(w * (sx + 0.04), h * 0.14), 8.0, Color(0.45, 0.42, 0.44, 0.48))
+		draw_circle(Vector2(w * (sx + 0.10), h * 0.08), 10.0, Color(0.40, 0.38, 0.42, 0.32))
+	# Foundry / Factory hall + molten orange furnace glow
+	draw_rect(Rect2(w * 0.16, h * 0.42, w * 0.46, h * 0.36), Color(0.28, 0.22, 0.22) if kind == "foundry" else Color(0.32, 0.36, 0.42), true)
+	draw_polygon(PackedVector2Array([Vector2(w * 0.14, h * 0.42), Vector2(w * 0.39, h * 0.26), Vector2(w * 0.64, h * 0.42)]), PackedColorArray([Color(0.22, 0.18, 0.20)]))
+	draw_circle(Vector2(w * 0.38, h * 0.64), 16.0, Color(1.0, 0.46, 0.12, 0.40))
+	draw_rect(Rect2(w * 0.26, h * 0.56, w * 0.24, h * 0.18), Color(1.0, 0.62, 0.18), true)
+
+
+func _draw_classical_library(w: float, h: float, is_uni: bool) -> void:
+	draw_rect(Rect2(0, h * 0.74, w, h * 0.26), Color(0.30, 0.28, 0.22), true)
+	var marble := Color(0.88, 0.85, 0.78) if not is_uni else Color(0.78, 0.68, 0.54)
+	draw_rect(Rect2(w * 0.16, h * 0.70, w * 0.68, h * 0.10), marble, true)
+	for cx in [0.22, 0.34, 0.46, 0.58, 0.70]:
+		draw_rect(Rect2(w * cx, h * 0.40, w * 0.06, h * 0.30), marble, true)
+	draw_polygon(PackedVector2Array([Vector2(w * 0.14, h * 0.40), Vector2(w * 0.50, h * 0.16), Vector2(w * 0.86, h * 0.40)]), PackedColorArray([Color(0.20, 0.52, 0.66) if not is_uni else Color(0.24, 0.34, 0.48)]))
+	if is_uni:
+		draw_rect(Rect2(w * 0.44, h * 0.14, w * 0.12, h * 0.26), marble, true)
+		draw_circle(Vector2(w * 0.50, h * 0.24), 4.5, Color(1.0, 0.88, 0.42))
+
+
+func _draw_aqueduct(w: float, h: float) -> void:
+	draw_rect(Rect2(0, h * 0.72, w, h * 0.28), Color(0.24, 0.44, 0.24), true)
+	var stone := Color(0.84, 0.80, 0.70)
+	draw_rect(Rect2(w * 0.06, h * 0.32, w * 0.88, h * 0.12), stone, true)
+	draw_rect(Rect2(w * 0.06, h * 0.28, w * 0.88, h * 0.05), Color(0.28, 0.84, 0.98), true)
+	for px in [0.12, 0.36, 0.60, 0.82]:
+		draw_rect(Rect2(w * px, h * 0.42, w * 0.09, h * 0.34), stone, true)
+	for ax in [0.28, 0.52, 0.75]:
+		draw_arc(Vector2(w * ax, h * 0.52), 14.0, PI, TAU, 14, stone, 4.0, true)
+
+
+func _draw_trade_port(w: float, h: float) -> void:
+	draw_rect(Rect2(0, h * 0.66, w, h * 0.34), Color(0.08, 0.34, 0.56), true)
+	draw_line(Vector2(0, h * 0.76), Vector2(w, h * 0.76), Color(0.42, 0.82, 0.96, 0.45), 1.5)
+	# Galleon ship + billowing white sail + lighthouse
+	draw_polygon(PackedVector2Array([Vector2(w * 0.38, h * 0.72), Vector2(w * 0.76, h * 0.72), Vector2(w * 0.68, h * 0.84), Vector2(w * 0.44, h * 0.84)]), PackedColorArray([Color(0.46, 0.28, 0.14)]))
+	draw_line(Vector2(w * 0.56, h * 0.22), Vector2(w * 0.56, h * 0.72), Color(0.58, 0.40, 0.22), 2.5)
+	draw_polygon(PackedVector2Array([Vector2(w * 0.56, h * 0.24), Vector2(w * 0.78, h * 0.64), Vector2(w * 0.56, h * 0.66)]), PackedColorArray([Color(0.96, 0.94, 0.88)]))
+	draw_rect(Rect2(w * 0.14, h * 0.34, w * 0.10, h * 0.40), Color(0.84, 0.82, 0.78), true)
+	draw_circle(Vector2(w * 0.19, h * 0.30), 7.0, Color(1.0, 0.88, 0.36))
+
+
+func _draw_observatory(w: float, h: float) -> void:
+	_draw_stars(w, h, 9)
+	draw_circle(Vector2(w * 0.76, h * 0.24), 11.0, Color(0.94, 0.90, 0.72, 0.85))
+	draw_rect(Rect2(0, h * 0.74, w, h * 0.26), Color(0.18, 0.20, 0.28), true)
+	draw_arc(Vector2(w * 0.44, h * 0.74), 28.0, PI, TAU, 20, Color(0.84, 0.72, 0.40), 16.0, true)
+	draw_line(Vector2(w * 0.48, h * 0.54), Vector2(w * 0.74, h * 0.26), Color(1.0, 0.88, 0.46), 5.0, true)
+
+
+func _draw_nuclear_plant(w: float, h: float) -> void:
+	draw_rect(Rect2(0, h * 0.76, w, h * 0.24), Color(0.16, 0.22, 0.28), true)
+	# Twin cooling towers + cyan reactor dome
+	for tx in [0.22, 0.68]:
+		draw_polygon(PackedVector2Array([Vector2(w * (tx - 0.12), h * 0.78), Vector2(w * (tx - 0.08), h * 0.28), Vector2(w * (tx + 0.08), h * 0.28), Vector2(w * (tx + 0.12), h * 0.78)]), PackedColorArray([Color(0.76, 0.78, 0.82)]))
+		draw_circle(Vector2(w * tx, h * 0.20), 9.0, Color(0.88, 0.94, 0.98, 0.38))
+	draw_circle(Vector2(w * 0.45, h * 0.64), 16.0, Color(0.28, 0.90, 1.0, 0.35))
+	draw_arc(Vector2(w * 0.45, h * 0.76), 16.0, PI, TAU, 16, Color(0.32, 0.92, 1.0), 4.0, true)
+
+
+func _draw_medical_center(w: float, h: float, is_biotech: bool) -> void:
+	draw_rect(Rect2(0, h * 0.74, w, h * 0.26), Color(0.14, 0.30, 0.26), true)
+	if is_biotech:
+		# Glowing DNA double-helix motif
+		for i in range(7):
+			var y := h * (0.18 + float(i) * 0.095)
+			var dx := sin(float(i) * 0.95) * w * 0.16
+			draw_line(Vector2(w * 0.50 - dx, y), Vector2(w * 0.50 + dx, y), Color(0.46, 0.96, 0.78, 0.70), 2.0)
+			draw_circle(Vector2(w * 0.50 - dx, y), 4.0, Color(0.36, 0.94, 1.0))
+			draw_circle(Vector2(w * 0.50 + dx, y), 4.0, Color(1.0, 0.86, 0.38))
+	else:
+		draw_rect(Rect2(w * 0.22, h * 0.32, w * 0.56, h * 0.46), Color(0.92, 0.94, 0.96), true)
+		draw_rect(Rect2(w * 0.46, h * 0.40, w * 0.08, h * 0.28), Color(0.96, 0.22, 0.22), true)
+		draw_rect(Rect2(w * 0.38, h * 0.50, w * 0.24, h * 0.08), Color(0.96, 0.22, 0.22), true)
+
+
+func _draw_launchpad(w: float, h: float) -> void:
+	_draw_stars(w, h, 8)
+	draw_rect(Rect2(0, h * 0.78, w, h * 0.22), Color(0.22, 0.24, 0.28), true)
+	draw_rect(Rect2(w * 0.30, h * 0.26, w * 0.06, h * 0.54), Color(0.88, 0.36, 0.18), true)
+	# Rocket body + exhaust plume
+	draw_circle(Vector2(w * 0.52, h * 0.76), 16.0, Color(1.0, 0.62, 0.18, 0.55))
+	draw_rect(Rect2(w * 0.46, h * 0.30, w * 0.12, h * 0.44), Color(0.95, 0.96, 0.98), true)
+	draw_polygon(PackedVector2Array([Vector2(w * 0.46, h * 0.30), Vector2(w * 0.52, h * 0.14), Vector2(w * 0.58, h * 0.30)]), PackedColorArray([Color(0.92, 0.34, 0.18)]))
+
+
+func _draw_ai_facility(w: float, h: float, is_safety: bool) -> void:
+	var glow := Color(0.32, 0.98, 0.72) if is_safety else Color(0.24, 0.88, 1.0)
+	draw_circle(Vector2(w * 0.50, h * 0.48), 28.0, Color(glow.r, glow.g, glow.b, 0.24))
+	if is_safety:
+		draw_arc(Vector2(w * 0.50, h * 0.48), 22.0, 0.0, TAU, 24, glow, 3.0, true)
+		draw_polygon(PackedVector2Array([Vector2(w * 0.50, h * 0.26), Vector2(w * 0.64, h * 0.44), Vector2(w * 0.50, h * 0.72), Vector2(w * 0.36, h * 0.44)]), PackedColorArray([Color(1.0, 0.86, 0.38)]))
+	else:
+		for sx in [0.24, 0.44, 0.64]:
+			draw_rect(Rect2(w * sx, h * 0.24, w * 0.12, h * 0.58), Color(0.10, 0.14, 0.22), true)
+			for ly in [0.32, 0.44, 0.56, 0.68]:
+				draw_line(Vector2(w * (sx + 0.02), h * ly), Vector2(w * (sx + 0.10), h * ly), glow, 2.2)
+
+
+func _draw_fusion_tokamak(w: float, h: float) -> void:
+	draw_circle(Vector2(w * 0.50, h * 0.50), 32.0, Color(0.56, 0.42, 1.0, 0.30))
+	draw_arc(Vector2(w * 0.50, h * 0.50), 22.0, 0.0, TAU, 28, Color(0.68, 0.54, 1.0), 7.0, true)
+	draw_arc(Vector2(w * 0.50, h * 0.50), 22.0, 0.0, TAU, 28, Color(0.36, 0.94, 1.0), 2.5, true)
+	draw_circle(Vector2(w * 0.50, h * 0.50), 8.0, Color(0.95, 0.98, 1.0))
+
+
+func _draw_arcology_eco(w: float, h: float, is_scrubber: bool) -> void:
+	draw_rect(Rect2(0, h * 0.72, w, h * 0.28), Color(0.14, 0.36, 0.24), true)
+	if is_scrubber:
+		for tx in [0.28, 0.60]:
+			draw_rect(Rect2(w * tx, h * 0.28, w * 0.14, h * 0.48), Color(0.86, 0.90, 0.94), true)
+			draw_circle(Vector2(w * (tx + 0.07), h * 0.40), 7.0, Color(0.28, 0.92, 0.98))
+	else:
+		draw_circle(Vector2(w * 0.50, h * 0.70), 32.0, Color(0.28, 0.88, 0.76, 0.55))
+		draw_arc(Vector2(w * 0.50, h * 0.72), 32.0, PI, TAU, 24, Color(0.68, 0.98, 0.92), 2.5, true)
+		draw_polygon(PackedVector2Array([Vector2(w * 0.46, h * 0.72), Vector2(w * 0.50, h * 0.18), Vector2(w * 0.54, h * 0.72)]), PackedColorArray([Color(1.0, 0.86, 0.38)]))
+
+
+func _draw_dyson_swarm(w: float, h: float) -> void:
+	_draw_stars(w, h, 9)
+	draw_circle(Vector2(w * 0.50, h * 0.50), 30.0, Color(1.0, 0.76, 0.20, 0.35))
+	draw_circle(Vector2(w * 0.50, h * 0.50), 15.0, Color(1.0, 0.94, 0.52))
+	draw_arc(Vector2(w * 0.50, h * 0.50), 26.0, 0.0, TAU, 28, Color(1.0, 0.82, 0.28), 3.0, true)
+	draw_arc(Vector2(w * 0.50, h * 0.50), 34.0, 0.4, PI + 0.4, 20, Color(0.36, 0.92, 1.0), 2.5, true)
+
+
+func _draw_matrioshka_brain(w: float, h: float) -> void:
+	_draw_stars(w, h, 9)
+	draw_circle(Vector2(w * 0.50, h * 0.50), 30.0, Color(0.28, 0.92, 1.0, 0.28))
+	for rad in [12.0, 21.0, 30.0]:
+		draw_arc(Vector2(w * 0.50, h * 0.50), rad, 0.0, TAU, 24, Color(0.36, 0.94, 1.0) if rad < 25.0 else Color(1.0, 0.84, 0.34), 2.5, true)
+	draw_circle(Vector2(w * 0.50, h * 0.50), 6.0, Color(1.0, 0.98, 0.90))
+
+
+func _draw_transcendence_conduit(w: float, h: float) -> void:
+	_draw_stars(w, h, 9)
+	draw_circle(Vector2(w * 0.50, h * 0.50), 32.0, Color(0.84, 0.36, 1.0, 0.34))
+	draw_rect(Rect2(w * 0.22, h * 0.20, w * 0.08, h * 0.66), Color(0.18, 0.18, 0.26), true)
+	draw_rect(Rect2(w * 0.70, h * 0.20, w * 0.08, h * 0.66), Color(0.18, 0.18, 0.26), true)
+	draw_rect(Rect2(w * 0.20, h * 0.16, w * 0.60, h * 0.08), Color(1.0, 0.84, 0.34), true)
+	draw_arc(Vector2(w * 0.50, h * 0.54), 19.0, 0.0, TAU, 28, Color(0.92, 0.44, 1.0), 4.5, true)
+	draw_circle(Vector2(w * 0.50, h * 0.54), 11.0, Color(0.46, 0.96, 1.0, 0.85))
+
+
+func _draw_era_card_emblem(w: float, h: float) -> void:
+	_draw_stars(w, h, 6)
+	draw_circle(Vector2(w * 0.50, h * 0.50), 26.0, Color(accent_color.r, accent_color.g, accent_color.b, 0.26))
+	draw_arc(Vector2(w * 0.50, h * 0.50), 20.0, 0.0, TAU, 24, accent_color, 2.5, true)
+	draw_polygon(PackedVector2Array([Vector2(w * 0.50, h * 0.28), Vector2(w * 0.62, h * 0.50), Vector2(w * 0.50, h * 0.72), Vector2(w * 0.38, h * 0.50)]), PackedColorArray([accent_color.lightened(0.25)]))
 
 
 func _draw_generic_emblem(w: float, h: float) -> void:

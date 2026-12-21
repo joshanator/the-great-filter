@@ -375,7 +375,7 @@ func _populate_frontier_features(new_coords: Array[Vector2i], rng: RandomNumberG
 	var usable_land: Array[Vector2i] = []
 	for c in new_coords:
 		var b := String(tiles[c]["biome"])
-		if b == "plains" or b == "forest" or b == "hills" or b == "coast":
+		if b == "plains" or b == "forest" or b == "hills" or b == "coast" or (target_age >= 3 and (b == "mountain" or b == "desert")):
 			usable_land.append(c)
 	_shuffle_coords(usable_land, rng)
 
@@ -387,7 +387,7 @@ func _populate_frontier_features(new_coords: Array[Vector2i], rng: RandomNumberG
 		var fid := String(raw_fid)
 		var chosen := Vector2i(999, 999)
 		for c in usable_land:
-			if not String(tiles[c]["feature"]).is_empty():
+			if not String(tiles[c]["feature"]).is_empty() or not String(tiles[c]["building_id"]).is_empty():
 				continue
 			var b := String(tiles[c]["biome"])
 			var fresh := is_natural_freshwater(c)
@@ -403,6 +403,14 @@ func _populate_frontier_features(new_coords: Array[Vector2i], rng: RandomNumberG
 					ok = fresh or b == "plains" or b == "coast"
 				"clay_banks":
 					ok = fresh or b == "coast" or b == "plains"
+				"iron_vein", "coal_seam":
+					ok = (b == "hills" or b == "mountain")
+				"marble_quarry", "uranium_deposit":
+					ok = (b == "hills" or b == "mountain" or b == "desert")
+				"silicon_flats":
+					ok = (b == "desert" or b == "plains" or b == "coast")
+				"geothermal_vent":
+					ok = (b == "mountain" or b == "hills" or b == "coast")
 				_:
 					ok = true
 			if ok:
@@ -410,7 +418,7 @@ func _populate_frontier_features(new_coords: Array[Vector2i], rng: RandomNumberG
 				break
 		if chosen == Vector2i(999, 999):
 			for c in usable_land:
-				if String(tiles[c]["feature"]).is_empty():
+				if String(tiles[c]["feature"]).is_empty() and String(tiles[c]["building_id"]).is_empty():
 					chosen = c
 					break
 		if chosen != Vector2i(999, 999):
@@ -420,18 +428,20 @@ func _populate_frontier_features(new_coords: Array[Vector2i], rng: RandomNumberG
 		var dfid := String(raw_dfid)
 		var chosen := Vector2i(999, 999)
 		for c in usable_land:
-			if not String(tiles[c]["feature"]).is_empty():
+			if not String(tiles[c]["feature"]).is_empty() or not String(tiles[c]["building_id"]).is_empty():
 				continue
 			var b := String(tiles[c]["biome"])
 			var fresh := is_natural_freshwater(c)
 			var ok := false
 			match dfid:
-				"raider_encampment", "mammoth_herd":
-					ok = (b == "plains" or b == "hills")
-				"blight_marsh", "venomous_wilds":
-					ok = (b == "forest" or b == "coast")
+				"raider_encampment", "mammoth_herd", "bandit_pass":
+					ok = (b == "plains" or b == "hills" or b == "mountain")
+				"blight_marsh", "venomous_wilds", "toxic_smog_basin":
+					ok = (b == "forest" or b == "coast" or b == "hills")
 				"floodplain_rapids":
 					ok = fresh or b == "coast" or b == "plains"
+				"cyber_deadzone":
+					ok = (b == "desert" or b == "plains" or b == "hills")
 				_:
 					ok = true
 			if ok:
@@ -439,7 +449,7 @@ func _populate_frontier_features(new_coords: Array[Vector2i], rng: RandomNumberG
 				break
 		if chosen == Vector2i(999, 999):
 			for c in usable_land:
-				if String(tiles[c]["feature"]).is_empty():
+				if String(tiles[c]["feature"]).is_empty() and String(tiles[c]["building_id"]).is_empty():
 					chosen = c
 					break
 		if chosen != Vector2i(999, 999):
@@ -495,11 +505,19 @@ static func get_shared_edge_world_endpoints(a: Vector2i, b: Vector2i, hex_size: 
 static func get_tile_unlock_info(biome: String, discovered_techs: Dictionary = {}) -> Dictionary:
 	match biome:
 		"mountain":
+			if discovered_techs.has("iron_metallurgy"):
+				return {
+					"usable": true,
+					"title": "Mountain (Mined)",
+					"requirement": "Unlocked by Iron Metallurgy",
+					"description": "High-altitude alpine peaks opened by Iron Metallurgy — ideal for Foundries, Observatories, & Power Plants.",
+					"passive_note": "",
+				}
 			return {
 				"usable": false,
 				"title": "Mountain — UNUSABLE",
-				"requirement": "Requires Deep Mining (Age 3)",
-				"description": "Impassable alpine peaks. Too steep and rocky to build on until industrial Deep Mining.",
+				"requirement": "Requires Iron Metallurgy (Age 3 Tech)",
+				"description": "Impassable alpine peaks. Too steep and rocky to build on until Age 3 Iron Metallurgy.",
 				"passive_note": "",
 			}
 		"desert":
@@ -522,16 +540,24 @@ static func get_tile_unlock_info(biome: String, discovered_techs: Dictionary = {
 			return {
 				"usable": false,
 				"title": "Freshwater Lake — UNUSABLE",
-				"requirement": "Requires Maritime Engineering (Age 3)",
-				"description": "Inland freshwater basin. Cannot be built on yet, but grants Fresh Water (+1 Food) to adjacent hexes!",
+				"requirement": "Natural Freshwater Basin",
+				"description": "Inland freshwater basin. Grants Fresh Water (+1 Food) to adjacent hexes and feeds Canals & Aqueducts!",
 				"passive_note": "Grants Fresh Water to adjacent hexes",
 			}
 		"ocean":
+			if discovered_techs.has("sailing_compass"):
+				return {
+					"usable": true,
+					"title": "Ocean (Navigable)",
+					"requirement": "Unlocked by Compass & Seafaring",
+					"description": "Open sea lanes unlocked by Compass & Seafaring — ready for Maritime Trade Ports!",
+					"passive_note": "",
+				}
 			return {
 				"usable": false,
 				"title": "Ocean — UNUSABLE",
-				"requirement": "Requires Seafaring & Navigation (Age 3)",
-				"description": "Deep saltwater sea. Impassable and unusable until Age 3 seafaring technology.",
+				"requirement": "Requires Compass & Seafaring (Age 3 Tech)",
+				"description": "Deep saltwater sea. Impassable until Age 3 Compass & Seafaring enables Maritime Trade Ports.",
 				"passive_note": "",
 			}
 		_:
@@ -556,20 +582,24 @@ func is_natural_freshwater(coord: Vector2i) -> bool:
 	return false
 
 
+static func _is_water_chain_building(bid: String) -> bool:
+	return bid == "irrigation_canal" or bid == "aqueduct"
+
+
 func get_irrigated_hexes() -> Dictionary:
-	# BFS from Irrigation Canals connected to natural Fresh Water (rivers/lakes):
-	# connected canals chain Fresh Water & Rich Soil (3/3) outward to all 6 neighbors (and further canals!).
+	# BFS from Irrigation Canals & Grand Aqueducts connected to natural Fresh Water (rivers/lakes):
+	# connected canals/aqueducts chain Fresh Water & Rich Soil (3/3) outward to all 6 neighbors!
 	var connected_canals: Dictionary = {}
 	var queue: Array[Vector2i] = []
 	for c in tiles:
-		if String(tiles[c].get("building_id", "")) == "irrigation_canal" and is_natural_freshwater(c):
+		if _is_water_chain_building(String(tiles[c].get("building_id", ""))) and is_natural_freshwater(c):
 			connected_canals[c] = true
 			queue.append(c)
 
 	while not queue.is_empty():
 		var cur: Vector2i = queue.pop_front()
 		for n in get_neighbors(cur):
-			if not connected_canals.has(n) and String(tiles[n].get("building_id", "")) == "irrigation_canal":
+			if not connected_canals.has(n) and _is_water_chain_building(String(tiles[n].get("building_id", ""))):
 				connected_canals[n] = true
 				queue.append(n)
 
@@ -761,7 +791,7 @@ func place_structure(coord: Vector2i, card: Dictionary, discovered_techs: Dictio
 				cur_tot -= 1
 
 	tile["damaged"] = false
-	if String(card["id"]) == "irrigation_canal":
+	if _is_water_chain_building(String(card["id"])):
 		sync_irrigation_soil()
 	return check
 
@@ -807,7 +837,7 @@ static func _evaluate_pair_synergy(bid: String, neighbor_bid: String) -> Diction
 	# Directed synergy received by `bid` when adjacent to `neighbor_bid`.
 	if bid.is_empty() or neighbor_bid.is_empty():
 		return {}
-	if (bid == "forager_camp" or bid == "river_farmstead") and neighbor_bid == "granary":
+	if (bid == "forager_camp" or bid == "river_farmstead") and (neighbor_bid == "granary" or neighbor_bid == "aqueduct"):
 		return {"food": 2, "text": "+2 Food"}
 	if (bid == "forager_camp" or bid == "river_farmstead") and neighbor_bid == "irrigation_canal":
 		return {"food": 2, "text": "+2 Food"}
@@ -821,6 +851,19 @@ static func _evaluate_pair_synergy(bid: String, neighbor_bid: String) -> Diction
 		return {"food": 1, "predator_def": 1, "text": "+1 Food, +1 Pred Def"}
 	if bid == "herb_apothecary" and (neighbor_bid == "cave_shelter" or neighbor_bid == "stone_shelter" or neighbor_bid == "elder_hall"):
 		return {"insight": 1, "mortality_reduction": 0.10, "text": "+1 Insight, -0.10 Mort"}
+	# Age 3-6 Adjacency Synergies!
+	if (bid == "iron_foundry" or bid == "steel_factory") and (neighbor_bid == "coal_plant" or neighbor_bid == "trade_port" or neighbor_bid == "aqueduct"):
+		return {"materials": 3, "text": "+3 Mat"}
+	if (bid == "great_library" or bid == "research_university") and (neighbor_bid == "observatory" or neighbor_bid == "aqueduct" or neighbor_bid == "orbital_radar"):
+		return {"insight": 4, "text": "+4 Insight"}
+	if bid == "trade_port" and (neighbor_bid == "trade_port" or neighbor_bid == "aqueduct" or neighbor_bid == "iron_foundry"):
+		return {"food": 2, "materials": 2, "text": "+2 Food, +2 Mat"}
+	if (bid == "modern_hospital" or bid == "biotech_center") and (neighbor_bid == "research_university" or neighbor_bid == "arcology_dome" or neighbor_bid == "aqueduct"):
+		return {"insight": 3, "mortality_reduction": 0.12, "text": "+3 Ins, -0.12 Mort"}
+	if bid == "compute_cluster" and (neighbor_bid == "fusion_grid" or neighbor_bid == "nuclear_plant" or neighbor_bid == "ai_safety_core"):
+		return {"insight": 8, "text": "+8 Insight"}
+	if (bid == "dyson_collector" or bid == "matrioshka_brain" or bid == "transcendence_conduit") and (neighbor_bid == "dyson_collector" or neighbor_bid == "matrioshka_brain" or neighbor_bid == "transcendence_conduit" or neighbor_bid == "fusion_grid"):
+		return {"insight": 12, "materials": 6, "text": "+12 Ins, +6 Mat"}
 	return {}
 
 
@@ -1240,12 +1283,177 @@ static func get_feature_info(feature_id: String) -> Dictionary:
 				"immediate_payout": {"food": 7, "materials": 5, "insight": 3},
 				"summary": "Uncontrolled raging river basin! Building risks Washout (Card BURNED with no build & population loss). Taming yields +7 Food, +5 Mat, +3 Insight!",
 			}
+		# ── Age 3 (Classical & Renaissance) Resources & Hazards ──────────────
+		"iron_vein":
+			return {
+				"id": "iron_vein",
+				"age": 3,
+				"name": "Rich Iron Ore Vein",
+				"short_name": "Iron",
+				"icon_id": "materials",
+				"dangerous": false,
+				"short_tag": "+4 Mat/t",
+				"yields": {"materials": 4},
+				"immediate_payout": {"materials": 5},
+				"mortality_reduction": 0.0,
+				"compatible_buildings": ["iron_foundry", "steel_factory", "coal_plant", "trade_port", "stone_gatherer", "flint_workshop", "dyson_collector"],
+				"compatible_hint": "Foundry / Factory / Mining / Power buildings",
+				"summary": "Age 3 magnetite iron deposit. +4 Mat/t when worked by Foundry/Factory/Mining buildings (+5 Mat immediately).",
+			}
+		"marble_quarry":
+			return {
+				"id": "marble_quarry",
+				"age": 3,
+				"name": "White Marble Quarry",
+				"short_name": "Marble",
+				"icon_id": "insight",
+				"dangerous": false,
+				"short_tag": "+3 Mat, +2 Ins/t",
+				"yields": {"materials": 3, "insight": 2},
+				"immediate_payout": {"materials": 4, "insight": 3},
+				"mortality_reduction": 0.0,
+				"compatible_buildings": ["great_library", "aqueduct", "observatory", "iron_foundry", "research_university", "stone_shelter", "arcology_dome"],
+				"compatible_hint": "Library / Aqueduct / Observatory / Civic buildings",
+				"summary": "Age 3 gleaming marble beds. +3 Mat & +2 Insight/t when worked by Civic/Knowledge/Masonry buildings (+4 Mat, +3 Ins immediately).",
+			}
+		"bandit_pass":
+			return {
+				"id": "bandit_pass",
+				"age": 3,
+				"name": "Corsair & Bandit Pass",
+				"dangerous": true,
+				"short_tag": "⚠ BANDITS",
+				"base_fail_chance": 0.38,
+				"mitigate_tech": "writing_laws",
+				"mitigate_tech_name": "Writing & Law",
+				"mitigate_chance": 0.14,
+				"hunter_chance": 0.10,
+				"mitigate_cards": ["iron_foundry", "trade_port", "watchtower"],
+				"mitigate_card_hint": "Iron Foundry / Trade Port",
+				"immediate_payout": {"food": 8, "materials": 10, "insight": 6},
+				"summary": "Age 3 fortified highwaymen! Building risks Ambush (Card BURNED & population loss). Conquering claims +8 Food, +10 Mat, +6 Insight!",
+			}
+		# ── Age 4 (Industrial & Atomic) Resources & Hazards ──────────────────
+		"coal_seam":
+			return {
+				"id": "coal_seam",
+				"age": 4,
+				"name": "Deep Anthracite Coal",
+				"short_name": "Coal",
+				"icon_id": "materials",
+				"dangerous": false,
+				"short_tag": "+5 Mat/t",
+				"yields": {"materials": 5},
+				"immediate_payout": {"materials": 6},
+				"mortality_reduction": 0.0,
+				"compatible_buildings": ["coal_plant", "steel_factory", "iron_foundry", "fusion_grid", "atmospheric_scrubber"],
+				"compatible_hint": "Power / Factory / Industrial buildings",
+				"summary": "Age 4 dense coal bed. +5 Mat/t when worked by Power/Factory/Industrial buildings (+6 Mat immediately).",
+			}
+		"uranium_deposit":
+			return {
+				"id": "uranium_deposit",
+				"age": 4,
+				"name": "Uranium Pitchblende",
+				"short_name": "Uranium",
+				"icon_id": "insight",
+				"dangerous": false,
+				"short_tag": "+4 Mat, +4 Ins/t",
+				"yields": {"materials": 4, "insight": 4},
+				"immediate_payout": {"materials": 5, "insight": 5},
+				"mortality_reduction": 0.0,
+				"compatible_buildings": ["nuclear_plant", "fusion_grid", "research_university", "orbital_radar", "dyson_collector"],
+				"compatible_hint": "Nuclear / Fusion / Science / Orbital buildings",
+				"summary": "Age 4 fissile ore deposit. +4 Mat & +4 Insight/t when worked by Nuclear/Fusion/Science buildings (+5 Mat, +5 Ins immediately).",
+			}
+		"toxic_smog_basin":
+			return {
+				"id": "toxic_smog_basin",
+				"age": 4,
+				"name": "Sulfur Smog Caldera",
+				"dangerous": true,
+				"short_tag": "⚠ TOXIC",
+				"base_fail_chance": 0.36,
+				"mitigate_tech": "germ_theory",
+				"mitigate_tech_name": "Germ Theory",
+				"mitigate_chance": 0.14,
+				"hunter_chance": 0.10,
+				"mitigate_cards": ["modern_hospital", "atmospheric_scrubber", "arcology_dome"],
+				"mitigate_card_hint": "Modern Hospital / Scrubber",
+				"immediate_payout": {"materials": 10, "insight": 12},
+				"summary": "Age 4 choking industrial caldera! Building risks Poisoning (Card BURNED & casualties). Reclaiming yields +10 Mat, +12 Insight!",
+			}
+		# ── Age 5-6 (Singularity & Post-Human) Resources & Hazards ───────────
+		"silicon_flats":
+			return {
+				"id": "silicon_flats",
+				"age": 5,
+				"name": "Ultra-Pure Silicon Flats",
+				"short_name": "Silicon",
+				"icon_id": "insight",
+				"dangerous": false,
+				"short_tag": "+8 Ins/t",
+				"yields": {"insight": 8},
+				"immediate_payout": {"insight": 10},
+				"mortality_reduction": 0.0,
+				"compatible_buildings": ["compute_cluster", "ai_safety_core", "research_university", "matrioshka_brain", "transcendence_conduit"],
+				"compatible_hint": "Compute / AI Safety / Orbital Brain buildings",
+				"summary": "Age 5 semiconductor quartz desert. +8 Insight/t when worked by Compute/AI/Orbital buildings (+10 Insight immediately).",
+			}
+		"geothermal_vent":
+			return {
+				"id": "geothermal_vent",
+				"age": 5,
+				"name": "Deep Geothermal Rift",
+				"short_name": "Geotherm",
+				"icon_id": "materials",
+				"dangerous": false,
+				"short_tag": "+6 Mat, +4 Ins/t",
+				"yields": {"materials": 6, "insight": 4},
+				"immediate_payout": {"materials": 8, "insight": 6},
+				"mortality_reduction": 0.0,
+				"compatible_buildings": ["fusion_grid", "nuclear_plant", "arcology_dome", "atmospheric_scrubber", "dyson_collector", "transcendence_conduit"],
+				"compatible_hint": "Fusion / Arcology / Scrubber / Megaproject buildings",
+				"summary": "Age 5 planetary magma heat rift. +6 Mat & +4 Insight/t when worked by Fusion/Arcology/Megaprojects (+8 Mat, +6 Ins immediately).",
+			}
+		"cyber_deadzone":
+			return {
+				"id": "cyber_deadzone",
+				"age": 5,
+				"name": "Rogue Drone Deadzone",
+				"dangerous": true,
+				"short_tag": "⚠ ROGUE AI",
+				"base_fail_chance": 0.36,
+				"mitigate_tech": "ai_alignment",
+				"mitigate_tech_name": "AI Alignment",
+				"mitigate_chance": 0.12,
+				"hunter_chance": 0.08,
+				"mitigate_cards": ["ai_safety_core", "biotech_center", "arcology_dome"],
+				"mitigate_card_hint": "AI Safety Core / Arcology",
+				"immediate_payout": {"materials": 14, "insight": 18},
+				"summary": "Age 5 autonomous drone exclusion zone! Building risks Swarm Ambush (Card BURNED & casualties). Clearing yields +14 Mat, +18 Insight!",
+			}
 		_:
 			return {}
 
 
 static func get_age_feature_ids(age_id: int) -> Dictionary:
-	if age_id >= 2:
+	if age_id >= 5:
+		return {
+			"resources": ["silicon_flats", "geothermal_vent", "uranium_deposit", "silicon_flats"],
+			"hazards": ["cyber_deadzone", "toxic_smog_basin"],
+		}
+	if age_id == 4:
+		return {
+			"resources": ["coal_seam", "uranium_deposit", "iron_vein", "coal_seam"],
+			"hazards": ["toxic_smog_basin", "bandit_pass"],
+		}
+	if age_id == 3:
+		return {
+			"resources": ["iron_vein", "marble_quarry", "copper_ore", "fertile_silt"],
+			"hazards": ["bandit_pass", "raider_encampment"],
+		}
+	if age_id == 2:
 		return {
 			"resources": ["fertile_silt", "clay_banks", "copper_ore", "wild_livestock"],
 			"hazards": ["raider_encampment", "blight_marsh", "floodplain_rapids"],
@@ -1254,6 +1462,99 @@ static func get_age_feature_ids(age_id: int) -> Dictionary:
 		"resources": ["wild_game", "wild_berries", "flint_deposit", "medicinal_herbs"],
 		"hazards": ["apex_predators", "mammoth_herd", "venomous_wilds"],
 	}
+
+
+func sculpt_earth_globe_map(rng: RandomNumberGenerator) -> void:
+	# Transforms unoccupied tiles across the radius-5 (91-hex) map into a recognizable stylized
+	# Full Earth World Map (Americas west, Atlantic rift, Europe/Africa center, Eurasia/Asia east,
+	# Australia southeast, Pacific ocean rim, polar peaks) while preserving ALL built structures!
+	if tiles.is_empty():
+		return
+	var max_x := float(maxi(1, radius)) * sqrt(3.0)
+	var max_z := float(maxi(1, radius)) * 1.5
+	var sculpted_land: Array[Vector2i] = []
+
+	for c in tiles:
+		var t: Dictionary = tiles[c]
+		# Never overwrite the Origin Capital or any hex with a built structure!
+		if bool(t.get("is_capital", false)) or not String(t.get("building_id", "")).is_empty():
+			continue
+		var wp := axial_to_world(c, 1.0)
+		var nx := clampf(wp.x / maxf(1.0, max_x), -1.0, 1.0) # -1 West .. +1 East
+		var nz := clampf(wp.z / maxf(1.0, max_z), -1.0, 1.0) # -1 North .. +1 South
+
+		var biome := "ocean"
+		# Polar mountain/ice caps at far north & south edges
+		if nz <= -0.84 or nz >= 0.84:
+			biome = "mountain" if absf(nx) < 0.48 else "ocean"
+		# ── AMERICAS (West hemisphere: nx in [-0.88, -0.26]) ─────────────────
+		elif nx >= -0.86 and nx <= -0.28 and nz >= -0.78 and nz <= -0.02:
+			# North America
+			if nx < -0.68:
+				biome = "mountain" if nz > -0.42 else "forest" # Rockies / Alaska
+			elif nz < -0.35:
+				biome = "forest" # Boreal / Canada
+			elif nx > -0.38:
+				biome = "coast" # Atlantic seaboard
+			else:
+				biome = "plains" # Great Plains
+		elif nx >= -0.58 and nx <= -0.36 and nz > -0.02 and nz <= 0.16:
+			# Central America Isthmus
+			biome = "coast"
+		elif nx >= -0.56 and nx <= -0.24 and nz > 0.16 and nz <= 0.78:
+			# South America
+			if nx < -0.45:
+				biome = "mountain" # Andes
+			elif nz < 0.48:
+				biome = "forest" # Amazon
+			else:
+				biome = "plains" # Pampas
+		# ── ATLANTIC OCEAN RIFT (nx in (-0.28, -0.08)) ───────────────────────
+		elif nx > -0.28 and nx < -0.08:
+			biome = "ocean"
+		# ── EUROPE & AFRICA (Center: nx in [-0.08, 0.28]) ────────────────────
+		elif nx >= -0.08 and nx <= 0.28 and nz >= -0.76 and nz <= -0.18:
+			# Europe
+			if nz > -0.34 and nx > 0.02 and nx < 0.18:
+				biome = "mountain" # Alps
+			elif nx < 0.02:
+				biome = "coast"
+			else:
+				biome = "plains" if rng.randf() < 0.55 else "forest"
+		elif nx >= -0.06 and nx <= 0.26 and nz > -0.18 and nz <= 0.72:
+			# Africa
+			if nz < 0.14:
+				biome = "desert" # Sahara
+			elif nz < 0.42:
+				biome = "forest" if nx < 0.12 else "plains" # Congo / Rift
+			else:
+				biome = "hills" # Southern Africa
+		# ── EURASIA / ASIA (East: nx in (0.28, 0.84]) ────────────────────────
+		elif nx > 0.28 and nx <= 0.84 and nz >= -0.74 and nz <= 0.22:
+			if nx > 0.36 and nx < 0.62 and nz > -0.18 and nz < 0.08:
+				biome = "mountain" # Himalayas / Tibetan Plateau
+			elif nx < 0.42 and nz >= 0.02:
+				biome = "desert" # Arabia / Gobi
+			elif nz < -0.36:
+				biome = "forest" # Siberia
+			elif nx > 0.70:
+				biome = "coast" # Pacific Rim / East Asia
+			else:
+				biome = "plains" if rng.randf() < 0.60 else "hills"
+		# ── AUSTRALIA (Southeast island: nx in [0.44, 0.78], nz in [0.34, 0.68]) ─
+		elif nx >= 0.44 and nx <= 0.78 and nz >= 0.34 and nz <= 0.68:
+			biome = "desert" if (nx > 0.52 and nx < 0.68) else "coast"
+
+		_set_tile_biome(c, biome, rng)
+		if biome != "ocean" and biome != "lake":
+			sculpted_land.append(c)
+		else:
+			t["feature"] = ""
+			t["has_river"] = false
+
+	# Re-seed Age 5 high-tech resources & hazards on unoccupied sculpted continents!
+	_populate_frontier_features(sculpted_land, rng, 5)
+	sync_irrigation_soil()
 
 
 static func is_dangerous_feature(feature_id: String) -> bool:

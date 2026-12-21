@@ -19,6 +19,8 @@ var rivers_root: Node3D
 var features_root: Node3D
 var buildings_root: Node3D
 var humans_root: Node3D
+var orbital_ring_root: Node3D
+var _orbital_ring_age: int = -1
 
 var tile_nodes: Dictionary = {}      # Vector2i -> {root: Node3D, mesh: MeshInstance3D, mat: ShaderMaterial, water: MeshInstance3D}
 var feature_nodes: Dictionary = {}   # Vector2i -> {node: Node3D, fid: String, built: bool}
@@ -67,6 +69,10 @@ func _ready() -> void:
 	humans_root = Node3D.new()
 	humans_root.name = "HumansRoot"
 	add_child(humans_root)
+
+	orbital_ring_root = Node3D.new()
+	orbital_ring_root.name = "OrbitalRingRoot"
+	add_child(orbital_ring_root)
 
 
 func bind_state(game_state: GameState) -> void:
@@ -166,23 +172,55 @@ func rebuild_map(animate_pop: bool = true) -> void:
 		rivers_root.add_child(rnode)
 		river_entries.append({"a": a, "b": b, "mat": rinfo["mat"]})
 
-	# Fit camera distance nicely above the bottom card hand
-	target_cam_distance = 10.6 if state.hex_map.radius <= 2 else 14.0
+	# Fit camera distance nicely above the bottom card hand across Ages 1-6 (r=2 -> r=5 full Earth!)
+	var r_now := state.hex_map.radius
+	if r_now <= 2:
+		target_cam_distance = 10.6
+	elif r_now == 3:
+		target_cam_distance = 14.0
+	elif r_now == 4:
+		target_cam_distance = 17.8
+	else:
+		target_cam_distance = 22.8 if state.current_age >= 6 else 21.2
 	cam_focus = Vector3(0.0, -0.35, 0.55)
+	_sync_orbital_ring()
 	sync_visuals()
+
+
+func _sync_orbital_ring() -> void:
+	if state == null or orbital_ring_root == null:
+		return
+	var age_data := state.data.get_age(state.current_age)
+	var want_ring := bool(age_data.get("orbital_ring", false))
+	var target_key := state.hex_map.radius if want_ring else 0
+	if _orbital_ring_age == target_key:
+		return
+	_orbital_ring_age = target_key
+	for ch in orbital_ring_root.get_children():
+		ch.queue_free()
+	if want_ring:
+		orbital_ring_root.add_child(HexMeshFactory.create_orbital_dyson_ring(state.hex_map.radius))
 
 
 func sync_visuals() -> void:
 	if state == null:
 		return
+	_sync_orbital_ring()
 
 	var ash_lvl := state.horizon.get_ash_intensity()
 	var agrarian_on := state.is_agrarian_mechanics_active()
 	var irrigated_hexes: Dictionary = state.hex_map.get_irrigated_hexes() if agrarian_on else {}
+	var era_sys := state.get_era_systems_status()
 
-	# Subtle seasonal sunlight mood in Age 2+ (Spring fresh, Summer golden, Autumn amber, Winter crisp cool)
+	# Atmosphere sunlight mood across seasons & late-Era planetary conditions!
 	if sun_light != null:
-		if agrarian_on:
+		if state.current_age >= 6:
+			sun_light.light_color = Color(0.94, 0.96, 1.0)
+		elif state.current_age >= 5 and not bool(era_sys.get("ai_aligned", true)):
+			sun_light.light_color = Color(1.0, 0.80, 0.86) # Tense crimson-violet warning tint!
+		elif state.current_age >= 4 and state.climate_heat > 6:
+			sun_light.light_color = Color(1.0, 0.78, 0.54) # Warm industrial climate haze!
+		elif agrarian_on:
 			match state.season_index:
 				0: sun_light.light_color = Color(1.0, 0.97, 0.90)
 				1: sun_light.light_color = Color(1.0, 0.93, 0.78)
@@ -448,6 +486,8 @@ func _process(delta: float) -> void:
 	_clamp_cam_focus()
 
 	cam_distance = lerpf(cam_distance, target_cam_distance, delta * 5.0)
+	if orbital_ring_root != null and orbital_ring_root.get_child_count() > 0:
+		orbital_ring_root.rotation.y += delta * 0.14
 	_update_camera_transform()
 
 
@@ -485,9 +525,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
-			target_cam_distance = clampf(target_cam_distance - 1.0, 4.5, 20.0)
+			target_cam_distance = clampf(target_cam_distance - 1.2, 4.5, 29.0)
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
-			target_cam_distance = clampf(target_cam_distance + 1.0, 4.5, 20.0)
+			target_cam_distance = clampf(target_cam_distance + 1.2, 4.5, 29.0)
 		elif mb.button_index == MOUSE_BUTTON_RIGHT:
 			_dragging_orbit = mb.pressed
 			_last_mouse = mb.position

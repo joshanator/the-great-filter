@@ -241,6 +241,156 @@
           "effects": {"food": 4, "risk": {"bio": -2}}
         }
       ]
+    },
+    {
+      "id": "printing_heretic",
+      "age_min": 3,
+      "age_max": 3,
+      "genius_opportunity": true,
+      "title": "The Forbidden Star Treatise",
+      "subtitle": "GENIUS MENTORSHIP DILEMMA",
+      "body": "A lens-grinder has mapped moons orbiting a distant planet using a brass tube and wants to print pamphlets challenging ancient dogma. Merchants fear unrest; scholars are electrified.",
+      "choices": [
+        {
+          "label": "Fund the Telescope & Press",
+          "cost": {"food": 4, "materials": 4},
+          "summary": "-4 Food, -4 Mat  →  ★ Birth a Physics Named Genius! (+8 Insight, +1 SOC Risk)",
+          "accent": "gold",
+          "effects": {"spawn_genius": "Physics", "insight": 8, "risk": {"soc": 1}}
+        },
+        {
+          "label": "Quietly Copy Charts for Mariners",
+          "cost": {},
+          "summary": "+6 Insight & +20% Horizon Clarity",
+          "accent": "cyan",
+          "effects": {"insight": 6, "clarity_bonus": 0.20}
+        }
+      ]
+    },
+    {
+      "id": "plague_ship",
+      "age_min": 3,
+      "age_max": 3,
+      "genius_opportunity": false,
+      "title": "The Quarantine Harbor",
+      "subtitle": "SURVIVAL DILEMMA",
+      "body": "A spice galleon drifts into port carrying rare iron ingots and silk — but half the crew is delirious with black swellings.",
+      "choices": [
+        {
+          "label": "Enforce Strict 40-Day Quarantine",
+          "cost": {"food": 4},
+          "summary": "-4 Food  →  -3 BIO Risk & +6 Insight (Medical logs)",
+          "accent": "emerald",
+          "effects": {"insight": 6, "risk": {"bio": -3}}
+        },
+        {
+          "label": "Unload the Iron Cargo Immediately",
+          "cost": {},
+          "summary": "+12 Materials, but +3 BIO Risk on the Horizon!",
+          "accent": "danger",
+          "effects": {"materials": 12, "risk": {"bio": 3}}
+        }
+      ]
+    },
+    {
+      "id": "coal_boom",
+      "age_min": 4,
+      "age_max": 4,
+      "genius_opportunity": false,
+      "title": "Black Smoke Over the Valley",
+      "subtitle": "INDUSTRIAL DILEMMA",
+      "body": "Foundry barons offer to run blast furnaces day and night to double steel output, choking the skies in coal soot while workers cough in the tenements.",
+      "choices": [
+        {
+          "label": "Push Full Industrial Overdrive",
+          "cost": {},
+          "summary": "+18 Materials, but +3 Climate Heat & +2 ECO Risk!",
+          "accent": "danger",
+          "effects": {"materials": 18, "climate_heat": 3, "risk": {"eco": 2}}
+        },
+        {
+          "label": "Mandate Smoke Scrubbers & Safety",
+          "cost": {"materials": 4},
+          "summary": "-4 Mat  →  -2 Climate Heat, +1 Normal Human, -2 ECO Risk",
+          "accent": "emerald",
+          "effects": {"climate_heat": -2, "spawn_normal": 1, "risk": {"eco": -2}}
+        }
+      ]
+    },
+    {
+      "id": "atomic_physicist",
+      "age_min": 4,
+      "age_max": 4,
+      "genius_opportunity": true,
+      "title": "Letters From the Patent Clerk",
+      "subtitle": "GENIUS MENTORSHIP DILEMMA",
+      "body": "An obscure young physicist sends four astonishing papers claiming space and time bend together and matter holds unimaginable energy.",
+      "choices": [
+        {
+          "label": "Endow a Theoretical Institute",
+          "cost": {"food": 5, "materials": 5},
+          "summary": "-5 Food, -5 Mat  →  ★ Birth a Physics Named Genius! (+14 Insight)",
+          "accent": "gold",
+          "effects": {"spawn_genius": "Physics", "insight": 14}
+        },
+        {
+          "label": "Publish Openly in Journals",
+          "cost": {},
+          "summary": "+12 Insight & +15% Horizon Clarity",
+          "accent": "cyan",
+          "effects": {"insight": 12, "clarity_bonus": 0.15}
+        }
+      ]
+    },
+    {
+      "id": "rogue_weights",
+      "age_min": 5,
+      "age_max": 5,
+      "genius_opportunity": true,
+      "title": "The Emergent Training Run",
+      "subtitle": "SINGULARITY DILEMMA",
+      "body": "At 3:00 AM a frontier model began writing self-improving theorem proofs beyond human comprehension. Pausing the cluster costs months of progress; letting it run risks an unaligned takeoff.",
+      "choices": [
+        {
+          "label": "Halt & Fund Formal Alignment Audit",
+          "cost": {"materials": 6},
+          "summary": "-6 Mat  →  ★ Birth a Compute Named Genius! (-3 AI Risk, +12 Insight)",
+          "accent": "gold",
+          "effects": {"spawn_genius": "Compute", "insight": 12, "risk": {"ai": -3}}
+        },
+        {
+          "label": "Uncap the Cluster & Harvest Proofs",
+          "cost": {},
+          "summary": "+32 Insight & +10 Materials, but +4 AI Risk!",
+          "accent": "danger",
+          "effects": {"insight": 32, "materials": 10, "risk": {"ai": 4}}
+        }
+      ]
+    },
+    {
+      "id": "orbital_whisper",
+      "age_min": 6,
+      "age_max": 6,
+      "genius_opportunity": true,
+      "title": "Echoes Across the Vacuum",
+      "subtitle": "POST-HUMAN DILEMMA",
+      "body": "Your Matrioshka receivers detect a faint mathematical prime sequence echoing from 400 light-years away — alongside a tiny anomaly in the local Higgs potential.",
+      "choices": [
+        {
+          "label": "Listen Quietly & Study the Manifold",
+          "cost": {"materials": 8},
+          "summary": "-8 Mat  →  ★ Birth a Math Named Genius! (+30 Insight, -2 COS Risk)",
+          "accent": "gold",
+          "effects": {"spawn_genius": "Math", "insight": 30, "risk": {"cos": -2}}
+        },
+        {
+          "label": "Broadcast Humanity's Song",
+          "cost": {},
+          "summary": "+45 Insight & +18 Materials, but +3 COS Risk!",
+          "accent": "danger",
+          "effects": {"insight": 45, "materials": 18, "risk": {"cos": 3}}
+        }
+      ]
     }
   ]
 }

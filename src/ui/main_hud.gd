@@ -512,24 +512,109 @@ func refresh() -> void:
 		]
 		top_stats_row.add_child(able_chip)
 
-		# Dependents Chip (subtly tinted rose whenever Dependents > 0; hover shows exact breakdown by cause!)
+		# Dependents Chip (subtly tinted rose whenever Dependents > 0; hover shows exact breakdown + Accommodation Stage!)
+		var era_sys: Dictionary = proj.get("era_systems", state.get_era_systems_status())
 		if state.population.dependent_total > 0:
 			var dep_scaled := PopulationManager.format_pop(state.population.dependent_total * p_scale)
+			var dep_stage := int(era_sys.get("dependent_stage", 0))
 			var dep_chip := ThemeFactory.make_stat_cell(
 				"dependent",
-				"%s dep" % dep_scaled,
-				Color(0.98, 0.78, 0.82),
-				Color(0.24, 0.10, 0.14, 0.62),
-				Color(0.86, 0.44, 0.54, 0.52),
+				"%s dep%s" % [dep_scaled, " ★" if dep_stage > 0 else ""],
+				Color(0.76, 0.98, 0.86) if dep_stage >= 3 else Color(0.98, 0.78, 0.82),
+				Color(0.08, 0.22, 0.18, 0.70) if dep_stage >= 3 else Color(0.24, 0.10, 0.14, 0.62),
+				Color(0.38, 0.92, 0.72, 0.65) if dep_stage >= 3 else Color(0.86, 0.44, 0.54, 0.52),
 				12, 15
 			)
 			var dep_lines := state.population.format_dependent_breakdown_lines()
 			var breakdown_txt := "\n".join(dep_lines) if not dep_lines.is_empty() else "• Dependents: %s" % dep_scaled
-			dep_chip.tooltip_text = "DEPENDENTS: %s (unable to work buildings yet; still require Food upkeep)\n\nWHY THEY ARE DEPENDENT:\n%s\n\nLater-Age Accommodation & Medicine technologies will allow Dependents to contribute!" % [
+			var acc_note := "Later-Age Accommodation techs (Printing Press, Assistive Tech, Neural Accessibility) empower Dependents!"
+			if bool(era_sys.get("no_food_upkeep", false)):
+				acc_note = "★ CONSCIOUSNESS UPLOADED: 0 Food Upkeep & full cognitive contribution!"
+			elif dep_stage == 3:
+				acc_note = "★ STAGE 3 ACCOMMODATION (Neural Accessibility): Dependents generate +3 Insight & +2 Mat/t each, 50% upkeep, & +20% Genius chance!"
+			elif dep_stage == 2:
+				acc_note = "★ STAGE 2 ACCOMMODATION (Assistive Tech): Dependents consume 50% Food upkeep & contribute +1 Insight, +1 Mat/t each!"
+			elif dep_stage == 1:
+				acc_note = "★ STAGE 1 ACCOMMODATION (Printing Press): Dependents contribute +1 Insight/t each as scribes & scholars!"
+			dep_chip.tooltip_text = "DEPENDENTS: %s\n\nWHY THEY ARE DEPENDENT:\n%s\n\n%s" % [
 				dep_scaled,
 				breakdown_txt,
+				acc_note,
 			]
 			top_stats_row.add_child(dep_chip)
+
+		# ── Live Era Mechanic Chips (ONLY visible in the Age where active — zero early-game clutter!) ──
+		var t_ports := int(era_sys.get("trade_ports", 0))
+		if state.current_age >= 3 and t_ports > 0:
+			var t_bon := int(era_sys.get("trade_bonus_each", 0))
+			var tr_chip := ThemeFactory.make_chip("⚓%d (+%d)" % [t_ports, t_bon], Color(0.08, 0.18, 0.26, 0.85), Color(0.40, 0.80, 0.96, 0.58), Color(0.72, 0.94, 1.0), 11, 7, 2)
+			tr_chip.tooltip_text = "AGE 3+ MARITIME TRADE NETWORK\nActive Trade Ports: %d  |  Bonus per Port: +%d Food & +%d Mat/t\nLink multiple Coast/Ocean Trade Ports to multiply yields!" % [t_ports, t_bon, t_bon]
+			top_stats_row.add_child(tr_chip)
+
+		if state.current_age >= 4:
+			var p_gen := int(era_sys.get("power_gen", 0))
+			var p_dem := int(era_sys.get("power_demand", 0))
+			var powered := bool(era_sys.get("grid_powered", true))
+			var p_chip := ThemeFactory.make_chip(
+				"⚡%d/%d" % [p_gen, p_dem],
+				Color(0.08, 0.22, 0.14, 0.86) if powered else Color(0.34, 0.10, 0.10, 0.90),
+				Color(0.46, 0.94, 0.62, 0.65) if powered else Color(1.0, 0.38, 0.32, 0.88),
+				Color(0.76, 1.0, 0.80) if powered else Color(1.0, 0.72, 0.68),
+				11, 7, 2
+			)
+			p_chip.tooltip_text = "AGE 4+ ELECTRICAL POWER GRID: %d Generated / %d Demand (%s)\n• Powered (Gen >= Demand): Powered factories & labs run at 150%% output!\n• Brownout (Gen < Demand): Powered buildings drop to 50%% output!" % [
+				p_gen, p_dem, "POWERED 150%" if powered else "⚠ BROWNOUT 50%"
+			]
+			top_stats_row.add_child(p_chip)
+
+			var heat := int(era_sys.get("climate_heat", 0))
+			var net_c := int(era_sys.get("net_carbon", 0))
+			var heat_bad := heat > 6
+			var c_chip := ThemeFactory.make_chip(
+				"CO2 %d/6" % heat,
+				Color(0.36, 0.12, 0.08, 0.92) if heat_bad else Color(0.14, 0.13, 0.12, 0.78),
+				Color(1.0, 0.44, 0.24, 0.90) if heat_bad else Color(0.64, 0.56, 0.44, 0.46),
+				Color(1.0, 0.70, 0.48) if heat_bad else Color(0.86, 0.82, 0.74),
+				11, 7, 2
+			)
+			c_chip.tooltip_text = "AGE 4+ PLANETARY CLIMATE HEAT: %d / 6 Safe Threshold (%+d/turn)\n• Above 6 Heat accelerates Runaway Climate Tipping!\n• Cool Earth with Nuclear Power, Fusion Grids, & Atmospheric Scrubbers." % [heat, net_c]
+			top_stats_row.add_child(c_chip)
+
+		if state.current_age >= 5:
+			var comp := int(era_sys.get("compute", 0))
+			var align := int(era_sys.get("ai_alignment", 0))
+			var aligned := bool(era_sys.get("ai_aligned", true))
+			var ai_chip := ThemeFactory.make_chip(
+				"AI %d/%d%s" % [align, comp, "" if aligned else "!"],
+				Color(0.08, 0.22, 0.26, 0.88) if aligned else Color(0.38, 0.08, 0.16, 0.94),
+				Color(0.36, 0.92, 0.98, 0.72) if aligned else Color(1.0, 0.26, 0.42, 0.95),
+				Color(0.72, 0.98, 1.0) if aligned else Color(1.0, 0.68, 0.76),
+				11, 7, 2
+			)
+			ai_chip.tooltip_text = "AGE 5+ COMPUTE vs AI ALIGNMENT\nAI Alignment: %d  |  Global Compute: %d (+%d%% Insight)\n• %s" % [
+				align, comp, comp * 4,
+				"ALIGNED ✓ — Superintelligence remains safely bounded." if aligned else "⚠ UNALIGNED! Compute exceeds Alignment — Rogue AGI accelerates 2x!"
+			]
+			top_stats_row.add_child(ai_chip)
+
+		if state.current_age >= 6:
+			var mp: Dictionary = era_sys.get("megaprojects", {})
+			var mp_c := int(mp.get("count", 0))
+			var mp_ready := bool(mp.get("ready_to_transcend", false))
+			var mp_chip := ThemeFactory.make_chip(
+				"★ %d/3" % mp_c,
+				Color(0.28, 0.20, 0.06, 0.92) if mp_ready else Color(0.10, 0.18, 0.28, 0.88),
+				Color(1.0, 0.88, 0.36, 0.96) if mp_ready else Color(0.42, 0.88, 1.0, 0.72),
+				Color(1.0, 0.96, 0.66) if mp_ready else Color(0.74, 0.96, 1.0),
+				11, 7, 2
+			)
+			mp_chip.tooltip_text = "POST-HUMAN TRANSCENDENCE MEGAPROJECTS (%d / 3):\n%s Dyson Swarm Collector\n%s Matrioshka Orbital Brain\n%s Transcendence Conduit\nBuild all 3 to transcend 3D spacetime & WIN!" % [
+				mp_c,
+				"✓" if bool(mp.get("dyson_swarm", false)) else "○",
+				"✓" if bool(mp.get("matrioshka_brain", false)) else "○",
+				"✓" if bool(mp.get("transcendence_conduit", false)) else "○",
+			]
+			top_stats_row.add_child(mp_chip)
 
 	# Update clear Active Research progress bar right in the top HUD!
 	_refresh_research_strip(int(proj["insight"]))
@@ -585,9 +670,15 @@ func refresh() -> void:
 		var ig := 3 if not state.population.geniuses.is_empty() else 2
 		tribal_observe_btn.tooltip_text = "Tribal Observe (1 AP): Immediately gain +%d Insight toward Active Research!" % ig
 
+	var can_win := state.can_transcend_victory()
 	var can_adv := state.can_advance_current_age()
-	advance_age_btn.visible = can_adv and not state.awaiting_reformation and not locked_by_shop
-	advance_age_btn.text = "★ ADVANCE TO AGE %d! ★" % (state.current_age + 1)
+	advance_age_btn.visible = (can_win or can_adv) and not state.awaiting_reformation and not locked_by_shop
+	if can_win:
+		advance_age_btn.text = "★ TRANSCEND! ★"
+		ThemeFactory.apply_button_style(advance_age_btn, "cyan")
+	else:
+		advance_age_btn.text = "★ ADVANCE TO AGE %d! ★" % (state.current_age + 1)
+		ThemeFactory.apply_button_style(advance_age_btn, "gold")
 
 	_rebuild_hex_staffing_overlays()
 	_refresh_horizon()
@@ -688,23 +779,39 @@ func _refresh_research_strip(insight_per_turn: int) -> void:
 	var g_cnt := state.population.geniuses.size()
 	if keystone_pill != null:
 		var klbl := keystone_pill.get_node("Row/Label") as Label
+		var is_final := bool(adv.get("is_final_age", false))
 		var kdone := k_cur >= k_need
 		var tdone := t_cur >= t_need
-		if kdone and not tdone:
-			klbl.text = "%d/%d · %d/%d!" % [k_cur, k_need, t_cur, t_need]
+		if is_final:
+			klbl.text = "★ %d/3" % k_cur
+			var mp: Dictionary = adv.get("megaprojects", {})
+			keystone_pill.tooltip_text = "POST-HUMAN TRANSCENDENCE VICTORY (%d / 3 Megaprojects):\n%s Dyson Swarm Collector\n%s Matrioshka Orbital Brain\n%s Transcendence Conduit\nBuild all 3 to ascend beyond 3D spacetime!" % [
+				k_cur,
+				"✓" if bool(mp.get("dyson_swarm", false)) else "○",
+				"✓" if bool(mp.get("matrioshka_brain", false)) else "○",
+				"✓" if bool(mp.get("transcendence_conduit", false)) else "○",
+			]
+			keystone_pill.add_theme_stylebox_override("panel", ThemeFactory.pill_box(
+				Color(0.08, 0.24, 0.28, 0.94) if kdone else Color(0.11, 0.12, 0.16, 0.80),
+				Color(0.42, 0.94, 1.0, 0.92) if kdone else Color(0.46, 0.78, 0.94, 0.45),
+				5, 7, 1
+			))
 		else:
-			klbl.text = "%d/%d" % [k_cur, k_need]
-		keystone_pill.tooltip_text = "Age %d Advancement Requirements:\n• Tier-2 Keystones: %d / %d %s\n• Extinction Threats Survived: %d / %d %s" % [
-			state.current_age,
-			k_cur, k_need, "✓" if kdone else "(discover Tier-2 Capstone techs)",
-			t_cur, t_need, "✓" if tdone else "(avert or survive a Horizon threat)",
-		]
-		var all_done := kdone and tdone
-		keystone_pill.add_theme_stylebox_override("panel", ThemeFactory.pill_box(
-			Color(0.08, 0.20, 0.14, 0.90) if all_done else (Color(0.20, 0.14, 0.07, 0.88) if kdone else Color(0.11, 0.10, 0.09, 0.72)),
-			Color(0.42, 0.86, 0.62, 0.75) if all_done else (Color(0.92, 0.64, 0.28, 0.72) if kdone else Color(0.58, 0.50, 0.32, 0.38)),
-			5, 7, 1
-		))
+			if kdone and not tdone:
+				klbl.text = "%d/%d · %d/%d!" % [k_cur, k_need, t_cur, t_need]
+			else:
+				klbl.text = "%d/%d" % [k_cur, k_need]
+			keystone_pill.tooltip_text = "Age %d Advancement Requirements:\n• Tier-2 Keystones: %d / %d %s\n• Extinction Threats Survived: %d / %d %s" % [
+				state.current_age,
+				k_cur, k_need, "✓" if kdone else "(discover Tier-2 Capstone techs)",
+				t_cur, t_need, "✓" if tdone else "(avert or survive a Horizon threat)",
+			]
+			var all_done := kdone and tdone
+			keystone_pill.add_theme_stylebox_override("panel", ThemeFactory.pill_box(
+				Color(0.08, 0.20, 0.14, 0.90) if all_done else (Color(0.20, 0.14, 0.07, 0.88) if kdone else Color(0.11, 0.10, 0.09, 0.72)),
+				Color(0.42, 0.86, 0.62, 0.75) if all_done else (Color(0.92, 0.64, 0.28, 0.72) if kdone else Color(0.58, 0.50, 0.32, 0.38)),
+				5, 7, 1
+			))
 	if genius_ready_pill != null:
 		genius_ready_pill.visible = g_cnt > 0
 		if g_cnt > 0:
@@ -2172,17 +2279,32 @@ func _on_milestone_unlocked(title: String, ep: int) -> void:
 
 func _on_run_ended(summary: Dictionary) -> void:
 	summary_modal.visible = true
-	var new_ext := "  [color=#fde047]NEW EXTINCTION ARCHIVED! (+%d EP)[/color]" % int(summary["new_archive_ep"]) if bool(summary["is_new_extinction"]) else ""
-	var txt := "[center][font_size=26][color=#ff6b57]HUMANITY EXTINCT[/color][/font_size]\n"
-	txt += "[font_size=18][color=#ffe5a3]%s[/color][/font_size]\n" % String(summary["fatal_threat_name"])
-	txt += "[i]%s[/i]\n\n" % String(summary["epitaph"])
-	txt += "Survived [b]%d Turns[/b]  ·  Reached [b]Age %d[/b]  ·  Peak Pop: [b]%s[/b]  ·  Achievements: [b]%d[/b]\n\n" % [
-		int(summary["turns_survived"]), int(summary["age_reached"]), PopulationManager.format_pop(int(summary["peak_pop"])), int(summary["techs_discovered"])
-	]
-	txt += "Score: [b]%d[/b]  (Ages: %d | Techs: %d | Threats: %d | Pop: %d)\n" % [
-		int(summary["total_score"]), int(summary["age_score"]), int(summary["tech_score"]), int(summary["threat_score"]), int(summary["pop_score"])
-	]
-	txt += "Base EP: +%d%s\n" % [int(summary["base_ep"]), new_ext]
+	var is_win := bool(summary.get("victory", false))
+	var txt := ""
+	if is_win:
+		txt = "[center][font_size=26][color=#5ce1ff]★★★ POST-HUMAN TRANSCENDENCE VICTORY! ★★★[/color][/font_size]\n"
+		txt += "[font_size=18][color=#fde047]HUMANITY ASCENDED BEYOND 3D SPACETIME[/color][/font_size]\n"
+		txt += "[i]%s[/i]\n\n" % String(summary["epitaph"])
+		txt += "Ascended in [b]%d Turns[/b]  ·  Reached [b]Age %d[/b]  ·  Peak Pop: [b]%s[/b]  ·  Techs: [b]%d[/b]\n\n" % [
+			int(summary["turns_survived"]), int(summary["age_reached"]), PopulationManager.format_pop(int(summary["peak_pop"])), int(summary["techs_discovered"])
+		]
+		txt += "Score: [b]%d[/b]  (Victory: +%d | Ages: %d | Techs: %d | Threats: %d | Pop: %d)\n" % [
+			int(summary["total_score"]), int(summary.get("victory_score", 2500)), int(summary["age_score"]), int(summary["tech_score"]), int(summary["threat_score"]), int(summary["pop_score"])
+		]
+		txt += "Base EP: +%d  ·  [color=#5ce1ff]Transcendence Victory Bonus: +%d EP![/color]\n" % [int(summary["base_ep"]), int(summary.get("victory_ep", 200))]
+	else:
+		var new_ext := "  [color=#fde047]NEW EXTINCTION ARCHIVED! (+%d EP)[/color]" % int(summary["new_archive_ep"]) if bool(summary["is_new_extinction"]) else ""
+		txt = "[center][font_size=26][color=#ff6b57]HUMANITY EXTINCT[/color][/font_size]\n"
+		txt += "[font_size=18][color=#ffe5a3]%s[/color][/font_size]\n" % String(summary["fatal_threat_name"])
+		txt += "[i]%s[/i]\n\n" % String(summary["epitaph"])
+		txt += "Survived [b]%d Turns[/b]  ·  Reached [b]Age %d[/b]  ·  Peak Pop: [b]%s[/b]  ·  Achievements: [b]%d[/b]\n\n" % [
+			int(summary["turns_survived"]), int(summary["age_reached"]), PopulationManager.format_pop(int(summary["peak_pop"])), int(summary["techs_discovered"])
+		]
+		txt += "Score: [b]%d[/b]  (Ages: %d | Techs: %d | Threats: %d | Pop: %d)\n" % [
+			int(summary["total_score"]), int(summary["age_score"]), int(summary["tech_score"]), int(summary["threat_score"]), int(summary["pop_score"])
+		]
+		txt += "Base EP: +%d%s\n" % [int(summary["base_ep"]), new_ext]
+
 	if int(summary.get("milestone_ep", 0)) > 0:
 		txt += "Run Legacy Milestones (%d): +%d EP\n" % [int(summary.get("milestone_count", 0)), int(summary.get("milestone_ep", 0))]
 	if int(summary["new_chronicle_count"]) > 0:
@@ -2362,6 +2484,9 @@ func _build_ui() -> void:
 		tech_modal.visible = not tech_modal.visible
 		if tech_modal.visible:
 			_refresh_tech_modal()
+			var ts := tech_modal.get_node_or_null("Body/TechScroll") as ScrollContainer
+			if ts != null and state != null:
+				ts.set_deferred("scroll_horizontal", TechTreeCanvas.get_scroll_x_for_age(state.current_age))
 	)
 	res_row.add_child(tech_open_btn)
 
@@ -2927,7 +3052,12 @@ func _build_ui() -> void:
 	advance_age_btn.custom_minimum_size = Vector2(0, 36)
 	ThemeFactory.apply_display_font(advance_age_btn, 12, Color(1.0, 0.96, 0.82))
 	ThemeFactory.apply_button_style(advance_age_btn, "gold")
-	advance_age_btn.pressed.connect(func(): state.begin_age_advance())
+	advance_age_btn.pressed.connect(func():
+		if state.can_transcend_victory():
+			state.trigger_transcendence_victory()
+		else:
+			state.begin_age_advance()
+	)
 	turn_corner.add_child(advance_age_btn)
 
 	# Collapsible Tribal AP Actions Drawer (hidden by default!)
@@ -3224,6 +3354,7 @@ func _build_modals() -> void:
 	tv.add_child(genius_strip)
 
 	var tscroll := ScrollContainer.new()
+	tscroll.name = "TechScroll"
 	tscroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	tv.add_child(tscroll)
 
@@ -3354,10 +3485,10 @@ func _build_modals() -> void:
 	dev_panel.anchor_right = 0.5
 	dev_panel.anchor_top = 0.5
 	dev_panel.anchor_bottom = 0.5
-	dev_panel.offset_left = -210
-	dev_panel.offset_right = 210
-	dev_panel.offset_top = -220
-	dev_panel.offset_bottom = 228
+	dev_panel.offset_left = -225
+	dev_panel.offset_right = 225
+	dev_panel.offset_top = -270
+	dev_panel.offset_bottom = 278
 	dev_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.10, 0.11, 0.14, 0.97), Color(0.54, 0.78, 0.98, 0.96), 10))
 	add_child(dev_panel)
 

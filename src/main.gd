@@ -85,7 +85,7 @@ func _ready() -> void:
 	state.milestone_unlocked.connect(func(_title: String, _ep: int): sfx.play("milestone"))
 	state.deck_reshuffled.connect(func(_cnt: int): sfx.play("card"))
 	state.tile_event_triggered.connect(func(_t: String, _m: String, sev: String): sfx.play("danger" if sev == "danger" else "eureka"))
-	state.run_ended.connect(func(_s: Dictionary): sfx.play("danger"))
+	state.run_ended.connect(func(s: Dictionary): sfx.play("milestone" if bool(s.get("victory", false)) else "danger"))
 
 	# Wire transitions
 	home_screen.continue_run_requested.connect(_continue_saved_run)

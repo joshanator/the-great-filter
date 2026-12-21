@@ -225,6 +225,26 @@ func get_aggregate_effects() -> Dictionary:
 		"disaster_resistance": 0.0,
 		"food_storage_cap": 0,
 		"soil_recovery_bonus": 0,
+		# Age 3–6 Mechanics & Dependent Accommodation Ladder
+		"unlock_mountains": false,
+		"unlock_oceans": false,
+		"trade_bonus": 0,
+		"plague_defense": 0,
+		"asteroid_defense": 0,
+		"nuclear_defense": 0,
+		"agi_defense": 0,
+		"nanite_defense": 0,
+		"cosmic_defense": 0,
+		"power_bonus": 0,
+		"compute_bonus": 0,
+		"alignment_bonus": 0,
+		"climate_cooling": 0,
+		"ep_bonus_mult": 0.0,
+		"dependent_insight": 0,
+		"dependent_materials": 0,
+		"dependent_upkeep_mult": 0.0,
+		"dependent_empowered": false,
+		"no_food_upkeep": false,
 	}
 	for tid in discovered:
 		var t := data.get_tech(tid)

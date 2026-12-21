@@ -38,28 +38,95 @@
         "rare": 0.12,
         "relic": 0.03
       },
-      "description": "Zoom out across the river basin. Cultivate the soil, store grain, train Specialists, and weather drought and glaciation."
+      "description": "Zoom out across the river basin. Cultivate the soil, store grain across seasons, train Specialists, and weather drought and glaciation."
     },
     {
       "id": 3,
-      "name": "Bronze & Classical Age",
-      "subtitle": "Antiquity (Milestone 2)",
+      "name": "Classical & Renaissance Age",
+      "subtitle": "Antiquity to Enlightenment",
       "map_radius": 4,
       "cohort_scale": 1000,
       "cohort_label": "1K City",
       "age_score": 500,
-      "strategic_resources": ["metals"],
-      "keystones_required": 3,
-      "min_threats_survived": 3,
+      "strategic_resources": ["warmth"],
+      "keystones_required": 2,
+      "min_threats_survived": 2,
       "ui_theme": "stone_gold",
-      "implemented": false,
+      "implemented": true,
       "shop_rarity_odds": {
-        "common": 0.35,
-        "uncommon": 0.40,
-        "rare": 0.19,
-        "relic": 0.06
+        "common": 0.38,
+        "uncommon": 0.39,
+        "rare": 0.18,
+        "relic": 0.05
       },
-      "description": "Forge metals, codify laws, and chart the stars."
+      "description": "Forge iron, link coastal Trade Ports & Aqueducts, chart the stars, unlock Mountains, and awaken Printing Press scholar accommodations."
+    },
+    {
+      "id": 4,
+      "name": "Industrial & Atomic Age",
+      "subtitle": "Steam to Nuclear",
+      "map_radius": 5,
+      "cohort_scale": 100000,
+      "cohort_label": "100K Metro",
+      "age_score": 900,
+      "strategic_resources": ["power", "climate"],
+      "keystones_required": 2,
+      "min_threats_survived": 2,
+      "ui_theme": "stone_gold",
+      "implemented": true,
+      "shop_rarity_odds": {
+        "common": 0.30,
+        "uncommon": 0.40,
+        "rare": 0.23,
+        "relic": 0.07
+      },
+      "description": "Electrify your continental grid! Balance Power vs. Demand while fighting Carbon Climate Heat, Pandemics, and Nuclear Winter."
+    },
+    {
+      "id": 5,
+      "name": "Singularity Age",
+      "subtitle": "Information to AGI (Full Earth)",
+      "map_radius": 5,
+      "earth_globe_map": true,
+      "cohort_scale": 10000000,
+      "cohort_label": "10M Nation",
+      "age_score": 1500,
+      "strategic_resources": ["power", "compute"],
+      "keystones_required": 2,
+      "min_threats_survived": 2,
+      "ui_theme": "stone_gold",
+      "implemented": true,
+      "shop_rarity_odds": {
+        "common": 0.22,
+        "uncommon": 0.38,
+        "rare": 0.29,
+        "relic": 0.11
+      },
+      "description": "Zoom out to the full stylized Earth! Scale Compute & Nuclear Fusion while keeping AI Alignment ahead of Unaligned Superintelligence."
+    },
+    {
+      "id": 6,
+      "name": "Post-Human Age",
+      "subtitle": "Orbital Ascension (Finale)",
+      "map_radius": 5,
+      "earth_globe_map": true,
+      "orbital_ring": true,
+      "final_age": true,
+      "cohort_scale": 1000000000,
+      "cohort_label": "1B Ascended",
+      "age_score": 3000,
+      "strategic_resources": ["power", "compute"],
+      "keystones_required": 3,
+      "min_threats_survived": 1,
+      "ui_theme": "stone_gold",
+      "implemented": true,
+      "shop_rarity_odds": {
+        "common": 0.15,
+        "uncommon": 0.33,
+        "rare": 0.36,
+        "relic": 0.16
+      },
+      "description": "Humanity rings Earth in orbital megastructures. Survive False Vacuum Decay and construct all 3 Transcendence Megaprojects to ascend beyond 3D spacetime!"
     }
   ]
 }

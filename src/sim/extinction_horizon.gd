@@ -11,6 +11,7 @@ var risk_vectors: Dictionary = {
 	"hub": 0,
 	"geo": 0,
 	"cos": 0,
+	"ai": 0,
 }
 
 var active_threats: Array = [] # Array of threat instance Dictionaries
@@ -28,7 +29,7 @@ func _init(loader: DataLoader, random_gen: RandomNumberGenerator) -> void:
 
 
 func reset(region: Dictionary) -> void:
-	risk_vectors = {"eco": 0, "bio": 0, "soc": 0, "hub": 0, "geo": 0, "cos": 0}
+	risk_vectors = {"eco": 0, "bio": 0, "soc": 0, "hub": 0, "geo": 0, "cos": 0, "ai": 0}
 	var bias: Dictionary = region.get("risk_bias", {})
 	for k in bias:
 		if risk_vectors.has(k):
@@ -268,9 +269,14 @@ func tick_dawn(current_age: int, context: Dictionary) -> Array:
 			continue
 
 		var tick_amt := 1
-		# Choice-driven acceleration: high matching risk vector can speed up cascades!
+		# Choice-driven acceleration: high matching risk vector, Climate Heat, or Unaligned Compute speeds up threats!
 		var vec := String(inst.get("vector", "geo"))
+		var tid := String(inst.get("id", ""))
 		if int(risk_vectors.get(vec, 0)) >= 5 and rng.randf() < 0.30:
+			tick_amt = 2
+		if tid == "climate_tipping" and int(context.get("climate_heat", 0)) > 6:
+			tick_amt = 2
+		elif (tid == "unaligned_agi" or tid == "singularity_divergence") and int(context.get("compute", 0)) > int(context.get("ai_alignment", 0)):
 			tick_amt = 2
 		inst["true_eta"] = int(inst["true_eta"]) - tick_amt
 
@@ -432,20 +438,49 @@ func get_threshold_status(inst: Dictionary, ctx: Dictionary) -> Dictionary:
 			"target": need_i,
 			"ratio": clampf(float(have) / float(need_i), 0.0, 1.0),
 		}
+	elif ttype == "climate_max":
+		var heat := int(ctx.get("climate_heat", 0))
+		var max_h := maxi(1, int(thresh.get("max_heat", 6)))
+		var ok := heat <= max_h
+		var ratio := 1.0 if ok else clampf(float(max_h) / float(maxi(1, heat)), 0.0, 0.85)
+		return {
+			"has_check": true,
+			"passed": ok,
+			"summary": "Climate Heat %d / <=%d" % [heat, max_h],
+			"current": heat,
+			"target": max_h,
+			"ratio": ratio,
+		}
+	elif ttype == "ai_aligned":
+		var align := int(ctx.get("ai_alignment", 0))
+		var comp := int(ctx.get("compute", 0))
+		var min_a := maxi(1, int(thresh.get("min_alignment", 8)))
+		var need := maxi(min_a, comp)
+		var ok := align >= need
+		return {
+			"has_check": true,
+			"passed": ok,
+			"summary": "AI Align %d / %d (Comp %d)" % [align, need, comp],
+			"current": align,
+			"target": need,
+			"ratio": clampf(float(align) / float(need), 0.0, 1.0),
+		}
 	elif ttype == "defense":
 		var dkey := String(thresh.get("key", ""))
 		var defenses: Dictionary = ctx.get("defenses", {})
 		var have := int(defenses.get(dkey, 0))
 		var need := maxi(1, int(thresh.get("amount", 1)))
 		var dlabel: String = dkey.replace("_", " ").capitalize()
-		if dkey == "predator_surge":
-			dlabel = "Predator Def"
-		elif dkey == "megadrought":
-			dlabel = "Drought Def"
-		elif dkey == "supervolcano":
-			dlabel = "Volcanic Def"
-		elif dkey == "zoonotic_plague":
-			dlabel = "Plague Def"
+		match dkey:
+			"predator_surge": dlabel = "Predator Def"
+			"megadrought": dlabel = "Drought Def"
+			"supervolcano": dlabel = "Volcanic Def"
+			"zoonotic_plague", "black_death", "spanish_flu", "bioweapon": dlabel = "Plague Def"
+			"near_asteroid", "chicxulub_impact": dlabel = "Asteroid Def"
+			"nuclear_winter": dlabel = "Nuclear Def"
+			"unaligned_agi": dlabel = "AGI Def"
+			"grey_goo": dlabel = "Nanite Def"
+			"false_vacuum", "dark_forest_grb": dlabel = "Cosmic Def"
 		return {
 			"has_check": true,
 			"passed": have >= need,
