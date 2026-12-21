@@ -6,6 +6,8 @@ extends PanelContainer
 ## framed procedural vector diorama artwork (CardArt), scannable color-coded
 ## stat pills, crisp Biome/Staffing tags, and smooth hover lift + glow.
 
+const GameIconsScript := preload("res://src/ui/game_icons.gd")
+
 signal card_clicked(hand_index: int)
 signal card_hovered(hand_index: int, is_hovered: bool)
 
@@ -106,10 +108,12 @@ func setup(
 		for k in rcost:
 			var need := int(rcost[k])
 			var res_ok := player_resources.is_empty() or int(player_resources.get(k, 0)) >= need
-			var tag := "%d %s" % [need, "MAT" if String(k) == "materials" else String(k).left(4).to_upper()]
 			var p_bg := Color(0.24, 0.18, 0.12) if res_ok else Color(0.36, 0.10, 0.10)
 			var p_fg := Color(0.98, 0.86, 0.62) if res_ok else Color(1.0, 0.45, 0.42)
-			header.add_child(_make_pill(tag, p_bg, p_fg))
+			var k_str := String(k)
+			var icon_id := k_str if k_str in ["food", "materials", "warmth", "insight"] else ""
+			var tag := "%d" % need if not icon_id.is_empty() else ("%d %s" % [need, k_str.left(4).to_upper()])
+			header.add_child(_make_pill(tag, p_bg, p_fg, 10, icon_id))
 
 	# 2. BESPOKE FRAMED PAINTED ART WINDOW (border tinted by card rarity!)
 	var rarity_key := String(card_data.get("rarity", "common")).to_lower()
@@ -281,59 +285,59 @@ func setup(
 func _populate_stat_chips(flow: HFlowContainer) -> void:
 	var yields: Dictionary = card_data.get("yields", {})
 	if yields.has("food"):
-		flow.add_child(_make_pill("+%d Food" % int(yields["food"]), Color(0.11, 0.26, 0.15), Color(0.48, 0.96, 0.62)))
+		flow.add_child(_make_pill("+%d" % int(yields["food"]), Color(0.11, 0.26, 0.15), Color(0.48, 0.96, 0.62), 10, "food"))
 	if yields.has("materials"):
-		flow.add_child(_make_pill("+%d Mat" % int(yields["materials"]), Color(0.24, 0.20, 0.13), Color(0.96, 0.84, 0.56)))
+		flow.add_child(_make_pill("+%d" % int(yields["materials"]), Color(0.24, 0.20, 0.13), Color(0.96, 0.84, 0.56), 10, "materials"))
 	if yields.has("warmth"):
-		flow.add_child(_make_pill("+%d Warmth" % int(yields["warmth"]), Color(0.32, 0.17, 0.08), Color(1.0, 0.72, 0.34)))
+		flow.add_child(_make_pill("+%d" % int(yields["warmth"]), Color(0.32, 0.17, 0.08), Color(1.0, 0.72, 0.34), 10, "warmth"))
 	if yields.has("insight"):
-		flow.add_child(_make_pill("+%d Insight" % int(yields["insight"]), Color(0.10, 0.20, 0.32), Color(0.54, 0.88, 1.0)))
+		flow.add_child(_make_pill("+%d" % int(yields["insight"]), Color(0.10, 0.20, 0.32), Color(0.54, 0.88, 1.0), 10, "insight"))
 
 	var adj: Dictionary = card_data.get("adjacency_bonus", {})
 	if not adj.is_empty():
 		flow.add_child(_make_pill("+%d %s" % [int(adj["amount"]), String(adj["biome"]).capitalize()], Color(0.10, 0.22, 0.26), Color(0.54, 0.94, 0.96)))
 
 	if card_data.has("housing"):
-		flow.add_child(_make_pill("+%d Pop Cap" % int(card_data["housing"]), Color(0.24, 0.20, 0.10), Color(1.0, 0.88, 0.44)))
+		flow.add_child(_make_pill("+%d Cap" % int(card_data["housing"]), Color(0.24, 0.20, 0.10), Color(1.0, 0.88, 0.44), 10, "population"))
 	if card_data.has("food_storage_cap"):
-		flow.add_child(_make_pill("+%d Food Cap" % int(card_data["food_storage_cap"]), Color(0.20, 0.22, 0.08), Color(0.96, 0.90, 0.44)))
+		flow.add_child(_make_pill("+%d Cap" % int(card_data["food_storage_cap"]), Color(0.20, 0.22, 0.08), Color(0.96, 0.90, 0.44), 10, "food"))
 	if bool(card_data.get("irrigates_neighbors", false)):
 		flow.add_child(_make_pill("~Chains Water", Color(0.08, 0.22, 0.28), Color(0.46, 0.94, 1.0)))
 	if card_data.has("warmth_passive"):
-		flow.add_child(_make_pill("+%d Warmth" % int(card_data["warmth_passive"]), Color(0.32, 0.17, 0.08), Color(1.0, 0.74, 0.38)))
+		flow.add_child(_make_pill("+%d" % int(card_data["warmth_passive"]), Color(0.32, 0.17, 0.08), Color(1.0, 0.74, 0.38), 10, "warmth"))
 	if card_data.has("mortality_reduction"):
 		flow.add_child(_make_pill("-%.2f Mort" % float(card_data["mortality_reduction"]), Color(0.10, 0.26, 0.22), Color(0.46, 0.96, 0.82)))
 	if card_data.has("draw_per_turn"):
-		flow.add_child(_make_pill("+%d Draw/t" % int(card_data["draw_per_turn"]), Color(0.14, 0.20, 0.34), Color(0.64, 0.86, 1.0)))
+		flow.add_child(_make_pill("+%d/t" % int(card_data["draw_per_turn"]), Color(0.14, 0.20, 0.34), Color(0.64, 0.86, 1.0), 10, "draw_pile"))
 	if card_data.has("horizon_clarity"):
-		flow.add_child(_make_pill("+%d%% Clarity" % int(round(float(card_data["horizon_clarity"]) * 100.0)), Color(0.20, 0.16, 0.32), Color(0.78, 0.68, 1.0)))
+		flow.add_child(_make_pill("+%d%%" % int(round(float(card_data["horizon_clarity"]) * 100.0)), Color(0.20, 0.16, 0.32), Color(0.78, 0.68, 1.0), 10, "clarity"))
 	if card_data.has("specialist_convert_per_turn"):
 		flow.add_child(_make_pill("-1 N → +1 Spec/t", Color(0.26, 0.20, 0.08), Color(1.0, 0.86, 0.42)))
 	if card_data.has("genius_chance_bonus"):
-		flow.add_child(_make_pill("+%d%% Genius" % int(round(float(card_data["genius_chance_bonus"]) * 100.0)), Color(0.26, 0.20, 0.10), Color(1.0, 0.90, 0.46)))
+		flow.add_child(_make_pill("+%d%%" % int(round(float(card_data["genius_chance_bonus"]) * 100.0)), Color(0.26, 0.20, 0.10), Color(1.0, 0.90, 0.46), 10, "genius"))
 
 	# Instant Policy / Countermeasure / Relic effects
 	var eff: Dictionary = card_data.get("effect", {})
 	if eff.has("food"):
 		var fv := int(eff["food"])
-		flow.add_child(_make_pill("%s%d Food" % ["+" if fv > 0 else "", fv], Color(0.11, 0.26, 0.15) if fv > 0 else Color(0.34, 0.12, 0.12), Color(0.48, 0.96, 0.62) if fv > 0 else Color(1.0, 0.46, 0.44)))
+		flow.add_child(_make_pill("%s%d" % ["+" if fv > 0 else "", fv], Color(0.11, 0.26, 0.15) if fv > 0 else Color(0.34, 0.12, 0.12), Color(0.48, 0.96, 0.62) if fv > 0 else Color(1.0, 0.46, 0.44), 10, "food"))
 	if eff.has("materials"):
-		flow.add_child(_make_pill("+%d Mat" % int(eff["materials"]), Color(0.24, 0.20, 0.13), Color(0.96, 0.84, 0.56)))
+		flow.add_child(_make_pill("+%d" % int(eff["materials"]), Color(0.24, 0.20, 0.13), Color(0.96, 0.84, 0.56), 10, "materials"))
 	if eff.has("warmth"):
-		flow.add_child(_make_pill("+%d Warmth" % int(eff["warmth"]), Color(0.32, 0.17, 0.08), Color(1.0, 0.72, 0.34)))
+		flow.add_child(_make_pill("+%d" % int(eff["warmth"]), Color(0.32, 0.17, 0.08), Color(1.0, 0.72, 0.34), 10, "warmth"))
 	if eff.has("insight"):
-		flow.add_child(_make_pill("+%d Insight" % int(eff["insight"]), Color(0.10, 0.20, 0.32), Color(0.54, 0.88, 1.0)))
+		flow.add_child(_make_pill("+%d" % int(eff["insight"]), Color(0.10, 0.20, 0.32), Color(0.54, 0.88, 1.0), 10, "insight"))
 	if eff.has("draw"):
-		flow.add_child(_make_pill("Draw %d" % int(eff["draw"]), Color(0.14, 0.22, 0.36), Color(0.64, 0.88, 1.0)))
+		flow.add_child(_make_pill("+%d" % int(eff["draw"]), Color(0.14, 0.22, 0.36), Color(0.64, 0.88, 1.0), 10, "draw_pile"))
 	if eff.has("spawn_normal"):
-		flow.add_child(_make_pill("+%d Human" % int(eff["spawn_normal"]), Color(0.24, 0.20, 0.10), Color(1.0, 0.88, 0.44)))
+		flow.add_child(_make_pill("+%d" % int(eff["spawn_normal"]), Color(0.24, 0.20, 0.10), Color(1.0, 0.88, 0.44), 10, "population"))
 	if String(card_data.get("counter_mode", "")) == "neutralize":
 		flow.add_child(_make_pill("NEUTRALIZE", Color(0.36, 0.14, 0.10), Color(1.0, 0.64, 0.40)))
 	elif String(card_data.get("counter_mode", "")) == "delay":
 		flow.add_child(_make_pill("Delay %dt / -2t" % int(card_data.get("delay_turns", 3)), Color(0.36, 0.16, 0.10), Color(1.0, 0.72, 0.42)))
 
 
-func _make_pill(txt: String, bg: Color, fg: Color, font_sz: int = 10) -> PanelContainer:
+func _make_pill(txt: String, bg: Color, fg: Color, font_sz: int = 10, icon_id: String = "") -> PanelContainer:
 	var p := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg
@@ -345,6 +349,18 @@ func _make_pill(txt: String, bg: Color, fg: Color, font_sz: int = 10) -> PanelCo
 	sb.content_margin_top = 1
 	sb.content_margin_bottom = 1
 	p.add_theme_stylebox_override("panel", sb)
+	if not icon_id.is_empty():
+		var hb := HBoxContainer.new()
+		hb.add_theme_constant_override("separation", 3)
+		p.add_child(hb)
+		hb.add_child(GameIconsScript.make_icon_rect(icon_id, maxi(12, font_sz + 3)))
+		var li := Label.new()
+		li.text = txt
+		li.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		li.add_theme_font_size_override("font_size", font_sz)
+		li.add_theme_color_override("font_color", fg)
+		hb.add_child(li)
+		return p
 	var l := Label.new()
 	l.text = txt
 	l.add_theme_font_size_override("font_size", font_sz)

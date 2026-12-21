@@ -13,6 +13,8 @@ signal open_genome_requested()
 signal open_home_requested()
 signal card_selected_for_preview(hand_index: int)
 
+const GameIconsScript := preload("res://src/ui/game_icons.gd")
+
 var state: GameState
 var diorama: DioramaWorld
 var sfx: Node
@@ -333,15 +335,19 @@ func refresh() -> void:
 		season_pill.visible = agr_on
 		if agr_on:
 			var sinfo := state.get_season_info()
-			season_pill.add_theme_stylebox_override("panel", ThemeFactory.pill_box(sinfo["bg"] as Color, sinfo["border"] as Color, 6, 8, 2))
-			season_lbl.text = "%s %s" % [String(sinfo["icon"]), String(sinfo["short"])]
+			var s_icon_id := "season_%s" % String(sinfo.get("name", "spring")).to_lower()
+			var s_tr := season_pill.get_node_or_null("Row/Icon") as TextureRect
+			if s_tr != null:
+				s_tr.texture = GameIconsScript.get_icon(s_icon_id)
+			season_pill.add_theme_stylebox_override("panel", ThemeFactory.pill_box(sinfo["bg"] as Color, sinfo["border"] as Color, 7, 7, 2))
+			season_lbl.text = String(sinfo["short"])
 			season_lbl.add_theme_color_override("font_color", sinfo["color"] as Color)
 			season_pill.tooltip_text = "AGE 2 SEASON: %s (%s)\n%s" % [String(sinfo["name"]), String(sinfo["effect_short"]), String(sinfo["summary"])]
 
 	if milestone_pill != null and milestone_lbl != null:
 		var m_cnt := state.claimed_milestones.size()
 		var m_tot := GameState.RUN_MILESTONES.size()
-		milestone_lbl.text = "★ +%d EP (%d/%d)" % [state.milestone_ep_earned, m_cnt, m_tot]
+		milestone_lbl.text = "+%d (%d/%d)" % [state.milestone_ep_earned, m_cnt, m_tot]
 		var tip_lines: Array[String] = ["RUN LEGACY MILESTONES (+%d Bonus EP earned this run):" % state.milestone_ep_earned]
 		for m in state.get_milestone_status_list():
 			var mark := "✓" if bool(m["claimed"]) else "○"
@@ -351,7 +357,7 @@ func refresh() -> void:
 	var orbs := ""
 	for i in range(state.max_ap):
 		orbs += "●" if i < state.ap else "○"
-	ap_label.text = "⚡ %d/%d %s" % [state.ap, state.max_ap, orbs]
+	ap_label.text = "%d/%d %s" % [state.ap, state.max_ap, orbs]
 
 	var proj := state.get_projected_yields()
 	var demo := state.get_projected_demographics(proj)
@@ -376,29 +382,29 @@ func refresh() -> void:
 	var mort_pt := float(demo["mortality"])
 	var pop_sign := "+" if net_pop >= 0.0 else ""
 
-	# Rebuild slim, consolidated Top Bar Resource & Population chips (full workforce breakdown in POP tooltip!)
+	# Rebuild iconic Top Bar Currency & Population chips (obvious icons + crisp numbers, full math on hover!)
 	if top_stats_row != null:
 		for ch in top_stats_row.get_children():
 			ch.queue_free()
 
 		var food_danger := net_food < 0 and int(state.resources["food"]) + net_food <= 0
 		var food_spoiling := (not food_danger) and proj_spoil > 0
-		var food_txt := "FOOD %d (%s%d)" % [int(state.resources["food"]), food_sign, net_food]
+		var food_txt := "%d (%s%d)" % [int(state.resources["food"]), food_sign, net_food]
 		if food_cap >= 0:
-			food_txt = "FOOD %d/%d (%s%d%s)" % [
+			food_txt = "%d/%d (%s%d%s)" % [
 				int(state.resources["food"]), food_cap, food_sign, net_food,
 				" -%ds" % proj_spoil if proj_spoil > 0 else ""
 			]
 		var food_bg := Color(0.28, 0.09, 0.10, 0.94) if food_danger else (Color(0.26, 0.17, 0.07, 0.94) if food_spoiling else Color(0.08, 0.21, 0.14, 0.92))
 		var food_bd := Color(1.0, 0.36, 0.32, 0.95) if food_danger else (Color(0.98, 0.66, 0.26, 0.94) if food_spoiling else Color(0.36, 0.88, 0.56, 0.85))
 		var food_fg := Color(1.0, 0.72, 0.68) if food_danger else (Color(1.0, 0.86, 0.54) if food_spoiling else Color(0.76, 1.0, 0.84))
-		var food_chip := ThemeFactory.make_chip(food_txt, food_bg, food_bd, food_fg, 11, 8, 3)
+		var food_chip := ThemeFactory.make_icon_chip("food", food_txt, food_bg, food_bd, food_fg, 12, 16, 7, 2)
 		var cap_tip := ""
 		if food_cap >= 0:
 			cap_tip = "\nGranary Storage Cap: %d / %d (build Granaries +12/Lv or research Pottery +8)" % [int(state.resources["food"]), food_cap]
 			if proj_spoil > 0:
 				cap_tip += "\n⚠ Projected Spoilage: -%d Food above cap at end of turn!" % proj_spoil
-		food_chip.tooltip_text = "Food Stockpile: %d  |  Harvest: +%d/t  |  Upkeep: -%d/t%s%s" % [
+		food_chip.tooltip_text = "FOOD Stockpile: %d  |  Harvest: +%d/t  |  Upkeep: -%d/t%s%s" % [
 			int(state.resources["food"]), int(proj["food"]), int(proj["food_upkeep"]),
 			("  |  Cataclysm Drain: -%d/t" % int(proj.get("cataclysm_food_drain", 0))) if int(proj.get("cataclysm_food_drain", 0)) > 0 else "",
 			cap_tip,
@@ -406,46 +412,50 @@ func refresh() -> void:
 		top_stats_row.add_child(food_chip)
 
 		var mat_danger := net_mat < 0
-		var mat_chip := ThemeFactory.make_chip(
-			"MAT %d (%s%d)" % [int(state.resources["materials"]), mat_sign, net_mat],
+		var mat_chip := ThemeFactory.make_icon_chip(
+			"materials",
+			"%d (%s%d)" % [int(state.resources["materials"]), mat_sign, net_mat],
 			Color(0.26, 0.11, 0.10, 0.92) if mat_danger else Color(0.20, 0.16, 0.10, 0.92),
 			Color(0.96, 0.44, 0.36, 0.90) if mat_danger else Color(0.84, 0.68, 0.38, 0.82),
 			Color(1.0, 0.76, 0.68) if mat_danger else Color(0.98, 0.90, 0.68),
-			11, 8, 3
+			12, 16, 7, 2
 		)
-		mat_chip.tooltip_text = "Materials Stockpile: %d  |  Harvest: +%d/t" % [int(state.resources["materials"]), int(proj["materials"])]
+		mat_chip.tooltip_text = "MATERIALS Stockpile: %d  |  Harvest: +%d/t" % [int(state.resources["materials"]), int(proj["materials"])]
 		top_stats_row.add_child(mat_chip)
 
-		var warm_chip := ThemeFactory.make_chip(
-			"WARMTH %d" % proj_warmth,
+		var warm_chip := ThemeFactory.make_icon_chip(
+			"warmth",
+			"%d" % proj_warmth,
 			Color(0.25, 0.13, 0.08, 0.92),
 			Color(0.96, 0.56, 0.24, 0.84),
 			Color(1.0, 0.82, 0.54),
-			11, 8, 3
+			12, 16, 7, 2
 		)
-		warm_chip.tooltip_text = "Projected Turn Warmth: %d (defends against Ice Age frost & cold mortality)." % proj_warmth
+		warm_chip.tooltip_text = "WARMTH: %d/turn (defends against Ice Age frost & cold mortality)." % proj_warmth
 		top_stats_row.add_child(warm_chip)
 
-		var ins_chip := ThemeFactory.make_chip(
-			"INS +%d/t" % int(proj["insight"]),
+		var ins_chip := ThemeFactory.make_icon_chip(
+			"insight",
+			"+%d/t" % int(proj["insight"]),
 			Color(0.08, 0.16, 0.26, 0.92),
 			Color(0.36, 0.80, 1.0, 0.84),
 			Color(0.70, 0.94, 1.0),
-			11, 8, 3
+			12, 16, 7, 2
 		)
-		ins_chip.tooltip_text = "Insight (+%d/turn) fills your Active Tech Tree research automatically every turn." % int(proj["insight"])
+		ins_chip.tooltip_text = "INSIGHT (+%d/turn) fills your Active Tech Tree research automatically every turn." % int(proj["insight"])
 		top_stats_row.add_child(ins_chip)
 
 		var pop_bg := Color(0.26, 0.09, 0.10, 0.94) if net_pop < -0.05 else (Color(0.08, 0.21, 0.15, 0.92) if net_pop >= 0.10 else Color(0.20, 0.17, 0.10, 0.92))
 		var pop_bd := Color(1.0, 0.38, 0.34, 0.92) if net_pop < -0.05 else (Color(0.40, 0.92, 0.62, 0.85) if net_pop >= 0.10 else Color(0.88, 0.74, 0.38, 0.82))
 		var pop_fg := Color(1.0, 0.76, 0.72) if net_pop < -0.05 else (Color(0.76, 1.0, 0.84) if net_pop >= 0.10 else Color(0.98, 0.92, 0.66))
 		var idle_tag := " · %d idle" % idle_tot if idle_tot > 0 else ""
-		var pop_chip := ThemeFactory.make_chip(
-			"POP %d/%d (%s%.1f/t)%s" % [pop_tot, cap, pop_sign, net_pop, idle_tag],
-			pop_bg, pop_bd, pop_fg, 11, 8, 3
+		var pop_chip := ThemeFactory.make_icon_chip(
+			"population",
+			"%d/%d (%s%.1f)%s" % [pop_tot, cap, pop_sign, net_pop, idle_tag],
+			pop_bg, pop_bd, pop_fg, 12, 16, 7, 2
 		)
 		var spec_rate_txt := " (+%d/t)" % spec_rate if spec_rate > 0 else ""
-		pop_chip.tooltip_text = "Workforce — Normals: %d (%d idle) | Specialists: %d%s (%d idle) | ★ Geniuses: %d | Dependents: %d\nPeople/turn = Births (+%.2f/t) minus Mortality (-%.2f/t) = %s%.2f/t\nProgress Bank: %.2f (+1.0 = +1 birth; -1.0 = -1 death!)" % [
+		pop_chip.tooltip_text = "POPULATION & WORKFORCE — Normals: %d (%d idle) | Specialists: %d%s (%d idle) | ★ Geniuses: %d | Dependents: %d\nPeople/turn = Births (+%.2f/t) minus Mortality (-%.2f/t) = %s%.2f/t\nProgress Bank: %.2f (+1.0 = +1 birth; -1.0 = -1 death!)" % [
 			state.population.normal_total, idle_n,
 			state.population.specialist_total, spec_rate_txt, idle_s,
 			state.population.geniuses.size(), state.population.dependent_total,
@@ -485,6 +495,7 @@ func refresh() -> void:
 			cataclysm_lbl.text = "⚠ ACTIVE CATACLYSM:  " + "   |   ".join(parts)
 
 	auto_staff_btn.disabled = locked_by_shop or (idle_tot <= 0)
+	auto_staff_btn.tooltip_text = "Auto-Staff (%d idle ready) — Automatically assign idle Normals & Specialists to open building slots." % idle_tot
 	end_turn_btn.disabled = locked_by_shop
 	end_turn_btn.text = "END TURN ▶ (%d AP)" % state.ap if (state.ap > 0 and not locked_by_shop) else "END TURN  ▶"
 	tech_open_btn.disabled = locked_by_shop
@@ -546,7 +557,7 @@ func _apply_panel_toggles() -> void:
 	if hex_overlays_layer != null and not labels_visible:
 		hex_overlays_layer.visible = false
 
-	# Style & update live toggle buttons so collapsed panels still surface urgent info cleanly!
+	# Compact icon-first live toggle buttons (urgent counts stay visible even when collapsed!)
 	if horizon_toggle_btn != null and state != null:
 		var t_cnt := state.horizon.active_threats.size()
 		var at_risk := 0
@@ -561,35 +572,38 @@ func _apply_panel_toggles() -> void:
 					at_risk += 1
 		var arrow := "▾" if horizon_visible else "▸"
 		if active_c > 0:
-			horizon_toggle_btn.text = "⚠ %d ACTIVE %s" % [active_c, arrow]
+			horizon_toggle_btn.text = "%d! %s" % [active_c, arrow]
 			ThemeFactory.apply_button_style(horizon_toggle_btn, "danger")
 		elif at_risk > 0:
-			horizon_toggle_btn.text = "⚠ Threats (%d · %d!) %s" % [t_cnt, at_risk, arrow]
+			horizon_toggle_btn.text = "%d (%d!) %s" % [t_cnt, at_risk, arrow]
 			ThemeFactory.apply_button_style(horizon_toggle_btn, "danger" if not horizon_visible else "gold")
 		else:
-			horizon_toggle_btn.text = "⚠ Threats (%d) %s" % [t_cnt, arrow]
+			horizon_toggle_btn.text = "%d %s" % [t_cnt, arrow]
 			ThemeFactory.apply_button_style(horizon_toggle_btn, "emerald" if t_cnt > 0 else "stone")
+		horizon_toggle_btn.tooltip_text = "Extinction Horizon (%d threats, %d at risk) — Click or press H to toggle" % [t_cnt, at_risk]
 
 	if tribal_toggle_btn != null:
 		var empty_ap := state != null and state.deck.hand.is_empty() and state.ap > 0 and not state.in_shop_phase
-		tribal_toggle_btn.text = "⚡ Actions %s" % ("▾" if tribal_visible else "▸")
+		tribal_toggle_btn.text = "▾" if tribal_visible else "▸"
 		ThemeFactory.apply_button_style(tribal_toggle_btn, "cyan" if (tribal_visible or empty_ap) else "stone")
 	if tribal_corner_toggle_btn != null:
 		var empty_ap2 := state != null and state.deck.hand.is_empty() and state.ap > 0 and not state.in_shop_phase
-		tribal_corner_toggle_btn.text = "⚡ Tribal Actions %s" % ("▾" if tribal_visible else "▴")
+		tribal_corner_toggle_btn.text = "Tribal Actions %s" % ("▾" if tribal_visible else "▴")
 		ThemeFactory.apply_button_style(tribal_corner_toggle_btn, "cyan" if (tribal_visible or empty_ap2) else "stone")
 
 	if log_toggle_btn != null and state != null:
 		var unread := maxi(0, state.event_log.size() - _last_seen_log_count) if not log_visible else 0
-		log_toggle_btn.text = "Log (%d)" % unread if unread > 0 else ("Log ▾" if log_visible else "Log")
+		log_toggle_btn.text = "%d" % unread if unread > 0 else ""
 		ThemeFactory.apply_button_style(log_toggle_btn, "gold" if log_visible else "stone")
 
 	if labels_toggle_btn != null:
-		labels_toggle_btn.text = "Labels: ON" if labels_visible else "Labels: OFF"
+		labels_toggle_btn.text = ""
+		labels_toggle_btn.modulate = Color(1.0, 1.0, 1.0, 1.0) if labels_visible else Color(0.70, 0.70, 0.72, 0.85)
 		ThemeFactory.apply_button_style(labels_toggle_btn, "emerald" if labels_visible else "stone")
+		labels_toggle_btn.tooltip_text = "3D Map Labels: %s — Click or press M to toggle hex badges" % ("ON" if labels_visible else "OFF")
 
 	if hand_toggle_btn != null and state != null:
-		hand_toggle_btn.text = "▾ Cards" if hand_visible else "▲ Cards (%d)" % state.deck.hand.size()
+		hand_toggle_btn.text = "▾" if hand_visible else "▲%d" % state.deck.hand.size()
 		ThemeFactory.apply_button_style(hand_toggle_btn, "stone" if hand_visible else "gold")
 
 
@@ -598,28 +612,30 @@ func _refresh_research_strip(insight_per_turn: int) -> void:
 	var k_cur := state.tech_tree.count_keystones_for_age(state.current_age)
 	var g_cnt := state.population.geniuses.size()
 	if keystone_pill != null:
-		var klbl := keystone_pill.get_node("Label") as Label
-		klbl.text = "◆ Keystones %d/2" % k_cur
+		var klbl := keystone_pill.get_node("Row/Label") as Label
+		klbl.text = "%d/2" % k_cur
+		keystone_pill.tooltip_text = "Age %d Keystones Discovered: %d / 2 (Need 2 Keystones to Advance Age)" % [state.current_age, k_cur]
 		var kdone := k_cur >= 2
 		keystone_pill.add_theme_stylebox_override("panel", ThemeFactory.pill_box(
 			Color(0.10, 0.24, 0.16, 0.94) if kdone else Color(0.20, 0.16, 0.08, 0.92),
 			Color(0.45, 0.96, 0.66, 0.92) if kdone else Color(0.86, 0.70, 0.34, 0.80),
-			5, 7, 2
+			6, 7, 1
 		))
 	if genius_ready_pill != null:
 		genius_ready_pill.visible = g_cnt > 0
 		if g_cnt > 0:
-			(genius_ready_pill.get_node("Label") as Label).text = "★ %d Genius Ready" % g_cnt
+			(genius_ready_pill.get_node("Row/Label") as Label).text = "%d" % g_cnt
+			genius_ready_pill.tooltip_text = "%d Named Genius ready! Open Tech Tree to spend them on a Genius Breakthrough Wall." % g_cnt
 
 	if tid.is_empty():
-		research_lbl.text = "Research: All Age %d techs complete!" % state.current_age
+		research_lbl.text = "All Age %d techs complete!" % state.current_age
 		research_bar.max_value = 1.0
 		research_bar.value = 1.0
 		return
 	var t := state.data.get_tech(tid)
 	var cost := float(t.get("insight_cost", 10))
 	var prog := float(state.tech_tree.progress.get(tid, 0.0))
-	research_lbl.text = "Researching: %s  (%d / %d Insight · +%d/t)" % [
+	research_lbl.text = "%s  (%d/%d · +%d/t)" % [
 		String(t["name"]), int(floor(prog)), int(cost), insight_per_turn
 	]
 	research_bar.max_value = cost
@@ -774,8 +790,8 @@ func _refresh_horizon() -> void:
 		ch.queue_free()
 	var clarity := state.get_horizon_clarity()
 	if horizon_clarity_pill != null:
-		var clbl := horizon_clarity_pill.get_node("Label") as Label
-		clbl.text = "Clarity %d%%" % int(round(clarity * 100.0))
+		var clbl := horizon_clarity_pill.get_node("Row/Label") as Label
+		clbl.text = "%d%%" % int(round(clarity * 100.0))
 
 	var proj_ctx := state.get_projected_threat_context()
 	# Show actively raging Cataclysms first!
@@ -914,12 +930,12 @@ func _refresh_horizon() -> void:
 			tot_risk += val
 			max_v = maxi(max_v, val)
 			rparts.append("%s: %d" % [vk.to_upper(), val])
-		var rlbl := horizon_risk_pill.get_node("Label") as Label
-		rlbl.text = "Risks %d ⓘ" % tot_risk
+		var rlbl := horizon_risk_pill.get_node("Row/Label") as Label
+		rlbl.text = "%d" % tot_risk
 		var rbg := Color(0.28, 0.09, 0.10, 0.94) if max_v >= 3 else (Color(0.24, 0.16, 0.08, 0.92) if tot_risk > 0 else Color(0.11, 0.10, 0.10, 0.88))
 		var rbd := Color(1.0, 0.36, 0.30, 0.92) if max_v >= 3 else (Color(0.92, 0.62, 0.26, 0.84) if tot_risk > 0 else Color(0.36, 0.34, 0.32, 0.60))
 		var rfg := Color(1.0, 0.78, 0.72) if max_v >= 3 else (Color(1.0, 0.88, 0.58) if tot_risk > 0 else Color(0.68, 0.66, 0.62))
-		horizon_risk_pill.add_theme_stylebox_override("panel", ThemeFactory.pill_box(rbg, rbd, 5, 7, 1))
+		horizon_risk_pill.add_theme_stylebox_override("panel", ThemeFactory.pill_box(rbg, rbd, 6, 6, 1))
 		rlbl.add_theme_color_override("font_color", rfg)
 		horizon_risk_pill.tooltip_text = "6-VECTOR EXTINCTION RISK FOOTPRINT\n" + "  ·  ".join(rparts) + "\nHigher vectors raise the likelihood of matching catastrophes."
 
@@ -953,17 +969,21 @@ func _refresh_hand() -> void:
 	var turn_draw := state.get_turn_draw_count()
 	var max_h := state.get_max_hand_size()
 	var hand_full := state.deck.hand.size() >= max_h
-	deck_counts_lbl.text = "Hand %d/%d%s · Draw %d/t" % [state.deck.hand.size(), max_h, " FULL" if hand_full else "", turn_draw]
-	deck_counts_lbl.tooltip_text = "Unplayed cards (except Retain) go to Discard at End Turn, then you draw %d fresh cards (up to Max Hand %d).\nBought cards shuffle randomly into your Draw pile. Upgrade Ancestral Memory in the 3D Genome Helix to raise Hand Size!" % [turn_draw, max_h]
+	deck_counts_lbl.text = "%d/%d%s · +%d/t" % [state.deck.hand.size(), max_h, " FULL" if hand_full else "", turn_draw]
+	deck_counts_lbl.tooltip_text = "Hand: %d / %d max  |  Fresh Draw per Turn: %d\nUnplayed cards (except Retain) go to Discard at End Turn.\nBought cards shuffle randomly into your Draw pile." % [state.deck.hand.size(), max_h, turn_draw]
 	deck_counts_lbl.add_theme_color_override("font_color", Color(1.0, 0.72, 0.34) if hand_full else Color(0.84, 0.80, 0.72))
 	if deck_view_btn != null:
-		deck_view_btn.text = "Deck (%d)" % state.deck.get_all_deck_cards().size()
+		deck_view_btn.text = "%d" % state.deck.get_all_deck_cards().size()
+		deck_view_btn.tooltip_text = "Full Civilization Deck (%d cards)" % state.deck.get_all_deck_cards().size()
 	if draw_pile_btn != null:
-		draw_pile_btn.text = "Draw (%d)" % state.deck.draw_pile.size()
+		draw_pile_btn.text = "%d" % state.deck.draw_pile.size()
+		draw_pile_btn.tooltip_text = "Draw Pile (%d cards) — Bought cards shuffle randomly in" % state.deck.draw_pile.size()
 	if discard_pile_btn != null:
-		discard_pile_btn.text = "Discard (%d)" % state.deck.discard_pile.size()
+		discard_pile_btn.text = "%d" % state.deck.discard_pile.size()
+		discard_pile_btn.tooltip_text = "Discard Pile (%d cards) — Unplayed cards go here and reshuffle when Draw empties" % state.deck.discard_pile.size()
 	if burned_pile_btn != null:
-		burned_pile_btn.text = "Burn %d" % state.deck.exhaust_pile.size()
+		burned_pile_btn.text = "%d" % state.deck.exhaust_pile.size()
+		burned_pile_btn.tooltip_text = "Burned / Exhausted (%d cards)" % state.deck.exhaust_pile.size()
 	if deck_modal != null and deck_modal.visible:
 		_refresh_deck_modal()
 
@@ -1377,22 +1397,21 @@ func _refresh_shop_modal() -> void:
 		for ch in shop_stats_row.get_children():
 			ch.queue_free()
 		shop_stats_row.add_child(ThemeFactory.make_chip(
-			"AGE %d · TURN %d" % [state.current_age, state.turn_number],
-			Color(0.24, 0.18, 0.08, 0.96), Color(0.96, 0.78, 0.36, 0.92), Color(1.0, 0.92, 0.62), 12, 10, 4
+			"AGE %d · T%d" % [state.current_age, state.turn_number],
+			Color(0.24, 0.18, 0.08, 0.96), Color(0.96, 0.78, 0.36, 0.92), Color(1.0, 0.92, 0.62), 12, 9, 3
 		))
-		shop_stats_row.add_child(ThemeFactory.make_chip(
-			"FOOD  %d" % int(state.resources["food"]),
-			Color(0.08, 0.21, 0.14, 0.94), Color(0.38, 0.90, 0.58, 0.88), Color(0.76, 1.0, 0.84), 12, 10, 4
-		))
-		shop_stats_row.add_child(ThemeFactory.make_chip(
-			"MAT  %d" % int(state.resources["materials"]),
-			Color(0.20, 0.16, 0.10, 0.94), Color(0.86, 0.70, 0.38, 0.88), Color(0.98, 0.90, 0.68), 12, 10, 4
-		))
-		shop_stats_row.add_child(ThemeFactory.make_chip(
-			"DRAW PILE  %d  ·  HAND  %d/%d" % [state.deck.draw_pile.size(), state.deck.hand.size(), max_h],
-			Color(0.10, 0.16, 0.24, 0.94), Color(0.42, 0.78, 0.96, 0.82), Color(0.80, 0.94, 1.0),
-			12, 10, 4
-		))
+		var sf := ThemeFactory.make_icon_chip("food", "%d" % int(state.resources["food"]), Color(0.08, 0.21, 0.14, 0.94), Color(0.38, 0.90, 0.58, 0.88), Color(0.76, 1.0, 0.84), 12, 16, 8, 3)
+		sf.tooltip_text = "Food Stockpile: %d" % int(state.resources["food"])
+		shop_stats_row.add_child(sf)
+		var sm := ThemeFactory.make_icon_chip("materials", "%d" % int(state.resources["materials"]), Color(0.20, 0.16, 0.10, 0.94), Color(0.86, 0.70, 0.38, 0.88), Color(0.98, 0.90, 0.68), 12, 16, 8, 3)
+		sm.tooltip_text = "Materials Stockpile: %d" % int(state.resources["materials"])
+		shop_stats_row.add_child(sm)
+		var sd := ThemeFactory.make_icon_chip("draw_pile", "%d" % state.deck.draw_pile.size(), Color(0.18, 0.14, 0.08, 0.94), Color(0.92, 0.76, 0.34, 0.85), Color(1.0, 0.92, 0.64), 12, 16, 8, 3)
+		sd.tooltip_text = "Draw Pile: %d cards (bought cards shuffle randomly in)" % state.deck.draw_pile.size()
+		shop_stats_row.add_child(sd)
+		var sh := ThemeFactory.make_icon_chip("hand", "%d/%d" % [state.deck.hand.size(), max_h], Color(0.10, 0.16, 0.24, 0.94), Color(0.42, 0.78, 0.96, 0.82), Color(0.80, 0.94, 1.0), 12, 16, 8, 3)
+		sh.tooltip_text = "Current Hand: %d / %d max" % [state.deck.hand.size(), max_h]
+		shop_stats_row.add_child(sh)
 
 	if shop_dawn_panel != null and shop_dawn_row != null:
 		var ds: Dictionary = state.last_dawn_summary
@@ -1844,10 +1863,10 @@ func _build_ui() -> void:
 	age_badge_lbl = age_pill.get_node("Label") as Label
 	row1.add_child(age_pill)
 
-	season_pill = ThemeFactory.make_chip("◆ SPRING", Color(0.08, 0.22, 0.14, 0.94), Color(0.38, 0.88, 0.56, 0.88), Color(0.54, 0.98, 0.66), 11, 8, 2)
+	season_pill = ThemeFactory.make_icon_chip("season_spring", "SPRING", Color(0.08, 0.22, 0.14, 0.94), Color(0.38, 0.88, 0.56, 0.88), Color(0.54, 0.98, 0.66), 11, 15, 7, 2)
 	season_pill.name = "SeasonPill"
 	season_pill.visible = false
-	season_lbl = season_pill.get_node("Label") as Label
+	season_lbl = season_pill.get_node("Row/Label") as Label
 	row1.add_child(season_pill)
 
 	top_stats_row = HBoxContainer.new()
@@ -1856,11 +1875,12 @@ func _build_ui() -> void:
 
 	auto_staff_btn = Button.new()
 	auto_staff_btn.name = "AutoStaffBtn"
-	auto_staff_btn.text = "Auto-Staff"
-	auto_staff_btn.tooltip_text = "Automatically assign idle Normals & Specialists to open building slots."
-	auto_staff_btn.custom_minimum_size = Vector2(88, 26)
-	auto_staff_btn.add_theme_font_size_override("font_size", 11)
+	auto_staff_btn.text = ""
+	auto_staff_btn.tooltip_text = "Auto-Staff: Automatically assign idle Normals & Specialists to open building slots."
+	auto_staff_btn.custom_minimum_size = Vector2(36, 26)
+	auto_staff_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ThemeFactory.apply_button_style(auto_staff_btn, "emerald")
+	ThemeFactory.apply_icon_to_button(auto_staff_btn, "auto_staff", 18)
 	auto_staff_btn.pressed.connect(func(): state.auto_staff_idle())
 	row1.add_child(auto_staff_btn)
 
@@ -1868,22 +1888,24 @@ func _build_ui() -> void:
 	top_sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row1.add_child(top_sp)
 
-	milestone_pill = ThemeFactory.make_chip("★ +0 EP (0/8)", Color(0.22, 0.16, 0.06, 0.94), Color(0.94, 0.76, 0.30, 0.88), Color(1.0, 0.90, 0.50), 11, 8, 3)
+	milestone_pill = ThemeFactory.make_icon_chip("ep", "+0 (0/8)", Color(0.22, 0.16, 0.06, 0.94), Color(0.94, 0.76, 0.30, 0.88), Color(1.0, 0.90, 0.50), 11, 15, 7, 2)
 	milestone_pill.name = "MilestonePill"
-	milestone_lbl = milestone_pill.get_node("Label") as Label
+	milestone_lbl = milestone_pill.get_node("Row/Label") as Label
 	row1.add_child(milestone_pill)
 
-	var ap_pill := ThemeFactory.make_chip("⚡ 3/3 ●●●", Color(0.08, 0.19, 0.28, 0.96), Color(0.40, 0.88, 1.0, 0.95), Color(0.66, 0.96, 1.0), 12, 10, 3)
-	ap_label = ap_pill.get_node("Label") as Label
+	var ap_pill := ThemeFactory.make_icon_chip("ap", "3/3 ●●●", Color(0.08, 0.19, 0.28, 0.96), Color(0.40, 0.88, 1.0, 0.95), Color(0.66, 0.96, 1.0), 12, 16, 8, 2)
+	ap_pill.tooltip_text = "Action Points (AP): Spend AP to play cards or perform Tribal Actions each turn."
+	ap_label = ap_pill.get_node("Row/Label") as Label
 	row1.add_child(ap_pill)
 
 	var genome_btn := Button.new()
 	genome_btn.name = "GenomeBtn"
-	genome_btn.text = "DNA"
+	genome_btn.text = ""
 	genome_btn.tooltip_text = "Open 3D Human Genome Helix (Meta-Progression & Cradle Picker)."
-	genome_btn.custom_minimum_size = Vector2(58, 26)
-	genome_btn.add_theme_font_size_override("font_size", 11)
+	genome_btn.custom_minimum_size = Vector2(38, 26)
+	genome_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ThemeFactory.apply_button_style(genome_btn, "violet")
+	ThemeFactory.apply_icon_to_button(genome_btn, "dna", 19)
 	genome_btn.pressed.connect(func():
 		if menu_popover != null:
 			menu_popover.visible = false
@@ -1893,18 +1915,19 @@ func _build_ui() -> void:
 
 	menu_btn = Button.new()
 	menu_btn.name = "MenuBtn"
-	menu_btn.text = "☰"
+	menu_btn.text = ""
 	menu_btn.tooltip_text = "System Menu: Home / Profiles, Dev Tools (F9), and Clean View presets."
 	menu_btn.custom_minimum_size = Vector2(36, 26)
-	menu_btn.add_theme_font_size_override("font_size", 13)
+	menu_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ThemeFactory.apply_button_style(menu_btn, "stone")
+	ThemeFactory.apply_icon_to_button(menu_btn, "menu", 16)
 	menu_btn.pressed.connect(func():
 		if menu_popover != null:
 			menu_popover.visible = not menu_popover.visible
 	)
 	row1.add_child(menu_btn)
 
-	# Row 2: Slim Research Progress Strip + 4 Hideable HUD Panel Toggles!
+	# Row 2: Slim Research Progress Strip + 4 Hideable Iconic HUD Panel Toggles!
 	var row2 := HBoxContainer.new()
 	row2.add_theme_constant_override("separation", 6)
 	tv.add_child(row2)
@@ -1919,6 +1942,8 @@ func _build_ui() -> void:
 	res_row.add_theme_constant_override("separation", 7)
 	res_tray.add_child(res_row)
 
+	res_row.add_child(GameIconsScript.make_icon_rect("insight", 15))
+
 	research_lbl = Label.new()
 	research_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	research_lbl.clip_text = true
@@ -1927,11 +1952,11 @@ func _build_ui() -> void:
 	research_lbl.add_theme_color_override("font_color", Color(0.72, 0.95, 1.0))
 	res_row.add_child(research_lbl)
 
-	genius_ready_pill = ThemeFactory.make_chip("★ 1 Genius Ready", Color(0.24, 0.14, 0.34, 0.95), Color(0.84, 0.56, 1.0, 0.95), Color(0.98, 0.86, 1.0), 10, 6, 1)
+	genius_ready_pill = ThemeFactory.make_icon_chip("genius", "1", Color(0.24, 0.14, 0.34, 0.95), Color(0.84, 0.56, 1.0, 0.95), Color(0.98, 0.86, 1.0), 10, 14, 6, 1)
 	genius_ready_pill.visible = false
 	res_row.add_child(genius_ready_pill)
 
-	keystone_pill = ThemeFactory.make_chip("◆ Keystones 0/2", Color(0.20, 0.16, 0.08, 0.92), Color(0.86, 0.70, 0.34, 0.80), Color(1.0, 0.90, 0.54), 10, 6, 1)
+	keystone_pill = ThemeFactory.make_icon_chip("keystone", "0/2", Color(0.20, 0.16, 0.08, 0.92), Color(0.86, 0.70, 0.34, 0.80), Color(1.0, 0.90, 0.54), 10, 14, 6, 1)
 	res_row.add_child(keystone_pill)
 
 	research_bar = ProgressBar.new()
@@ -1943,10 +1968,12 @@ func _build_ui() -> void:
 
 	tech_open_btn = Button.new()
 	tech_open_btn.name = "TechBtn"
-	tech_open_btn.text = "Tech Tree ▶"
-	tech_open_btn.custom_minimum_size = Vector2(96, 22)
+	tech_open_btn.text = "Tech"
+	tech_open_btn.tooltip_text = "Open Historical Tech Tree (Research & Genius Breakthroughs)"
+	tech_open_btn.custom_minimum_size = Vector2(72, 22)
 	tech_open_btn.add_theme_font_size_override("font_size", 11)
 	ThemeFactory.apply_button_style(tech_open_btn, "cyan")
+	ThemeFactory.apply_icon_to_button(tech_open_btn, "tech", 15)
 	tech_open_btn.pressed.connect(func():
 		if menu_popover != null:
 			menu_popover.visible = false
@@ -1956,13 +1983,14 @@ func _build_ui() -> void:
 	)
 	res_row.add_child(tech_open_btn)
 
-	# Hideable HUD Toggle Pills (compact, live-badged, with hotkeys!)
+	# Hideable Iconic HUD Toggle Pills (compact, live-badged, with hotkeys!)
 	horizon_toggle_btn = Button.new()
 	horizon_toggle_btn.name = "HorizonToggleBtn"
-	horizon_toggle_btn.text = "⚠ Threats (2) ▾"
+	horizon_toggle_btn.text = "2 ▾"
 	horizon_toggle_btn.tooltip_text = "Show/Hide Extinction Horizon panel (Hotkey: H)"
-	horizon_toggle_btn.custom_minimum_size = Vector2(124, 26)
+	horizon_toggle_btn.custom_minimum_size = Vector2(76, 26)
 	horizon_toggle_btn.add_theme_font_size_override("font_size", 11)
+	ThemeFactory.apply_icon_to_button(horizon_toggle_btn, "threats", 16)
 	horizon_toggle_btn.pressed.connect(func():
 		horizon_visible = not horizon_visible
 		_apply_panel_toggles()
@@ -1971,10 +1999,11 @@ func _build_ui() -> void:
 
 	tribal_toggle_btn = Button.new()
 	tribal_toggle_btn.name = "TribalToggleBtn"
-	tribal_toggle_btn.text = "⚡ Actions ▸"
+	tribal_toggle_btn.text = "▸"
 	tribal_toggle_btn.tooltip_text = "Show/Hide 1 AP Tribal Actions drawer: Forage, Scout, Observe (Hotkey: A)"
-	tribal_toggle_btn.custom_minimum_size = Vector2(94, 26)
+	tribal_toggle_btn.custom_minimum_size = Vector2(46, 26)
 	tribal_toggle_btn.add_theme_font_size_override("font_size", 11)
+	ThemeFactory.apply_icon_to_button(tribal_toggle_btn, "actions", 16)
 	tribal_toggle_btn.pressed.connect(func():
 		tribal_visible = not tribal_visible
 		_apply_panel_toggles()
@@ -1983,10 +2012,11 @@ func _build_ui() -> void:
 
 	log_toggle_btn = Button.new()
 	log_toggle_btn.name = "LogToggleBtn"
-	log_toggle_btn.text = "Log"
+	log_toggle_btn.text = ""
 	log_toggle_btn.tooltip_text = "Show/Hide Chronicle Event Log (Hotkey: L)"
-	log_toggle_btn.custom_minimum_size = Vector2(68, 26)
+	log_toggle_btn.custom_minimum_size = Vector2(40, 26)
 	log_toggle_btn.add_theme_font_size_override("font_size", 11)
+	ThemeFactory.apply_icon_to_button(log_toggle_btn, "log", 16)
 	log_toggle_btn.pressed.connect(func():
 		log_visible = not log_visible
 		if log_visible and state != null:
@@ -1997,10 +2027,11 @@ func _build_ui() -> void:
 
 	labels_toggle_btn = Button.new()
 	labels_toggle_btn.name = "LabelsToggleBtn"
-	labels_toggle_btn.text = "Labels: ON"
+	labels_toggle_btn.text = ""
 	labels_toggle_btn.tooltip_text = "Show/Hide floating 3D hex resource, danger, and staffing badges (Hotkey: M)"
-	labels_toggle_btn.custom_minimum_size = Vector2(88, 26)
-	labels_toggle_btn.add_theme_font_size_override("font_size", 11)
+	labels_toggle_btn.custom_minimum_size = Vector2(36, 26)
+	labels_toggle_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ThemeFactory.apply_icon_to_button(labels_toggle_btn, "labels", 16)
 	labels_toggle_btn.pressed.connect(func():
 		labels_visible = not labels_visible
 		_apply_panel_toggles()
@@ -2211,18 +2242,20 @@ func _build_ui() -> void:
 	hh_row.add_theme_constant_override("separation", 5)
 	hheader.add_child(hh_row)
 
+	hh_row.add_child(GameIconsScript.make_icon_rect("threats", 15))
+
 	var htitle := Label.new()
-	htitle.text = "⚠ HORIZON"
+	htitle.text = "HORIZON"
 	htitle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	htitle.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	htitle.add_theme_font_size_override("font_size", 13)
 	htitle.add_theme_color_override("font_color", Color(1.0, 0.78, 0.46))
 	hh_row.add_child(htitle)
 
-	horizon_risk_pill = ThemeFactory.make_chip("Risks 0 ⓘ", Color(0.11, 0.10, 0.10, 0.88), Color(0.36, 0.34, 0.32, 0.60), Color(0.68, 0.66, 0.62), 9, 6, 1)
+	horizon_risk_pill = ThemeFactory.make_icon_chip("risks", "0", Color(0.11, 0.10, 0.10, 0.88), Color(0.36, 0.34, 0.32, 0.60), Color(0.68, 0.66, 0.62), 10, 14, 6, 1)
 	hh_row.add_child(horizon_risk_pill)
 
-	horizon_clarity_pill = ThemeFactory.make_chip("Clarity 0%", Color(0.08, 0.17, 0.26, 0.94), Color(0.38, 0.82, 1.0, 0.85), Color(0.72, 0.94, 1.0), 9, 6, 1)
+	horizon_clarity_pill = ThemeFactory.make_icon_chip("clarity", "0%", Color(0.08, 0.17, 0.26, 0.94), Color(0.38, 0.82, 1.0, 0.85), Color(0.72, 0.94, 1.0), 10, 14, 6, 1)
 	horizon_clarity_pill.tooltip_text = "Horizon Clarity shrinks ETA uncertainty and reveals hidden geologic threats. Build Watchtowers & discover Solar Calendar!"
 	hh_row.add_child(horizon_clarity_pill)
 
@@ -2346,7 +2379,7 @@ func _build_ui() -> void:
 	hint_lbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.64))
 	hint_panel.add_child(hint_lbl)
 
-	# 4a. Bottom-Left Compact Deck Corner Tray (Draw / Discard / Deck / Burned / Hide Cards)
+	# 4a. Bottom-Left Iconic Deck Pile Medallion Dock (Draw / Discard / Deck / Burned / Hide Hand)
 	var deck_corner := PanelContainer.new()
 	deck_corner.name = "DeckCornerPanel"
 	deck_corner.anchor_left = 0.0
@@ -2354,84 +2387,82 @@ func _build_ui() -> void:
 	deck_corner.anchor_top = 1.0
 	deck_corner.anchor_bottom = 1.0
 	deck_corner.offset_left = 14
-	deck_corner.offset_right = 248
-	deck_corner.offset_top = -102
+	deck_corner.offset_right = 336
+	deck_corner.offset_top = -70
 	deck_corner.offset_bottom = -10
-	var dc_sb := ThemeFactory.stone_panel(Color(0.10, 0.09, 0.09, 0.88), Color(0.64, 0.52, 0.32, 0.72), 10)
+	var dc_sb := ThemeFactory.stone_panel(Color(0.10, 0.09, 0.09, 0.90), Color(0.68, 0.54, 0.32, 0.78), 10)
 	dc_sb.content_margin_left = 8
 	dc_sb.content_margin_right = 8
 	dc_sb.content_margin_top = 6
-	dc_sb.content_margin_bottom = 6
+	dc_sb.content_margin_bottom = 5
 	deck_corner.add_theme_stylebox_override("panel", dc_sb)
 	add_child(deck_corner)
 
 	var dcv := VBoxContainer.new()
-	dcv.add_theme_constant_override("separation", 5)
+	dcv.add_theme_constant_override("separation", 4)
 	deck_corner.add_child(dcv)
 
-	var dc_r1 := HBoxContainer.new()
-	dc_r1.add_theme_constant_override("separation", 6)
-	dcv.add_child(dc_r1)
+	var dc_row := HBoxContainer.new()
+	dc_row.add_theme_constant_override("separation", 5)
+	dcv.add_child(dc_row)
 
 	draw_pile_btn = Button.new()
 	draw_pile_btn.name = "DrawPileBtn"
-	draw_pile_btn.text = "Draw (7)"
-	draw_pile_btn.tooltip_text = "View remaining cards in your Draw Pile (bought cards shuffle randomly in)."
-	draw_pile_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	draw_pile_btn.custom_minimum_size = Vector2(0, 30)
-	draw_pile_btn.add_theme_font_size_override("font_size", 11)
+	draw_pile_btn.text = "7"
+	draw_pile_btn.tooltip_text = "Draw Pile — View remaining cards to draw (bought cards shuffle randomly in)."
+	draw_pile_btn.custom_minimum_size = Vector2(60, 34)
+	draw_pile_btn.add_theme_font_size_override("font_size", 12)
 	ThemeFactory.apply_button_style(draw_pile_btn, "gold")
+	ThemeFactory.apply_icon_to_button(draw_pile_btn, "draw_pile", 20)
 	draw_pile_btn.pressed.connect(func(): _open_deck_viewer("draw"))
-	dc_r1.add_child(draw_pile_btn)
+	dc_row.add_child(draw_pile_btn)
 
 	discard_pile_btn = Button.new()
 	discard_pile_btn.name = "DiscardPileBtn"
-	discard_pile_btn.text = "Discard (0)"
-	discard_pile_btn.tooltip_text = "View your Discard Pile (unplayed cards go here and reshuffle when Draw runs empty)."
-	discard_pile_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	discard_pile_btn.custom_minimum_size = Vector2(0, 30)
-	discard_pile_btn.add_theme_font_size_override("font_size", 11)
+	discard_pile_btn.text = "0"
+	discard_pile_btn.tooltip_text = "Discard Pile — Unplayed & discarded cards reshuffle into Draw when empty."
+	discard_pile_btn.custom_minimum_size = Vector2(58, 34)
+	discard_pile_btn.add_theme_font_size_override("font_size", 12)
 	ThemeFactory.apply_button_style(discard_pile_btn, "stone")
+	ThemeFactory.apply_icon_to_button(discard_pile_btn, "discard_pile", 20)
 	discard_pile_btn.pressed.connect(func(): _open_deck_viewer("discard"))
-	dc_r1.add_child(discard_pile_btn)
-
-	var dc_r2 := HBoxContainer.new()
-	dc_r2.add_theme_constant_override("separation", 5)
-	dcv.add_child(dc_r2)
+	dc_row.add_child(discard_pile_btn)
 
 	deck_view_btn = Button.new()
 	deck_view_btn.name = "DeckBtn"
-	deck_view_btn.text = "Deck (10)"
-	deck_view_btn.tooltip_text = "View your full active Civilization Deck."
-	deck_view_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	deck_view_btn.custom_minimum_size = Vector2(0, 26)
-	deck_view_btn.add_theme_font_size_override("font_size", 10)
+	deck_view_btn.text = "10"
+	deck_view_btn.tooltip_text = "Full Civilization Deck — Inspect every active card in your deck."
+	deck_view_btn.custom_minimum_size = Vector2(58, 34)
+	deck_view_btn.add_theme_font_size_override("font_size", 12)
 	ThemeFactory.apply_button_style(deck_view_btn, "stone")
+	ThemeFactory.apply_icon_to_button(deck_view_btn, "deck", 20)
 	deck_view_btn.pressed.connect(func(): _open_deck_viewer("full"))
-	dc_r2.add_child(deck_view_btn)
+	dc_row.add_child(deck_view_btn)
 
 	burned_pile_btn = Button.new()
 	burned_pile_btn.name = "BurnedPileBtn"
-	burned_pile_btn.text = "Burn 0"
-	burned_pile_btn.tooltip_text = "View cards burned (exhausted) this run."
-	burned_pile_btn.custom_minimum_size = Vector2(60, 26)
-	burned_pile_btn.add_theme_font_size_override("font_size", 10)
+	burned_pile_btn.text = "0"
+	burned_pile_btn.tooltip_text = "Burned Pile — Cards exhausted (burnt) permanently for this run."
+	burned_pile_btn.custom_minimum_size = Vector2(56, 34)
+	burned_pile_btn.add_theme_font_size_override("font_size", 12)
 	ThemeFactory.apply_button_style(burned_pile_btn, "danger")
+	ThemeFactory.apply_icon_to_button(burned_pile_btn, "burned", 20)
 	burned_pile_btn.pressed.connect(func(): _open_deck_viewer("burned"))
-	dc_r2.add_child(burned_pile_btn)
+	dc_row.add_child(burned_pile_btn)
 
 	hand_toggle_btn = Button.new()
 	hand_toggle_btn.name = "HandToggleBtn"
-	hand_toggle_btn.text = "▾ Cards"
+	hand_toggle_btn.text = "▾"
 	hand_toggle_btn.tooltip_text = "Show/Hide Card Hand for full 3D map view (Hotkey: C)"
-	hand_toggle_btn.custom_minimum_size = Vector2(72, 26)
-	hand_toggle_btn.add_theme_font_size_override("font_size", 10)
+	hand_toggle_btn.custom_minimum_size = Vector2(50, 34)
+	hand_toggle_btn.add_theme_font_size_override("font_size", 11)
 	ThemeFactory.apply_button_style(hand_toggle_btn, "stone")
+	ThemeFactory.apply_icon_to_button(hand_toggle_btn, "hand", 18)
 	hand_toggle_btn.pressed.connect(func():
 		hand_visible = not hand_visible
 		_apply_panel_toggles()
 	)
-	dc_r2.add_child(hand_toggle_btn)
+	dc_row.add_child(hand_toggle_btn)
 
 	deck_counts_lbl = Label.new()
 	deck_counts_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -2487,6 +2518,7 @@ func _build_ui() -> void:
 	tribal_forage_btn.custom_minimum_size = Vector2(0, 28)
 	tribal_forage_btn.add_theme_font_size_override("font_size", 11)
 	ThemeFactory.apply_button_style(tribal_forage_btn, "emerald")
+	ThemeFactory.apply_icon_to_button(tribal_forage_btn, "food", 16)
 	tribal_forage_btn.pressed.connect(func():
 		if sfx != null:
 			sfx.play("harvest")
@@ -2500,6 +2532,7 @@ func _build_ui() -> void:
 	tribal_scout_btn.custom_minimum_size = Vector2(0, 28)
 	tribal_scout_btn.add_theme_font_size_override("font_size", 11)
 	ThemeFactory.apply_button_style(tribal_scout_btn, "cyan")
+	ThemeFactory.apply_icon_to_button(tribal_scout_btn, "draw_pile", 16)
 	tribal_scout_btn.pressed.connect(func():
 		if sfx != null:
 			sfx.play("card")
@@ -2513,6 +2546,7 @@ func _build_ui() -> void:
 	tribal_observe_btn.custom_minimum_size = Vector2(0, 28)
 	tribal_observe_btn.add_theme_font_size_override("font_size", 11)
 	ThemeFactory.apply_button_style(tribal_observe_btn, "violet")
+	ThemeFactory.apply_icon_to_button(tribal_observe_btn, "insight", 16)
 	tribal_observe_btn.pressed.connect(func():
 		if sfx != null:
 			sfx.play("click")
@@ -2522,11 +2556,12 @@ func _build_ui() -> void:
 
 	tribal_corner_toggle_btn = Button.new()
 	tribal_corner_toggle_btn.name = "TribalCornerToggleBtn"
-	tribal_corner_toggle_btn.text = "⚡ Tribal Actions ▴"
+	tribal_corner_toggle_btn.text = "Tribal Actions ▴"
 	tribal_corner_toggle_btn.tooltip_text = "Toggle 1 AP Tribal Actions: Forage, Scout, Observe (Hotkey: A)"
 	tribal_corner_toggle_btn.custom_minimum_size = Vector2(0, 28)
 	tribal_corner_toggle_btn.add_theme_font_size_override("font_size", 11)
 	ThemeFactory.apply_button_style(tribal_corner_toggle_btn, "stone")
+	ThemeFactory.apply_icon_to_button(tribal_corner_toggle_btn, "actions", 16)
 	tribal_corner_toggle_btn.pressed.connect(func():
 		tribal_visible = not tribal_visible
 		_apply_panel_toggles()

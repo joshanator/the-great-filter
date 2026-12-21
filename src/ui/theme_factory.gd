@@ -3,6 +3,9 @@ extends RefCounted
 
 ## Stylized Carved Stone, Obsidian Glass & Gold UI styling helpers (zero generic grey Godot UI!).
 
+const GameIconsScript := preload("res://src/ui/game_icons.gd")
+
+
 static func stone_panel(bg: Color = Color(0.13, 0.11, 0.10, 0.94), border: Color = Color(0.76, 0.58, 0.28, 0.92), radius: int = 8) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg
@@ -56,6 +59,34 @@ static func make_chip(text: String, bg: Color, border: Color, fg: Color, font_si
 	lbl.add_theme_color_override("font_color", fg)
 	p.add_child(lbl)
 	return p
+
+
+static func make_icon_chip(icon_id: String, text: String, bg: Color, border: Color, fg: Color, font_size: int = 12, icon_px: int = 16, pad_x: int = 7, pad_y: int = 2) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.mouse_filter = Control.MOUSE_FILTER_PASS
+	p.add_theme_stylebox_override("panel", pill_box(bg, border, 7, pad_x, pad_y))
+	var hb := HBoxContainer.new()
+	hb.name = "Row"
+	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hb.add_theme_constant_override("separation", 5)
+	p.add_child(hb)
+	hb.add_child(GameIconsScript.make_icon_rect(icon_id, icon_px))
+	var lbl := Label.new()
+	lbl.name = "Label"
+	lbl.text = text
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lbl.add_theme_font_size_override("font_size", font_size)
+	lbl.add_theme_color_override("font_color", fg)
+	hb.add_child(lbl)
+	return p
+
+
+static func apply_icon_to_button(btn: Button, icon_id: String, icon_px: int = 18) -> void:
+	btn.icon = GameIconsScript.get_icon(icon_id)
+	btn.expand_icon = false
+	btn.add_theme_constant_override("icon_max_width", icon_px)
+	btn.add_theme_constant_override("h_separation", 5)
 
 
 static func style_progress_bar(bar: ProgressBar, fill_col: Color, bg_col: Color = Color(0.08, 0.08, 0.10, 0.92), border_col: Color = Color(0.32, 0.30, 0.28, 0.55), radius: int = 4) -> void:
