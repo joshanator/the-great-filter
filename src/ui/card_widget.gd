@@ -15,6 +15,7 @@ var hand_index: int = -1
 var card_data: Dictionary = {}
 var is_selected: bool = false
 var _is_playable: bool = true
+var _cohort_scale: int = 1
 var _base_border: Color = Color(0.84, 0.66, 0.32)
 var _card_bg: Color = Color(0.14, 0.12, 0.10, 0.98)
 
@@ -26,12 +27,14 @@ func setup(
 	playable: bool,
 	player_ap: int = 99,
 	player_resources: Dictionary = {},
-	data_loader: DataLoader = null
+	data_loader: DataLoader = null,
+	cohort_scale: int = 1
 ) -> void:
 	hand_index = p_hand_index
 	card_data = p_card
 	is_selected = selected
 	_is_playable = playable
+	_cohort_scale = maxi(1, cohort_scale)
 
 	custom_minimum_size = Vector2(206, 256)
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -209,7 +212,8 @@ func setup(
 			staff_lbl.text = "Passive · No worker needed"
 			staff_lbl.add_theme_color_override("font_color", Color(0.76, 0.90, 0.80))
 		else:
-			staff_lbl.text = "Staff: %d %s%s" % [slots, slot_type.capitalize(), "/Lv (max Lv3)" if bool(card_data.get("stackable", false)) else ""]
+			var scaled_slots := PopulationManager.format_pop(slots * _cohort_scale)
+			staff_lbl.text = "Staff: %s %s%s" % [scaled_slots, slot_type.capitalize(), "/Lv (max Lv3)" if bool(card_data.get("stackable", false)) else ""]
 			staff_lbl.add_theme_color_override("font_color", Color(0.56, 0.88, 1.0) if slot_type == "specialist" else Color(0.94, 0.86, 0.68))
 		staff_lbl.add_theme_font_size_override("font_size", 10)
 		body_v.add_child(staff_lbl)
@@ -298,7 +302,8 @@ func _populate_stat_chips(flow: HFlowContainer) -> void:
 		flow.add_child(_make_pill("+%d %s" % [int(adj["amount"]), String(adj["biome"]).capitalize()], Color(0.10, 0.22, 0.26), Color(0.54, 0.94, 0.96)))
 
 	if card_data.has("housing"):
-		flow.add_child(_make_pill("+%d Cap" % int(card_data["housing"]), Color(0.24, 0.20, 0.10), Color(1.0, 0.88, 0.44), 10, "population"))
+		var h_str := PopulationManager.format_pop(int(card_data["housing"]) * _cohort_scale)
+		flow.add_child(_make_pill("+%s Cap" % h_str, Color(0.24, 0.20, 0.10), Color(1.0, 0.88, 0.44), 10, "population"))
 	if card_data.has("food_storage_cap"):
 		flow.add_child(_make_pill("+%d Cap" % int(card_data["food_storage_cap"]), Color(0.20, 0.22, 0.08), Color(0.96, 0.90, 0.44), 10, "food"))
 	if bool(card_data.get("irrigates_neighbors", false)):
@@ -312,7 +317,8 @@ func _populate_stat_chips(flow: HFlowContainer) -> void:
 	if card_data.has("horizon_clarity"):
 		flow.add_child(_make_pill("+%d%%" % int(round(float(card_data["horizon_clarity"]) * 100.0)), Color(0.20, 0.16, 0.32), Color(0.78, 0.68, 1.0), 10, "clarity"))
 	if card_data.has("specialist_convert_per_turn"):
-		flow.add_child(_make_pill("-1 N → +1 Spec/t", Color(0.26, 0.20, 0.08), Color(1.0, 0.86, 0.42)))
+		var sc_str := PopulationManager.format_pop(int(card_data["specialist_convert_per_turn"]) * _cohort_scale)
+		flow.add_child(_make_pill("-%s N → +%s Spec/t" % [sc_str, sc_str], Color(0.26, 0.20, 0.08), Color(1.0, 0.86, 0.42)))
 	if card_data.has("genius_chance_bonus"):
 		flow.add_child(_make_pill("+%d%%" % int(round(float(card_data["genius_chance_bonus"]) * 100.0)), Color(0.26, 0.20, 0.10), Color(1.0, 0.90, 0.46), 10, "genius"))
 
@@ -330,7 +336,8 @@ func _populate_stat_chips(flow: HFlowContainer) -> void:
 	if eff.has("draw"):
 		flow.add_child(_make_pill("+%d" % int(eff["draw"]), Color(0.14, 0.22, 0.36), Color(0.64, 0.88, 1.0), 10, "draw_pile"))
 	if eff.has("spawn_normal"):
-		flow.add_child(_make_pill("+%d" % int(eff["spawn_normal"]), Color(0.24, 0.20, 0.10), Color(1.0, 0.88, 0.44), 10, "population"))
+		var sp_str := PopulationManager.format_pop(int(eff["spawn_normal"]) * _cohort_scale)
+		flow.add_child(_make_pill("+%s" % sp_str, Color(0.24, 0.20, 0.10), Color(1.0, 0.88, 0.44), 10, "population"))
 	if String(card_data.get("counter_mode", "")) == "neutralize":
 		flow.add_child(_make_pill("NEUTRALIZE", Color(0.36, 0.14, 0.10), Color(1.0, 0.64, 0.40)))
 	elif String(card_data.get("counter_mode", "")) == "delay":

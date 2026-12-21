@@ -457,12 +457,15 @@ func get_threshold_status(inst: Dictionary, ctx: Dictionary) -> Dictionary:
 	elif ttype == "population":
 		var have := int(ctx.get("total_tokens", 0))
 		var need := maxi(1, int(thresh.get("min_pop", 7)))
+		var scale := maxi(1, int(ctx.get("cohort_scale", 1)))
+		var have_scaled := have * scale
+		var need_scaled := need * scale
 		return {
 			"has_check": true,
 			"passed": have >= need,
-			"summary": "Pop %d / %d" % [have, need],
-			"current": have,
-			"target": need,
+			"summary": "Pop %s / %s" % [PopulationManager.format_pop(have_scaled), PopulationManager.format_pop(need_scaled)],
+			"current": have_scaled,
+			"target": need_scaled,
 			"ratio": clampf(float(have) / float(need), 0.0, 1.0),
 		}
 	elif ttype == "biome_diversity":

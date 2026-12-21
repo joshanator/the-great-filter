@@ -589,7 +589,7 @@ func play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999)) -> 
 				# AMBUSH! Card is forced-BURNED with zero building constructed, plus population loss!
 				deck.burn_from_hand(hand_index)
 				var lost := population.apply_casualties(0.01, hex_map, 0)
-				var loss_txt := " & -%d Human lost" % lost if lost > 0 else ""
+				var loss_txt := " & -%s %s lost" % [population.format_units(lost), population.get_unit_noun(lost)] if lost > 0 else ""
 				var msg := "%s was BURNED with no benefit%s!" % [String(card["name"]), loss_txt]
 				_log("⚠ AMBUSH at %s (%d,%d)! %s" % [fname, target_coord.x, target_coord.y, msg], "danger")
 				tile_event_triggered.emit("AMBUSH AT %s!" % fname.to_upper(), msg, "danger")
@@ -772,12 +772,12 @@ func resolve_dilemma(choice_index: int) -> Dictionary:
 		var sn := int(eff["spawn_normal"])
 		population.normal_total += sn
 		population._update_peak()
-		outcomes.append("+%d Normal" % sn)
+		outcomes.append("+%s Normal" % population.format_units(sn))
 	if eff.has("spawn_dependent"):
 		var sd := int(eff["spawn_dependent"])
 		population.dependent_total += sd
 		population._update_peak()
-		outcomes.append("+%d Dependent" % sd)
+		outcomes.append("+%s Dependent" % population.format_units(sd))
 		if not save.seen_dependent_tutorial:
 			save.seen_dependent_tutorial = true
 			save.save_to_disk()
@@ -794,7 +794,7 @@ func resolve_dilemma(choice_index: int) -> Dictionary:
 	if eff.has("casualty_chance") and rng.randf() < float(eff["casualty_chance"]):
 		var lost := population.apply_casualties(0.01, hex_map, 0)
 		if lost > 0:
-			outcomes.append("-%d Human (Ambush!)" % lost)
+			outcomes.append("-%s %s (Ambush!)" % [population.format_units(lost), population.get_unit_noun(lost)])
 
 	active_dilemma.clear()
 	_apply_accumulated_insight()
@@ -1136,7 +1136,7 @@ func end_turn() -> void:
 			trained_count += 1
 		if trained_count > 0:
 			var lost_n := trained_count - waived_count
-			_log("Training buildings converted -%d idle Normal → +%d Specialist!" % [lost_n, trained_count], "gold")
+			_log("Training buildings converted -%s idle Normal → +%s Specialist!" % [population.format_units(lost_n), population.format_units(trained_count)], "gold")
 
 	# 2. Spend Food upkeep + Active Cataclysm food depletion (all humans including Dependents eat!)
 	var upkeep := int(yields["food_upkeep"])
@@ -1176,10 +1176,13 @@ func end_turn() -> void:
 
 	var demo_res := population.process_demographics(demo, hex_map, dep_reduce, genius_bonus, current_age)
 	if int(demo_res["born_normal"]) > 0:
-		_log("Population grew! +%d Normal human ready to allocate." % int(demo_res["born_normal"]), "good")
-		harvest_popup.emit(Vector2i.ZERO, "+%d Human Born!" % int(demo_res["born_normal"]), Color(0.58, 1.0, 0.72))
+		var bn := int(demo_res["born_normal"])
+		var bn_str := population.format_units(bn)
+		_log("Population grew! +%s %s ready to allocate." % [bn_str, population.get_unit_noun(bn)], "good")
+		harvest_popup.emit(Vector2i.ZERO, "+%s Born!" % bn_str, Color(0.58, 1.0, 0.72))
 	if int(demo_res["born_dependent"]) > 0:
-		_log("+%d Dependent born (consumes Food; unallocatable until later-Age accommodations)." % int(demo_res["born_dependent"]), "info")
+		var bd := int(demo_res["born_dependent"])
+		_log("+%s Dependent born (consumes Food; unallocatable until later-Age accommodations)." % population.format_units(bd), "info")
 		if not save.seen_dependent_tutorial:
 			save.seen_dependent_tutorial = true
 			save.save_to_disk()
@@ -1189,8 +1192,11 @@ func end_turn() -> void:
 		_log("A Named Genius was born: %s (%s)!" % [String(new_g["name"]), String(new_g["discipline"])], "gold")
 		harvest_popup.emit(Vector2i.ZERO, "★ GENIUS BORN: %s!" % String(new_g["name"]), Color(1.0, 0.88, 0.36))
 	if int(demo_res["died_mortality"]) > 0:
-		_log("MORTALITY! -%d human perished (net Pop rate %.1f/turn — build Food, Shelters, Warmth, or Medicine)!" % [int(demo_res["died_mortality"]), float(demo["net"])], "danger")
-		harvest_popup.emit(Vector2i.ZERO, "-%d Human (Mortality)" % int(demo_res["died_mortality"]), Color(1.0, 0.42, 0.38))
+		var dm := int(demo_res["died_mortality"])
+		var dm_str := population.format_units(dm)
+		var rate_str := PopulationManager.format_pop_rate(float(demo["net"]), population.cohort_scale)
+		_log("MORTALITY! -%s %s perished (net Pop rate %s/turn — build Food, Shelters, Warmth, or Medicine)!" % [dm_str, population.get_unit_noun(dm).to_lower(), rate_str], "danger")
+		harvest_popup.emit(Vector2i.ZERO, "-%s (Mortality)" % dm_str, Color(1.0, 0.42, 0.38))
 		if population.is_extinct():
 			var active_cats := horizon.get_active_cataclysms()
 			var fatal_cause: Dictionary = active_cats[0] if not active_cats.is_empty() else (data.get_threat("starvation_cascade") if starved_this_turn else data.get_threat("genetic_bottleneck"))
@@ -1214,9 +1220,10 @@ func end_turn() -> void:
 			_log(String(ev["message"]), "warn")
 		elif outcome == "cataclysm_tick_fail":
 			var lost_c := population.apply_casualties(float(ev.get("casualty_ratio", 0.35)), hex_map, 0)
+			var lost_c_str := population.format_units(lost_c)
 			deck.inject_burden("burden_famine_panic")
-			_log("%s (-%d humans!)" % [String(ev["message"]), lost_c], "danger")
-			dawn_highlights.append("%s (-%d pop)" % [String(th["name"]), lost_c])
+			_log("%s (-%s %s!)" % [String(ev["message"]), lost_c_str, population.get_unit_noun(lost_c).to_lower()], "danger")
+			dawn_highlights.append("%s (-%s pop)" % [String(th["name"]), lost_c_str])
 			if population.is_extinct():
 				_trigger_extinction(th)
 				return
@@ -1224,6 +1231,7 @@ func end_turn() -> void:
 			_log(String(ev["message"]), "danger")
 		elif outcome == "survived":
 			var lost := population.apply_casualties(float(ev.get("casualty_ratio", 0.55)), hex_map, 0)
+			var lost_str := population.format_units(lost)
 			var drain := int(ev.get("food_drain", 0))
 			if drain > 0:
 				resources["food"] = maxi(0, int(resources["food"]) - drain)
@@ -1239,8 +1247,8 @@ func end_turn() -> void:
 					victim["staffed_specialists"] = 0
 			deck.inject_burden("burden_famine_panic")
 			var extra := (" · Razed %s!" % razed_name) if not razed_name.is_empty() else ""
-			_log("%s (-%d humans%s)" % [String(ev["message"]), lost, extra], "danger")
-			dawn_highlights.append("%s (-%d pop)" % [String(th["name"]), lost])
+			_log("%s (-%s %s%s)" % [String(ev["message"]), lost_str, population.get_unit_noun(lost).to_lower(), extra], "danger")
+			dawn_highlights.append("%s (-%s pop)" % [String(th["name"]), lost_str])
 			if population.is_extinct():
 				_trigger_extinction(th)
 				return
@@ -1270,6 +1278,7 @@ func end_turn() -> void:
 
 	last_dawn_summary = {
 		"turn": finished_turn,
+		"cohort_scale": population.cohort_scale,
 		"food_gain": int(yields["food"]),
 		"mat_gain": int(yields["materials"]),
 		"ins_gain": int(yields["insight"]),
@@ -1341,7 +1350,14 @@ func complete_reformation(chosen_relic_id: String) -> void:
 	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, true)
 	tech_tree.ensure_active_tech(current_age)
 
-	_log("Entered %s! Earth map expanded to %d hexes — existing buildings preserved (outdated at 35%% output; evolve or overbuild with Age %d tech!)." % [String(age_data["name"]), hex_map.tiles.size(), current_age], "gold")
+	_log("Entered %s! Population scaled to %s (%s people, ±%s per increment) · %d hexes — existing buildings preserved (outdated at 35%% output; evolve or overbuild with Age %d tech!)." % [
+		String(age_data["name"]),
+		String(age_data.get("cohort_label", "10x")),
+		PopulationManager.format_pop(population.get_scaled_population()),
+		PopulationManager.format_pop(population.cohort_scale),
+		hex_map.tiles.size(),
+		current_age,
+	], "gold")
 	if current_age == 2:
 		_log("NEW AGE 2 MECHANICS: 4-Turn Seasons, Granary Storage Cap (%d Food), & Soil Fertility / Irrigation Chaining!" % get_food_storage_cap(), "gold")
 	check_milestones()
@@ -1538,6 +1554,7 @@ func _build_threat_context(mods: Dictionary, tech_eff: Dictionary) -> Dictionary
 		"materials": int(resources["materials"]),
 		"warmth": int(resources["warmth"]),
 		"total_tokens": population.get_total_tokens(),
+		"cohort_scale": population.cohort_scale,
 		"built_biomes": hex_map.get_distinct_built_biomes(),
 		"discovered_techs": tech_tree.discovered,
 		"defenses": defenses,

@@ -319,13 +319,16 @@ func refresh() -> void:
 	var age_data := state.data.get_age(state.current_age)
 	var rtrait := state.get_region_trait()
 	var t_short := String(rtrait.get("short", ""))
+	var p_scale := state.population.cohort_scale
 	if age_badge_lbl != null:
-		age_badge_lbl.text = "AGE %d · T%d" % [state.current_age, state.turn_number]
+		var scale_badge := " %s" % PopulationManager.format_scale_tag(p_scale) if p_scale > 1 else ""
+		age_badge_lbl.text = "AGE %d%s · T%d" % [state.current_age, scale_badge, state.turn_number]
 	if age_pill != null:
-		age_pill.tooltip_text = "AGE %d — %s (%s)\nBirthplace: %s%s\n%s" % [
+		age_pill.tooltip_text = "AGE %d — %s (%s · ±%s pop/increment)\nBirthplace: %s%s\n%s" % [
 			state.current_age,
 			String(age_data.get("name", "Dawn Age")),
 			String(age_data.get("cohort_label", "1x")),
+			PopulationManager.format_pop(p_scale),
 			String(state.current_region.get("name", "Earth")),
 			("\n★ Trait: " + t_short) if not t_short.is_empty() else "",
 			String(state.current_region.get("description", "")),
@@ -448,18 +451,33 @@ func refresh() -> void:
 		var pop_bg := Color(0.26, 0.09, 0.10, 0.94) if net_pop < -0.05 else (Color(0.08, 0.21, 0.15, 0.92) if net_pop >= 0.10 else Color(0.20, 0.17, 0.10, 0.92))
 		var pop_bd := Color(1.0, 0.38, 0.34, 0.92) if net_pop < -0.05 else (Color(0.40, 0.92, 0.62, 0.85) if net_pop >= 0.10 else Color(0.88, 0.74, 0.38, 0.82))
 		var pop_fg := Color(1.0, 0.76, 0.72) if net_pop < -0.05 else (Color(0.76, 1.0, 0.84) if net_pop >= 0.10 else Color(0.98, 0.92, 0.66))
-		var idle_tag := " · %d idle" % idle_tot if idle_tot > 0 else ""
+		var pop_scaled := PopulationManager.format_pop(pop_tot * p_scale)
+		var cap_scaled := PopulationManager.format_pop(cap * p_scale)
+		var rate_scaled := PopulationManager.format_pop_rate(net_pop, p_scale)
+		var idle_scaled := PopulationManager.format_pop(idle_tot * p_scale)
+		var idle_tag := " · %s idle" % idle_scaled if idle_tot > 0 else ""
 		var pop_chip := ThemeFactory.make_icon_chip(
 			"population",
-			"%d/%d (%s%.1f)%s" % [pop_tot, cap, pop_sign, net_pop, idle_tag],
+			"%s/%s (%s)%s" % [pop_scaled, cap_scaled, rate_scaled, idle_tag],
 			pop_bg, pop_bd, pop_fg, 12, 16, 7, 2
 		)
-		var spec_rate_txt := " (+%d/t)" % spec_rate if spec_rate > 0 else ""
-		pop_chip.tooltip_text = "POPULATION & WORKFORCE — Normals: %d (%d idle) | Specialists: %d%s (%d idle) | ★ Geniuses: %d | Dependents: %d\nPeople/turn = Births (+%.2f/t) minus Mortality (-%.2f/t) = %s%.2f/t\nProgress Bank: %.2f (+1.0 = +1 birth; -1.0 = -1 death!)" % [
-			state.population.normal_total, idle_n,
-			state.population.specialist_total, spec_rate_txt, idle_s,
-			state.population.geniuses.size(), state.population.dependent_total,
-			births_pt, mort_pt, pop_sign, net_pop, float(demo["bank"]),
+		var spec_rate_txt := " (+%s/t)" % PopulationManager.format_pop(spec_rate * p_scale) if spec_rate > 0 else ""
+		var scale_hdr := "Scale: %s (±%s/increment)" % [String(age_data.get("cohort_label", "1x")), PopulationManager.format_pop(p_scale)]
+		pop_chip.tooltip_text = "POPULATION & WORKFORCE — %s\nNormals: %s (%s idle) | Specialists: %s%s (%s idle) | ★ Geniuses: %d | Dependents: %s\nGrowth/turn = Births (%s/t) minus Mortality (-%s/t) = %s/t\nProgress Bank: %d%% (+100%% = +%s birth; -100%% = -%s death!)" % [
+			scale_hdr,
+			PopulationManager.format_pop(state.population.normal_total * p_scale),
+			PopulationManager.format_pop(idle_n * p_scale),
+			PopulationManager.format_pop(state.population.specialist_total * p_scale),
+			spec_rate_txt,
+			PopulationManager.format_pop(idle_s * p_scale),
+			state.population.geniuses.size(),
+			PopulationManager.format_pop(state.population.dependent_total * p_scale),
+			PopulationManager.format_pop_rate(births_pt, p_scale),
+			PopulationManager.format_pop_rate(mort_pt, p_scale).trim_prefix("+"),
+			rate_scaled,
+			int(round(float(demo["bank"]) * 100.0)),
+			PopulationManager.format_pop(p_scale),
+			PopulationManager.format_pop(p_scale),
 		]
 		top_stats_row.add_child(pop_chip)
 
@@ -495,7 +513,10 @@ func refresh() -> void:
 			cataclysm_lbl.text = "⚠ ACTIVE CATACLYSM:  " + "   |   ".join(parts)
 
 	auto_staff_btn.disabled = locked_by_shop or (idle_tot <= 0)
-	auto_staff_btn.tooltip_text = "Auto-Staff (%d idle ready) — Automatically assign idle Normals & Specialists to open building slots." % idle_tot
+	auto_staff_btn.tooltip_text = "Auto-Staff (%s idle ready · ±%s/slot) — Automatically assign idle Normals & Specialists to open building slots." % [
+		PopulationManager.format_pop(idle_tot * p_scale),
+		PopulationManager.format_pop(p_scale),
+	]
 	end_turn_btn.disabled = locked_by_shop
 	end_turn_btn.text = "END TURN ▶ (%d AP)" % state.ap if (state.ap > 0 and not locked_by_shop) else "END TURN  ▶"
 	tech_open_btn.disabled = locked_by_shop
@@ -735,9 +756,12 @@ func _rebuild_hex_staffing_overlays() -> void:
 		hb.add_child(name_lbl)
 
 		if max_slots > 0:
+			var p_scale := state.population.cohort_scale
+			var step_str := PopulationManager.format_pop(p_scale)
 			var minus_btn := Button.new()
 			minus_btn.name = "StaffMinus"
 			minus_btn.text = "◀"
+			minus_btn.tooltip_text = "Unassign -%s worker%s" % [step_str, "" if p_scale == 1 else "s"]
 			minus_btn.custom_minimum_size = Vector2(22, 22)
 			minus_btn.add_theme_font_size_override("font_size", 11)
 			minus_btn.disabled = state.in_shop_phase or (filled <= 0)
@@ -746,7 +770,7 @@ func _rebuild_hex_staffing_overlays() -> void:
 			hb.add_child(minus_btn)
 
 			var cnt_lbl := Label.new()
-			cnt_lbl.text = "%d/%d" % [filled, max_slots]
+			cnt_lbl.text = "%s/%s" % [PopulationManager.format_pop(filled * p_scale), PopulationManager.format_pop(max_slots * p_scale)]
 			cnt_lbl.add_theme_font_size_override("font_size", 12)
 			cnt_lbl.add_theme_color_override("font_color", Color(1.0, 0.65, 0.32) if filled == 0 else (Color(0.45, 0.98, 0.66) if filled >= max_slots else Color(1.0, 0.90, 0.45)))
 			hb.add_child(cnt_lbl)
@@ -754,6 +778,7 @@ func _rebuild_hex_staffing_overlays() -> void:
 			var plus_btn := Button.new()
 			plus_btn.name = "StaffPlus"
 			plus_btn.text = "▶"
+			plus_btn.tooltip_text = "Assign +%s %s" % [step_str, slot_type.capitalize()]
 			plus_btn.custom_minimum_size = Vector2(22, 22)
 			plus_btn.add_theme_font_size_override("font_size", 11)
 			var can_add := (not state.in_shop_phase) and (filled < max_slots) and ((slot_type == "specialist" and idle_s > 0) or (slot_type == "normal" and (idle_n > 0 or idle_s > 0)))
@@ -962,7 +987,7 @@ func _refresh_hand() -> void:
 		if not is_struct:
 			playable = state.can_play_card(i)["ok"]
 		var cw := CardWidget.new()
-		cw.setup(i, card, i == armed_card_index, playable, state.ap, state.resources, state.data)
+		cw.setup(i, card, i == armed_card_index, playable, state.ap, state.resources, state.data, state.population.cohort_scale)
 		cw.card_clicked.connect(_on_card_clicked)
 		hand_box.add_child(cw)
 
@@ -1114,8 +1139,9 @@ func _refresh_hover_tooltip() -> void:
 			var pstr := HexMap.format_payout(finfo.get("immediate_payout", {}))
 			var mit_name := String(finfo.get("mitigate_tech_name", "Spears"))
 			var mit_pct := int(round(float(finfo.get("mitigate_chance", 0.15)) * 100.0))
-			var txt := "⚠ DANGER: %s (%s)  ·  %d%% Ambush Risk\nBuilding Risk: Card BURNED (no benefit) & -1 Human  |  Conquest Payout: %s\nTip: Research %s to lower risk to %d%% (or build Hunting Party)" % [
-				String(finfo["name"]), bname, risk_pct, pstr, mit_name, mit_pct
+			var loss_label := "-%s %s" % [state.population.format_units(1), state.population.get_unit_noun(1)]
+			var txt := "⚠ DANGER: %s (%s)  ·  %d%% Ambush Risk\nBuilding Risk: Card BURNED (no benefit) & %s  |  Conquest Payout: %s\nTip: Research %s to lower risk to %d%% (or build Hunting Party)" % [
+				String(finfo["name"]), bname, risk_pct, loss_label, pstr, mit_name, mit_pct
 			]
 			hover_tooltip_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.26, 0.08, 0.09, 0.97), Color(1.0, 0.28, 0.24, 1.0), 8))
 			hover_tooltip_lbl.text = txt
@@ -1216,8 +1242,8 @@ func _refresh_hex_inspector() -> void:
 		if is_danger:
 			var risk_pct := int(round(HexMap.get_danger_fail_chance(fid, state.tech_tree.discovered) * 100.0))
 			var pstr := HexMap.format_payout(finfo.get("immediate_payout", {}))
-			hex_info_lbl.text = "⚠ %s (%d%% Ambush Risk)\nFailure: Card BURNED (no build) & -1 Human!\nConquest Payout: %s" % [
-				String(finfo["name"]), risk_pct, pstr
+			hex_info_lbl.text = "⚠ %s (%d%% Ambush Risk)\nFailure: Card BURNED (no build) & -%s %s!\nConquest Payout: %s" % [
+				String(finfo["name"]), risk_pct, state.population.format_units(1), state.population.get_unit_noun(1), pstr
 			]
 			return
 		var feat_txt := ""
@@ -1242,6 +1268,8 @@ func _refresh_hex_inspector() -> void:
 	var max_slots := state.population.get_max_slots_for_tile(t, card)
 	var filled := int(t["staffed_normals"]) + int(t["staffed_specialists"])
 	var slot_type := String(card.get("slot_type", "none"))
+	var p_scale := state.population.cohort_scale
+	var step_str := PopulationManager.format_pop(p_scale)
 	var bonus_line := ("\n★ Tile Bounty: %s (%s)" % [String(finfo["name"]), String(finfo["short_tag"])]) if (not finfo.is_empty() and not is_danger) else ""
 	var syn_info := state.hex_map.get_adjacency_synergies(selected_hex, bid, state.data)
 	var syn_links: Array = syn_info.get("links", [])
@@ -1251,11 +1279,15 @@ func _refresh_hex_inspector() -> void:
 		for lnk in syn_links:
 			sp.append("%s (%s)" % [String(lnk["text"]), String(lnk["neighbor_name"])])
 		syn_line = "\n★ Synergies: " + ", ".join(sp)
-	hex_info_lbl.text = "%s (Lv %d / 3)\nStaffed: %d / %d (%s)%s%s%s%s\n%s" % [
+	var slot_note := slot_type.capitalize() if max_slots > 0 else "Unstaffed"
+	if max_slots > 0 and p_scale > 1:
+		slot_note += " · ±%s/slot" % step_str
+	hex_info_lbl.text = "%s (Lv %d / 3)\nStaffed: %s / %s (%s)%s%s%s%s\n%s" % [
 		String(card["name"]),
 		int(t["level"]),
-		filled, max_slots,
-		slot_type.capitalize() if max_slots > 0 else "Unstaffed",
+		PopulationManager.format_pop(filled * p_scale),
+		PopulationManager.format_pop(max_slots * p_scale),
+		slot_note,
 		outdated_line,
 		soil_line,
 		bonus_line,
@@ -1266,27 +1298,29 @@ func _refresh_hex_inspector() -> void:
 	if max_slots > 0:
 		if filled < max_slots:
 			var btn_n := Button.new()
-			btn_n.text = "+Normal"
+			btn_n.text = "+Normal" if p_scale == 1 else "+%s Normal" % step_str
 			ThemeFactory.apply_button_style(btn_n, "emerald")
 			btn_n.disabled = state.in_shop_phase or (slot_type == "specialist") or (state.population.get_idle_normals(state.hex_map) <= 0)
 			btn_n.pressed.connect(func(): state.assign_human(selected_hex, "normal", false))
 			hex_staff_box.add_child(btn_n)
 
 			var btn_s := Button.new()
-			btn_s.text = "+Specialist"
+			btn_s.text = "+Specialist" if p_scale == 1 else "+%s Spec" % step_str
 			ThemeFactory.apply_button_style(btn_s, "gold" if slot_type == "specialist" else "danger")
 			btn_s.disabled = state.in_shop_phase or (state.population.get_idle_specialists(state.hex_map) <= 0)
 			btn_s.pressed.connect(func():
 				var res := state.assign_human(selected_hex, "specialist", false)
 				if bool(res.get("needs_downgrade_confirm", false)):
 					_pending_downgrade_hex = selected_hex
-					downgrade_dialog.dialog_text = "Assigning a trained Specialist to this Normal slot will PERMANENTLY DOWNGRADE them into a Normal human.\n\nProceed?"
+					downgrade_dialog.dialog_text = "Assigning %s trained Specialist%s to this Normal slot will PERMANENTLY DOWNGRADE them into Normal %s.\n\nProceed?" % [
+						step_str, "" if p_scale == 1 else "s", state.population.get_unit_noun(1).to_lower()
+					]
 					downgrade_dialog.popup_centered()
 			)
 			hex_staff_box.add_child(btn_s)
 		if filled > 0:
 			var btn_u := Button.new()
-			btn_u.text = "-Unassign"
+			btn_u.text = "-Unassign" if p_scale == 1 else "-%s" % step_str
 			btn_u.disabled = state.in_shop_phase
 			ThemeFactory.apply_button_style(btn_u, "stone")
 			btn_u.pressed.connect(func(): state.unassign_human(selected_hex))
@@ -1439,12 +1473,16 @@ func _refresh_shop_modal() -> void:
 				shop_dawn_row.add_child(ThemeFactory.make_chip("-%d Spoiled" % sp, Color(0.28, 0.15, 0.08, 0.94), Color(1.0, 0.62, 0.26, 0.88), Color(1.0, 0.84, 0.54), 10, 7, 2))
 			if bool(ds.get("starved", false)):
 				shop_dawn_row.add_child(ThemeFactory.make_chip("⚠ STARVATION!", Color(0.32, 0.09, 0.10, 0.96), Color(1.0, 0.34, 0.28, 0.95), Color(1.0, 0.76, 0.72), 10, 7, 2))
+			var ds_scale := maxi(1, int(ds.get("cohort_scale", state.population.cohort_scale)))
 			if int(ds.get("born_normal", 0)) > 0:
-				shop_dawn_row.add_child(ThemeFactory.make_chip("+%d Human" % int(ds["born_normal"]), Color(0.09, 0.24, 0.16, 0.94), Color(0.42, 0.94, 0.64, 0.85), Color(0.78, 1.0, 0.86), 10, 7, 2))
+				var b_str := PopulationManager.format_pop(int(ds["born_normal"]) * ds_scale)
+				var b_noun := "Human" if ds_scale == 1 else "Pop"
+				shop_dawn_row.add_child(ThemeFactory.make_chip("+%s %s" % [b_str, b_noun], Color(0.09, 0.24, 0.16, 0.94), Color(0.42, 0.94, 0.64, 0.85), Color(0.78, 1.0, 0.86), 10, 7, 2))
 			if not String(ds.get("born_genius", "")).is_empty():
 				shop_dawn_row.add_child(ThemeFactory.make_chip("★ Genius: %s" % String(ds["born_genius"]), Color(0.26, 0.16, 0.34, 0.95), Color(0.86, 0.58, 1.0, 0.92), Color(0.98, 0.88, 1.0), 10, 7, 2))
 			if int(ds.get("died_mortality", 0)) > 0:
-				shop_dawn_row.add_child(ThemeFactory.make_chip("-%d Pop (Mort)" % int(ds["died_mortality"]), Color(0.30, 0.09, 0.10, 0.94), Color(0.98, 0.36, 0.32, 0.90), Color(1.0, 0.76, 0.72), 10, 7, 2))
+				var d_str := PopulationManager.format_pop(int(ds["died_mortality"]) * ds_scale)
+				shop_dawn_row.add_child(ThemeFactory.make_chip("-%s Pop (Mort)" % d_str, Color(0.30, 0.09, 0.10, 0.94), Color(0.98, 0.36, 0.32, 0.90), Color(1.0, 0.76, 0.72), 10, 7, 2))
 			if not String(ds.get("season_name", "")).is_empty():
 				shop_dawn_row.add_child(ThemeFactory.make_chip("→ %s" % String(ds["season_name"]), Color(0.10, 0.18, 0.24, 0.92), Color(0.46, 0.82, 1.0, 0.80), Color(0.76, 0.94, 1.0), 10, 7, 2))
 			for hl in ds.get("highlights", []):
@@ -1493,7 +1531,7 @@ func _refresh_shop_modal() -> void:
 		shop_grid.add_child(box)
 
 		var cw := CardWidget.new()
-		cw.setup(-1, card, bool(offer["frozen"]), not bool(offer["sold"]), 99, {}, state.data)
+		cw.setup(-1, card, bool(offer["frozen"]), not bool(offer["sold"]), 99, {}, state.data, state.population.cohort_scale)
 		box.add_child(cw)
 
 		var btn_spacer := Control.new()
@@ -1708,12 +1746,14 @@ func _refresh_reformation_modal() -> void:
 
 	for ch in reform_relic_box.get_children():
 		ch.queue_free()
+	var next_age_data := state.data.get_age(state.current_age + 1)
+	var next_scale := int(next_age_data.get("cohort_scale", state.population.cohort_scale))
 	for rid in state.deck.reformation_choices:
 		var card := state.data.get_card(rid)
 		var vb := VBoxContainer.new()
 		reform_relic_box.add_child(vb)
 		var cw := CardWidget.new()
-		cw.setup(-1, card, false, true)
+		cw.setup(-1, card, false, true, 99, {}, state.data, next_scale)
 		vb.add_child(cw)
 		var pick := Button.new()
 		pick.text = "Draft & Zoom Out ▶"
@@ -1796,8 +1836,8 @@ func _on_run_ended(summary: Dictionary) -> void:
 	var txt := "[center][font_size=26][color=#ff6b57]HUMANITY EXTINCT[/color][/font_size]\n"
 	txt += "[font_size=18][color=#ffe5a3]%s[/color][/font_size]\n" % String(summary["fatal_threat_name"])
 	txt += "[i]%s[/i]\n\n" % String(summary["epitaph"])
-	txt += "Survived [b]%d Turns[/b]  ·  Reached [b]Age %d[/b]  ·  Peak Pop: [b]%d[/b]  ·  Achievements: [b]%d[/b]\n\n" % [
-		int(summary["turns_survived"]), int(summary["age_reached"]), int(summary["peak_pop"]), int(summary["techs_discovered"])
+	txt += "Survived [b]%d Turns[/b]  ·  Reached [b]Age %d[/b]  ·  Peak Pop: [b]%s[/b]  ·  Achievements: [b]%d[/b]\n\n" % [
+		int(summary["turns_survived"]), int(summary["age_reached"]), PopulationManager.format_pop(int(summary["peak_pop"])), int(summary["techs_discovered"])
 	]
 	txt += "Score: [b]%d[/b]  (Ages: %d | Techs: %d | Threats: %d | Pop: %d)\n" % [
 		int(summary["total_score"]), int(summary["age_score"]), int(summary["tech_score"]), int(summary["threat_score"]), int(summary["pop_score"])
@@ -2597,6 +2637,9 @@ func _build_ui() -> void:
 	hand_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hand_center.add_child(hand_box)
 
+	if menu_popover != null:
+		move_child(menu_popover, -1)
+
 	_build_modals()
 
 	# Floating 3D-to-2D Harvest & Action Popups layer
@@ -3127,7 +3170,7 @@ func _refresh_deck_modal() -> void:
 		deck_cards_grid.add_child(slot)
 
 		var cw := CardWidget.new()
-		cw.setup(-1, card, false, true, 99, {}, state.data)
+		cw.setup(-1, card, false, true, 99, {}, state.data, state.population.cohort_scale)
 		slot.add_child(cw)
 
 		var tag := Label.new()
@@ -3247,12 +3290,13 @@ func _refresh_dev_panel() -> void:
 	for age_dict in state.data.ages:
 		var aid := int(age_dict["id"])
 		var aname := String(age_dict["name"])
+		var clabel := String(age_dict.get("cohort_label", "1x"))
 		var impl := bool(age_dict.get("implemented", true))
 		var is_cur := state.current_age == aid
 		var b := Button.new()
 		b.name = "DevAgeBtn_%d" % aid
 		if impl:
-			b.text = "Age %d: %s%s" % [aid, aname, "  ✓ ACTIVE" if is_cur else ""]
+			b.text = "Age %d: %s (%s)%s" % [aid, aname, clabel, "  ✓ ACTIVE" if is_cur else ""]
 			ThemeFactory.apply_button_style(b, "gold" if is_cur else "emerald")
 			b.pressed.connect(func():
 				armed_card_index = -1
@@ -3261,7 +3305,7 @@ func _refresh_dev_panel() -> void:
 				_refresh_dev_panel()
 			)
 		else:
-			b.text = "Age %d: %s (Coming Soon)" % [aid, aname]
+			b.text = "Age %d: %s (%s · Soon)" % [aid, aname, clabel]
 			b.disabled = true
 			ThemeFactory.apply_button_style(b, "stone")
 		dev_ages_box.add_child(b)

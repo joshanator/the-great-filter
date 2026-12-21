@@ -43,8 +43,20 @@ func get_total_tokens() -> int:
 	return normal_total + specialist_total + dependent_total + geniuses.size()
 
 
+func get_non_genius_tokens() -> int:
+	return normal_total + specialist_total + dependent_total
+
+
+func get_scaled_population() -> int:
+	return get_non_genius_tokens() * cohort_scale
+
+
 func get_actual_population() -> int:
 	return (normal_total + specialist_total + dependent_total) * cohort_scale + geniuses.size()
+
+
+func get_scaled_housing_cap(hex_map: HexMap, current_age: int = 1) -> int:
+	return get_housing_cap(hex_map, current_age) * cohort_scale
 
 
 func get_assigned_normals(hex_map: HexMap) -> int:
@@ -67,6 +79,76 @@ func get_idle_normals(hex_map: HexMap) -> int:
 
 func get_idle_specialists(hex_map: HexMap) -> int:
 	return max(0, specialist_total - get_assigned_specialists(hex_map))
+
+
+func get_scaled_idle_normals(hex_map: HexMap) -> int:
+	return get_idle_normals(hex_map) * cohort_scale
+
+
+func get_scaled_idle_specialists(hex_map: HexMap) -> int:
+	return get_idle_specialists(hex_map) * cohort_scale
+
+
+static func format_pop(count: int) -> String:
+	var neg := count < 0
+	var a := absi(count)
+	var out := ""
+	if a < 1000:
+		out = "%d" % a
+	elif a < 1000000:
+		out = "%dK" % (a / 1000) if (a % 1000) == 0 else "%.1fK" % (float(a) / 1000.0)
+	elif a < 1000000000:
+		out = "%dM" % (a / 1000000) if (a % 1000000) == 0 else "%.1fM" % (float(a) / 1000000.0)
+	else:
+		out = "%dB" % (a / 1000000000) if (a % 1000000000) == 0 else "%.1fB" % (float(a) / 1000000000.0)
+	return ("-" + out) if neg else out
+
+
+static func format_pop_signed(delta: int) -> String:
+	if delta > 0:
+		return "+" + format_pop(delta)
+	if delta < 0:
+		return "-" + format_pop(absi(delta))
+	return "0"
+
+
+static func format_pop_rate(tokens_per_turn: float, scale: int = 1) -> String:
+	var scaled := tokens_per_turn * float(maxi(1, scale))
+	var sign_str := "+" if scaled >= 0.0 else "-"
+	var a := absf(scaled)
+	if scale <= 1:
+		return "%s%.1f" % [sign_str, a]
+	if a < 1000.0:
+		if absf(a - round(a)) < 0.05:
+			return "%s%d" % [sign_str, int(round(a))]
+		return "%s%.1f" % [sign_str, a]
+	if a < 1000000.0:
+		var k := a / 1000.0
+		if absf(k - round(k)) < 0.05:
+			return "%s%dK" % [sign_str, int(round(k))]
+		return "%s%.1fK" % [sign_str, k]
+	var m := a / 1000000.0
+	if absf(m - round(m)) < 0.05:
+		return "%s%dM" % [sign_str, int(round(m))]
+	return "%s%.1fM" % [sign_str, m]
+
+
+static func format_scale_tag(scale: int) -> String:
+	return "×%s" % format_pop(maxi(1, scale))
+
+
+func format_units(tokens: int) -> String:
+	return format_pop(tokens * cohort_scale)
+
+
+func format_units_signed(tokens: int) -> String:
+	return format_pop_signed(tokens * cohort_scale)
+
+
+func get_unit_noun(tokens: int = 1) -> String:
+	if cohort_scale <= 1:
+		return "Human" if absi(tokens) == 1 else "Humans"
+	return "People"
 
 
 func get_food_upkeep(food_upkeep_mult: float) -> int:

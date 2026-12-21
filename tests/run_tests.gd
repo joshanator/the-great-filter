@@ -775,6 +775,35 @@ func _init() -> void:
 	if FileAccess.file_exists("user://test_pass_ab_save.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_pass_ab_save.json"))
 
+	# 7k. Per-Age Population Increment Scaling (1x -> 10x -> 1K -> 1M+)
+	_assert(PopulationManager.format_pop(5) == "5" and PopulationManager.format_pop(50) == "50" and PopulationManager.format_pop(5000) == "5K" and PopulationManager.format_pop(1500) == "1.5K" and PopulationManager.format_pop(2000000) == "2M",
+		"PopulationManager.format_pop() formats Age 1..6 scales cleanly (5, 50, 1.5K, 5K, 2M)")
+	_assert(PopulationManager.format_pop_rate(0.6, 1) == "+0.6" and PopulationManager.format_pop_rate(0.6, 10) == "+6" and PopulationManager.format_pop_rate(0.6, 1000) == "+600" and PopulationManager.format_pop_rate(-1.0, 1000) == "-1K",
+		"PopulationManager.format_pop_rate() scales per-turn rates cleanly (+0.6 -> +6 -> +600 / -1K)")
+	var fresh_save_sc := SaveManager.new("user://test_pop_scale_save.json")
+	var gs_sc := GameState.new(data, fresh_save_sc, steam, 99991)
+	gs_sc.start_new_run("east_african_rift")
+	_assert(gs_sc.population.cohort_scale == 1 and gs_sc.population.get_scaled_population() == 2 and gs_sc.population.get_scaled_housing_cap(gs_sc.hex_map, 1) == 5,
+		"Age 1 uses 1x Individual increments (2 pop / 5 cap)")
+	var ctx_a1 := gs_sc.get_projected_threat_context()
+	var bn_th := data.get_threat("genetic_bottleneck")
+	var rs_a1 := gs_sc.horizon.get_threshold_status(bn_th, ctx_a1)
+	_assert(String(rs_a1["summary"]) == "Pop 2 / 7",
+		"Age 1 Horizon population check displays 1x increments (%s)" % String(rs_a1["summary"]))
+	gs_sc.debug_jump_to_age(2)
+	_assert(gs_sc.population.cohort_scale == 10 and gs_sc.population.get_scaled_population() == 50 and gs_sc.population.get_scaled_housing_cap(gs_sc.hex_map, 2) == 50,
+		"Age 2 scales population & housing cap to 10x Clan increments (50 pop / 50 cap)")
+	var ctx_a2 := gs_sc.get_projected_threat_context()
+	var rs_a2 := gs_sc.horizon.get_threshold_status(bn_th, ctx_a2)
+	_assert(String(rs_a2["summary"]) == "Pop 50 / 70" and int(rs_a2["current"]) == 50 and int(rs_a2["target"]) == 70,
+		"Age 2 Horizon population check scales to 10x Clan increments (%s)" % String(rs_a2["summary"]))
+	gs_sc.resources["food"] = 20
+	gs_sc.end_turn()
+	_assert(int(gs_sc.last_dawn_summary.get("cohort_scale", 0)) == 10,
+		"Age 2 Dawn Summary records cohort_scale=10 for scaled +/- population chips")
+	if FileAccess.file_exists("user://test_pop_scale_save.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_pop_scale_save.json"))
+
 	# 8. Smoke-load scenes/main.tscn (verifies all 3D visual scripts, shaders & HUD compile cleanly!)
 	var packed := load("res://scenes/main.tscn")
 	_assert(packed != null, "scenes/main.tscn loaded with zero GDScript or shader parse errors")
