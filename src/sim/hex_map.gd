@@ -975,45 +975,61 @@ static func get_feature_info(feature_id: String) -> Dictionary:
 			return {
 				"id": "wild_game",
 				"name": "Wild Herd",
+				"short_name": "Herd",
+				"icon_id": "food",
 				"dangerous": false,
 				"short_tag": "+2 Food/t",
 				"yields": {"food": 2},
 				"immediate_payout": {"food": 2},
 				"mortality_reduction": 0.0,
-				"summary": "Grazing deer & antelope. +2 Food/turn when built on (+2 Food immediately).",
+				"compatible_buildings": ["forager_camp", "hunting_party", "river_farmstead", "granary", "irrigation_canal", "storyteller_circle"],
+				"compatible_hint": "Food / Hunting / Gathering buildings",
+				"summary": "Grazing deer & antelope. +2 Food/t when worked by Food/Hunting buildings (+2 Food immediately; incompatible structures destroy the herd).",
 			}
 		"wild_berries":
 			return {
 				"id": "wild_berries",
 				"name": "Berry & Fruit Grove",
+				"short_name": "Berries",
+				"icon_id": "food",
 				"dangerous": false,
 				"short_tag": "+1 Food, +1 Ins/t",
 				"yields": {"food": 1, "insight": 1},
 				"immediate_payout": {"food": 2},
 				"mortality_reduction": 0.0,
-				"summary": "Lush wild fruit bushes. +1 Food & +1 Insight/turn when built on (+2 Food immediately).",
+				"compatible_buildings": ["forager_camp", "river_farmstead", "granary", "irrigation_canal", "herb_apothecary", "storyteller_circle"],
+				"compatible_hint": "Foraging / Farming / Herbalism buildings",
+				"summary": "Lush wild fruit bushes. +1 Food & +1 Insight/t when worked by Foraging/Farming/Herbalism buildings (+2 Food immediately; incompatible structures clear the grove).",
 			}
 		"flint_deposit":
 			return {
 				"id": "flint_deposit",
 				"name": "Rich Flint Vein",
+				"short_name": "Flint",
+				"icon_id": "materials",
 				"dangerous": false,
 				"short_tag": "+2 Mat/t",
 				"yields": {"materials": 2},
 				"immediate_payout": {"materials": 2},
 				"mortality_reduction": 0.0,
-				"summary": "Exposed obsidian & flint nodules. +2 Materials/turn when built on (+2 Mat immediately).",
+				"compatible_buildings": ["stone_gatherer", "flint_workshop", "pottery_kiln", "stone_shelter", "cave_shelter", "elder_hall"],
+				"compatible_hint": "Quarrying / Stone / Craft buildings",
+				"summary": "Exposed obsidian & flint nodules. +2 Materials/t when worked by Stone/Craft buildings (+2 Mat immediately; incompatible structures bury the vein).",
 			}
 		"medicinal_herbs":
 			return {
 				"id": "medicinal_herbs",
 				"name": "Wild Herb Glade",
+				"short_name": "Herbs",
+				"icon_id": "insight",
 				"dangerous": false,
 				"short_tag": "+1 Ins, -0.15 Mort",
 				"yields": {"insight": 1},
 				"immediate_payout": {"insight": 2},
 				"mortality_reduction": 0.15,
-				"summary": "Healing botanical glade. +1 Insight/turn & -0.15/t Mortality when built on (+2 Insight immediately).",
+				"compatible_buildings": ["herb_apothecary", "forager_camp", "storyteller_circle", "elder_hall", "clay_archive", "watchtower"],
+				"compatible_hint": "Herbalism / Foraging / Knowledge buildings",
+				"summary": "Healing botanical glade. +1 Insight/t & -0.15/t Mortality when worked by Herbalism/Knowledge/Foraging buildings (+2 Insight immediately; incompatible structures destroy the glade).",
 			}
 		"apex_predators":
 			return {
@@ -1064,6 +1080,16 @@ static func get_feature_info(feature_id: String) -> Dictionary:
 static func is_dangerous_feature(feature_id: String) -> bool:
 	var info := get_feature_info(feature_id)
 	return bool(info.get("dangerous", false))
+
+
+static func is_building_compatible_with_feature(feature_id: String, card_id: String) -> bool:
+	if feature_id.is_empty():
+		return true
+	var info := get_feature_info(feature_id)
+	if info.is_empty() or bool(info.get("dangerous", false)):
+		return true
+	var compat: Array = info.get("compatible_buildings", [])
+	return card_id in compat
 
 
 static func get_danger_fail_chance(feature_id: String, discovered_techs: Dictionary = {}, card_id: String = "") -> float:

@@ -230,9 +230,9 @@ func sync_visuals() -> void:
 			var fnode := HexMeshFactory.create_feature_mesh(fid)
 			var fwp := HexMap.axial_to_world(coord)
 			if has_bldg:
-				# Tuck settled bountiful resource neatly at the hex corner so it stays visible beside the building!
-				fnode.position = Vector3(fwp.x + 0.44, float(t["elevation"]), fwp.z + 0.34)
-				fnode.scale = Vector3.ONE * 0.58
+				# Keep preserved compatible resource clearly visible in front-right of hex beside the building!
+				fnode.position = Vector3(fwp.x + 0.38, float(t["elevation"]) + 0.01, fwp.z + 0.36)
+				fnode.scale = Vector3.ONE * 0.78
 			else:
 				fnode.position = Vector3(fwp.x, float(t["elevation"]), fwp.z)
 			features_root.add_child(fnode)
@@ -250,7 +250,12 @@ func sync_visuals() -> void:
 			var staffed := (max_slots <= 0) or ((int(t["staffed_normals"]) + int(t["staffed_specialists"])) > 0)
 			var bnode := HexMeshFactory.create_building_mesh(String(card.get("mesh_type", "camp")), int(t["level"]), staffed)
 			var wp := HexMap.axial_to_world(coord)
-			bnode.position = Vector3(wp.x, float(t["elevation"]), wp.z)
+			if not fid.is_empty():
+				# Offset building slightly back-left so the preserved resource & building share the hex cleanly!
+				bnode.position = Vector3(wp.x - 0.16, float(t["elevation"]), wp.z - 0.14)
+				bnode.scale = Vector3.ONE * 0.90
+			else:
+				bnode.position = Vector3(wp.x, float(t["elevation"]), wp.z)
 			buildings_root.add_child(bnode)
 			building_nodes[coord] = bnode
 			if props != null and String(t["biome"]) != "lake" and String(t["biome"]) != "ocean":

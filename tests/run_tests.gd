@@ -837,6 +837,57 @@ func _init() -> void:
 	if FileAccess.file_exists("user://test_ff_dna_save.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_ff_dna_save.json"))
 
+	# 7m. Worked Tile Output Breakdown & Compatible vs Incompatible Resource Preservation
+	var fresh_save_res := SaveManager.new("user://test_res_compat_save.json")
+	var gs_rc := GameState.new(data, fresh_save_res, steam, 66622)
+	gs_rc.start_new_run("east_african_rift")
+	var c_herd := Vector2i(1, 0)
+	var c_flint := Vector2i(0, 1)
+	var c_dest := Vector2i(-1, 0)
+	gs_rc.hex_map.tiles[c_herd]["biome"] = "plains"
+	gs_rc.hex_map.tiles[c_herd]["building_id"] = ""
+	gs_rc.hex_map.tiles[c_herd]["feature"] = "wild_game"
+	gs_rc.hex_map.tiles[c_herd]["feature_claimed"] = false
+	gs_rc.hex_map.tiles[c_flint]["biome"] = "hills"
+	gs_rc.hex_map.tiles[c_flint]["building_id"] = ""
+	gs_rc.hex_map.tiles[c_flint]["feature"] = "flint_deposit"
+	gs_rc.hex_map.tiles[c_flint]["feature_claimed"] = false
+	gs_rc.hex_map.tiles[c_dest]["biome"] = "plains"
+	gs_rc.hex_map.tiles[c_dest]["building_id"] = ""
+	gs_rc.hex_map.tiles[c_dest]["feature"] = "wild_game"
+	gs_rc.hex_map.tiles[c_dest]["feature_claimed"] = false
+	gs_rc.population.normal_total = 4
+	# Compatible build: Forager Camp on Wild Herd -> preserves resource & factors +2 Food/t into per_tile + breakdown!
+	gs_rc.deck.hand = ["forager_camp", "stone_gatherer", "stone_gatherer"]
+	gs_rc.ap = 3
+	var rc1 := gs_rc.play_card(0, c_herd)
+	var py1 := gs_rc.get_projected_yields()
+	var pt_herd: Dictionary = py1["per_tile"].get(c_herd, {})
+	var bd_herd: Array = py1["per_tile_breakdown"].get(c_herd, [])
+	_assert(rc1["ok"] and String(gs_rc.hex_map.tiles[c_herd]["feature"]) == "wild_game" and bool(pt_herd.get("feature_active", false)) and int(pt_herd.get("food", 0)) >= 4 and ("★ Wild Herd" in " ".join(bd_herd)),
+		"Compatible Forager Camp preserves Wild Herd on tile & reports +2 Food/t in per-tile output (%d Food/t)" % int(pt_herd.get("food", 0)))
+	# Compatible build: Stone Gatherer on Rich Flint Vein -> preserves Flint & yields +2 Mat/t bonus!
+	var rc2 := gs_rc.play_card(0, c_flint)
+	var py2 := gs_rc.get_projected_yields()
+	var pt_flint: Dictionary = py2["per_tile"].get(c_flint, {})
+	_assert(rc2["ok"] and String(gs_rc.hex_map.tiles[c_flint]["feature"]) == "flint_deposit" and bool(pt_flint.get("feature_active", false)) and int(pt_flint.get("materials", 0)) >= 5,
+		"Compatible Stone Gatherer preserves Rich Flint Vein & reports +2 Mat/t bonus (%d Mat/t)" % int(pt_flint.get("materials", 0)))
+	# Incompatible build: Stone Gatherer on Wild Herd -> DESTROYS Wild Herd with NO food payout & NO food bonus!
+	var food_pre_dest := int(gs_rc.resources["food"])
+	var rc3 := gs_rc.play_card(0, c_dest)
+	var py3 := gs_rc.get_projected_yields()
+	var pt_dest: Dictionary = py3["per_tile"].get(c_dest, {})
+	_assert(rc3["ok"] and String(gs_rc.hex_map.tiles[c_dest]["feature"]).is_empty() and int(gs_rc.resources["food"]) == food_pre_dest and not bool(pt_dest.get("feature_active", false)) and int(pt_dest.get("food", 0)) == 0,
+		"Incompatible Stone Gatherer destroys Wild Herd (cleared from tile, 0 food payout, 0 food bonus!)")
+	# Unstaffing a tile drops worked=false and output=0!
+	gs_rc.unassign_human(c_herd)
+	var py_un := gs_rc.get_projected_yields()
+	var pt_un: Dictionary = py_un["per_tile"].get(c_herd, {})
+	_assert(not bool(pt_un.get("worked", true)) and int(pt_un.get("food", 0)) == 0,
+		"Unstaffed tile reports worked=false and 0 output while still preserving Wild Herd for next worker")
+	if FileAccess.file_exists("user://test_res_compat_save.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_res_compat_save.json"))
+
 	# 8. Smoke-load scenes/main.tscn (verifies all 3D visual scripts, shaders & HUD compile cleanly!)
 	var packed := load("res://scenes/main.tscn")
 	_assert(packed != null, "scenes/main.tscn loaded with zero GDScript or shader parse errors")

@@ -329,6 +329,7 @@ func get_projected_yields() -> Dictionary:
 		"specialist_convert": 0,
 		"mortality_reduction": float(tech_eff["mortality_reduction"]) + float(mods["dependent_reduction"]) * 0.5,
 		"per_tile": {},
+		"per_tile_breakdown": {},
 	}
 
 	for c in hex_map.tiles:
@@ -341,37 +342,49 @@ func get_projected_yields() -> Dictionary:
 		var era_eff := HexMap.get_building_era_efficiency(int(card.get("age", 1)), current_age)
 		var max_slots := population.get_max_slots_for_tile(t, card)
 		var filled := int(t["staffed_normals"]) + int(t["staffed_specialists"])
-		var tile_out := {"food": 0, "materials": 0, "insight": 0, "warmth": 0}
+		var tile_out := {"food": 0, "materials": 0, "insight": 0, "warmth": 0, "worked": false, "feature_active": false, "feature_name": "", "feature_short": "", "feature_tag": ""}
+		var bd_parts: Array[String] = []
 
 		if card.has("warmth_passive"):
 			var wp := int(floor(float(int(card["warmth_passive"]) * lvl) * era_eff))
 			out["warmth"] += wp
 			tile_out["warmth"] += wp
+			if wp > 0:
+				bd_parts.append("Passive +%d Warm" % wp)
 		if card.has("mortality_reduction") and (max_slots <= 0 or filled > 0):
-			out["mortality_reduction"] = float(out["mortality_reduction"]) + float(card["mortality_reduction"]) * float(lvl) * era_eff
+			var mr := float(card["mortality_reduction"]) * float(lvl) * era_eff
+			out["mortality_reduction"] = float(out["mortality_reduction"]) + mr
+			if mr > 0.005:
+				bd_parts.append("-%.2f Mort" % mr)
 
 		# Unstaffed buildings with 0 workers produce nothing (except passive 0-slot structures!)
 		if max_slots > 0 and filled <= 0:
-			if int(tile_out["warmth"]) > 0:
-				out["per_tile"][c] = tile_out
+			out["per_tile"][c] = tile_out
+			out["per_tile_breakdown"][c] = bd_parts
 			continue
 
+		tile_out["worked"] = true
 		if card.has("specialist_convert_per_turn") and era_eff >= 1.0:
-			out["specialist_convert"] += int(card["specialist_convert_per_turn"]) * maxi(1, filled)
+			var sc := int(card["specialist_convert_per_turn"]) * maxi(1, filled)
+			out["specialist_convert"] += sc
+			bd_parts.append("+%s Spec/t" % population.format_units(sc))
 
 		# Proportional per-worker output + Full-Crew Synergy Bonus (+15%/+25% when fully staffed on Lv2+)!
 		var mult := 1.0
+		var crew_bonus := false
 		if max_slots <= 0:
 			mult = float(lvl)
 		else:
 			mult = float(filled)
 			if filled >= max_slots and lvl >= 2:
 				mult *= 1.15 if lvl == 2 else 1.25
+				crew_bonus = true
 
 		var yields: Dictionary = card.get("yields", {})
 		for rkey in yields:
 			if out.has(rkey):
 				var val := float(yields[rkey]) * mult
+				var r_lbl: String = "Mat" if String(rkey) == "materials" else ("Ins" if String(rkey) == "insight" else ("Warm" if String(rkey) == "warmth" else "Food"))
 				if bid == "hearth_fire" and rkey == "warmth":
 					val += float(tech_eff["hearth_warmth_bonus"]) * float(maxi(1, filled))
 				if bid == "stone_gatherer" and rkey == "materials":
@@ -396,6 +409,12 @@ func get_projected_yields() -> Dictionary:
 					iv = 1
 				out[rkey] += iv
 				tile_out[rkey] = int(tile_out.get(rkey, 0)) + iv
+				if iv > 0:
+					bd_parts.append("Building +%d %s" % [iv, r_lbl])
+		if crew_bonus:
+			bd_parts.append("Full Crew +%d%%" % (15 if lvl == 2 else 25))
+		if era_eff < 1.0:
+			bd_parts.append("Outdated %d%%" % int(round(era_eff * 100.0)))
 
 		var adj: Dictionary = card.get("adjacency_bonus", {})
 		if not adj.is_empty():
@@ -406,6 +425,9 @@ func get_projected_yields() -> Dictionary:
 					var aa := int(floor(float(int(adj["amount"])) * era_eff))
 					out[ar] += aa
 					tile_out[ar] = int(tile_out.get(ar, 0)) + aa
+					if aa > 0:
+						var a_lbl: String = "Mat" if ar == "materials" else ("Ins" if ar == "insight" else ("Warm" if ar == "warmth" else "Food"))
+						bd_parts.append("%s +%d %s" % [ab.capitalize(), aa, a_lbl])
 
 		# Building-to-Building Hex Adjacency Synergies (heavily scaled down on outdated structures!)
 		var syn := hex_map.get_adjacency_synergies(c, bid, data)
@@ -414,6 +436,8 @@ func get_projected_yields() -> Dictionary:
 			if sv > 0:
 				out[sk] += sv
 				tile_out[sk] = int(tile_out.get(sk, 0)) + sv
+				var s_lbl: String = "Mat" if sk == "materials" else ("Ins" if sk == "insight" else ("Warm" if sk == "warmth" else "Food"))
+				bd_parts.append("Synergy +%d %s" % [sv, s_lbl])
 		if float(syn.get("mortality_reduction", 0.0)) > 0.0:
 			out["mortality_reduction"] = float(out["mortality_reduction"]) + float(syn["mortality_reduction"]) * era_eff
 
@@ -421,16 +445,19 @@ func get_projected_yields() -> Dictionary:
 			if bid == "forager_camp":
 				out["food"] += 1
 				tile_out["food"] += 1
+				bd_parts.append("Lv3 +1 Food")
 			elif bid == "stone_gatherer":
 				out["materials"] += 1
 				tile_out["materials"] += 1
+				bd_parts.append("Lv3 +1 Mat")
 			elif bid == "river_farmstead":
 				out["food"] += 2
 				tile_out["food"] += 2
+				bd_parts.append("Lv3 +2 Food")
 
-		# Permanent bonus yields from Bountiful Resource features (Wild Herd, Berry Grove, Flint Vein, Herbs)!
+		# Permanent bonus yields from compatible Bountiful Resource features (Wild Herd, Berry Grove, Flint Vein, Herbs)!
 		var fid := String(t.get("feature", ""))
-		if not fid.is_empty() and not HexMap.is_dangerous_feature(fid):
+		if not fid.is_empty() and not HexMap.is_dangerous_feature(fid) and HexMap.is_building_compatible_with_feature(fid, bid):
 			var finfo := HexMap.get_feature_info(fid)
 			var fyields: Dictionary = finfo.get("yields", {})
 			for frk in fyields:
@@ -440,9 +467,14 @@ func get_projected_yields() -> Dictionary:
 					tile_out[frk] = int(tile_out.get(frk, 0)) + fv
 			if float(finfo.get("mortality_reduction", 0.0)) > 0.0:
 				out["mortality_reduction"] = float(out["mortality_reduction"]) + float(finfo["mortality_reduction"])
+			tile_out["feature_active"] = true
+			tile_out["feature_name"] = String(finfo.get("name", ""))
+			tile_out["feature_short"] = String(finfo.get("short_name", ""))
+			tile_out["feature_tag"] = String(finfo.get("short_tag", ""))
+			bd_parts.append("★ %s (%s)" % [String(finfo.get("name", "Resource")), String(finfo.get("short_tag", ""))])
 
-		if int(tile_out["food"]) > 0 or int(tile_out["materials"]) > 0 or int(tile_out["insight"]) > 0 or int(tile_out["warmth"]) > 0:
-			out["per_tile"][c] = tile_out
+		out["per_tile"][c] = tile_out
+		out["per_tile_breakdown"][c] = bd_parts
 
 	out["food"] = int(round(float(out["food"]) * (1.0 + float(tech_eff["food_mult"]))))
 	out["insight"] = int(round(float(out["insight"]) * (1.0 + float(tech_eff["insight_mult"]) + float(mods["insight_mult"]))))
@@ -622,16 +654,26 @@ func play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999)) -> 
 			_log("★ CONQUERED %s! Claimed immediate payout: %s!" % [fname, pstr], "gold")
 			harvest_popup.emit(target_coord, "★ CONQUERED! %s" % pstr, Color(1.0, 0.88, 0.36))
 			tile_event_triggered.emit("CONQUERED %s!" % fname.to_upper(), "Built %s & claimed %s!" % [String(card["name"]), pstr], "gold")
-		elif not fid.is_empty() and not HexMap.is_dangerous_feature(fid) and not bool(target_tile.get("feature_claimed", false)):
+		elif not fid.is_empty() and not HexMap.is_dangerous_feature(fid):
 			var finfo := HexMap.get_feature_info(fid)
 			var fname := String(finfo.get("name", "Resource"))
-			var payout: Dictionary = finfo.get("immediate_payout", {})
-			_grant_resource_payout(payout)
-			target_tile["feature_claimed"] = true
-			var pstr := HexMap.format_payout(payout)
-			_log("★ Settled %s! Harvested %s (+ permanent %s)." % [fname, pstr, String(finfo.get("short_tag", ""))], "good")
-			harvest_popup.emit(target_coord, "★ %s" % pstr, Color(0.54, 0.98, 0.64))
-			tile_event_triggered.emit("SETTLED %s" % fname.to_upper(), "Harvested %s + permanent %s!" % [pstr, String(finfo.get("short_tag", ""))], "good")
+			if HexMap.is_building_compatible_with_feature(fid, cid):
+				if not bool(target_tile.get("feature_claimed", false)):
+					var payout: Dictionary = finfo.get("immediate_payout", {})
+					_grant_resource_payout(payout)
+					target_tile["feature_claimed"] = true
+					var pstr := HexMap.format_payout(payout)
+					_log("★ Settled %s with %s! Harvested %s (+ permanent %s while worked)." % [fname, String(card["name"]), pstr, String(finfo.get("short_tag", ""))], "good")
+					harvest_popup.emit(target_coord, "★ %s (%s)" % [pstr, String(finfo.get("short_name", fname))], Color(0.54, 0.98, 0.64))
+					tile_event_triggered.emit("SETTLED %s" % fname.to_upper(), "Harvested %s + permanent %s while worked!" % [pstr, String(finfo.get("short_tag", ""))], "good")
+				else:
+					harvest_popup.emit(target_coord, "%s %s (★ %s kept)" % [verb, String(card["name"]), String(finfo.get("short_name", fname))], Color(0.74, 0.98, 0.72))
+			else:
+				# Incompatible building type destroys/clears the natural resource!
+				target_tile["feature"] = ""
+				target_tile["feature_claimed"] = true
+				_log("⚠ %s destroyed %s (incompatible building — %s bonus lost)." % [String(card["name"]), fname, String(finfo.get("short_tag", ""))], "warn")
+				harvest_popup.emit(target_coord, "✕ %s Destroyed" % String(finfo.get("short_name", fname)), Color(1.0, 0.60, 0.34))
 		else:
 			harvest_popup.emit(target_coord, "%s %s" % [verb, String(card["name"])], Color(0.96, 0.90, 0.62))
 

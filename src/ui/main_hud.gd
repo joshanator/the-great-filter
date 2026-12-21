@@ -677,6 +677,30 @@ func _refresh_research_strip(insight_per_turn: int) -> void:
 	research_bar.value = prog
 
 
+func _format_tile_output_line(coord: Vector2i, proj: Dictionary) -> String:
+	var per_tile: Dictionary = proj.get("per_tile", {})
+	var per_bd: Dictionary = proj.get("per_tile_breakdown", {})
+	var pt: Dictionary = per_tile.get(coord, {})
+	var bd: Array = per_bd.get(coord, [])
+	if pt.is_empty():
+		return ""
+	var totals: Array[String] = []
+	if int(pt.get("food", 0)) > 0:
+		totals.append("+%d Food" % int(pt["food"]))
+	if int(pt.get("materials", 0)) > 0:
+		totals.append("+%d Mat" % int(pt["materials"]))
+	if int(pt.get("warmth", 0)) > 0:
+		totals.append("+%d Warm" % int(pt["warmth"]))
+	if int(pt.get("insight", 0)) > 0:
+		totals.append("+%d Ins" % int(pt["insight"]))
+	if not bool(pt.get("worked", false)) and totals.is_empty():
+		return "Output: 0/t (Unstaffed — assign a worker!)"
+	var total_str := ", ".join(totals) if not totals.is_empty() else "Passive"
+	if bd.is_empty():
+		return "Output: %s/t" % total_str
+	return "Output: %s/t  (%s)" % [total_str, " · ".join(bd)]
+
+
 func _rebuild_hex_staffing_overlays() -> void:
 	for ch in hex_overlays_layer.get_children():
 		ch.queue_free()
@@ -684,6 +708,9 @@ func _rebuild_hex_staffing_overlays() -> void:
 
 	var idle_n := state.population.get_idle_normals(state.hex_map)
 	var idle_s := state.population.get_idle_specialists(state.hex_map)
+	var proj := state.get_projected_yields()
+	var per_tile: Dictionary = proj.get("per_tile", {})
+	var per_bd: Dictionary = proj.get("per_tile_breakdown", {})
 
 	for coord in state.hex_map.tiles:
 		var t: Dictionary = state.hex_map.tiles[coord]
@@ -729,6 +756,10 @@ func _rebuild_hex_staffing_overlays() -> void:
 		var max_slots := state.population.get_max_slots_for_tile(t, card)
 		var filled := int(t["staffed_normals"]) + int(t["staffed_specialists"])
 		var slot_type := String(card.get("slot_type", "none"))
+		var p_scale := state.population.cohort_scale
+		var fid_b := String(t.get("feature", ""))
+		var has_feat_b := (not fid_b.is_empty()) and (not HexMap.is_dangerous_feature(fid_b))
+		var finfo_b := HexMap.get_feature_info(fid_b) if has_feat_b else {}
 
 		var pill := PanelContainer.new()
 		pill.name = "HexOverlay_%d_%d" % [coord.x, coord.y]
@@ -746,21 +777,31 @@ func _rebuild_hex_staffing_overlays() -> void:
 				bg = Color(0.10, 0.20, 0.14, 0.94)
 			else:
 				border = Color(0.96, 0.82, 0.34, 1.0) # Gold: partially staffed
-		var sb := ThemeFactory.stone_panel(bg, border, 10)
+		var sb := ThemeFactory.stone_panel(bg, border, 9)
 		sb.content_margin_left = 6
 		sb.content_margin_right = 6
 		sb.content_margin_top = 3
 		sb.content_margin_bottom = 3
 		pill.add_theme_stylebox_override("panel", sb)
+
+		var tip_parts: Array[String] = ["%s Lv %d" % [String(card["name"]), lvl]]
+		var out_line := _format_tile_output_line(coord, proj)
+		if not out_line.is_empty():
+			tip_parts.append(out_line)
 		if is_outdated:
-			pill.tooltip_text = "Outdated Age %d building (%d%% efficiency in Age %d). Evolve or overbuild with an Age %d structure!" % [
-				int(card.get("age", 1)), int(round(era_eff * 100.0)), state.current_age, state.current_age
-			]
+			tip_parts.append("Outdated Age %d building (%d%% efficiency in Age %d) — evolve or overbuild!" % [
+				int(card.get("age", 1)), int(round(era_eff * 100.0)), state.current_age
+			])
+		pill.tooltip_text = "\n".join(tip_parts)
 		hex_overlays_layer.add_child(pill)
+
+		var pv := VBoxContainer.new()
+		pv.add_theme_constant_override("separation", 2)
+		pill.add_child(pv)
 
 		var hb := HBoxContainer.new()
 		hb.add_theme_constant_override("separation", 4)
-		pill.add_child(hb)
+		pv.add_child(hb)
 
 		var short_name := String(card["name"]).split(" ")[0]
 		var name_lbl := Label.new()
@@ -770,14 +811,13 @@ func _rebuild_hex_staffing_overlays() -> void:
 		hb.add_child(name_lbl)
 
 		if max_slots > 0:
-			var p_scale := state.population.cohort_scale
 			var step_str := PopulationManager.format_pop(p_scale)
 			var minus_btn := Button.new()
 			minus_btn.name = "StaffMinus"
 			minus_btn.text = "◀"
 			minus_btn.tooltip_text = "Unassign -%s worker%s" % [step_str, "" if p_scale == 1 else "s"]
-			minus_btn.custom_minimum_size = Vector2(22, 22)
-			minus_btn.add_theme_font_size_override("font_size", 11)
+			minus_btn.custom_minimum_size = Vector2(20, 20)
+			minus_btn.add_theme_font_size_override("font_size", 10)
 			minus_btn.disabled = state.in_shop_phase or (filled <= 0)
 			ThemeFactory.apply_button_style(minus_btn, "stone")
 			minus_btn.pressed.connect(func(): state.unassign_human(coord))
@@ -785,7 +825,7 @@ func _rebuild_hex_staffing_overlays() -> void:
 
 			var cnt_lbl := Label.new()
 			cnt_lbl.text = "%s/%s" % [PopulationManager.format_pop(filled * p_scale), PopulationManager.format_pop(max_slots * p_scale)]
-			cnt_lbl.add_theme_font_size_override("font_size", 12)
+			cnt_lbl.add_theme_font_size_override("font_size", 11)
 			cnt_lbl.add_theme_color_override("font_color", Color(1.0, 0.65, 0.32) if filled == 0 else (Color(0.45, 0.98, 0.66) if filled >= max_slots else Color(1.0, 0.90, 0.45)))
 			hb.add_child(cnt_lbl)
 
@@ -793,8 +833,8 @@ func _rebuild_hex_staffing_overlays() -> void:
 			plus_btn.name = "StaffPlus"
 			plus_btn.text = "▶"
 			plus_btn.tooltip_text = "Assign +%s %s" % [step_str, slot_type.capitalize()]
-			plus_btn.custom_minimum_size = Vector2(22, 22)
-			plus_btn.add_theme_font_size_override("font_size", 11)
+			plus_btn.custom_minimum_size = Vector2(20, 20)
+			plus_btn.add_theme_font_size_override("font_size", 10)
 			var can_add := (not state.in_shop_phase) and (filled < max_slots) and ((slot_type == "specialist" and idle_s > 0) or (slot_type == "normal" and (idle_n > 0 or idle_s > 0)))
 			plus_btn.disabled = not can_add
 			ThemeFactory.apply_button_style(plus_btn, "emerald" if (slot_type == "normal" and idle_n > 0) or (slot_type == "specialist" and idle_s > 0) else "danger")
@@ -807,8 +847,79 @@ func _rebuild_hex_staffing_overlays() -> void:
 			pass_lbl.add_theme_color_override("font_color", Color(0.55, 0.92, 0.72))
 			hb.add_child(pass_lbl)
 
+		# Row 2: Live per-turn Output strip (icons + exact numbers) & preserved ★ Resource indicator!
+		var out_row := HBoxContainer.new()
+		out_row.name = "TileOutputRow"
+		out_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		out_row.add_theme_constant_override("separation", 5)
+		out_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var pt: Dictionary = per_tile.get(coord, {})
+		var is_worked := bool(pt.get("worked", false)) or (max_slots <= 0)
+
+		if is_worked:
+			var yield_defs := [
+				["food", "food", Color(0.54, 0.98, 0.66)],
+				["materials", "materials", Color(0.98, 0.88, 0.58)],
+				["warmth", "warmth", Color(1.0, 0.74, 0.38)],
+				["insight", "insight", Color(0.58, 0.92, 1.0)],
+			]
+			for yd in yield_defs:
+				var yval := int(pt.get(String(yd[0]), 0))
+				if yval > 0:
+					var yh := HBoxContainer.new()
+					yh.add_theme_constant_override("separation", 2)
+					yh.mouse_filter = Control.MOUSE_FILTER_IGNORE
+					yh.add_child(GameIconsScript.make_icon_rect(String(yd[1]), 12))
+					var yl := Label.new()
+					yl.text = "+%d" % yval
+					yl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+					yl.add_theme_font_size_override("font_size", 10)
+					yl.add_theme_color_override("font_color", yd[2] as Color)
+					yh.add_child(yl)
+					out_row.add_child(yh)
+			if card.has("housing"):
+				var raw_h := int(card["housing"]) * lvl
+				var eff_h := maxi(1, int(floor(float(raw_h) * era_eff))) if era_eff < 1.0 else raw_h
+				var hh := HBoxContainer.new()
+				hh.add_theme_constant_override("separation", 2)
+				hh.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				hh.add_child(GameIconsScript.make_icon_rect("population", 12))
+				var hl := Label.new()
+				hl.text = "+%s" % PopulationManager.format_pop(eff_h * p_scale)
+				hl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				hl.add_theme_font_size_override("font_size", 10)
+				hl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.52))
+				hh.add_child(hl)
+				out_row.add_child(hh)
+			if card.has("specialist_convert_per_turn") and era_eff >= 1.0 and filled > 0:
+				var sl := Label.new()
+				sl.text = "+%s Spec" % PopulationManager.format_pop(int(card["specialist_convert_per_turn"]) * filled * p_scale)
+				sl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				sl.add_theme_font_size_override("font_size", 10)
+				sl.add_theme_color_override("font_color", Color(1.0, 0.86, 0.44))
+				out_row.add_child(sl)
+			if bool(pt.get("feature_active", false)):
+				var fshort := String(pt.get("feature_short", "Bonus"))
+				var fl := Label.new()
+				fl.text = "★ %s" % fshort
+				fl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				fl.add_theme_font_size_override("font_size", 9)
+				fl.add_theme_color_override("font_color", Color(0.56, 1.0, 0.74))
+				out_row.add_child(fl)
+		else:
+			var un_lbl := Label.new()
+			var f_note := (" · ★ %s" % String(finfo_b.get("short_name", ""))) if has_feat_b else ""
+			un_lbl.text = "0/t Unstaffed%s" % f_note
+			un_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			un_lbl.add_theme_font_size_override("font_size", 9)
+			un_lbl.add_theme_color_override("font_color", Color(1.0, 0.72, 0.42))
+			out_row.add_child(un_lbl)
+
+		if out_row.get_child_count() > 0:
+			pv.add_child(out_row)
+
 		var wp := HexMap.axial_to_world(coord)
-		wp.y = float(t["elevation"]) + 0.88
+		wp.y = float(t["elevation"]) + 0.92
 		hex_overlay_widgets[coord] = {"panel": pill, "world_pos": wp}
 
 
@@ -1096,18 +1207,32 @@ func _refresh_hover_tooltip() -> void:
 				border = Color(0.32, 0.92, 1.0)
 				bg = Color(0.09, 0.20, 0.26, 0.96)
 				txt = "⚡ EVOLVE → %s (-50%% Refund!)  [%s]" % [String(card["name"]), cost_str]
+				if not finfo.is_empty() and not is_danger and not HexMap.is_building_compatible_with_feature(fid, cid):
+					txt += "\n⚠ DESTROYS %s (%s lost — incompatible building!)" % [String(finfo["name"]), String(finfo["short_tag"])]
+					border = Color(1.0, 0.56, 0.22)
 			elif mode == "replace":
 				var old_name := String(state.data.get_card(bid).get("name", "Outdated"))
 				border = Color(0.98, 0.76, 0.30)
 				bg = Color(0.24, 0.16, 0.08, 0.96)
 				txt = "↻ REPLACE Outdated %s → %s (-25%% Salvage)  [%s]" % [old_name, String(card["name"]), cost_str]
+				if not finfo.is_empty() and not is_danger and not HexMap.is_building_compatible_with_feature(fid, cid):
+					txt += "\n⚠ DESTROYS %s (%s lost — incompatible building!)" % [String(finfo["name"]), String(finfo["short_tag"])]
+					border = Color(1.0, 0.48, 0.22)
 			elif not finfo.is_empty():
-				var pstr := HexMap.format_payout(finfo.get("immediate_payout", {}))
-				border = Color(0.42, 0.98, 0.62)
-				bg = Color(0.09, 0.23, 0.14, 0.97)
-				txt = "✓ BUILD %s on %s · ★ %s%s  [%s]\nBounty: %s (+%s immediately!)" % [
-					String(card["name"]), bname, String(finfo["name"]), fw_tag, cost_str, String(finfo["short_tag"]), pstr.trim_prefix("+")
-				]
+				if HexMap.is_building_compatible_with_feature(fid, cid):
+					var pstr := HexMap.format_payout(finfo.get("immediate_payout", {}))
+					border = Color(0.42, 0.98, 0.62)
+					bg = Color(0.09, 0.23, 0.14, 0.97)
+					txt = "✓ BUILD %s on %s · ★ %s HARNESSED%s  [%s]\nPreserves %s while worked (+%s immediately!)" % [
+						String(card["name"]), bname, String(finfo["name"]), fw_tag, cost_str, String(finfo["short_tag"]), pstr.trim_prefix("+")
+					]
+				else:
+					border = Color(1.0, 0.54, 0.20)
+					bg = Color(0.28, 0.14, 0.08, 0.97)
+					txt = "⚠ BUILD %s on %s — DESTROYS %s!%s  [%s]\nIncompatible building clears %s (%s lost)! Compatible: %s" % [
+						String(card["name"]), bname, String(finfo["name"]), fw_tag, cost_str,
+						String(finfo["name"]), String(finfo["short_tag"]), String(finfo.get("compatible_hint", "matching buildings"))
+					]
 			else:
 				border = Color(0.38, 0.96, 0.62)
 				bg = Color(0.10, 0.22, 0.14, 0.96)
@@ -1122,7 +1247,7 @@ func _refresh_hover_tooltip() -> void:
 					else:
 						sparts.append(String(lnk["text"]))
 				txt += "\n★ Adjacency Synergy: " + ", ".join(sparts)
-				if not is_danger:
+				if not is_danger and HexMap.is_building_compatible_with_feature(fid, cid):
 					border = Color(1.0, 0.88, 0.34)
 		elif not usable:
 			border = Color(0.98, 0.52, 0.26)
@@ -1132,10 +1257,11 @@ func _refresh_hover_tooltip() -> void:
 			txt = "✕ %s" % String(chk.get("reason", "Cannot build here"))
 		hover_tooltip_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(bg, border, 8))
 		hover_tooltip_lbl.text = txt
-		hover_tooltip_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.72) if (chk["ok"] and is_danger) else (Color(1.0, 0.96, 0.88) if chk["ok"] else (Color(1.0, 0.86, 0.68) if not usable else Color(1.0, 0.72, 0.68))))
+		hover_tooltip_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.72) if (chk["ok"] and (is_danger or (not finfo.is_empty() and not HexMap.is_building_compatible_with_feature(fid, cid)))) else (Color(1.0, 0.96, 0.88) if chk["ok"] else (Color(1.0, 0.86, 0.68) if not usable else Color(1.0, 0.72, 0.68))))
 		hover_tooltip_panel.visible = true
 		hover_tooltip_panel.reset_size()
 	else:
+		var proj_h := state.get_projected_yields() if not bid.is_empty() else {}
 		if not usable:
 			# Prominent informative tooltip whenever highlighting an unusable/locked hex!
 			var txt := "[LOCKED] %s  ·  %s\n%s" % [
@@ -1165,14 +1291,19 @@ func _refresh_hover_tooltip() -> void:
 		elif not finfo.is_empty():
 			var fw_tag := "  ·  ~ Fresh Water" if fresh else ""
 			var bldg_tag := ""
+			var out_note := ""
 			var old_note := ""
 			if not bid.is_empty():
 				var c := state.data.get_card(bid)
 				var eeff := HexMap.get_building_era_efficiency(int(c.get("age", 1)), state.current_age)
 				bldg_tag = "  ·  %s Lv %d" % [String(c["name"]), int(t["level"])]
+				var ol := _format_tile_output_line(hovered_hex, proj_h)
+				if not ol.is_empty():
+					out_note = "\n" + ol
 				if eeff < 1.0:
 					old_note = "\n⚠ OUTDATED (Age %d · %d%% output) — Evolve or overbuild with an Age %d structure!" % [int(c.get("age", 1)), int(round(eeff * 100.0)), state.current_age]
-			var txt := "★ %s (%s)%s%s\n%s%s" % [String(finfo["name"]), bname, fw_tag, bldg_tag, String(finfo["summary"]), old_note]
+			var body_txt := out_note if not bid.is_empty() else ("\n" + String(finfo["summary"]))
+			var txt := "★ %s (%s)%s%s%s%s" % [String(finfo["name"]), bname, fw_tag, bldg_tag, body_txt, old_note]
 			hover_tooltip_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.09, 0.19, 0.12, 0.95), Color(0.42, 0.94, 0.58, 0.95), 8))
 			hover_tooltip_lbl.text = txt
 			hover_tooltip_lbl.add_theme_color_override("font_color", Color(0.86, 1.0, 0.88))
@@ -1194,6 +1325,9 @@ func _refresh_hover_tooltip() -> void:
 				var c := state.data.get_card(bid)
 				var eeff := HexMap.get_building_era_efficiency(int(c.get("age", 1)), state.current_age)
 				txt += "  ·  %s Lv %d" % [String(c["name"]), int(t["level"])]
+				var ol := _format_tile_output_line(hovered_hex, proj_h)
+				if not ol.is_empty():
+					txt += "\n" + ol
 				if eeff < 1.0:
 					txt += "\n⚠ OUTDATED (Age %d · %d%% output) — Evolve or overbuild with an Age %d structure!" % [int(c.get("age", 1)), int(round(eeff * 100.0)), state.current_age]
 			else:
@@ -1284,7 +1418,10 @@ func _refresh_hex_inspector() -> void:
 	var slot_type := String(card.get("slot_type", "none"))
 	var p_scale := state.population.cohort_scale
 	var step_str := PopulationManager.format_pop(p_scale)
-	var bonus_line := ("\n★ Tile Bounty: %s (%s)" % [String(finfo["name"]), String(finfo["short_tag"])]) if (not finfo.is_empty() and not is_danger) else ""
+	var proj_i := state.get_projected_yields()
+	var out_str := _format_tile_output_line(selected_hex, proj_i)
+	var output_line := ("\n" + out_str) if not out_str.is_empty() else ""
+	var bonus_line := ("\n★ Tile Resource: %s (%s — active while worked)" % [String(finfo["name"]), String(finfo["short_tag"])]) if (not finfo.is_empty() and not is_danger) else ""
 	var syn_info := state.hex_map.get_adjacency_synergies(selected_hex, bid, state.data)
 	var syn_links: Array = syn_info.get("links", [])
 	var syn_line := ""
@@ -1296,12 +1433,13 @@ func _refresh_hex_inspector() -> void:
 	var slot_note := slot_type.capitalize() if max_slots > 0 else "Unstaffed"
 	if max_slots > 0 and p_scale > 1:
 		slot_note += " · ±%s/slot" % step_str
-	hex_info_lbl.text = "%s (Lv %d / 3)\nStaffed: %s / %s (%s)%s%s%s%s\n%s" % [
+	hex_info_lbl.text = "%s (Lv %d / 3)\nStaffed: %s / %s (%s)%s%s%s%s%s\n%s" % [
 		String(card["name"]),
 		int(t["level"]),
 		PopulationManager.format_pop(filled * p_scale),
 		PopulationManager.format_pop(max_slots * p_scale),
 		slot_note,
+		output_line,
 		outdated_line,
 		soil_line,
 		bonus_line,
