@@ -147,6 +147,7 @@ var dev_panel: PanelContainer
 var dev_ages_box: VBoxContainer
 
 var downgrade_dialog: ConfirmationDialog
+var extinction_ff_dialog: ConfirmationDialog
 
 
 func _ready() -> void:
@@ -1954,7 +1955,7 @@ func _build_ui() -> void:
 	var genome_btn := Button.new()
 	genome_btn.name = "GenomeBtn"
 	genome_btn.text = ""
-	genome_btn.tooltip_text = "Open 3D Human Genome Helix (Meta-Progression & Cradle Picker)."
+	genome_btn.tooltip_text = "Inspect 3D Human Genome Helix (View-only during a run — purchase DNA upgrades between runs)."
 	genome_btn.custom_minimum_size = Vector2(38, 26)
 	genome_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ThemeFactory.apply_button_style(genome_btn, "violet")
@@ -2100,7 +2101,7 @@ func _build_ui() -> void:
 	menu_popover.offset_left = -226
 	menu_popover.offset_right = -14
 	menu_popover.offset_top = 94
-	menu_popover.offset_bottom = 294
+	menu_popover.offset_bottom = 342
 	menu_popover.z_index = 26
 	menu_popover.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.11, 0.10, 0.09, 0.97), Color(0.84, 0.66, 0.34, 0.92), 10))
 	add_child(menu_popover)
@@ -2178,6 +2179,23 @@ func _build_ui() -> void:
 		_apply_panel_toggles()
 	)
 	mv.add_child(restore_btn)
+
+	var msep2 := HSeparator.new()
+	mv.add_child(msep2)
+
+	var ff_ext_btn := Button.new()
+	ff_ext_btn.name = "FastForwardExtinctionBtn"
+	ff_ext_btn.text = "Advance Until Extinction..."
+	ff_ext_btn.tooltip_text = "Run cooked? Auto-simulate turns hands-off until Extinction to score this run, earn EP, and buy DNA upgrades."
+	ff_ext_btn.custom_minimum_size = Vector2(0, 28)
+	ff_ext_btn.add_theme_font_size_override("font_size", 11)
+	ThemeFactory.apply_button_style(ff_ext_btn, "danger")
+	ff_ext_btn.pressed.connect(func():
+		menu_popover.visible = false
+		if state != null and state.run_active and extinction_ff_dialog != null:
+			extinction_ff_dialog.popup_centered()
+	)
+	mv.add_child(ff_ext_btn)
 
 	var hotkey_lbl := Label.new()
 	hotkey_lbl.text = "Hotkeys: H Threats · A Actions · L Log · M Labels · C Cards"
@@ -3093,6 +3111,33 @@ func _build_modals() -> void:
 	deck_cards_grid.add_theme_constant_override("h_separation", 16)
 	deck_cards_grid.add_theme_constant_override("v_separation", 14)
 	dcenter.add_child(deck_cards_grid)
+
+	extinction_ff_dialog = ConfirmationDialog.new()
+	extinction_ff_dialog.name = "ExtinctionFastForwardDialog"
+	extinction_ff_dialog.title = "Advance Until Extinction?"
+	extinction_ff_dialog.ok_button_text = "Advance Until Extinction"
+	extinction_ff_dialog.dialog_text = "Auto-simulate turns hands-off until humanity goes extinct?\n\nYou will still receive full Run Score, Extinction Archive discoveries, and Evolution Points (EP) to spend on DNA upgrades for your next run."
+	extinction_ff_dialog.confirmed.connect(func():
+		if state == null or not state.run_active:
+			return
+		armed_card_index = -1
+		card_selected_for_preview.emit(-1)
+		if tech_modal != null:
+			tech_modal.visible = false
+		if deck_modal != null:
+			deck_modal.visible = false
+		if dev_panel != null:
+			dev_panel.visible = false
+		if dependent_modal != null:
+			dependent_modal.visible = false
+		if dilemma_modal != null:
+			dilemma_modal.visible = false
+		if shop_modal != null:
+			shop_modal.visible = false
+		shop_peeking = false
+		state.advance_until_extinction()
+	)
+	add_child(extinction_ff_dialog)
 
 
 func _open_deck_viewer(tab: String = "full") -> void:

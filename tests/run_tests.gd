@@ -579,7 +579,8 @@ func _init() -> void:
 	var rel_res := gs_cap.play_card(0)
 	_assert(rel_res["ok"] and ("relic_first_flame" in gs_cap.deck.exhaust_pile),
 		"Relic action card (Eternal Hearth) BURNED into exhaust pile on play!")
-	# Ancestral Memory DNA Rank 1 raises Max Hand Size from 5 -> 6!
+	# Ancestral Memory DNA Rank 1 raises Max Hand Size from 5 -> 6 (must be purchased between runs!)
+	gs_cap.force_trigger_extinction_for_test("glacial_snap")
 	fresh_save_cap.evolution_points = 100
 	gs_cap.genome.purchase("ancestral_memory")
 	gs_cap.start_new_run("east_african_rift")
@@ -813,6 +814,28 @@ func _init() -> void:
 		"Age 2 Dawn Summary records cohort_scale=10 for scaled +/- population chips")
 	if FileAccess.file_exists("user://test_pop_scale_save.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_pop_scale_save.json"))
+
+	# 7l. Between-Runs DNA Lock & Advance Until Extinction
+	var fresh_save_ff := SaveManager.new("user://test_ff_dna_save.json")
+	fresh_save_ff.evolution_points = 100
+	var gs_ff := GameState.new(data, fresh_save_ff, steam, 55511)
+	_assert(not gs_ff.genome.is_locked_for_active_run() and gs_ff.genome.can_purchase("efficient_metabolism"),
+		"Between runs (before starting), DNA upgrades can be purchased freely")
+	gs_ff.start_new_run("east_african_rift")
+	_assert(gs_ff.genome.is_locked_for_active_run() and not gs_ff.genome.can_purchase("efficient_metabolism") and not gs_ff.genome.purchase("efficient_metabolism"),
+		"During an active run, DNA is view-only and purchasing upgrades is strictly blocked!")
+	var ff_res := gs_ff.advance_until_extinction(40)
+	_assert(bool(ff_res["ok"]) and int(ff_res["turns_simulated"]) >= 1 and not gs_ff.run_active,
+		"advance_until_extinction() auto-simulated %d turn(s) hands-off to real Extinction!" % int(ff_res["turns_simulated"]))
+	_assert(not gs_ff.last_run_summary.is_empty() and int(gs_ff.last_run_summary.get("total_ep_earned", 0)) > 0,
+		"advance_until_extinction() awarded full Run Score & EP (+%d EP, cause: %s)" % [
+			int(gs_ff.last_run_summary.get("total_ep_earned", 0)),
+			String(gs_ff.last_run_summary.get("fatal_threat_name", "")),
+		])
+	_assert(not gs_ff.genome.is_locked_for_active_run() and gs_ff.genome.purchase("efficient_metabolism"),
+		"Immediately after Extinction, DNA purchasing unlocks between runs and succeeds!")
+	if FileAccess.file_exists("user://test_ff_dna_save.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_ff_dna_save.json"))
 
 	# 8. Smoke-load scenes/main.tscn (verifies all 3D visual scripts, shaders & HUD compile cleanly!)
 	var packed := load("res://scenes/main.tscn")

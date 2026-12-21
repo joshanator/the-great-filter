@@ -5,11 +5,16 @@ extends RefCounted
 
 var data: DataLoader
 var save: SaveManager
+var run_in_progress: bool = false
 
 
 func _init(loader: DataLoader, save_mgr: SaveManager) -> void:
 	data = loader
 	save = save_mgr
+
+
+func is_locked_for_active_run() -> bool:
+	return run_in_progress or (save != null and save.has_active_run())
 
 
 func get_rank(node_id: String) -> int:
@@ -44,11 +49,17 @@ func get_next_cost(node_id: String) -> int:
 	return -1
 
 
-func can_purchase(node_id: String) -> bool:
+func can_afford_node(node_id: String) -> bool:
 	if not is_unlocked(node_id):
 		return false
 	var cost := get_next_cost(node_id)
 	return cost >= 0 and save.evolution_points >= cost
+
+
+func can_purchase(node_id: String) -> bool:
+	if is_locked_for_active_run():
+		return false
+	return can_afford_node(node_id)
 
 
 func purchase(node_id: String) -> bool:
@@ -63,6 +74,8 @@ func purchase(node_id: String) -> bool:
 
 
 func toggle_node(node_id: String) -> bool:
+	if is_locked_for_active_run():
+		return false
 	if get_rank(node_id) <= 0:
 		return false
 	var currently_disabled := bool(save.genome_disabled.get(node_id, false))

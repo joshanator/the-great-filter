@@ -23,6 +23,7 @@ var helix_3d: GenomeHelix3D
 var run_is_active: bool = false
 
 var ep_label: Label
+var view_only_chip: PanelContainer
 var stats_chips_row: HBoxContainer
 var sequenced_count_lbl: Label
 var filter_buttons: Dictionary = {} # strand_id -> Button
@@ -65,12 +66,18 @@ func _unhandled_input(event: InputEvent) -> void:
 			return_to_game_requested.emit()
 
 
+func is_view_only() -> bool:
+	return run_is_active or (genome != null and genome.is_locked_for_active_run())
+
+
 func set_run_active(active: bool) -> void:
 	run_is_active = active
 	if return_btn != null:
 		return_btn.visible = active
 	if next_btn != null:
 		next_btn.text = "NEW RUN (RESTART)" if active else "BEGIN NEXT RUN  ▶"
+	if view_only_chip != null:
+		view_only_chip.visible = is_view_only()
 
 
 func _sync_viewport_size() -> void:
@@ -261,6 +268,10 @@ func refresh() -> void:
 
 		strand_list_box.add_child(row_btn)
 
+	var view_only := is_view_only()
+	if view_only_chip != null:
+		view_only_chip.visible = view_only
+
 	# Update right-side Nucleotide Inspector
 	var n := data.get_genome_node(selected_node_id)
 	if not n.is_empty():
@@ -269,6 +280,7 @@ func refresh() -> void:
 		var strand := String(n["strand"])
 		var scol := _get_strand_color(strand)
 		var can_buy := genome.can_purchase(selected_node_id)
+		var can_afford := genome.can_afford_node(selected_node_id)
 		var is_unlocked := genome.is_unlocked(selected_node_id)
 		var next_cost := genome.get_next_cost(selected_node_id)
 
@@ -288,6 +300,8 @@ func refresh() -> void:
 			_update_chip(node_state_chip, "✓ MAXED", Color(0.08, 0.26, 0.16, 0.94), Color(0.38, 0.92, 0.62, 0.88), Color(0.76, 1.0, 0.86))
 		elif rank > 0:
 			_update_chip(node_state_chip, "★ SEQUENCED", Color(0.26, 0.19, 0.06, 0.94), Color(0.98, 0.82, 0.36, 0.90), Color(1.0, 0.92, 0.60))
+		elif view_only:
+			_update_chip(node_state_chip, "VIEW ONLY", Color(0.24, 0.16, 0.06, 0.94), Color(0.96, 0.70, 0.28, 0.88), Color(1.0, 0.88, 0.56))
 		elif can_buy:
 			_update_chip(node_state_chip, "READY", Color(0.07, 0.24, 0.28, 0.94), Color(0.38, 0.94, 0.94, 0.90), Color(0.76, 1.0, 0.98))
 		elif not is_unlocked:
@@ -305,7 +319,7 @@ func refresh() -> void:
 			node_cost_label.text = "MAX RANK" if next_cost < 0 else ("Next: %d EP" % next_cost)
 			node_cost_label.add_theme_color_override("font_color",
 				Color(0.52, 0.96, 0.68) if next_cost < 0 else (
-					Color(1.0, 0.90, 0.44) if can_buy else Color(0.72, 0.78, 0.88)
+					Color(1.0, 0.90, 0.44) if can_afford else Color(0.72, 0.78, 0.88)
 				)
 			)
 
@@ -338,21 +352,34 @@ func refresh() -> void:
 		if next_cost < 0:
 			sequence_btn.text = "✓  FULLY SEQUENCED"
 			sequence_btn.disabled = true
+			sequence_btn.tooltip_text = "This gene has already reached its maximum rank."
 			ThemeFactory.apply_button_style(sequence_btn, "emerald")
+		elif view_only:
+			sequence_btn.text = "BUY BETWEEN RUNS  ·  %d EP" % next_cost
+			sequence_btn.disabled = true
+			sequence_btn.tooltip_text = "You can inspect the 3D Genome Helix mid-run, but DNA upgrades can only be purchased between runs (after Extinction)."
+			ThemeFactory.apply_button_style(sequence_btn, "stone")
 		elif not is_unlocked:
 			sequence_btn.text = "LOCKED  (%d EP)" % next_cost
 			sequence_btn.disabled = true
+			sequence_btn.tooltip_text = "Sequence prerequisite nucleotides first."
 			ThemeFactory.apply_button_style(sequence_btn, "stone")
 		else:
 			sequence_btn.text = "★  SEQUENCE GENE  ·  %d EP" % next_cost
 			sequence_btn.disabled = not can_buy
+			sequence_btn.tooltip_text = "Spend %d EP to permanently upgrade humanity's genome for future runs." % next_cost
 			ThemeFactory.apply_button_style(sequence_btn, "gold")
 
 		toggle_btn.visible = rank > 0
 		if rank > 0:
 			var active_now := genome.is_active(selected_node_id)
-			toggle_btn.text = "● GENE ACTIVE  (Click to Disable)" if active_now else "○ GENE DISABLED  (Click to Enable)"
-			ThemeFactory.apply_button_style(toggle_btn, "emerald" if active_now else "stone")
+			toggle_btn.disabled = view_only
+			if view_only:
+				toggle_btn.text = ("● GENE ACTIVE" if active_now else "○ GENE DISABLED") + "  (Locked Mid-Run)"
+				ThemeFactory.apply_button_style(toggle_btn, "stone")
+			else:
+				toggle_btn.text = "● GENE ACTIVE  (Click to Disable)" if active_now else "○ GENE DISABLED  (Click to Enable)"
+				ThemeFactory.apply_button_style(toggle_btn, "emerald" if active_now else "stone")
 
 	# Show Birthplace Selector only if Chosen Cradle DNA is active!
 	var mods := genome.get_modifiers()
@@ -411,6 +438,15 @@ func _build_layout() -> void:
 	)
 	sub_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	title_row.add_child(sub_chip)
+
+	view_only_chip = ThemeFactory.make_chip(
+		"VIEW ONLY  ·  BUY BETWEEN RUNS",
+		Color(0.28, 0.16, 0.06, 0.96), Color(1.0, 0.72, 0.28, 0.95), Color(1.0, 0.90, 0.58), 10, 9, 2
+	)
+	view_only_chip.name = "GenomeViewOnlyChip"
+	view_only_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	view_only_chip.visible = false
+	title_row.add_child(view_only_chip)
 
 	var drag_hint := Label.new()
 	drag_hint.text = "Drag 3D Helix to Spin  ·  Scroll to Pan  ·  Click Base-Pairs"
@@ -585,10 +621,13 @@ func _build_layout() -> void:
 	rv.add_child(node_prereq_chip)
 
 	sequence_btn = Button.new()
+	sequence_btn.name = "SequenceGeneBtn"
 	sequence_btn.custom_minimum_size = Vector2(0, 48)
 	sequence_btn.add_theme_font_size_override("font_size", 16)
 	ThemeFactory.apply_button_style(sequence_btn, "gold")
 	sequence_btn.pressed.connect(func():
+		if is_view_only():
+			return
 		if genome.purchase(selected_node_id):
 			if helix_3d != null:
 				helix_3d.trigger_sequence_wave()
@@ -602,6 +641,8 @@ func _build_layout() -> void:
 	toggle_btn.add_theme_font_size_override("font_size", 12)
 	ThemeFactory.apply_button_style(toggle_btn, "emerald")
 	toggle_btn.pressed.connect(func():
+		if is_view_only():
+			return
 		genome.toggle_node(selected_node_id)
 		if helix_3d != null:
 			helix_3d.refresh_node_states()

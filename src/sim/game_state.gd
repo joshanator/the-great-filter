@@ -231,6 +231,7 @@ func get_effective_frost_intensity() -> float:
 func start_new_run(chosen_region_id: String = "") -> void:
 	var mods := genome.get_modifiers()
 	run_active = true
+	genome.run_in_progress = true
 	awaiting_reformation = false
 	in_shop_phase = false
 	turn_number = 1
@@ -1389,6 +1390,34 @@ func complete_reformation(chosen_relic_id: String) -> void:
 	state_changed.emit()
 
 
+func advance_until_extinction(max_turns: int = 80) -> Dictionary:
+	# Fast-forward a doomed/cooked run hands-off until real Extinction occurs, scoring the run & unlocking DNA!
+	if not run_active:
+		return {"ok": false, "reason": "No active run"}
+	awaiting_reformation = false
+	active_dilemma.clear()
+	in_shop_phase = false
+	var turns_simulated := 0
+	while run_active and turns_simulated < max_turns:
+		turns_simulated += 1
+		in_shop_phase = false
+		active_dilemma.clear()
+		end_turn()
+	if run_active:
+		# Fallback if a super-stable civilization somehow survived max_turns hands-off
+		var fatal_th: Dictionary = {}
+		if not horizon.active_threats.is_empty():
+			fatal_th = horizon.active_threats[0]
+		else:
+			fatal_th = data.get_threat("genetic_bottleneck")
+		if fatal_th.is_empty():
+			fatal_th = {"id": "stagnation", "name": "Civilization Stagnation", "epitaph": "Left unguided across the ages, humanity slowly faded into silence.", "archive_ep": 0}
+		_log("Unguided across %d turns, humanity finally succumbed to %s." % [turns_simulated, String(fatal_th.get("name", "Extinction"))], "danger")
+		population.wipe_all(hex_map)
+		_trigger_extinction(fatal_th)
+	return {"ok": true, "turns_simulated": turns_simulated, "summary": last_run_summary}
+
+
 func force_trigger_extinction_for_test(threat_id: String = "glacial_snap") -> Dictionary:
 	var th := data.get_threat(threat_id)
 	if th.is_empty():
@@ -1613,6 +1642,7 @@ func _check_age_ready() -> void:
 
 func _trigger_extinction(fatal_threat: Dictionary) -> Dictionary:
 	run_active = false
+	genome.run_in_progress = false
 	save.active_run.clear()
 	last_run_summary = RunScorer.score_and_commit_run(self, fatal_threat, save, steam)
 	_log("EXTINCTION: %s" % String(fatal_threat.get("epitaph", "Humanity perished.")), "danger")
@@ -1744,6 +1774,7 @@ func restore_active_run() -> bool:
 	var snap: Dictionary = save.active_run
 
 	run_active = true
+	genome.run_in_progress = true
 	awaiting_reformation = bool(snap.get("awaiting_reformation", false))
 	in_shop_phase = bool(snap.get("in_shop_phase", false))
 	turn_number = int(snap.get("turn_number", 1))
