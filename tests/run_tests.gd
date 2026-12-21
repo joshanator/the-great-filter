@@ -1040,6 +1040,26 @@ func _init() -> void:
 	var drawn_9 := gs_mh.deck.draw_cards(11, gs_mh.get_max_hand_size())
 	_assert(drawn_9 == 9 and gs_mh.deck.hand.size() == 9 and gs_mh.deck.draw_pile.size() == 2,
 		"Drawing stops strictly at boosted Max Hand Size (9/9) with 2 cards preserved in Draw pile")
+	# Unstaffing Clay Tablet Archive drops Max Hand 9 -> 8 and immediately trims excess card to Discard!
+	gs_mh.unassign_human(c_ar)
+	_assert(gs_mh.get_max_hand_size() == 8 and gs_mh.deck.hand.size() == 8,
+		"Unstaffing Clay Tablet Archive immediately trims hand from 9 -> 8 (never 9/8!)")
+	# Holding more Retained cards than Max Hand Size at End Turn trims excess cleanly
+	gs_mh.deck.hand = ["emergency_rations", "emergency_rations", "emergency_rations", "emergency_rations", "emergency_rations", "emergency_rations", "emergency_rations", "emergency_rations", "emergency_rations"]
+	gs_mh.deck.end_turn_discard(gs_mh.get_max_hand_size())
+	_assert(gs_mh.deck.hand.size() == 8,
+		"end_turn_discard() strictly enforces Max Hand Size even on excess Retained cards (9 -> 8)")
+	# Hopping down to Age 1 (wipes Age 2 Granaries -> cap drops 8 -> 6) immediately trims hand to 6/6!
+	gs_mh.debug_jump_to_age(1)
+	_assert(gs_mh.get_max_hand_size() == 6 and gs_mh.deck.hand.size() == 6,
+		"Hopping down to Age 1 trims hand cleanly to new Max Hand Size (8 -> 6)")
+	# Restoring an older/over-cap save file immediately trims hand to cap on load!
+	gs_mh.deck.hand = ["forager_camp", "hearth_fire", "stone_gatherer", "cave_shelter", "watchtower", "emergency_rations", "supply_forage", "spark_of_curiosity"]
+	gs_mh.save_active_run()
+	var gs_mh_reload := GameState.new(data, fresh_save_mh, steam, 88845)
+	gs_mh_reload.restore_active_run()
+	_assert(gs_mh_reload.deck.hand.size() <= gs_mh_reload.get_max_hand_size() and gs_mh_reload.deck.hand.size() == 6,
+		"Restoring an over-cap save immediately trims hand to Max Hand Size (8 -> 6)")
 	if FileAccess.file_exists("user://test_max_hand_bldg_save.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_max_hand_bldg_save.json"))
 

@@ -1138,6 +1138,7 @@ func _refresh_hand() -> void:
 	_hand_cards.clear()
 	_hand_hovered_index = -1
 	for ch in hand_box.get_children():
+		hand_box.remove_child(ch)
 		ch.queue_free()
 	if armed_card_index >= state.deck.hand.size():
 		armed_card_index = -1

@@ -63,8 +63,9 @@ func draw_opening_hand() -> void:
 	draw_hand(0, true)
 
 
-func draw_hand(extra_hand_size: int = 0, prioritize_innate: bool = false) -> void:
-	var cap := get_max_hand_size(extra_hand_size)
+func draw_hand(extra_hand_size: int = 0, prioritize_innate: bool = false, max_cap: int = -1) -> void:
+	var cap := max_cap if max_cap > 0 else get_max_hand_size(extra_hand_size)
+	enforce_max_hand_size(cap)
 	var target := mini(cap, hand_size_base + extra_hand_size)
 	if prioritize_innate:
 		# Move Innate cards to the front of draw_pile
@@ -77,7 +78,7 @@ func draw_hand(extra_hand_size: int = 0, prioritize_innate: bool = false) -> voi
 			else:
 				rest.append(cid)
 		draw_pile = innate_list + rest
-	while hand.size() < target:
+	while hand.size() < target and hand.size() < cap:
 		if not draw_one(cap):
 			break
 
@@ -145,8 +146,29 @@ func burn_from_hand(hand_index: int) -> String:
 	return cid
 
 
-func end_turn_discard() -> void:
-	# Discard all unplayed cards at end of turn, keeping Retain cards in hand.
+func enforce_max_hand_size(max_cap: int = -1) -> Array[String]:
+	# Hard invariant: hand.size() must NEVER exceed max_cap!
+	# Excess cards are discarded (non-Retain first from the right, then excess Retain).
+	var cap := maxi(1, max_cap if max_cap > 0 else max_hand_size)
+	var discarded: Array[String] = []
+	while hand.size() > cap:
+		var drop_idx := -1
+		for i in range(hand.size() - 1, -1, -1):
+			var c := data.get_card(hand[i])
+			if not ("retain" in c.get("keywords", [])):
+				drop_idx = i
+				break
+		if drop_idx < 0:
+			drop_idx = hand.size() - 1
+		var dropped: String = hand[drop_idx]
+		hand.remove_at(drop_idx)
+		discard_pile.append(dropped)
+		discarded.append(dropped)
+	return discarded
+
+
+func end_turn_discard(max_cap: int = -1) -> Array[String]:
+	# Discard all unplayed cards at end of turn, keeping Retain cards strictly within max_cap.
 	var retained: Array[String] = []
 	for cid in hand:
 		var card := data.get_card(cid)
@@ -155,6 +177,7 @@ func end_turn_discard() -> void:
 		else:
 			discard_pile.append(cid)
 	hand = retained
+	return enforce_max_hand_size(max_cap)
 
 
 func add_card_to_hand(card_id: String, max_cap: int = -1) -> bool:

@@ -585,6 +585,17 @@ func get_max_hand_size() -> int:
 	return int(get_max_hand_size_breakdown()["total"])
 
 
+func enforce_hand_limit(reason: String = "") -> int:
+	var max_h := get_max_hand_size()
+	var dropped := deck.enforce_max_hand_size(max_h)
+	if not dropped.is_empty():
+		var why := (" (%s)" % reason) if not reason.is_empty() else ""
+		_log("Hand limit %d reached%s — discarded %d excess card%s to Discard pile." % [
+			max_h, why, dropped.size(), "s" if dropped.size() != 1 else ""
+		], "warn")
+	return dropped.size()
+
+
 func can_play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999)) -> Dictionary:
 	if not run_active or awaiting_reformation:
 		return {"ok": false, "reason": "Cannot play right now"}
@@ -755,6 +766,7 @@ func play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999)) -> 
 	if int(resources["insight"]) > 0 and not tech_tree.active_tech_id.is_empty():
 		_apply_accumulated_insight()
 
+	enforce_hand_limit("storage changed")
 	check_milestones()
 	state_changed.emit()
 	return {"ok": true, "conquered": conquest_outcome == "conquered", "card": card}
@@ -982,6 +994,7 @@ func assign_human(coord: Vector2i, human_class: String, allow_downgrade: bool = 
 	if res["ok"]:
 		if bool(res.get("downgraded", false)):
 			_log("Specialist permanently downgraded to Normal to staff (%d, %d)!" % [coord.x, coord.y], "warn")
+		enforce_hand_limit("staffing changed")
 		state_changed.emit()
 	return res
 
@@ -991,6 +1004,7 @@ func unassign_human(coord: Vector2i) -> bool:
 		return false
 	var ok := population.unassign_from_hex(hex_map, coord)
 	if ok:
+		enforce_hand_limit("storage unstaffed")
 		state_changed.emit()
 	return ok
 
@@ -1368,13 +1382,18 @@ func end_turn() -> void:
 	}
 
 	ap = max_ap
-	deck.end_turn_discard()
+	var max_h := get_max_hand_size()
+	var dropped_ret := deck.end_turn_discard(max_h)
+	if not dropped_ret.is_empty():
+		_log("Hand limit %d — discarded %d excess Retained card%s to Discard pile." % [
+			max_h, dropped_ret.size(), "s" if dropped_ret.size() != 1 else ""
+		], "warn")
 	var turn_draw := get_turn_draw_count()
 	if turn_draw > 0:
-		var max_h := get_max_hand_size()
 		var drawn := deck.draw_cards(turn_draw, max_h)
 		if drawn < turn_draw and deck.hand.size() >= max_h:
 			_log("Hand full (%d/%d) — skipped %d card draw%s!" % [deck.hand.size(), max_h, turn_draw - drawn, "s" if (turn_draw - drawn) != 1 else ""], "warn")
+	enforce_hand_limit()
 	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, true)
 	hex_map.update_frost_overlay(get_effective_frost_intensity())
 	in_shop_phase = true
@@ -1442,7 +1461,8 @@ func complete_reformation(chosen_relic_id: String) -> void:
 	hex_map.update_frost_overlay(get_effective_frost_intensity())
 	var mods := genome.get_modifiers()
 	var tech_eff := tech_tree.get_aggregate_effects()
-	deck.draw_hand(int(tech_eff["hand_size_bonus"]), true)
+	deck.draw_hand(int(tech_eff["hand_size_bonus"]), true, get_max_hand_size())
+	enforce_hand_limit()
 	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, true)
 	tech_tree.ensure_active_tech(current_age)
 
@@ -1543,6 +1563,7 @@ func debug_jump_to_age(target_age: int) -> bool:
 		for bonus_cid in ["river_farmstead", "elder_hall"]:
 			if deck.hand.size() < max_h and not (bonus_cid in deck.hand):
 				deck.add_card_to_hand(bonus_cid, max_h)
+	enforce_hand_limit("age change")
 
 	horizon.reset(current_region)
 	horizon.seed_age_threats(current_age)
@@ -1977,6 +1998,7 @@ func restore_active_run() -> bool:
 	horizon.filters_averted = int(hz.get("filters_averted", 0))
 	horizon.starvation_turns = int(hz.get("starvation_turns", 0))
 	hex_map.update_frost_overlay(get_effective_frost_intensity())
+	enforce_hand_limit("save restored")
 
 	state_changed.emit()
 	return true
