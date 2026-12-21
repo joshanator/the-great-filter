@@ -470,17 +470,24 @@ func refresh() -> void:
 		var pop_scaled := PopulationManager.format_pop(pop_tot * p_scale)
 		var cap_scaled := PopulationManager.format_pop(cap * p_scale)
 		var rate_scaled := PopulationManager.format_pop_rate(net_pop, p_scale)
+		var able_tot := state.population.get_able_bodied_tokens()
+		var assigned_tot := state.population.get_assigned_total(state.hex_map)
+		var able_scaled := PopulationManager.format_pop(able_tot * p_scale)
+		var assigned_scaled := PopulationManager.format_pop(assigned_tot * p_scale)
 		var idle_scaled := PopulationManager.format_pop(idle_tot * p_scale)
-		var idle_tag := " · %s idle" % idle_scaled if idle_tot > 0 else ""
 		var pop_chip := ThemeFactory.make_icon_chip(
 			"population",
-			"%s/%s (%s)%s" % [pop_scaled, cap_scaled, rate_scaled, idle_tag],
+			"%s/%s (%s)" % [pop_scaled, cap_scaled, rate_scaled],
 			pop_bg, pop_bd, pop_fg, 12, 16, 7, 2
 		)
 		var spec_rate_txt := " (+%s/t)" % PopulationManager.format_pop(spec_rate * p_scale) if spec_rate > 0 else ""
 		var scale_hdr := "Scale: %s (±%s/increment)" % [String(age_data.get("cohort_label", "1x")), PopulationManager.format_pop(p_scale)]
-		pop_chip.tooltip_text = "POPULATION & WORKFORCE — %s\nNormals: %s (%s idle) | Specialists: %s%s (%s idle) | ★ Geniuses: %d | Dependents: %s\nGrowth/turn = Births (%s/t) minus Mortality (-%s/t) = %s/t\nProgress Bank: %d%% (+100%% = +%s birth; -100%% = -%s death!)" % [
+		var pop_tooltip := "POPULATION & WORKFORCE — %s\nAble-Bodied Workforce: %s / %s total (%s Working · %s Idle)\nNormals: %s (%s idle) | Specialists: %s%s (%s idle) | ★ Geniuses: %d | Dependents: %s\nGrowth/turn = Births (%s/t) minus Mortality (-%s/t) = %s/t\nProgress Bank: %d%% (+100%% = +%s birth; -100%% = -%s death!)" % [
 			scale_hdr,
+			able_scaled,
+			pop_scaled,
+			assigned_scaled,
+			idle_scaled,
 			PopulationManager.format_pop(state.population.normal_total * p_scale),
 			PopulationManager.format_pop(idle_n * p_scale),
 			PopulationManager.format_pop(state.population.specialist_total * p_scale),
@@ -495,7 +502,38 @@ func refresh() -> void:
 			PopulationManager.format_pop(p_scale),
 			PopulationManager.format_pop(p_scale),
 		]
+		pop_chip.tooltip_text = pop_tooltip
 		top_stats_row.add_child(pop_chip)
+
+		# Dedicated Able-Bodied Workforce Chip (clearly shows how many people can actually work & how many are idle!)
+		var able_txt := "%s able · %s idle" % [able_scaled, idle_scaled]
+		var able_bg := Color(0.08, 0.20, 0.24, 0.94) if idle_tot > 0 else Color(0.16, 0.15, 0.12, 0.92)
+		var able_bd := Color(0.42, 0.88, 0.98, 0.88) if idle_tot > 0 else Color(0.62, 0.56, 0.42, 0.72)
+		var able_fg := Color(0.76, 0.96, 1.0) if idle_tot > 0 else Color(0.90, 0.86, 0.76)
+		var able_chip := ThemeFactory.make_icon_chip("worker", able_txt, able_bg, able_bd, able_fg, 12, 16, 7, 2)
+		able_chip.tooltip_text = "ABLE-BODIED WORKFORCE: %s of %s total population can staff structures.\nWorking: %s  |  Idle: %s\nNormals: %s (%s idle)  |  Specialists: %s%s (%s idle)" % [
+			able_scaled, pop_scaled, assigned_scaled, idle_scaled,
+			PopulationManager.format_pop(state.population.normal_total * p_scale),
+			PopulationManager.format_pop(idle_n * p_scale),
+			PopulationManager.format_pop(state.population.specialist_total * p_scale),
+			spec_rate_txt,
+			PopulationManager.format_pop(idle_s * p_scale),
+		]
+		top_stats_row.add_child(able_chip)
+
+		# Dependents Chip (appears whenever Dependents > 0 so total vs able-bodied difference is 100% transparent!)
+		if state.population.dependent_total > 0:
+			var dep_scaled := PopulationManager.format_pop(state.population.dependent_total * p_scale)
+			var dep_chip := ThemeFactory.make_icon_chip(
+				"dependent",
+				"%s dep" % dep_scaled,
+				Color(0.24, 0.11, 0.15, 0.94),
+				Color(0.96, 0.52, 0.62, 0.86),
+				Color(1.0, 0.80, 0.85),
+				12, 16, 7, 2
+			)
+			dep_chip.tooltip_text = "DEPENDENTS: %s (unable to work buildings yet; still require Food upkeep).\nLater-Age Accommodation technologies will allow Dependents to contribute!" % dep_scaled
+			top_stats_row.add_child(dep_chip)
 
 	# Update clear Active Research progress bar right in the top HUD!
 	_refresh_research_strip(int(proj["insight"]))

@@ -47,6 +47,14 @@ func get_non_genius_tokens() -> int:
 	return normal_total + specialist_total + dependent_total
 
 
+func get_able_bodied_tokens() -> int:
+	return normal_total + specialist_total
+
+
+func get_scaled_able_bodied() -> int:
+	return get_able_bodied_tokens() * cohort_scale
+
+
 func get_scaled_population() -> int:
 	return get_non_genius_tokens() * cohort_scale
 
@@ -71,6 +79,10 @@ func get_assigned_specialists(hex_map: HexMap) -> int:
 	for c in hex_map.tiles:
 		count += int(hex_map.tiles[c]["staffed_specialists"])
 	return count
+
+
+func get_assigned_total(hex_map: HexMap) -> int:
+	return get_assigned_normals(hex_map) + get_assigned_specialists(hex_map)
 
 
 func get_idle_normals(hex_map: HexMap) -> int:

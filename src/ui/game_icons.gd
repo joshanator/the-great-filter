@@ -463,5 +463,23 @@ static func _paint_icon(img: Image, icon_id: String) -> void:
 				_capsule(img, Vector2(20, 20), Vector2(20 + cos(a) * 14.5, 20 + sin(a) * 14.5), 1.5, Color(0.70, 0.94, 1.0), 0.7)
 			_circle(img, 20, 20, 3.5, Color(0.92, 0.99, 1.0))
 
+		"worker":
+			# Stylized Able-Bodied Workforce Hammer/Pickaxe!
+			_capsule(img, Vector2(10, 31), Vector2(27, 13), 2.5, Color(0.76, 0.54, 0.30), 1.1)
+			_poly(img, [
+				Vector2(18, 9), Vector2(25, 6), Vector2(34, 15),
+				Vector2(30, 21), Vector2(23, 15), Vector2(15, 13),
+			], Color(0.56, 0.92, 0.98), 1.3)
+			_circle(img, 24.5, 13.5, 2.2, Color(0.96, 0.92, 0.68))
+
+		"dependent":
+			# Warm Rose Care-Heart Emblem for Dependents!
+			_circle(img, 14.5, 16.0, 6.8, Color(0.98, 0.56, 0.64), 1.2)
+			_circle(img, 25.5, 16.0, 6.8, Color(0.98, 0.56, 0.64), 1.2)
+			_poly(img, [
+				Vector2(8.4, 18.6), Vector2(20.0, 32.5), Vector2(31.6, 18.6),
+			], Color(0.98, 0.56, 0.64), 1.2)
+			_circle(img, 13.5, 14.5, 2.0, Color(1.0, 0.84, 0.88))
+
 		_:
 			_circle(img, 20, 20, 10.0, Color(0.92, 0.80, 0.46), 1.2)
