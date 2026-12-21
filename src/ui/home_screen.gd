@@ -29,6 +29,7 @@ var _pending_delete_id: String = ""
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	theme = ThemeFactory.build_global_theme()
 	_sync_viewport_size()
 	get_viewport().size_changed.connect(_sync_viewport_size)
 	_build_ui()
@@ -61,13 +62,13 @@ func refresh() -> void:
 		active_status_lbl.text = "● Active Run Saved: Age %d · Turn %d (%s)" % [
 			int(summ["active_run_age"]), int(summ["active_run_turn"]), reg
 		]
-		active_status_lbl.add_theme_color_override("font_color", Color(0.45, 0.96, 0.68))
+		active_status_lbl.add_theme_color_override("font_color", Color(0.45, 0.92, 0.68))
 		continue_btn.visible = true
 		continue_btn.text = "▶  CONTINUE RUN  (Age %d · Turn %d)" % [int(summ["active_run_age"]), int(summ["active_run_turn"])]
 		new_run_btn.text = "✦  START NEW RUN  (Replaces Active Run)"
 	else:
 		active_status_lbl.text = "○ Ready to begin a new lineage across the Ages"
-		active_status_lbl.add_theme_color_override("font_color", Color(0.84, 0.80, 0.72))
+		active_status_lbl.add_theme_color_override("font_color", Color(0.76, 0.74, 0.68))
 		continue_btn.visible = false
 		new_run_btn.text = "▶  START NEW RUN"
 
@@ -93,14 +94,9 @@ func refresh() -> void:
 		var ps := profile_mgr.get_profile_summary(pid)
 
 		var row := PanelContainer.new()
-		var border := Color(1.0, 0.84, 0.36, 1.0) if is_cur else Color(0.36, 0.44, 0.56, 0.75)
-		var bg := Color(0.16, 0.14, 0.10, 0.94) if is_cur else Color(0.08, 0.10, 0.15, 0.88)
-		var sb := ThemeFactory.stone_panel(bg, border, 8)
-		sb.content_margin_left = 10
-		sb.content_margin_right = 10
-		sb.content_margin_top = 8
-		sb.content_margin_bottom = 8
-		row.add_theme_stylebox_override("panel", sb)
+		var accent := Color(0.86, 0.70, 0.34, 0.90) if is_cur else Color(0.32, 0.38, 0.48, 0.45)
+		var bg := Color(0.11, 0.10, 0.08, 0.92) if is_cur else Color(0.06, 0.07, 0.10, 0.84)
+		row.add_theme_stylebox_override("panel", ThemeFactory.accent_card(bg, accent, true, 7, 12, 8))
 		profiles_list_box.add_child(row)
 
 		var hb := HBoxContainer.new()
@@ -114,8 +110,7 @@ func refresh() -> void:
 
 		var nl := Label.new()
 		nl.text = ("★ " if is_cur else "") + pname
-		nl.add_theme_font_size_override("font_size", 14)
-		nl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.52) if is_cur else Color(0.92, 0.94, 0.98))
+		ThemeFactory.apply_bold_font(nl, 14, Color(0.98, 0.90, 0.58) if is_cur else Color(0.90, 0.92, 0.96))
 		info.add_child(nl)
 
 		var run_tag := "Active: Age %d T%d" % [int(ps["active_run_age"]), int(ps["active_run_turn"])] if bool(ps["has_active_run"]) else "No active run"
@@ -124,22 +119,21 @@ func refresh() -> void:
 			int(ps["evolution_points"]), int(ps["dna_ranks"]), int(ps["total_runs"]), int(ps["best_score"]), run_tag
 		]
 		sl.add_theme_font_size_override("font_size", 11)
-		sl.add_theme_color_override("font_color", Color(0.76, 0.82, 0.90))
+		sl.add_theme_color_override("font_color", Color(0.68, 0.72, 0.80))
 		info.add_child(sl)
 
 		if is_cur:
 			var act_lbl := Label.new()
 			act_lbl.text = "ACTIVE"
 			act_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			act_lbl.add_theme_font_size_override("font_size", 11)
-			act_lbl.add_theme_color_override("font_color", Color(0.45, 0.96, 0.68))
+			ThemeFactory.apply_bold_font(act_lbl, 11, Color(0.45, 0.92, 0.68))
 			hb.add_child(act_lbl)
 		else:
 			var sel_btn := Button.new()
 			sel_btn.name = "SelectProfile_" + pid
 			sel_btn.text = "Load"
 			sel_btn.custom_minimum_size = Vector2(64, 30)
-			ThemeFactory.apply_button_style(sel_btn, "gold")
+			ThemeFactory.apply_button_style(sel_btn, "stone")
 			sel_btn.pressed.connect(func():
 				if profile_mgr.select_profile(pid):
 					profile_changed.emit(pid)
@@ -152,7 +146,7 @@ func refresh() -> void:
 		del_btn.text = "✕"
 		del_btn.tooltip_text = "Delete Profile"
 		del_btn.custom_minimum_size = Vector2(30, 30)
-		ThemeFactory.apply_button_style(del_btn, "danger")
+		ThemeFactory.apply_button_style(del_btn, "ghost")
 		del_btn.pressed.connect(func():
 			_pending_delete_id = pid
 			delete_confirm_dialog.dialog_text = "Permanently delete profile \"%s\" and all its save data (EP, DNA Helix, active run)?\n\nThis cannot be undone." % pname
@@ -192,15 +186,14 @@ func _build_ui() -> void:
 	var main_title := Label.new()
 	main_title.text = "THE GREAT FILTER"
 	main_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	main_title.add_theme_font_size_override("font_size", 46)
-	main_title.add_theme_color_override("font_color", Color(1.0, 0.90, 0.50))
+	ThemeFactory.apply_display_font(main_title, 48, Color(0.98, 0.90, 0.60))
 	title_box.add_child(main_title)
 
 	var subtitle := Label.new()
 	subtitle.text = "LEAD HUMANITY THROUGH THE AGES  ·  SURVIVE THE HORIZON  ·  EVOLVE THE GENOME"
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	subtitle.add_theme_font_size_override("font_size", 13)
-	subtitle.add_theme_color_override("font_color", Color(0.72, 0.84, 0.98))
+	subtitle.add_theme_font_size_override("font_size", 12)
+	subtitle.add_theme_color_override("font_color", Color(0.70, 0.78, 0.90))
 	title_box.add_child(subtitle)
 
 	# Main Centered Dual-Column Glass Panel
@@ -212,13 +205,14 @@ func _build_ui() -> void:
 	card.anchor_bottom = 0.5
 	card.offset_left = -530
 	card.offset_right = 530
-	card.offset_top = -240
-	card.offset_bottom = 290
-	var csb := ThemeFactory.stone_panel(Color(0.07, 0.09, 0.14, 0.90), Color(0.82, 0.68, 0.36, 0.92), 14)
-	csb.content_margin_left = 22
-	csb.content_margin_right = 22
-	csb.content_margin_top = 20
-	csb.content_margin_bottom = 20
+	card.offset_top = -236
+	card.offset_bottom = 294
+	var csb := ThemeFactory.modal_panel(14)
+	csb.bg_color = Color(0.055, 0.068, 0.095, 0.92)
+	csb.content_margin_left = 24
+	csb.content_margin_right = 24
+	csb.content_margin_top = 22
+	csb.content_margin_bottom = 22
 	card.add_theme_stylebox_override("panel", csb)
 	add_child(card)
 
@@ -234,14 +228,12 @@ func _build_ui() -> void:
 
 	var l_hdr := Label.new()
 	l_hdr.text = "ACTIVE LINEAGE"
-	l_hdr.add_theme_font_size_override("font_size", 11)
-	l_hdr.add_theme_color_override("font_color", Color(0.68, 0.78, 0.92))
+	ThemeFactory.apply_bold_font(l_hdr, 11, Color(0.66, 0.74, 0.86))
 	left.add_child(l_hdr)
 
 	active_name_lbl = Label.new()
 	active_name_lbl.text = "LINEAGE 1"
-	active_name_lbl.add_theme_font_size_override("font_size", 26)
-	active_name_lbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.58))
+	ThemeFactory.apply_display_font(active_name_lbl, 28, Color(0.98, 0.91, 0.62))
 	left.add_child(active_name_lbl)
 
 	active_status_lbl = Label.new()
@@ -250,11 +242,11 @@ func _build_ui() -> void:
 	left.add_child(active_status_lbl)
 
 	var stats_box := PanelContainer.new()
-	stats_box.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.11, 0.13, 0.19, 0.90), Color(0.42, 0.52, 0.66, 0.65), 8))
+	stats_box.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(Color(0.04, 0.05, 0.08, 0.86), Color(0.42, 0.46, 0.56, 0.30), 8, 14, 12))
 	left.add_child(stats_box)
 	active_stats_lbl = Label.new()
 	active_stats_lbl.add_theme_font_size_override("font_size", 13)
-	active_stats_lbl.add_theme_color_override("font_color", Color(0.90, 0.88, 0.82))
+	active_stats_lbl.add_theme_color_override("font_color", Color(0.88, 0.86, 0.82))
 	stats_box.add_child(active_stats_lbl)
 
 	var spacer := Control.new()
@@ -265,7 +257,7 @@ func _build_ui() -> void:
 	continue_btn.name = "ContinueRunBtn"
 	continue_btn.text = "▶  CONTINUE RUN"
 	continue_btn.custom_minimum_size = Vector2(0, 50)
-	continue_btn.add_theme_font_size_override("font_size", 16)
+	ThemeFactory.apply_display_font(continue_btn, 16, Color(0.90, 0.98, 0.92))
 	ThemeFactory.apply_button_style(continue_btn, "emerald")
 	continue_btn.pressed.connect(func(): continue_run_requested.emit())
 	left.add_child(continue_btn)
@@ -274,16 +266,16 @@ func _build_ui() -> void:
 	new_run_btn.name = "NewRunBtn"
 	new_run_btn.text = "▶  START NEW RUN"
 	new_run_btn.custom_minimum_size = Vector2(0, 48)
-	new_run_btn.add_theme_font_size_override("font_size", 15)
+	ThemeFactory.apply_display_font(new_run_btn, 15, Color(1.0, 0.95, 0.80))
 	ThemeFactory.apply_button_style(new_run_btn, "gold")
 	new_run_btn.pressed.connect(func(): new_run_requested.emit())
 	left.add_child(new_run_btn)
 
 	genome_btn = Button.new()
 	genome_btn.name = "HomeGenomeBtn"
-	genome_btn.text = "🧬  3D HUMAN GENOME HELIX"
+	genome_btn.text = "3D HUMAN GENOME HELIX"
 	genome_btn.custom_minimum_size = Vector2(0, 42)
-	genome_btn.add_theme_font_size_override("font_size", 14)
+	genome_btn.add_theme_font_size_override("font_size", 13)
 	ThemeFactory.apply_button_style(genome_btn, "stone")
 	genome_btn.pressed.connect(func(): open_genome_requested.emit())
 	left.add_child(genome_btn)
@@ -292,13 +284,12 @@ func _build_ui() -> void:
 	quit_btn.name = "QuitBtn"
 	quit_btn.text = "Quit to Desktop"
 	quit_btn.custom_minimum_size = Vector2(0, 34)
-	ThemeFactory.apply_button_style(quit_btn, "danger")
+	ThemeFactory.apply_button_style(quit_btn, "ghost")
 	quit_btn.pressed.connect(func(): quit_requested.emit())
 	left.add_child(quit_btn)
 
 	# Vertical Divider
-	var div := VSeparator.new()
-	cols.add_child(div)
+	cols.add_child(VSeparator.new())
 
 	# --- RIGHT COLUMN: Save Profiles Manager ---
 	var right := VBoxContainer.new()
@@ -308,15 +299,14 @@ func _build_ui() -> void:
 
 	var r_hdr := Label.new()
 	r_hdr.text = "SAVE PROFILES"
-	r_hdr.add_theme_font_size_override("font_size", 16)
-	r_hdr.add_theme_color_override("font_color", Color(1.0, 0.88, 0.48))
+	ThemeFactory.apply_display_font(r_hdr, 17, Color(0.96, 0.88, 0.60))
 	right.add_child(r_hdr)
 
 	var r_sub := Label.new()
 	r_sub.text = "Each profile maintains its own 3D Genome Helix, Extinction Archive, and mid-run save file."
 	r_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	r_sub.add_theme_font_size_override("font_size", 11)
-	r_sub.add_theme_color_override("font_color", Color(0.72, 0.78, 0.86))
+	r_sub.add_theme_color_override("font_color", Color(0.68, 0.72, 0.80))
 	right.add_child(r_sub)
 
 	var scroll := ScrollContainer.new()
@@ -345,7 +335,7 @@ func _build_ui() -> void:
 	create_btn.name = "CreateProfileBtn"
 	create_btn.text = "+ Create Profile"
 	create_btn.custom_minimum_size = Vector2(142, 38)
-	ThemeFactory.apply_button_style(create_btn, "emerald")
+	ThemeFactory.apply_button_style(create_btn, "stone")
 	create_btn.pressed.connect(_on_create_profile)
 	create_row.add_child(create_btn)
 

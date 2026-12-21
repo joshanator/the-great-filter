@@ -92,8 +92,7 @@ func setup(
 	ap_lbl.text = "%d" % ap_need
 	ap_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ap_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	ap_lbl.add_theme_font_size_override("font_size", 12)
-	ap_lbl.add_theme_color_override("font_color", Color(1.0, 0.94, 0.62) if ap_ok else Color(1.0, 0.54, 0.50))
+	ThemeFactory.apply_bold_font(ap_lbl, 12, Color(1.0, 0.94, 0.62) if ap_ok else Color(1.0, 0.54, 0.50))
 	ap_orb.add_child(ap_lbl)
 
 	var cname := String(card_data.get("name", "Card"))
@@ -103,8 +102,7 @@ func setup(
 	name_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	name_lbl.clip_text = true
 	name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	name_lbl.add_theme_font_size_override("font_size", 11 if cname.length() >= 15 else 13)
-	name_lbl.add_theme_color_override("font_color", Color(0.99, 0.96, 0.88))
+	ThemeFactory.apply_bold_font(name_lbl, 11 if cname.length() >= 15 else 13, Color(0.99, 0.96, 0.88))
 	header.add_child(name_lbl)
 
 	var rcost: Dictionary = card_data.get("resource_cost", {})

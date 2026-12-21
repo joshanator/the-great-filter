@@ -52,6 +52,7 @@ var _strand_colors: Dictionary = {}
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	theme = ThemeFactory.build_global_theme()
 	_sync_viewport_size()
 	get_viewport().size_changed.connect(_sync_viewport_size)
 	_build_layout()
@@ -428,20 +429,19 @@ func _build_layout() -> void:
 
 	var title := Label.new()
 	title.text = "HUMAN GENOME SEQUENCING"
-	title.add_theme_font_size_override("font_size", 20)
-	title.add_theme_color_override("font_color", Color(0.98, 0.94, 0.80))
+	ThemeFactory.apply_display_font(title, 22, Color(0.98, 0.93, 0.78))
 	title_row.add_child(title)
 
 	var sub_chip := ThemeFactory.make_chip(
 		"DOUBLE HELIX  ·  META-PROGRESSION",
-		Color(0.07, 0.18, 0.26, 0.90), Color(0.32, 0.78, 0.98, 0.72), Color(0.72, 0.94, 1.0), 10, 8, 2
+		Color(0.06, 0.12, 0.19, 0.84), Color(0.32, 0.68, 0.88, 0.40), Color(0.72, 0.90, 0.98), 10, 8, 2
 	)
 	sub_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	title_row.add_child(sub_chip)
 
 	view_only_chip = ThemeFactory.make_chip(
 		"VIEW ONLY  ·  BUY BETWEEN RUNS",
-		Color(0.28, 0.16, 0.06, 0.96), Color(1.0, 0.72, 0.28, 0.95), Color(1.0, 0.90, 0.58), 10, 9, 2
+		Color(0.24, 0.14, 0.06, 0.94), Color(0.92, 0.66, 0.28, 0.68), Color(1.0, 0.90, 0.58), 10, 9, 2
 	)
 	view_only_chip.name = "GenomeViewOnlyChip"
 	view_only_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -452,7 +452,7 @@ func _build_layout() -> void:
 	drag_hint.text = "Drag 3D Helix to Spin  ·  Scroll to Pan  ·  Click Base-Pairs"
 	drag_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	drag_hint.add_theme_font_size_override("font_size", 11)
-	drag_hint.add_theme_color_override("font_color", Color(0.58, 0.74, 0.88))
+	drag_hint.add_theme_color_override("font_color", Color(0.58, 0.70, 0.84))
 	title_row.add_child(drag_hint)
 
 	stats_chips_row = HBoxContainer.new()
@@ -462,7 +462,7 @@ func _build_layout() -> void:
 	# Right glowing Evolution Points Medallion
 	var ep_card := PanelContainer.new()
 	ep_card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	ep_card.add_theme_stylebox_override("panel", _glass_box(Color(0.20, 0.14, 0.05, 0.94), Color(1.0, 0.84, 0.36, 0.95), 9, 16, 6))
+	ep_card.add_theme_stylebox_override("panel", _glass_box(Color(0.14, 0.11, 0.05, 0.92), Color(0.86, 0.70, 0.34, 0.78), 8, 16, 6))
 	top_hbox.add_child(ep_card)
 
 	var ep_v := VBoxContainer.new()
@@ -472,15 +472,13 @@ func _build_layout() -> void:
 	var ep_sub := Label.new()
 	ep_sub.text = "EVOLUTION POINTS"
 	ep_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ep_sub.add_theme_font_size_override("font_size", 9)
-	ep_sub.add_theme_color_override("font_color", Color(0.92, 0.82, 0.56))
+	ThemeFactory.apply_bold_font(ep_sub, 9, Color(0.88, 0.78, 0.54))
 	ep_v.add_child(ep_sub)
 
 	ep_label = Label.new()
 	ep_label.text = "★  0 EP"
 	ep_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ep_label.add_theme_font_size_override("font_size", 22)
-	ep_label.add_theme_color_override("font_color", Color(1.0, 0.90, 0.42))
+	ThemeFactory.apply_display_font(ep_label, 22, Color(1.0, 0.90, 0.48))
 	ep_v.add_child(ep_label)
 
 	# 2. Left Strand Filter + Node List Sidebar
@@ -491,7 +489,7 @@ func _build_layout() -> void:
 	left_panel.offset_top = 108
 	left_panel.offset_right = 382
 	left_panel.offset_bottom = -22
-	left_panel.add_theme_stylebox_override("panel", _glass_box(Color(0.04, 0.08, 0.14, 0.86), Color(0.28, 0.62, 0.88, 0.60), 10, 14, 12))
+	left_panel.add_theme_stylebox_override("panel", _glass_box(Color(0.04, 0.07, 0.12, 0.88), Color(0.32, 0.62, 0.86, 0.45), 10, 14, 12))
 	add_child(left_panel)
 
 	var lv := VBoxContainer.new()
@@ -504,11 +502,10 @@ func _build_layout() -> void:
 	var fl_lbl := Label.new()
 	fl_lbl.text = "GENETIC STRANDS"
 	fl_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	fl_lbl.add_theme_font_size_override("font_size", 13)
-	fl_lbl.add_theme_color_override("font_color", Color(0.68, 0.90, 1.0))
+	ThemeFactory.apply_display_font(fl_lbl, 14, Color(0.76, 0.90, 0.98))
 	lh.add_child(fl_lbl)
 
-	var seq_pill := ThemeFactory.make_chip("0 / 0 Sequenced", Color(0.08, 0.14, 0.24, 0.90), Color(0.36, 0.68, 0.92, 0.65), Color(0.82, 0.94, 1.0), 10, 8, 2)
+	var seq_pill := ThemeFactory.make_chip("0 / 0 Sequenced", Color(0.07, 0.12, 0.20, 0.88), Color(0.36, 0.62, 0.86, 0.42), Color(0.82, 0.92, 1.0), 10, 8, 2)
 	sequenced_count_lbl = seq_pill.get_node("Label") as Label
 	lh.add_child(seq_pill)
 
@@ -534,7 +531,7 @@ func _build_layout() -> void:
 
 	var list_tray := PanelContainer.new()
 	list_tray.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	list_tray.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(Color(0.03, 0.05, 0.10, 0.78), Color(0.22, 0.44, 0.66, 0.42), 8, 6, 6))
+	list_tray.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(Color(0.03, 0.05, 0.09, 0.80), Color(0.24, 0.44, 0.64, 0.28), 8, 6, 6))
 	lv.add_child(list_tray)
 
 	var scroll := ScrollContainer.new()
@@ -557,7 +554,7 @@ func _build_layout() -> void:
 	right_panel.offset_right = -20
 	right_panel.offset_top = -194
 	right_panel.offset_bottom = 174
-	right_panel.add_theme_stylebox_override("panel", _glass_box(Color(0.05, 0.09, 0.16, 0.92), Color(1.0, 0.84, 0.36, 0.78), 10, 16, 14))
+	right_panel.add_theme_stylebox_override("panel", _glass_box(Color(0.05, 0.08, 0.14, 0.92), Color(0.86, 0.70, 0.34, 0.68), 10, 16, 14))
 	add_child(right_panel)
 
 	var rv := VBoxContainer.new()
@@ -568,24 +565,23 @@ func _build_layout() -> void:
 	badge_row.add_theme_constant_override("separation", 8)
 	rv.add_child(badge_row)
 
-	node_strand_chip = ThemeFactory.make_chip("◆ STRAND · TIER 1", Color(0.08, 0.18, 0.28, 0.92), Color(0.38, 0.84, 1.0, 0.80), Color(0.80, 0.96, 1.0), 10, 8, 3)
+	node_strand_chip = ThemeFactory.make_chip("◆ STRAND · TIER 1", Color(0.07, 0.15, 0.24, 0.90), Color(0.38, 0.76, 0.96, 0.55), Color(0.80, 0.94, 1.0), 10, 8, 3)
 	badge_row.add_child(node_strand_chip)
 
 	var b_spacer := Control.new()
 	b_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	badge_row.add_child(b_spacer)
 
-	node_state_chip = ThemeFactory.make_chip("READY", Color(0.08, 0.24, 0.28, 0.92), Color(0.38, 0.94, 0.94, 0.85), Color(0.76, 1.0, 0.98), 10, 8, 3)
+	node_state_chip = ThemeFactory.make_chip("READY", Color(0.07, 0.20, 0.24, 0.90), Color(0.36, 0.84, 0.84, 0.60), Color(0.76, 0.98, 0.96), 10, 8, 3)
 	badge_row.add_child(node_state_chip)
 
 	node_title_label = Label.new()
 	node_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	node_title_label.add_theme_font_size_override("font_size", 21)
-	node_title_label.add_theme_color_override("font_color", Color(1.0, 0.95, 0.76))
+	ThemeFactory.apply_display_font(node_title_label, 22, Color(0.99, 0.93, 0.72))
 	rv.add_child(node_title_label)
 
 	var rank_well := PanelContainer.new()
-	rank_well.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(Color(0.04, 0.07, 0.13, 0.86), Color(0.46, 0.62, 0.82, 0.42), 7, 10, 6))
+	rank_well.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(Color(0.04, 0.06, 0.11, 0.86), Color(0.42, 0.56, 0.76, 0.28), 7, 10, 6))
 	rv.add_child(rank_well)
 
 	var rank_h := HBoxContainer.new()
@@ -593,37 +589,36 @@ func _build_layout() -> void:
 
 	node_rank_label = Label.new()
 	node_rank_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	node_rank_label.add_theme_font_size_override("font_size", 14)
-	node_rank_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.38))
+	ThemeFactory.apply_bold_font(node_rank_label, 14, Color(0.98, 0.86, 0.44))
 	rank_h.add_child(node_rank_label)
 
 	node_cost_label = Label.new()
 	node_cost_label.add_theme_font_size_override("font_size", 12)
-	node_cost_label.add_theme_color_override("font_color", Color(0.84, 0.92, 1.0))
+	node_cost_label.add_theme_color_override("font_color", Color(0.82, 0.90, 0.98))
 	rank_h.add_child(node_cost_label)
 
 	var desc_well := PanelContainer.new()
 	desc_well.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	desc_well.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(Color(0.03, 0.06, 0.11, 0.88), Color(0.28, 0.46, 0.68, 0.45), 7, 12, 10))
+	desc_well.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(Color(0.03, 0.05, 0.10, 0.88), Color(0.28, 0.44, 0.64, 0.28), 7, 12, 10))
 	rv.add_child(desc_well)
 
 	node_desc_label = Label.new()
 	node_desc_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	node_desc_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	node_desc_label.custom_minimum_size = Vector2(316, 68)
-	node_desc_label.add_theme_font_size_override("font_size", 14)
-	node_desc_label.add_theme_color_override("font_color", Color(0.90, 0.94, 0.98))
+	node_desc_label.add_theme_font_size_override("font_size", 13)
+	node_desc_label.add_theme_color_override("font_color", Color(0.88, 0.92, 0.96))
 	desc_well.add_child(node_desc_label)
 
-	node_prereq_chip = ThemeFactory.make_chip("✓ Root Nucleotide", Color(0.08, 0.20, 0.16, 0.88), Color(0.34, 0.78, 0.56, 0.72), Color(0.72, 0.96, 0.82), 11, 10, 5)
+	node_prereq_chip = ThemeFactory.make_chip("✓ Root Nucleotide", Color(0.07, 0.17, 0.14, 0.88), Color(0.32, 0.72, 0.54, 0.52), Color(0.72, 0.94, 0.82), 11, 10, 5)
 	var pre_lbl := node_prereq_chip.get_node("Label") as Label
 	pre_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	rv.add_child(node_prereq_chip)
 
 	sequence_btn = Button.new()
 	sequence_btn.name = "SequenceGeneBtn"
-	sequence_btn.custom_minimum_size = Vector2(0, 48)
-	sequence_btn.add_theme_font_size_override("font_size", 16)
+	sequence_btn.custom_minimum_size = Vector2(0, 46)
+	ThemeFactory.apply_display_font(sequence_btn, 15, Color(1.0, 0.95, 0.80))
 	ThemeFactory.apply_button_style(sequence_btn, "gold")
 	sequence_btn.pressed.connect(func():
 		if is_view_only():
@@ -659,9 +654,9 @@ func _build_layout() -> void:
 	dock_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	dock_panel.offset_left = -20
 	dock_panel.offset_right = -20
-	dock_panel.offset_top = -84
-	dock_panel.offset_bottom = -18
-	dock_panel.add_theme_stylebox_override("panel", _glass_box(Color(0.04, 0.08, 0.14, 0.88), Color(0.30, 0.64, 0.90, 0.62), 10, 12, 8))
+	dock_panel.offset_top = -80
+	dock_panel.offset_bottom = -16
+	dock_panel.add_theme_stylebox_override("panel", _glass_box(Color(0.04, 0.07, 0.12, 0.90), Color(0.32, 0.62, 0.86, 0.45), 10, 12, 8))
 	add_child(dock_panel)
 
 	var launch_box := HBoxContainer.new()
@@ -676,7 +671,7 @@ func _build_layout() -> void:
 	rlbl.text = "Cradle:"
 	rlbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	rlbl.add_theme_font_size_override("font_size", 12)
-	rlbl.add_theme_color_override("font_color", Color(0.76, 0.88, 1.0))
+	rlbl.add_theme_color_override("font_color", Color(0.76, 0.86, 0.96))
 	region_row.add_child(rlbl)
 	region_picker = OptionButton.new()
 	region_picker.custom_minimum_size = Vector2(180, 42)
@@ -687,17 +682,17 @@ func _build_layout() -> void:
 	var home_btn := Button.new()
 	home_btn.name = "GenomeHomeBtn"
 	home_btn.text = "HOME / PROFILES"
-	home_btn.custom_minimum_size = Vector2(168, 46)
-	home_btn.add_theme_font_size_override("font_size", 13)
-	ThemeFactory.apply_button_style(home_btn, "stone")
+	home_btn.custom_minimum_size = Vector2(158, 44)
+	home_btn.add_theme_font_size_override("font_size", 12)
+	ThemeFactory.apply_button_style(home_btn, "ghost")
 	home_btn.pressed.connect(func(): open_home_requested.emit())
 	launch_box.add_child(home_btn)
 
 	return_btn = Button.new()
 	return_btn.name = "ReturnGameBtn"
 	return_btn.text = "◀  RETURN TO GAME (ESC)"
-	return_btn.custom_minimum_size = Vector2(236, 46)
-	return_btn.add_theme_font_size_override("font_size", 15)
+	return_btn.custom_minimum_size = Vector2(226, 44)
+	return_btn.add_theme_font_size_override("font_size", 13)
 	ThemeFactory.apply_button_style(return_btn, "cyan")
 	return_btn.pressed.connect(func(): return_to_game_requested.emit())
 	launch_box.add_child(return_btn)
@@ -705,8 +700,8 @@ func _build_layout() -> void:
 	next_btn = Button.new()
 	next_btn.name = "NextRunBtn"
 	next_btn.text = "BEGIN NEXT RUN  ▶"
-	next_btn.custom_minimum_size = Vector2(214, 46)
-	next_btn.add_theme_font_size_override("font_size", 15)
+	next_btn.custom_minimum_size = Vector2(210, 44)
+	ThemeFactory.apply_display_font(next_btn, 14, Color(1.0, 0.95, 0.80))
 	ThemeFactory.apply_button_style(next_btn, "gold")
 	next_btn.pressed.connect(func():
 		var rid := ""
@@ -745,11 +740,15 @@ func _cosmic_btn_box(bg: Color, border: Color, border_w: int = 1, radius: int = 
 func _glass_box(bg: Color, border: Color, radius: int = 9, pad_x: int = 14, pad_y: int = 10) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg
-	sb.border_color = border
-	sb.set_border_width_all(2)
+	sb.border_color = Color(border.r, border.g, border.b, minf(border.a, 0.55))
+	sb.border_width_left = 1
+	sb.border_width_right = 1
+	sb.border_width_bottom = 1
+	sb.border_width_top = 2
 	sb.set_corner_radius_all(radius)
-	sb.shadow_color = Color(0.0, 0.0, 0.0, 0.50)
-	sb.shadow_size = 10
+	sb.shadow_color = Color(0.0, 0.0, 0.0, 0.52)
+	sb.shadow_size = 12
+	sb.shadow_offset = Vector2(0, 4)
 	sb.content_margin_left = pad_x
 	sb.content_margin_right = pad_x
 	sb.content_margin_top = pad_y

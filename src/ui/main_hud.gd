@@ -162,6 +162,7 @@ var extinction_ff_dialog: ConfirmationDialog
 
 
 func _ready() -> void:
+	theme = ThemeFactory.build_global_theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_sync_viewport_size()
@@ -401,7 +402,7 @@ func refresh() -> void:
 	var mort_pt := float(demo["mortality"])
 	var pop_sign := "+" if net_pop >= 0.0 else ""
 
-	# Rebuild iconic Top Bar Currency & Population chips (obvious icons + crisp numbers, full math on hover!)
+	# Rebuild unified Top Bar Resource & Workforce Strip (quiet obsidian cells + crisp icons; tinted ONLY on alerts!)
 	if top_stats_row != null:
 		for ch in top_stats_row.get_children():
 			ch.queue_free()
@@ -414,10 +415,10 @@ func refresh() -> void:
 				int(state.resources["food"]), food_cap, food_sign, net_food,
 				" -%ds" % proj_spoil if proj_spoil > 0 else ""
 			]
-		var food_bg := Color(0.28, 0.09, 0.10, 0.94) if food_danger else (Color(0.26, 0.17, 0.07, 0.94) if food_spoiling else Color(0.08, 0.21, 0.14, 0.92))
-		var food_bd := Color(1.0, 0.36, 0.32, 0.95) if food_danger else (Color(0.98, 0.66, 0.26, 0.94) if food_spoiling else Color(0.36, 0.88, 0.56, 0.85))
-		var food_fg := Color(1.0, 0.72, 0.68) if food_danger else (Color(1.0, 0.86, 0.54) if food_spoiling else Color(0.76, 1.0, 0.84))
-		var food_chip := ThemeFactory.make_icon_chip("food", food_txt, food_bg, food_bd, food_fg, 12, 16, 7, 2)
+		var food_bg := Color(0.32, 0.09, 0.10, 0.72) if food_danger else (Color(0.28, 0.17, 0.06, 0.65) if food_spoiling else Color(0, 0, 0, 0))
+		var food_bd := Color(0.96, 0.36, 0.32, 0.78) if food_danger else (Color(0.94, 0.64, 0.24, 0.72) if food_spoiling else Color(0, 0, 0, 0))
+		var food_fg := Color(1.0, 0.70, 0.66) if food_danger else (Color(1.0, 0.86, 0.56) if food_spoiling else Color(0.86, 0.96, 0.88))
+		var food_chip := ThemeFactory.make_stat_cell("food", food_txt, food_fg, food_bg, food_bd, 12, 16)
 		var cap_tip := ""
 		if food_cap >= 0:
 			cap_tip = "\nGranary Storage Cap: %d / %d (build Granaries +12/Lv or research Pottery +8)" % [int(state.resources["food"]), food_cap]
@@ -431,42 +432,30 @@ func refresh() -> void:
 		top_stats_row.add_child(food_chip)
 
 		var mat_danger := net_mat < 0
-		var mat_chip := ThemeFactory.make_icon_chip(
+		var mat_chip := ThemeFactory.make_stat_cell(
 			"materials",
 			"%d (%s%d)" % [int(state.resources["materials"]), mat_sign, net_mat],
-			Color(0.26, 0.11, 0.10, 0.92) if mat_danger else Color(0.20, 0.16, 0.10, 0.92),
-			Color(0.96, 0.44, 0.36, 0.90) if mat_danger else Color(0.84, 0.68, 0.38, 0.82),
-			Color(1.0, 0.76, 0.68) if mat_danger else Color(0.98, 0.90, 0.68),
-			12, 16, 7, 2
+			Color(1.0, 0.74, 0.68) if mat_danger else Color(0.95, 0.90, 0.78),
+			Color(0.28, 0.10, 0.10, 0.68) if mat_danger else Color(0, 0, 0, 0),
+			Color(0.92, 0.40, 0.34, 0.70) if mat_danger else Color(0, 0, 0, 0),
+			12, 16
 		)
 		mat_chip.tooltip_text = "MATERIALS Stockpile: %d  |  Harvest: +%d/t" % [int(state.resources["materials"]), int(proj["materials"])]
 		top_stats_row.add_child(mat_chip)
 
-		var warm_chip := ThemeFactory.make_icon_chip(
-			"warmth",
-			"%d" % proj_warmth,
-			Color(0.25, 0.13, 0.08, 0.92),
-			Color(0.96, 0.56, 0.24, 0.84),
-			Color(1.0, 0.82, 0.54),
-			12, 16, 7, 2
-		)
+		var warm_chip := ThemeFactory.make_stat_cell("warmth", "%d" % proj_warmth, Color(0.98, 0.84, 0.64), Color(0, 0, 0, 0), Color(0, 0, 0, 0), 12, 16)
 		warm_chip.tooltip_text = "WARMTH: %d/turn (defends against Ice Age frost & cold mortality)." % proj_warmth
 		top_stats_row.add_child(warm_chip)
 
-		var ins_chip := ThemeFactory.make_icon_chip(
-			"insight",
-			"+%d/t" % int(proj["insight"]),
-			Color(0.08, 0.16, 0.26, 0.92),
-			Color(0.36, 0.80, 1.0, 0.84),
-			Color(0.70, 0.94, 1.0),
-			12, 16, 7, 2
-		)
+		var ins_chip := ThemeFactory.make_stat_cell("insight", "+%d/t" % int(proj["insight"]), Color(0.76, 0.93, 1.0), Color(0, 0, 0, 0), Color(0, 0, 0, 0), 12, 16)
 		ins_chip.tooltip_text = "INSIGHT (+%d/turn) fills your Active Tech Tree research automatically every turn." % int(proj["insight"])
 		top_stats_row.add_child(ins_chip)
 
-		var pop_bg := Color(0.26, 0.09, 0.10, 0.94) if net_pop < -0.05 else (Color(0.08, 0.21, 0.15, 0.92) if net_pop >= 0.10 else Color(0.20, 0.17, 0.10, 0.92))
-		var pop_bd := Color(1.0, 0.38, 0.34, 0.92) if net_pop < -0.05 else (Color(0.40, 0.92, 0.62, 0.85) if net_pop >= 0.10 else Color(0.88, 0.74, 0.38, 0.82))
-		var pop_fg := Color(1.0, 0.76, 0.72) if net_pop < -0.05 else (Color(0.76, 1.0, 0.84) if net_pop >= 0.10 else Color(0.98, 0.92, 0.66))
+		top_stats_row.add_child(ThemeFactory.make_hairline_vsep(16))
+
+		var pop_bg := Color(0.30, 0.09, 0.10, 0.72) if net_pop < -0.05 else Color(0, 0, 0, 0)
+		var pop_bd := Color(0.96, 0.38, 0.34, 0.76) if net_pop < -0.05 else Color(0, 0, 0, 0)
+		var pop_fg := Color(1.0, 0.74, 0.70) if net_pop < -0.05 else Color(0.92, 0.94, 0.90)
 		var pop_scaled := PopulationManager.format_pop(pop_tot * p_scale)
 		var cap_scaled := PopulationManager.format_pop(cap * p_scale)
 		var rate_scaled := PopulationManager.format_pop_rate(net_pop, p_scale)
@@ -475,10 +464,10 @@ func refresh() -> void:
 		var able_scaled := PopulationManager.format_pop(able_tot * p_scale)
 		var assigned_scaled := PopulationManager.format_pop(assigned_tot * p_scale)
 		var idle_scaled := PopulationManager.format_pop(idle_tot * p_scale)
-		var pop_chip := ThemeFactory.make_icon_chip(
+		var pop_chip := ThemeFactory.make_stat_cell(
 			"population",
 			"%s/%s (%s)" % [pop_scaled, cap_scaled, rate_scaled],
-			pop_bg, pop_bd, pop_fg, 12, 16, 7, 2
+			pop_fg, pop_bg, pop_bd, 12, 16
 		)
 		var spec_rate_txt := " (+%s/t)" % PopulationManager.format_pop(spec_rate * p_scale) if spec_rate > 0 else ""
 		var scale_hdr := "Scale: %s (±%s/increment)" % [String(age_data.get("cohort_label", "1x")), PopulationManager.format_pop(p_scale)]
@@ -505,12 +494,12 @@ func refresh() -> void:
 		pop_chip.tooltip_text = pop_tooltip
 		top_stats_row.add_child(pop_chip)
 
-		# Dedicated Able-Bodied Workforce Chip (clearly shows how many people can actually work & how many are idle!)
+		# Dedicated Able-Bodied Workforce Readout (quiet when all working, soft teal tint when idle hands are free!)
 		var able_txt := "%s able · %s idle" % [able_scaled, idle_scaled]
-		var able_bg := Color(0.08, 0.20, 0.24, 0.94) if idle_tot > 0 else Color(0.16, 0.15, 0.12, 0.92)
-		var able_bd := Color(0.42, 0.88, 0.98, 0.88) if idle_tot > 0 else Color(0.62, 0.56, 0.42, 0.72)
-		var able_fg := Color(0.76, 0.96, 1.0) if idle_tot > 0 else Color(0.90, 0.86, 0.76)
-		var able_chip := ThemeFactory.make_icon_chip("worker", able_txt, able_bg, able_bd, able_fg, 12, 16, 7, 2)
+		var able_bg := Color(0.08, 0.20, 0.25, 0.65) if idle_tot > 0 else Color(0, 0, 0, 0)
+		var able_bd := Color(0.38, 0.80, 0.92, 0.52) if idle_tot > 0 else Color(0, 0, 0, 0)
+		var able_fg := Color(0.80, 0.96, 1.0) if idle_tot > 0 else Color(0.82, 0.82, 0.78)
+		var able_chip := ThemeFactory.make_stat_cell("worker", able_txt, able_fg, able_bg, able_bd, 12, 16)
 		able_chip.tooltip_text = "ABLE-BODIED WORKFORCE: %s of %s total population can staff structures.\nWorking: %s  |  Idle: %s\nNormals: %s (%s idle)  |  Specialists: %s%s (%s idle)" % [
 			able_scaled, pop_scaled, assigned_scaled, idle_scaled,
 			PopulationManager.format_pop(state.population.normal_total * p_scale),
@@ -521,16 +510,16 @@ func refresh() -> void:
 		]
 		top_stats_row.add_child(able_chip)
 
-		# Dependents Chip (appears whenever Dependents > 0 so total vs able-bodied difference is 100% transparent!)
+		# Dependents Chip (subtly tinted rose whenever Dependents > 0)
 		if state.population.dependent_total > 0:
 			var dep_scaled := PopulationManager.format_pop(state.population.dependent_total * p_scale)
-			var dep_chip := ThemeFactory.make_icon_chip(
+			var dep_chip := ThemeFactory.make_stat_cell(
 				"dependent",
 				"%s dep" % dep_scaled,
-				Color(0.24, 0.11, 0.15, 0.94),
-				Color(0.96, 0.52, 0.62, 0.86),
-				Color(1.0, 0.80, 0.85),
-				12, 16, 7, 2
+				Color(0.98, 0.78, 0.82),
+				Color(0.24, 0.10, 0.14, 0.62),
+				Color(0.86, 0.44, 0.54, 0.52),
+				12, 15
 			)
 			dep_chip.tooltip_text = "DEPENDENTS: %s (unable to work buildings yet; still require Food upkeep).\nLater-Age Accommodation technologies will allow Dependents to contribute!" % dep_scaled
 			top_stats_row.add_child(dep_chip)
@@ -651,35 +640,35 @@ func _apply_panel_toggles() -> void:
 			ThemeFactory.apply_button_style(horizon_toggle_btn, "danger")
 		elif at_risk > 0:
 			horizon_toggle_btn.text = "%d (%d!) %s" % [t_cnt, at_risk, arrow]
-			ThemeFactory.apply_button_style(horizon_toggle_btn, "danger" if not horizon_visible else "gold")
+			ThemeFactory.apply_button_style(horizon_toggle_btn, "danger" if not horizon_visible else "active_tab")
 		else:
 			horizon_toggle_btn.text = "%d %s" % [t_cnt, arrow]
-			ThemeFactory.apply_button_style(horizon_toggle_btn, "emerald" if t_cnt > 0 else "stone")
+			ThemeFactory.apply_button_style(horizon_toggle_btn, "active_tab" if horizon_visible else "ghost")
 		horizon_toggle_btn.tooltip_text = "Extinction Horizon (%d threats, %d at risk) — Click or press H to toggle" % [t_cnt, at_risk]
 
 	if tribal_toggle_btn != null:
 		var empty_ap := state != null and state.deck.hand.is_empty() and state.ap > 0 and not state.in_shop_phase
 		tribal_toggle_btn.text = "▾" if tribal_visible else "▸"
-		ThemeFactory.apply_button_style(tribal_toggle_btn, "cyan" if (tribal_visible or empty_ap) else "stone")
+		ThemeFactory.apply_button_style(tribal_toggle_btn, "active_tab" if (tribal_visible or empty_ap) else "ghost")
 	if tribal_corner_toggle_btn != null:
 		var empty_ap2 := state != null and state.deck.hand.is_empty() and state.ap > 0 and not state.in_shop_phase
 		tribal_corner_toggle_btn.text = "Tribal Actions %s" % ("▾" if tribal_visible else "▴")
-		ThemeFactory.apply_button_style(tribal_corner_toggle_btn, "cyan" if (tribal_visible or empty_ap2) else "stone")
+		ThemeFactory.apply_button_style(tribal_corner_toggle_btn, "active_tab" if (tribal_visible or empty_ap2) else "stone")
 
 	if log_toggle_btn != null and state != null:
 		var unread := maxi(0, state.event_log.size() - _last_seen_log_count) if not log_visible else 0
 		log_toggle_btn.text = "%d" % unread if unread > 0 else ""
-		ThemeFactory.apply_button_style(log_toggle_btn, "gold" if log_visible else "stone")
+		ThemeFactory.apply_button_style(log_toggle_btn, "active_tab" if log_visible else "ghost")
 
 	if labels_toggle_btn != null:
 		labels_toggle_btn.text = ""
-		labels_toggle_btn.modulate = Color(1.0, 1.0, 1.0, 1.0) if labels_visible else Color(0.70, 0.70, 0.72, 0.85)
-		ThemeFactory.apply_button_style(labels_toggle_btn, "emerald" if labels_visible else "stone")
+		labels_toggle_btn.modulate = Color(1.0, 1.0, 1.0, 1.0) if labels_visible else Color(0.55, 0.56, 0.60, 0.85)
+		ThemeFactory.apply_button_style(labels_toggle_btn, "active_tab" if labels_visible else "ghost")
 		labels_toggle_btn.tooltip_text = "3D Map Labels: %s — Click or press M to toggle hex badges" % ("ON" if labels_visible else "OFF")
 
 	if hand_toggle_btn != null and state != null:
 		hand_toggle_btn.text = "▾" if hand_visible else "▲%d" % state.deck.hand.size()
-		ThemeFactory.apply_button_style(hand_toggle_btn, "stone" if hand_visible else "gold")
+		ThemeFactory.apply_button_style(hand_toggle_btn, "ghost" if hand_visible else "active_tab")
 
 
 func _refresh_research_strip(insight_per_turn: int) -> void:
@@ -705,9 +694,9 @@ func _refresh_research_strip(insight_per_turn: int) -> void:
 		]
 		var all_done := kdone and tdone
 		keystone_pill.add_theme_stylebox_override("panel", ThemeFactory.pill_box(
-			Color(0.10, 0.24, 0.16, 0.94) if all_done else (Color(0.24, 0.16, 0.08, 0.94) if kdone else Color(0.20, 0.16, 0.08, 0.92)),
-			Color(0.45, 0.96, 0.66, 0.92) if all_done else (Color(1.0, 0.66, 0.26, 0.92) if kdone else Color(0.86, 0.70, 0.34, 0.80)),
-			6, 7, 1
+			Color(0.08, 0.20, 0.14, 0.90) if all_done else (Color(0.20, 0.14, 0.07, 0.88) if kdone else Color(0.11, 0.10, 0.09, 0.72)),
+			Color(0.42, 0.86, 0.62, 0.75) if all_done else (Color(0.92, 0.64, 0.28, 0.72) if kdone else Color(0.58, 0.50, 0.32, 0.38)),
+			5, 7, 1
 		))
 	if genius_ready_pill != null:
 		genius_ready_pill.visible = g_cnt > 0
@@ -1013,14 +1002,14 @@ func _refresh_horizon() -> void:
 		var sev := String(inst["severity"])
 		var is_frost := String(inst.get("visual_tag", "")) == "frost"
 
-		var border := Color(1.0, 0.28, 0.24) if is_active else (Color(0.94, 0.36, 0.28) if sev == "FILTER" else (Color(0.86, 0.56, 1.0) if sev == "CASCADE" else Color(0.94, 0.62, 0.26)))
-		var bg := Color(0.26, 0.08, 0.10, 0.96) if is_active else Color(0.13, 0.09, 0.09, 0.94)
+		var border := Color(0.96, 0.32, 0.28, 0.90) if is_active else (Color(0.86, 0.34, 0.28, 0.72) if sev == "FILTER" else (Color(0.76, 0.50, 0.92, 0.72) if sev == "CASCADE" else Color(0.88, 0.58, 0.26, 0.72)))
+		var bg := Color(0.18, 0.06, 0.08, 0.94) if is_active else Color(0.055, 0.060, 0.076, 0.90)
 		if is_active and is_frost:
-			border = Color(0.45, 0.88, 1.0)
-			bg = Color(0.08, 0.18, 0.28, 0.96)
+			border = Color(0.42, 0.84, 0.98, 0.90)
+			bg = Color(0.06, 0.14, 0.22, 0.94)
 
 		var row := PanelContainer.new()
-		row.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(bg, border, 7, 10, 7))
+		row.add_theme_stylebox_override("panel", ThemeFactory.accent_card(bg, border, true, 7, 10, 8))
 		row.tooltip_text = String(inst.get("counter_hint", ""))
 		threats_box.add_child(row)
 
@@ -1034,33 +1023,30 @@ func _refresh_horizon() -> void:
 		rv.add_child(top)
 
 		var badge_txt := "⚡ ACTIVE" if is_active else (sev if sev != "CASCADE" else "CASCADE %d/3" % int(inst.get("stage", 1)))
-		var badge_bg := Color(0.42, 0.10, 0.12) if (is_active or sev == "FILTER") else (Color(0.24, 0.12, 0.34) if sev == "CASCADE" else Color(0.32, 0.18, 0.08))
+		var badge_bg := Color(0.32, 0.09, 0.11, 0.90) if (is_active or sev == "FILTER") else (Color(0.20, 0.11, 0.28, 0.90) if sev == "CASCADE" else Color(0.24, 0.15, 0.07, 0.90))
 		if is_active and is_frost:
-			badge_bg = Color(0.10, 0.28, 0.42)
-		top.add_child(ThemeFactory.make_chip(badge_txt, badge_bg, border, Color(1.0, 0.95, 0.90), 9, 6, 1))
+			badge_bg = Color(0.08, 0.22, 0.34, 0.90)
+		top.add_child(ThemeFactory.make_chip(badge_txt, badge_bg, Color(border.r, border.g, border.b, 0.55), Color(0.98, 0.92, 0.88), 9, 5, 1))
 
 		var title := Label.new()
 		title.text = String(win["label"])
 		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		title.clip_text = true
-		title.add_theme_font_size_override("font_size", 12)
-		title.add_theme_color_override("font_color", Color(1.0, 0.96, 0.88) if is_active else Color(1.0, 0.92, 0.82))
+		ThemeFactory.apply_bold_font(title, 12)
+		title.add_theme_color_override("font_color", Color(0.98, 0.95, 0.88) if is_active else Color(0.94, 0.91, 0.85))
 		top.add_child(title)
 
-		var eta_chip := ThemeFactory.make_chip(
-			String(win["eta_text"]).replace("ETA: ", ""),
-			Color(0.08, 0.07, 0.08, 0.90),
-			border * 0.85,
-			border.lightened(0.20),
-			10, 6, 1
-		)
-		top.add_child(eta_chip)
+		var eta_lbl := Label.new()
+		eta_lbl.text = String(win["eta_text"]).replace("ETA: ", "")
+		ThemeFactory.apply_bold_font(eta_lbl, 10)
+		eta_lbl.add_theme_color_override("font_color", border.lightened(0.22))
+		top.add_child(eta_lbl)
 
-		# Styled Glowing Countdown Bar (zero default grey!)
+		# Sleek 5px Countdown Bar
 		var bar := ProgressBar.new()
 		bar.show_percentage = false
-		bar.custom_minimum_size = Vector2(0, 7)
-		ThemeFactory.style_progress_bar(bar, border, Color(0.07, 0.06, 0.07, 0.92), border * 0.45, 3)
+		bar.custom_minimum_size = Vector2(0, 5)
+		ThemeFactory.style_progress_bar(bar, border, Color(0.04, 0.05, 0.07, 0.92), Color(0.28, 0.30, 0.34, 0.38), 3)
 		if is_active:
 			var dur_tot := maxi(1, int(inst.get("duration_total", 3)))
 			bar.max_value = float(dur_tot)
@@ -1240,12 +1226,12 @@ func _layout_hand_cards(hovered_idx: int = -1, animate: bool = false) -> void:
 	if hand_box == null or _hand_cards.is_empty():
 		return
 	var n := _hand_cards.size()
-	var card_w := 206.0
+	var card_w := 214.0
 	var card_h := 256.0
 	for cw_m in _hand_cards:
 		if cw_m != null and is_instance_valid(cw_m):
 			var ms := cw_m.get_combined_minimum_size()
-			card_w = clampf(maxf(card_w, ms.x), 206.0, 240.0)
+			card_w = clampf(maxf(card_w, maxf(ms.x, cw_m.size.x)), 214.0, 248.0)
 	var avail_w := hand_box.size.x
 	if avail_w < 100.0:
 		avail_w = maxf(260.0, size.x - 592.0)
@@ -2190,54 +2176,47 @@ func _build_ui() -> void:
 	hover_tooltip_lbl.add_theme_font_size_override("font_size", 12)
 	hover_tooltip_panel.add_child(hover_tooltip_lbl)
 
-	# 1. Unified Slim 2-Row Top Command Bar (Era/Resources/AP/Menu + Integrated Research & HUD Toggles)
+	# 1. Flush 44px Obsidian Glass Top Ribbon (Era · Unified Resources · Workforce · EP · AP · DNA · Menu)
 	top_panel = PanelContainer.new()
 	top_panel.name = "TopBar"
 	top_panel.anchor_left = 0.0
 	top_panel.anchor_right = 1.0
-	top_panel.offset_left = 14
-	top_panel.offset_right = -14
-	top_panel.offset_top = 8
-	top_panel.offset_bottom = 88
-	var top_sb := ThemeFactory.stone_panel(Color(0.10, 0.09, 0.09, 0.94), Color(0.84, 0.66, 0.34, 0.88), 10)
-	top_sb.content_margin_left = 10
-	top_sb.content_margin_right = 10
-	top_sb.content_margin_top = 6
-	top_sb.content_margin_bottom = 6
-	top_panel.add_theme_stylebox_override("panel", top_sb)
+	top_panel.offset_left = 0
+	top_panel.offset_right = 0
+	top_panel.offset_top = 0
+	top_panel.offset_bottom = 44
+	top_panel.add_theme_stylebox_override("panel", ThemeFactory.top_ribbon_panel())
 	add_child(top_panel)
 
-	var tv := VBoxContainer.new()
-	tv.add_theme_constant_override("separation", 5)
-	top_panel.add_child(tv)
-
-	# Row 1: Compact Era/Turn + Season + Core Resource Chips + Auto-Staff + Milestones + AP + DNA + Menu
 	var row1 := HBoxContainer.new()
-	row1.add_theme_constant_override("separation", 6)
-	tv.add_child(row1)
+	row1.add_theme_constant_override("separation", 7)
+	top_panel.add_child(row1)
 
-	age_pill = ThemeFactory.make_chip("AGE 1 · T1", Color(0.24, 0.18, 0.08, 0.96), Color(0.96, 0.78, 0.36, 0.95), Color(1.0, 0.92, 0.62), 11, 9, 3)
+	age_pill = ThemeFactory.make_chip("AGE 1 · T1", Color(0.16, 0.13, 0.08, 0.90), Color(0.82, 0.66, 0.34, 0.56), Color(0.98, 0.91, 0.68), 12, 10, 3)
 	age_badge_lbl = age_pill.get_node("Label") as Label
+	ThemeFactory.apply_display_font(age_badge_lbl, 12, Color(0.98, 0.91, 0.68))
 	row1.add_child(age_pill)
 
-	season_pill = ThemeFactory.make_icon_chip("season_spring", "SPRING", Color(0.08, 0.22, 0.14, 0.94), Color(0.38, 0.88, 0.56, 0.88), Color(0.54, 0.98, 0.66), 11, 15, 7, 2)
+	season_pill = ThemeFactory.make_icon_chip("season_spring", "SPRING", Color(0.08, 0.16, 0.12, 0.85), Color(0.36, 0.72, 0.50, 0.48), Color(0.72, 0.96, 0.78), 11, 14, 7, 2)
 	season_pill.name = "SeasonPill"
 	season_pill.visible = false
 	season_lbl = season_pill.get_node("Row/Label") as Label
 	row1.add_child(season_pill)
 
+	row1.add_child(ThemeFactory.make_hairline_vsep(18))
+
 	top_stats_row = HBoxContainer.new()
-	top_stats_row.add_theme_constant_override("separation", 5)
+	top_stats_row.add_theme_constant_override("separation", 6)
 	row1.add_child(top_stats_row)
 
 	auto_staff_btn = Button.new()
 	auto_staff_btn.name = "AutoStaffBtn"
 	auto_staff_btn.text = ""
 	auto_staff_btn.tooltip_text = "Auto-Staff: Automatically assign idle Normals & Specialists to open building slots."
-	auto_staff_btn.custom_minimum_size = Vector2(36, 26)
+	auto_staff_btn.custom_minimum_size = Vector2(30, 26)
 	auto_staff_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ThemeFactory.apply_button_style(auto_staff_btn, "emerald")
-	ThemeFactory.apply_icon_to_button(auto_staff_btn, "auto_staff", 18)
+	ThemeFactory.apply_button_style(auto_staff_btn, "ghost")
+	ThemeFactory.apply_icon_to_button(auto_staff_btn, "auto_staff", 16)
 	auto_staff_btn.pressed.connect(func(): state.auto_staff_idle())
 	row1.add_child(auto_staff_btn)
 
@@ -2245,24 +2224,26 @@ func _build_ui() -> void:
 	top_sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row1.add_child(top_sp)
 
-	milestone_pill = ThemeFactory.make_icon_chip("ep", "+0 (0/8)", Color(0.22, 0.16, 0.06, 0.94), Color(0.94, 0.76, 0.30, 0.88), Color(1.0, 0.90, 0.50), 11, 15, 7, 2)
+	milestone_pill = ThemeFactory.make_stat_cell("ep", "+0 (0/8)", Color(0.96, 0.86, 0.52), Color(0, 0, 0, 0), Color(0, 0, 0, 0), 11, 15)
 	milestone_pill.name = "MilestonePill"
 	milestone_lbl = milestone_pill.get_node("Row/Label") as Label
 	row1.add_child(milestone_pill)
 
-	var ap_pill := ThemeFactory.make_icon_chip("ap", "3/3 ●●●", Color(0.08, 0.19, 0.28, 0.96), Color(0.40, 0.88, 1.0, 0.95), Color(0.66, 0.96, 1.0), 12, 16, 8, 2)
+	row1.add_child(ThemeFactory.make_hairline_vsep(16))
+
+	var ap_pill := ThemeFactory.make_icon_chip("ap", "3/3 ●●●", Color(0.07, 0.14, 0.20, 0.88), Color(0.38, 0.78, 0.94, 0.52), Color(0.76, 0.95, 1.0), 12, 15, 8, 2)
 	ap_pill.tooltip_text = "Action Points (AP): Spend AP to play cards or perform Tribal Actions each turn."
 	ap_label = ap_pill.get_node("Row/Label") as Label
 	row1.add_child(ap_pill)
 
 	var genome_btn := Button.new()
 	genome_btn.name = "GenomeBtn"
-	genome_btn.text = ""
+	genome_btn.text = "DNA"
 	genome_btn.tooltip_text = "Inspect 3D Human Genome Helix (View-only during a run — purchase DNA upgrades between runs)."
-	genome_btn.custom_minimum_size = Vector2(38, 26)
-	genome_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ThemeFactory.apply_button_style(genome_btn, "violet")
-	ThemeFactory.apply_icon_to_button(genome_btn, "dna", 19)
+	genome_btn.custom_minimum_size = Vector2(64, 28)
+	genome_btn.add_theme_font_size_override("font_size", 11)
+	ThemeFactory.apply_button_style(genome_btn, "ghost")
+	ThemeFactory.apply_icon_to_button(genome_btn, "dna", 16)
 	genome_btn.pressed.connect(func():
 		if menu_popover != null:
 			menu_popover.visible = false
@@ -2274,26 +2255,33 @@ func _build_ui() -> void:
 	menu_btn.name = "MenuBtn"
 	menu_btn.text = ""
 	menu_btn.tooltip_text = "System Menu: Home / Profiles, Dev Tools (F9), and Clean View presets."
-	menu_btn.custom_minimum_size = Vector2(36, 26)
+	menu_btn.custom_minimum_size = Vector2(32, 28)
 	menu_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ThemeFactory.apply_button_style(menu_btn, "stone")
-	ThemeFactory.apply_icon_to_button(menu_btn, "menu", 16)
+	ThemeFactory.apply_button_style(menu_btn, "ghost")
+	ThemeFactory.apply_icon_to_button(menu_btn, "menu", 15)
 	menu_btn.pressed.connect(func():
 		if menu_popover != null:
 			menu_popover.visible = not menu_popover.visible
 	)
 	row1.add_child(menu_btn)
 
-	# Row 2: Slim Research Progress Strip + 4 Hideable Iconic HUD Panel Toggles!
-	var row2 := HBoxContainer.new()
-	row2.add_theme_constant_override("separation", 6)
-	tv.add_child(row2)
-
+	# 1b. Floating Compact Top-Left Research Pill (leaves upper-center sky completely open!)
 	var res_tray := PanelContainer.new()
-	res_tray.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	res_tray.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(Color(0.07, 0.11, 0.16, 0.90), Color(0.30, 0.66, 0.86, 0.58), 6, 8, 2))
+	res_tray.name = "FloatingResearchPill"
+	res_tray.anchor_left = 0.0
+	res_tray.anchor_right = 0.0
+	res_tray.offset_left = 14
+	res_tray.offset_right = 446
+	res_tray.offset_top = 52
+	res_tray.offset_bottom = 88
+	var rt_sb := ThemeFactory.stone_panel(Color(0.058, 0.068, 0.088, 0.90), Color(0.36, 0.68, 0.86, 0.44), 9)
+	rt_sb.content_margin_left = 10
+	rt_sb.content_margin_right = 8
+	rt_sb.content_margin_top = 4
+	rt_sb.content_margin_bottom = 4
+	res_tray.add_theme_stylebox_override("panel", rt_sb)
 	res_tray.tooltip_text = "Insight is Science generated each turn by Knowledge buildings. It fills your Active Research bar to unlock Historical Achievements!"
-	row2.add_child(res_tray)
+	add_child(res_tray)
 
 	var res_row := HBoxContainer.new()
 	res_row.add_theme_constant_override("separation", 7)
@@ -2305,32 +2293,32 @@ func _build_ui() -> void:
 	research_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	research_lbl.clip_text = true
 	research_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	research_lbl.add_theme_font_size_override("font_size", 11)
-	research_lbl.add_theme_color_override("font_color", Color(0.72, 0.95, 1.0))
+	ThemeFactory.apply_bold_font(research_lbl, 11)
+	research_lbl.add_theme_color_override("font_color", Color(0.80, 0.94, 1.0))
 	res_row.add_child(research_lbl)
 
-	genius_ready_pill = ThemeFactory.make_icon_chip("genius", "1", Color(0.24, 0.14, 0.34, 0.95), Color(0.84, 0.56, 1.0, 0.95), Color(0.98, 0.86, 1.0), 10, 14, 6, 1)
+	genius_ready_pill = ThemeFactory.make_icon_chip("genius", "1", Color(0.18, 0.12, 0.26, 0.92), Color(0.76, 0.56, 0.96, 0.72), Color(0.96, 0.88, 1.0), 10, 13, 6, 1)
 	genius_ready_pill.visible = false
 	res_row.add_child(genius_ready_pill)
 
-	keystone_pill = ThemeFactory.make_icon_chip("keystone", "0/3", Color(0.20, 0.16, 0.08, 0.92), Color(0.86, 0.70, 0.34, 0.80), Color(1.0, 0.90, 0.54), 10, 14, 6, 1)
+	keystone_pill = ThemeFactory.make_stat_cell("keystone", "0/3", Color(0.96, 0.86, 0.54), Color(0, 0, 0, 0), Color(0, 0, 0, 0), 10, 13)
 	res_row.add_child(keystone_pill)
 
 	research_bar = ProgressBar.new()
 	research_bar.show_percentage = false
-	research_bar.custom_minimum_size = Vector2(120, 10)
+	research_bar.custom_minimum_size = Vector2(72, 6)
 	research_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	ThemeFactory.style_progress_bar(research_bar, Color(0.36, 0.88, 1.0, 1.0), Color(0.05, 0.08, 0.12, 0.96), Color(0.28, 0.58, 0.76, 0.65), 4)
+	ThemeFactory.style_progress_bar(research_bar, Color(0.36, 0.84, 0.98, 1.0), Color(0.04, 0.06, 0.09, 0.94), Color(0.26, 0.52, 0.68, 0.45), 3)
 	res_row.add_child(research_bar)
 
 	tech_open_btn = Button.new()
 	tech_open_btn.name = "TechBtn"
 	tech_open_btn.text = "Tech"
 	tech_open_btn.tooltip_text = "Open Historical Tech Tree (Research & Genius Breakthroughs)"
-	tech_open_btn.custom_minimum_size = Vector2(72, 22)
+	tech_open_btn.custom_minimum_size = Vector2(64, 24)
 	tech_open_btn.add_theme_font_size_override("font_size", 11)
-	ThemeFactory.apply_button_style(tech_open_btn, "cyan")
-	ThemeFactory.apply_icon_to_button(tech_open_btn, "tech", 15)
+	ThemeFactory.apply_button_style(tech_open_btn, "stone")
+	ThemeFactory.apply_icon_to_button(tech_open_btn, "tech", 14)
 	tech_open_btn.pressed.connect(func():
 		if menu_popover != null:
 			menu_popover.visible = false
@@ -2340,14 +2328,35 @@ func _build_ui() -> void:
 	)
 	res_row.add_child(tech_open_btn)
 
-	# Hideable Iconic HUD Toggle Pills (compact, live-badged, with hotkeys!)
+	# 1c. Floating Compact Top-Right View Toolbar (calm obsidian segmented pill right above Horizon!)
+	var toggle_bar := PanelContainer.new()
+	toggle_bar.name = "FloatingViewBar"
+	toggle_bar.anchor_left = 1.0
+	toggle_bar.anchor_right = 1.0
+	toggle_bar.offset_left = -256
+	toggle_bar.offset_right = -14
+	toggle_bar.offset_top = 52
+	toggle_bar.offset_bottom = 86
+	var tb_sb := ThemeFactory.stone_panel(Color(0.058, 0.065, 0.082, 0.90), Color(0.56, 0.48, 0.34, 0.36), 9)
+	tb_sb.content_margin_left = 6
+	tb_sb.content_margin_right = 6
+	tb_sb.content_margin_top = 4
+	tb_sb.content_margin_bottom = 4
+	toggle_bar.add_theme_stylebox_override("panel", tb_sb)
+	add_child(toggle_bar)
+
+	var row2 := HBoxContainer.new()
+	row2.add_theme_constant_override("separation", 4)
+	toggle_bar.add_child(row2)
+
 	horizon_toggle_btn = Button.new()
 	horizon_toggle_btn.name = "HorizonToggleBtn"
 	horizon_toggle_btn.text = "2 ▾"
 	horizon_toggle_btn.tooltip_text = "Show/Hide Extinction Horizon panel (Hotkey: H)"
-	horizon_toggle_btn.custom_minimum_size = Vector2(76, 26)
+	horizon_toggle_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	horizon_toggle_btn.custom_minimum_size = Vector2(74, 24)
 	horizon_toggle_btn.add_theme_font_size_override("font_size", 11)
-	ThemeFactory.apply_icon_to_button(horizon_toggle_btn, "threats", 16)
+	ThemeFactory.apply_icon_to_button(horizon_toggle_btn, "threats", 15)
 	horizon_toggle_btn.pressed.connect(func():
 		horizon_visible = not horizon_visible
 		_apply_panel_toggles()
@@ -2358,9 +2367,9 @@ func _build_ui() -> void:
 	tribal_toggle_btn.name = "TribalToggleBtn"
 	tribal_toggle_btn.text = "▸"
 	tribal_toggle_btn.tooltip_text = "Show/Hide 1 AP Tribal Actions drawer: Forage, Scout, Observe (Hotkey: A)"
-	tribal_toggle_btn.custom_minimum_size = Vector2(46, 26)
+	tribal_toggle_btn.custom_minimum_size = Vector2(44, 24)
 	tribal_toggle_btn.add_theme_font_size_override("font_size", 11)
-	ThemeFactory.apply_icon_to_button(tribal_toggle_btn, "actions", 16)
+	ThemeFactory.apply_icon_to_button(tribal_toggle_btn, "actions", 15)
 	tribal_toggle_btn.pressed.connect(func():
 		tribal_visible = not tribal_visible
 		_apply_panel_toggles()
@@ -2371,9 +2380,9 @@ func _build_ui() -> void:
 	log_toggle_btn.name = "LogToggleBtn"
 	log_toggle_btn.text = ""
 	log_toggle_btn.tooltip_text = "Show/Hide Chronicle Event Log (Hotkey: L)"
-	log_toggle_btn.custom_minimum_size = Vector2(40, 26)
+	log_toggle_btn.custom_minimum_size = Vector2(44, 24)
 	log_toggle_btn.add_theme_font_size_override("font_size", 11)
-	ThemeFactory.apply_icon_to_button(log_toggle_btn, "log", 16)
+	ThemeFactory.apply_icon_to_button(log_toggle_btn, "log", 15)
 	log_toggle_btn.pressed.connect(func():
 		log_visible = not log_visible
 		if log_visible and state != null:
@@ -2386,9 +2395,9 @@ func _build_ui() -> void:
 	labels_toggle_btn.name = "LabelsToggleBtn"
 	labels_toggle_btn.text = ""
 	labels_toggle_btn.tooltip_text = "Show/Hide floating 3D hex resource, danger, and staffing badges (Hotkey: M)"
-	labels_toggle_btn.custom_minimum_size = Vector2(36, 26)
+	labels_toggle_btn.custom_minimum_size = Vector2(36, 24)
 	labels_toggle_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ThemeFactory.apply_icon_to_button(labels_toggle_btn, "labels", 16)
+	ThemeFactory.apply_icon_to_button(labels_toggle_btn, "labels", 15)
 	labels_toggle_btn.pressed.connect(func():
 		labels_visible = not labels_visible
 		_apply_panel_toggles()
@@ -2403,10 +2412,10 @@ func _build_ui() -> void:
 	menu_popover.anchor_right = 1.0
 	menu_popover.offset_left = -226
 	menu_popover.offset_right = -14
-	menu_popover.offset_top = 94
-	menu_popover.offset_bottom = 342
-	menu_popover.z_index = 26
-	menu_popover.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.11, 0.10, 0.09, 0.97), Color(0.84, 0.66, 0.34, 0.92), 10))
+	menu_popover.offset_top = 50
+	menu_popover.offset_bottom = 304
+	menu_popover.z_index = 48
+	menu_popover.add_theme_stylebox_override("panel", ThemeFactory.modal_panel(10))
 	add_child(menu_popover)
 
 	var mv := VBoxContainer.new()
@@ -2587,49 +2596,43 @@ func _build_ui() -> void:
 	cataclysm_lbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.86))
 	cataclysm_banner.add_child(cataclysm_lbl)
 
-	# 2. Slim, Collapsible Top-Right Extinction Horizon Threat Radar (END TURN moved to Bottom-Right!)
+	# 2. Sleek Collapsible Right-Flank Extinction Horizon Panel (Obsidian Glass + Ember Top Rim)
 	horizon_panel = PanelContainer.new()
 	horizon_panel.name = "HorizonPanel"
 	horizon_panel.anchor_left = 1.0
 	horizon_panel.anchor_right = 1.0
-	horizon_panel.offset_left = -362
+	horizon_panel.offset_left = -338
 	horizon_panel.offset_right = -14
-	horizon_panel.offset_top = 96
-	horizon_panel.offset_bottom = 356
-	var hor_sb := ThemeFactory.stone_panel(Color(0.11, 0.08, 0.08, 0.92), Color(0.92, 0.42, 0.28, 0.90), 10)
-	hor_sb.content_margin_left = 8
-	hor_sb.content_margin_right = 8
-	hor_sb.content_margin_top = 7
-	hor_sb.content_margin_bottom = 7
+	horizon_panel.offset_top = 94
+	horizon_panel.offset_bottom = 318
+	var hor_sb := ThemeFactory.accent_card(Color(0.058, 0.064, 0.082, 0.91), Color(0.84, 0.36, 0.28, 0.72), false, 10, 12, 10)
+	hor_sb.shadow_color = Color(0.0, 0.0, 0.0, 0.56)
+	hor_sb.shadow_size = 18
+	hor_sb.shadow_offset = Vector2(0, 6)
 	horizon_panel.add_theme_stylebox_override("panel", hor_sb)
 	add_child(horizon_panel)
 
 	var hv := VBoxContainer.new()
-	hv.add_theme_constant_override("separation", 6)
+	hv.add_theme_constant_override("separation", 7)
 	horizon_panel.add_child(hv)
 
-	var hheader := PanelContainer.new()
-	hheader.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(Color(0.20, 0.09, 0.09, 0.90), Color(0.86, 0.36, 0.26, 0.60), 6, 8, 4))
-	hv.add_child(hheader)
-
 	var hh_row := HBoxContainer.new()
-	hh_row.add_theme_constant_override("separation", 5)
-	hheader.add_child(hh_row)
+	hh_row.add_theme_constant_override("separation", 6)
+	hv.add_child(hh_row)
 
 	hh_row.add_child(GameIconsScript.make_icon_rect("threats", 15))
 
 	var htitle := Label.new()
-	htitle.text = "HORIZON"
+	htitle.text = "EXTINCTION HORIZON"
 	htitle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	htitle.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	htitle.add_theme_font_size_override("font_size", 13)
-	htitle.add_theme_color_override("font_color", Color(1.0, 0.78, 0.46))
+	ThemeFactory.apply_display_font(htitle, 12, Color(0.96, 0.84, 0.60))
 	hh_row.add_child(htitle)
 
-	horizon_risk_pill = ThemeFactory.make_icon_chip("risks", "0", Color(0.11, 0.10, 0.10, 0.88), Color(0.36, 0.34, 0.32, 0.60), Color(0.68, 0.66, 0.62), 10, 14, 6, 1)
+	horizon_risk_pill = ThemeFactory.make_stat_cell("risks", "0", Color(0.76, 0.74, 0.70), Color(0, 0, 0, 0), Color(0, 0, 0, 0), 10, 13)
 	hh_row.add_child(horizon_risk_pill)
 
-	horizon_clarity_pill = ThemeFactory.make_icon_chip("clarity", "0%", Color(0.08, 0.17, 0.26, 0.94), Color(0.38, 0.82, 1.0, 0.85), Color(0.72, 0.94, 1.0), 10, 14, 6, 1)
+	horizon_clarity_pill = ThemeFactory.make_stat_cell("clarity", "0%", Color(0.70, 0.90, 0.98), Color(0, 0, 0, 0), Color(0, 0, 0, 0), 10, 13)
 	horizon_clarity_pill.tooltip_text = "Horizon Clarity shrinks ETA uncertainty and reveals hidden geologic threats. Build Watchtowers & discover Solar Calendar!"
 	hh_row.add_child(horizon_clarity_pill)
 
@@ -2638,13 +2641,15 @@ func _build_ui() -> void:
 	hmin_btn.text = "—"
 	hmin_btn.tooltip_text = "Collapse Extinction Horizon (Hotkey: H)"
 	hmin_btn.custom_minimum_size = Vector2(22, 20)
-	hmin_btn.add_theme_font_size_override("font_size", 11)
-	ThemeFactory.apply_button_style(hmin_btn, "stone")
+	hmin_btn.add_theme_font_size_override("font_size", 10)
+	ThemeFactory.apply_button_style(hmin_btn, "ghost")
 	hmin_btn.pressed.connect(func():
 		horizon_visible = false
 		_apply_panel_toggles()
 	)
 	hh_row.add_child(hmin_btn)
+
+	hv.add_child(ThemeFactory.make_hairline_hsep())
 
 	var hscroll := ScrollContainer.new()
 	hscroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -2753,7 +2758,7 @@ func _build_ui() -> void:
 	hint_lbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.64))
 	hint_panel.add_child(hint_lbl)
 
-	# 4a. Bottom-Left Iconic Deck Pile Medallion Dock (Draw / Discard / Deck / Burned / Hide Hand)
+	# 4a. Bottom-Left Sleek Obsidian Deck Pile Dock (unified dark glass; crisp icons carry color!)
 	var deck_corner := PanelContainer.new()
 	deck_corner.name = "DeckCornerPanel"
 	deck_corner.anchor_left = 0.0
@@ -2764,7 +2769,7 @@ func _build_ui() -> void:
 	deck_corner.offset_right = 336
 	deck_corner.offset_top = -70
 	deck_corner.offset_bottom = -10
-	var dc_sb := ThemeFactory.stone_panel(Color(0.10, 0.09, 0.09, 0.90), Color(0.68, 0.54, 0.32, 0.78), 10)
+	var dc_sb := ThemeFactory.stone_panel(Color(0.058, 0.065, 0.082, 0.90), Color(0.60, 0.50, 0.32, 0.40), 10)
 	dc_sb.content_margin_left = 8
 	dc_sb.content_margin_right = 8
 	dc_sb.content_margin_top = 6
@@ -2784,10 +2789,10 @@ func _build_ui() -> void:
 	draw_pile_btn.name = "DrawPileBtn"
 	draw_pile_btn.text = "7"
 	draw_pile_btn.tooltip_text = "Draw Pile — View remaining cards to draw (bought cards shuffle randomly in)."
-	draw_pile_btn.custom_minimum_size = Vector2(60, 34)
+	draw_pile_btn.custom_minimum_size = Vector2(60, 32)
 	draw_pile_btn.add_theme_font_size_override("font_size", 12)
-	ThemeFactory.apply_button_style(draw_pile_btn, "gold")
-	ThemeFactory.apply_icon_to_button(draw_pile_btn, "draw_pile", 20)
+	ThemeFactory.apply_button_style(draw_pile_btn, "ghost")
+	ThemeFactory.apply_icon_to_button(draw_pile_btn, "draw_pile", 18)
 	draw_pile_btn.pressed.connect(func(): _open_deck_viewer("draw"))
 	dc_row.add_child(draw_pile_btn)
 
@@ -2795,10 +2800,10 @@ func _build_ui() -> void:
 	discard_pile_btn.name = "DiscardPileBtn"
 	discard_pile_btn.text = "0"
 	discard_pile_btn.tooltip_text = "Discard Pile — Unplayed & discarded cards reshuffle into Draw when empty."
-	discard_pile_btn.custom_minimum_size = Vector2(58, 34)
+	discard_pile_btn.custom_minimum_size = Vector2(58, 32)
 	discard_pile_btn.add_theme_font_size_override("font_size", 12)
-	ThemeFactory.apply_button_style(discard_pile_btn, "stone")
-	ThemeFactory.apply_icon_to_button(discard_pile_btn, "discard_pile", 20)
+	ThemeFactory.apply_button_style(discard_pile_btn, "ghost")
+	ThemeFactory.apply_icon_to_button(discard_pile_btn, "discard_pile", 18)
 	discard_pile_btn.pressed.connect(func(): _open_deck_viewer("discard"))
 	dc_row.add_child(discard_pile_btn)
 
@@ -2806,10 +2811,10 @@ func _build_ui() -> void:
 	deck_view_btn.name = "DeckBtn"
 	deck_view_btn.text = "10"
 	deck_view_btn.tooltip_text = "Full Civilization Deck — Inspect every active card in your deck."
-	deck_view_btn.custom_minimum_size = Vector2(58, 34)
+	deck_view_btn.custom_minimum_size = Vector2(58, 32)
 	deck_view_btn.add_theme_font_size_override("font_size", 12)
-	ThemeFactory.apply_button_style(deck_view_btn, "stone")
-	ThemeFactory.apply_icon_to_button(deck_view_btn, "deck", 20)
+	ThemeFactory.apply_button_style(deck_view_btn, "ghost")
+	ThemeFactory.apply_icon_to_button(deck_view_btn, "deck", 18)
 	deck_view_btn.pressed.connect(func(): _open_deck_viewer("full"))
 	dc_row.add_child(deck_view_btn)
 
@@ -2817,10 +2822,10 @@ func _build_ui() -> void:
 	burned_pile_btn.name = "BurnedPileBtn"
 	burned_pile_btn.text = "0"
 	burned_pile_btn.tooltip_text = "Burned Pile — Cards exhausted (burnt) permanently for this run."
-	burned_pile_btn.custom_minimum_size = Vector2(56, 34)
+	burned_pile_btn.custom_minimum_size = Vector2(56, 32)
 	burned_pile_btn.add_theme_font_size_override("font_size", 12)
-	ThemeFactory.apply_button_style(burned_pile_btn, "danger")
-	ThemeFactory.apply_icon_to_button(burned_pile_btn, "burned", 20)
+	ThemeFactory.apply_button_style(burned_pile_btn, "ghost")
+	ThemeFactory.apply_icon_to_button(burned_pile_btn, "burned", 18)
 	burned_pile_btn.pressed.connect(func(): _open_deck_viewer("burned"))
 	dc_row.add_child(burned_pile_btn)
 
@@ -2828,10 +2833,10 @@ func _build_ui() -> void:
 	hand_toggle_btn.name = "HandToggleBtn"
 	hand_toggle_btn.text = "▾"
 	hand_toggle_btn.tooltip_text = "Show/Hide Card Hand for full 3D map view (Hotkey: C)"
-	hand_toggle_btn.custom_minimum_size = Vector2(50, 34)
+	hand_toggle_btn.custom_minimum_size = Vector2(50, 32)
 	hand_toggle_btn.add_theme_font_size_override("font_size", 11)
-	ThemeFactory.apply_button_style(hand_toggle_btn, "stone")
-	ThemeFactory.apply_icon_to_button(hand_toggle_btn, "hand", 18)
+	ThemeFactory.apply_button_style(hand_toggle_btn, "ghost")
+	ThemeFactory.apply_icon_to_button(hand_toggle_btn, "hand", 17)
 	hand_toggle_btn.pressed.connect(func():
 		hand_visible = not hand_visible
 		_apply_panel_toggles()
@@ -2842,10 +2847,10 @@ func _build_ui() -> void:
 	deck_counts_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	deck_counts_lbl.mouse_filter = Control.MOUSE_FILTER_PASS
 	deck_counts_lbl.add_theme_font_size_override("font_size", 10)
-	deck_counts_lbl.add_theme_color_override("font_color", Color(0.84, 0.80, 0.72))
+	deck_counts_lbl.add_theme_color_override("font_color", Color(0.76, 0.74, 0.68))
 	dcv.add_child(deck_counts_lbl)
 
-	# 4b. Bottom-Right Action Anchor: Age Advance + Collapsible Tribal Actions Drawer + END TURN
+	# 4b. Bottom-Right Action Anchor: Age Advance + Collapsible Tribal Actions Drawer + Sculpted END TURN
 	var turn_corner := VBoxContainer.new()
 	turn_corner.name = "TurnCornerBox"
 	turn_corner.anchor_left = 1.0
@@ -2865,7 +2870,7 @@ func _build_ui() -> void:
 	advance_age_btn.name = "AdvanceAgeBtn"
 	advance_age_btn.visible = false
 	advance_age_btn.custom_minimum_size = Vector2(0, 36)
-	advance_age_btn.add_theme_font_size_override("font_size", 12)
+	ThemeFactory.apply_display_font(advance_age_btn, 12, Color(1.0, 0.96, 0.82))
 	ThemeFactory.apply_button_style(advance_age_btn, "gold")
 	advance_age_btn.pressed.connect(func(): state.begin_age_advance())
 	turn_corner.add_child(advance_age_btn)
@@ -2874,11 +2879,11 @@ func _build_ui() -> void:
 	tribal_drawer = PanelContainer.new()
 	tribal_drawer.name = "TribalActionsDrawer"
 	tribal_drawer.visible = false
-	var td_sb := ThemeFactory.stone_panel(Color(0.10, 0.09, 0.10, 0.92), Color(0.42, 0.74, 0.88, 0.78), 10)
-	td_sb.content_margin_left = 7
-	td_sb.content_margin_right = 7
-	td_sb.content_margin_top = 6
-	td_sb.content_margin_bottom = 6
+	var td_sb := ThemeFactory.stone_panel(Color(0.060, 0.068, 0.086, 0.94), Color(0.56, 0.50, 0.36, 0.44), 10)
+	td_sb.content_margin_left = 8
+	td_sb.content_margin_right = 8
+	td_sb.content_margin_top = 7
+	td_sb.content_margin_bottom = 7
 	tribal_drawer.add_theme_stylebox_override("panel", td_sb)
 	turn_corner.add_child(tribal_drawer)
 
@@ -2891,7 +2896,7 @@ func _build_ui() -> void:
 	tribal_forage_btn.text = "Forage (1 AP) · +Food/+Mat"
 	tribal_forage_btn.custom_minimum_size = Vector2(0, 28)
 	tribal_forage_btn.add_theme_font_size_override("font_size", 11)
-	ThemeFactory.apply_button_style(tribal_forage_btn, "emerald")
+	ThemeFactory.apply_button_style(tribal_forage_btn, "stone")
 	ThemeFactory.apply_icon_to_button(tribal_forage_btn, "food", 16)
 	tribal_forage_btn.pressed.connect(func():
 		if sfx != null:
@@ -2905,7 +2910,7 @@ func _build_ui() -> void:
 	tribal_scout_btn.text = "Scout (1 AP) · +1 Card"
 	tribal_scout_btn.custom_minimum_size = Vector2(0, 28)
 	tribal_scout_btn.add_theme_font_size_override("font_size", 11)
-	ThemeFactory.apply_button_style(tribal_scout_btn, "cyan")
+	ThemeFactory.apply_button_style(tribal_scout_btn, "stone")
 	ThemeFactory.apply_icon_to_button(tribal_scout_btn, "draw_pile", 16)
 	tribal_scout_btn.pressed.connect(func():
 		if sfx != null:
@@ -2919,7 +2924,7 @@ func _build_ui() -> void:
 	tribal_observe_btn.text = "Observe (1 AP) · +Insight"
 	tribal_observe_btn.custom_minimum_size = Vector2(0, 28)
 	tribal_observe_btn.add_theme_font_size_override("font_size", 11)
-	ThemeFactory.apply_button_style(tribal_observe_btn, "violet")
+	ThemeFactory.apply_button_style(tribal_observe_btn, "stone")
 	ThemeFactory.apply_icon_to_button(tribal_observe_btn, "insight", 16)
 	tribal_observe_btn.pressed.connect(func():
 		if sfx != null:
@@ -2935,7 +2940,7 @@ func _build_ui() -> void:
 	tribal_corner_toggle_btn.custom_minimum_size = Vector2(0, 28)
 	tribal_corner_toggle_btn.add_theme_font_size_override("font_size", 11)
 	ThemeFactory.apply_button_style(tribal_corner_toggle_btn, "stone")
-	ThemeFactory.apply_icon_to_button(tribal_corner_toggle_btn, "actions", 16)
+	ThemeFactory.apply_icon_to_button(tribal_corner_toggle_btn, "actions", 15)
 	tribal_corner_toggle_btn.pressed.connect(func():
 		tribal_visible = not tribal_visible
 		_apply_panel_toggles()
@@ -2946,7 +2951,7 @@ func _build_ui() -> void:
 	end_turn_btn.name = "EndTurnBtn"
 	end_turn_btn.text = "END TURN  ▶"
 	end_turn_btn.custom_minimum_size = Vector2(0, 44)
-	end_turn_btn.add_theme_font_size_override("font_size", 15)
+	ThemeFactory.apply_display_font(end_turn_btn, 14, Color(1.0, 0.96, 0.84))
 	ThemeFactory.apply_button_style(end_turn_btn, "gold")
 	end_turn_btn.pressed.connect(func():
 		armed_card_index = -1
@@ -2962,8 +2967,8 @@ func _build_ui() -> void:
 	hand_center.anchor_right = 1.0
 	hand_center.anchor_top = 1.0
 	hand_center.anchor_bottom = 1.0
-	hand_center.offset_left = 348
-	hand_center.offset_right = -240
+	hand_center.offset_left = 326
+	hand_center.offset_right = -252
 	hand_center.offset_top = -270
 	hand_center.offset_bottom = -4
 	hand_center.clip_contents = false
@@ -3485,11 +3490,11 @@ func _build_modals() -> void:
 	card_inspect_modal.offset_top = -254
 	card_inspect_modal.offset_bottom = 254
 	card_inspect_modal.mouse_filter = Control.MOUSE_FILTER_STOP
-	var cim_sb := ThemeFactory.stone_panel(Color(0.10, 0.09, 0.09, 0.98), Color(0.96, 0.80, 0.38, 0.96), 14)
-	cim_sb.content_margin_left = 18
-	cim_sb.content_margin_right = 18
-	cim_sb.content_margin_top = 16
-	cim_sb.content_margin_bottom = 16
+	var cim_sb := ThemeFactory.modal_panel(12)
+	cim_sb.content_margin_left = 20
+	cim_sb.content_margin_right = 20
+	cim_sb.content_margin_top = 18
+	cim_sb.content_margin_bottom = 18
 	card_inspect_modal.add_theme_stylebox_override("panel", cim_sb)
 	card_inspect_backdrop.add_child(card_inspect_modal)
 
@@ -3512,7 +3517,7 @@ func _build_modals() -> void:
 	hint_insp.text = "Click outside or press ESC to close"
 	hint_insp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint_insp.add_theme_font_size_override("font_size", 10)
-	hint_insp.add_theme_color_override("font_color", Color(0.68, 0.64, 0.56))
+	hint_insp.add_theme_color_override("font_color", Color(0.64, 0.62, 0.56))
 	left_col.add_child(hint_insp)
 
 	# Right column: Deep Card Breakdown + Action Footer
@@ -3555,7 +3560,7 @@ func _build_modals() -> void:
 	cim_close.text = "Close (ESC)"
 	cim_close.custom_minimum_size = Vector2(110, 36)
 	cim_close.add_theme_font_size_override("font_size", 12)
-	ThemeFactory.apply_button_style(cim_close, "stone")
+	ThemeFactory.apply_button_style(cim_close, "ghost")
 	cim_close.pressed.connect(_close_card_inspector)
 	footer_row.add_child(cim_close)
 
@@ -3566,23 +3571,22 @@ func _close_card_inspector() -> void:
 	_inspected_card_hand_idx = -1
 
 
-func _add_inspect_block(parent: VBoxContainer, heading: String, body: String, accent: Color = Color(0.98, 0.84, 0.44)) -> void:
+func _add_inspect_block(parent: VBoxContainer, heading: String, body: String, accent: Color = Color(0.86, 0.72, 0.36)) -> void:
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(Color(0.07, 0.07, 0.09, 0.88), Color(accent.r, accent.g, accent.b, 0.42), 7, 10, 6))
+	panel.add_theme_stylebox_override("panel", ThemeFactory.accent_card(Color(0.055, 0.062, 0.082, 0.88), Color(accent.r, accent.g, accent.b, 0.65), true, 6, 12, 7))
 	parent.add_child(panel)
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 3)
 	panel.add_child(vb)
 	var hl := Label.new()
 	hl.text = heading.to_upper()
-	hl.add_theme_font_size_override("font_size", 10)
-	hl.add_theme_color_override("font_color", accent)
+	ThemeFactory.apply_bold_font(hl, 10, accent)
 	vb.add_child(hl)
 	var bl := Label.new()
 	bl.text = body
 	bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	bl.add_theme_font_size_override("font_size", 12)
-	bl.add_theme_color_override("font_color", Color(0.92, 0.90, 0.84))
+	bl.add_theme_color_override("font_color", Color(0.90, 0.88, 0.84))
 	vb.add_child(bl)
 
 
@@ -3614,8 +3618,7 @@ func _open_card_inspector(card: Dictionary, hand_idx: int = -1) -> void:
 
 	var title_lbl := Label.new()
 	title_lbl.text = String(card.get("name", cid))
-	title_lbl.add_theme_font_size_override("font_size", 20)
-	title_lbl.add_theme_color_override("font_color", Color(1.0, 0.94, 0.72))
+	ThemeFactory.apply_display_font(title_lbl, 22, Color(0.98, 0.92, 0.72))
 	card_inspect_details_box.add_child(title_lbl)
 
 	var badge_row := HFlowContainer.new()
@@ -3981,7 +3984,7 @@ func _make_modal(title: String, w: int, h: int, closable: bool = true) -> PanelC
 	panel.offset_right = w * 0.5
 	panel.offset_top = -h * 0.5
 	panel.offset_bottom = h * 0.5
-	panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.12, 0.10, 0.09, 0.97), Color(0.92, 0.74, 0.36, 1.0), 10))
+	panel.add_theme_stylebox_override("panel", ThemeFactory.modal_panel(12))
 	panel.visibility_changed.connect(_sync_modal_dim_backdrop)
 	add_child(panel)
 
@@ -3991,18 +3994,22 @@ func _make_modal(title: String, w: int, h: int, closable: bool = true) -> PanelC
 	panel.add_child(v)
 
 	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 10)
 	v.add_child(header)
 	var lbl := Label.new()
 	lbl.text = title
 	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	lbl.add_theme_font_size_override("font_size", 18)
-	lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	ThemeFactory.apply_display_font(lbl, 18, Color(0.98, 0.90, 0.68))
 	header.add_child(lbl)
 
 	if closable:
 		var close := Button.new()
 		close.text = "✕"
-		ThemeFactory.apply_button_style(close, "danger")
+		close.custom_minimum_size = Vector2(30, 28)
+		ThemeFactory.apply_button_style(close, "ghost")
 		close.pressed.connect(func(): panel.visible = false)
 		header.add_child(close)
+
+	v.add_child(ThemeFactory.make_hairline_hsep())
 	return panel
