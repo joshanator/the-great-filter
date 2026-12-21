@@ -1098,6 +1098,41 @@ func _init() -> void:
 	if FileAccess.file_exists("user://test_dep_breakdown_save.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_dep_breakdown_save.json"))
 
+	# 7q. Explicit Loss & Structure Destruction Notifications (Dawn Incidents + Danger Toast)
+	var fresh_save_inc := SaveManager.new("user://test_incidents_save.json")
+	var gs_inc := GameState.new(data, fresh_save_inc, steam, 66778)
+	gs_inc.start_new_run("east_african_rift")
+	gs_inc.population.normal_total = 6
+	gs_inc.resources["food"] = 30
+	var hut_coord := Vector2i(0, 0)
+	gs_inc.hex_map.tiles[hut_coord]["biome"] = "plains"
+	gs_inc.hex_map.place_structure(hut_coord, data.get_card("forager_camp"), gs_inc.tech_tree.discovered, data)
+	var alert_captured: Array = []
+	gs_inc.tile_event_triggered.connect(func(t: String, m: String, sev: String):
+		alert_captured.append({"title": t, "msg": m, "sev": sev})
+	)
+	# Force Valley Flash Flood (destroys_building = true) to strike on next Dawn while unmet!
+	gs_inc.horizon.active_threats.clear()
+	var flood := gs_inc.horizon._spawn_threat_instance(data.get_threat("flash_flood"))
+	flood["true_eta"] = 1
+	gs_inc.end_turn()
+	var incs: Array = gs_inc.last_dawn_summary.get("incidents", [])
+	var saw_destroy := false
+	var saw_death := false
+	for inc in incs:
+		if String(inc.get("kind", "")) == "destruction" and String(inc.get("detail", "")).contains("Forager Camp"):
+			saw_destroy = true
+		if String(inc.get("kind", "")) == "death":
+			saw_death = true
+	var saw_danger_toast := false
+	for a in alert_captured:
+		if String(a["sev"]) == "danger" and String(a["msg"]).contains("Forager Camp"):
+			saw_danger_toast = true
+	_assert(saw_destroy and saw_death, "Crisis destroying Forager Camp & killing humans records explicit destruction + casualty incidents in last_dawn_summary")
+	_assert(saw_danger_toast, "Dawn destruction & casualties emit high-priority danger alert toast mentioning the razed Forager Camp")
+	if FileAccess.file_exists("user://test_incidents_save.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_incidents_save.json"))
+
 	# 8. Smoke-load scenes/main.tscn (verifies all 3D visual scripts, shaders & HUD compile cleanly!)
 	var packed := load("res://scenes/main.tscn")
 	_assert(packed != null, "scenes/main.tscn loaded with zero GDScript or shader parse errors")

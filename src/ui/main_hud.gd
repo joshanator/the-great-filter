@@ -111,7 +111,9 @@ var shuffle_fx_layer: Control
 var shop_modal: PanelContainer
 var shop_stats_row: HBoxContainer
 var shop_dawn_panel: PanelContainer
-var shop_dawn_row: HBoxContainer
+var shop_dawn_row: HFlowContainer
+var shop_incidents_panel: PanelContainer
+var shop_incidents_box: VBoxContainer
 var shop_wealth_lbl: Label
 var shop_odds_row: HBoxContainer
 var shop_grid: HBoxContainer
@@ -1667,16 +1669,24 @@ func _on_tile_event_triggered(title: String, message: String, severity: String) 
 	if toast_panel == null:
 		return
 	if severity == "danger":
-		toast_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.30, 0.08, 0.09, 0.97), Color(1.0, 0.30, 0.24, 1.0), 10))
-		toast_lbl.text = "⚠ %s  —  %s" % [title, message]
+		var sb := ThemeFactory.accent_card(Color(0.14, 0.05, 0.06, 0.97), Color(0.96, 0.34, 0.28, 0.96), true, 8, 14, 9)
+		sb.shadow_color = Color(0.0, 0.0, 0.0, 0.72)
+		sb.shadow_size = 18
+		toast_panel.add_theme_stylebox_override("panel", sb)
+		toast_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.86))
+		toast_lbl.text = "⚠  %s  —  %s" % [title, message]
+		_toast_timer = 7.5
 	elif severity == "gold":
-		toast_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.24, 0.18, 0.08, 0.97), Color(1.0, 0.84, 0.32, 1.0), 10))
-		toast_lbl.text = "★ %s  —  %s" % [title, message]
+		toast_panel.add_theme_stylebox_override("panel", ThemeFactory.accent_card(Color(0.12, 0.10, 0.05, 0.97), Color(0.94, 0.78, 0.34, 0.92), true, 8, 14, 9))
+		toast_lbl.add_theme_color_override("font_color", Color(1.0, 0.94, 0.72))
+		toast_lbl.text = "★  %s  —  %s" % [title, message]
+		_toast_timer = 5.0
 	else:
-		toast_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.10, 0.22, 0.14, 0.96), Color(0.45, 0.94, 0.62, 1.0), 10))
-		toast_lbl.text = "★ %s  —  %s" % [title, message]
+		toast_panel.add_theme_stylebox_override("panel", ThemeFactory.accent_card(Color(0.06, 0.12, 0.09, 0.96), Color(0.42, 0.88, 0.60, 0.90), true, 8, 14, 9))
+		toast_lbl.add_theme_color_override("font_color", Color(0.84, 0.98, 0.88))
+		toast_lbl.text = "★  %s  —  %s" % [title, message]
+		_toast_timer = 5.0
 	toast_panel.visible = true
-	_toast_timer = 5.0
 
 
 func _on_first_dependent_born() -> void:
@@ -1792,6 +1802,27 @@ func _refresh_shop_modal() -> void:
 				shop_dawn_row.add_child(ThemeFactory.make_chip("→ %s" % String(ds["season_name"]), Color(0.10, 0.18, 0.24, 0.92), Color(0.46, 0.82, 1.0, 0.80), Color(0.76, 0.94, 1.0), 10, 7, 2))
 			for hl in ds.get("highlights", []):
 				shop_dawn_row.add_child(ThemeFactory.make_chip(String(hl), Color(0.24, 0.14, 0.08, 0.94), Color(0.96, 0.68, 0.30, 0.85), Color(1.0, 0.88, 0.60), 10, 7, 2))
+
+	if shop_incidents_panel != null and shop_incidents_box != null:
+		var incs: Array = state.last_dawn_summary.get("incidents", [])
+		shop_incidents_panel.visible = not incs.is_empty()
+		if not incs.is_empty():
+			for ch in shop_incidents_box.get_children():
+				shop_incidents_box.remove_child(ch)
+				ch.queue_free()
+			var ihdr := Label.new()
+			ihdr.text = "⚠  LOSSES & DESTRUCTION LAST DAWN (TURN %d)" % int(state.last_dawn_summary.get("turn", maxi(1, state.turn_number - 1)))
+			ThemeFactory.apply_bold_font(ihdr, 11, Color(1.0, 0.56, 0.52))
+			shop_incidents_box.add_child(ihdr)
+			for inc in incs:
+				var kind := String(inc.get("kind", "death"))
+				var tag := "DESTROYED" if kind == "destruction" else "CASUALTY"
+				var ilbl := Label.new()
+				ilbl.text = "• [%s]  %s" % [tag, String(inc.get("detail", ""))]
+				ilbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				ilbl.add_theme_font_size_override("font_size", 12)
+				ilbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.84) if kind == "destruction" else Color(0.98, 0.80, 0.78))
+				shop_incidents_box.add_child(ilbl)
 
 	if shop_odds_row != null:
 		for ch in shop_odds_row.get_children():
@@ -2522,24 +2553,42 @@ func _build_ui() -> void:
 	hotkey_lbl.add_theme_color_override("font_color", Color(0.70, 0.66, 0.60))
 	mv.add_child(hotkey_lbl)
 
-	# Discovery Toast Banner (top-center, cleanly below slim top bar)
+	# Discovery & Loss/Destruction Alert Toast Banner (strictly above Shop/modals!)
 	toast_panel = PanelContainer.new()
+	toast_panel.name = "AlertToastPanel"
 	toast_panel.visible = false
+	toast_panel.z_index = 86
 	toast_panel.anchor_left = 0.5
 	toast_panel.anchor_right = 0.5
-	toast_panel.offset_left = -350
-	toast_panel.offset_right = 350
-	toast_panel.offset_top = 96
-	toast_panel.offset_bottom = 140
-	toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	toast_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.14, 0.24, 0.16, 0.96), Color(1.0, 0.88, 0.36, 1.0), 10))
+	toast_panel.offset_left = -410
+	toast_panel.offset_right = 410
+	toast_panel.offset_top = 52
+	toast_panel.offset_bottom = 98
+	toast_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	toast_panel.add_theme_stylebox_override("panel", ThemeFactory.accent_card(Color(0.08, 0.14, 0.10, 0.96), Color(0.94, 0.78, 0.34, 0.92), true, 8, 14, 8))
 	add_child(toast_panel)
+	var toast_row := HBoxContainer.new()
+	toast_row.add_theme_constant_override("separation", 10)
+	toast_panel.add_child(toast_row)
 	toast_lbl = Label.new()
+	toast_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	toast_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	toast_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	toast_lbl.add_theme_font_size_override("font_size", 13)
-	toast_lbl.add_theme_color_override("font_color", Color(1.0, 0.95, 0.72))
-	toast_panel.add_child(toast_lbl)
+	toast_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ThemeFactory.apply_bold_font(toast_lbl, 12, Color(1.0, 0.95, 0.76))
+	toast_row.add_child(toast_lbl)
+	var toast_close := Button.new()
+	toast_close.text = "✕"
+	toast_close.tooltip_text = "Dismiss alert"
+	toast_close.custom_minimum_size = Vector2(24, 24)
+	toast_close.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	toast_close.add_theme_font_size_override("font_size", 11)
+	ThemeFactory.apply_button_style(toast_close, "ghost")
+	toast_close.pressed.connect(func():
+		toast_panel.visible = false
+		_toast_timer = 0.0
+	)
+	toast_row.add_child(toast_close)
 
 	# Shop Peek Banner (shown when hiding Beginning-of-Turn Shop to inspect map!)
 	peek_banner = PanelContainer.new()
@@ -3057,13 +3106,26 @@ func _build_modals() -> void:
 	shop_dawn_panel = PanelContainer.new()
 	shop_dawn_panel.name = "ShopDawnPanel"
 	shop_dawn_panel.visible = false
-	shop_dawn_panel.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(Color(0.09, 0.11, 0.14, 0.92), Color(0.42, 0.68, 0.88, 0.58), 6, 10, 4))
+	shop_dawn_panel.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(Color(0.06, 0.08, 0.11, 0.92), Color(0.42, 0.62, 0.82, 0.38), 6, 10, 5))
 	sv.add_child(shop_dawn_panel)
 
-	shop_dawn_row = HBoxContainer.new()
+	shop_dawn_row = HFlowContainer.new()
 	shop_dawn_row.name = "ShopDawnRow"
-	shop_dawn_row.add_theme_constant_override("separation", 7)
+	shop_dawn_row.add_theme_constant_override("h_separation", 7)
+	shop_dawn_row.add_theme_constant_override("v_separation", 4)
 	shop_dawn_panel.add_child(shop_dawn_row)
+
+	# Crimson Losses & Destruction Alert Card (ONLY visible when someone died or a structure was destroyed!)
+	shop_incidents_panel = PanelContainer.new()
+	shop_incidents_panel.name = "ShopIncidentsPanel"
+	shop_incidents_panel.visible = false
+	shop_incidents_panel.add_theme_stylebox_override("panel", ThemeFactory.accent_card(Color(0.15, 0.05, 0.06, 0.94), Color(0.94, 0.32, 0.26, 0.88), true, 7, 12, 7))
+	sv.add_child(shop_incidents_panel)
+
+	shop_incidents_box = VBoxContainer.new()
+	shop_incidents_box.name = "ShopIncidentsBox"
+	shop_incidents_box.add_theme_constant_override("separation", 3)
+	shop_incidents_panel.add_child(shop_incidents_box)
 
 	# Rarity Drop Odds Sub-Ribbon
 	var odds_panel := PanelContainer.new()

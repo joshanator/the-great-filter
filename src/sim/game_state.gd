@@ -713,8 +713,7 @@ func play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999)) -> 
 				target_tile["feature_claimed"] = true
 				_log("⚠ %s destroyed %s (incompatible building — %s bonus lost)." % [String(card["name"]), fname, String(finfo.get("short_tag", ""))], "warn")
 				harvest_popup.emit(target_coord, "✕ %s Destroyed" % String(finfo.get("short_name", fname)), Color(1.0, 0.60, 0.34))
-				if pmode == "evolve" or pmode == "replace":
-					tile_event_triggered.emit("RESOURCE DESTROYED", "%s was incompatible with %s (%s lost)!" % [String(card["name"]), fname, String(finfo.get("short_tag", ""))], "danger")
+				tile_event_triggered.emit("RESOURCE DESTROYED", "%s was incompatible with %s (%s lost)!" % [String(card["name"]), fname, String(finfo.get("short_tag", ""))], "danger")
 		else:
 			harvest_popup.emit(target_coord, "%s %s" % [verb, String(card["name"])], Color(0.96, 0.90, 0.62))
 
@@ -880,7 +879,9 @@ func resolve_dilemma(choice_index: int) -> Dictionary:
 	if eff.has("casualty_chance") and rng.randf() < float(eff["casualty_chance"]):
 		var lost := population.apply_casualties(0.01, hex_map, 0)
 		if lost > 0:
-			outcomes.append("-%s %s (Ambush!)" % [population.format_units(lost), population.get_unit_noun(lost)])
+			var loss_s := "-%s %s" % [population.format_units(lost), population.get_unit_noun(lost)]
+			outcomes.append("%s (Ambush!)" % loss_s)
+			tile_event_triggered.emit("CASUALTY: %s" % title.to_upper(), "%s perished during \"%s\"!" % [loss_s, String(choice.get("label", title))], "danger")
 
 	active_dilemma.clear()
 	_apply_accumulated_insight()
@@ -1286,12 +1287,19 @@ func end_turn() -> void:
 	if not new_g.is_empty():
 		_log("A Named Genius was born: %s (%s)!" % [String(new_g["name"]), String(new_g["discipline"])], "gold")
 		harvest_popup.emit(Vector2i.ZERO, "★ GENIUS BORN: %s!" % String(new_g["name"]), Color(1.0, 0.88, 0.36))
+	var dawn_incidents: Array = []
 	if int(demo_res["died_mortality"]) > 0:
 		var dm := int(demo_res["died_mortality"])
 		var dm_str := population.format_units(dm)
 		var rate_str := PopulationManager.format_pop_rate(float(demo["net"]), population.cohort_scale)
-		_log("MORTALITY! -%s %s perished (net Pop rate %s/turn — build Food, Shelters, Warmth, or Medicine)!" % [dm_str, population.get_unit_noun(dm).to_lower(), rate_str], "danger")
+		var mort_noun := population.get_unit_noun(dm).to_lower()
+		_log("MORTALITY! -%s %s perished (net Pop rate %s/turn — build Food, Shelters, Warmth, or Medicine)!" % [dm_str, mort_noun, rate_str], "danger")
 		harvest_popup.emit(Vector2i.ZERO, "-%s (Mortality)" % dm_str, Color(1.0, 0.42, 0.38))
+		dawn_incidents.append({
+			"kind": "death",
+			"title": "Mortality",
+			"detail": "-%s %s perished (net Pop rate %s/turn — starvation, cold, or lack of shelter)" % [dm_str, mort_noun, rate_str],
+		})
 		if population.is_extinct():
 			var active_cats := horizon.get_active_cataclysms()
 			var fatal_cause: Dictionary = active_cats[0] if not active_cats.is_empty() else (data.get_threat("starvation_cascade") if starved_this_turn else data.get_threat("genetic_bottleneck"))
@@ -1305,20 +1313,29 @@ func end_turn() -> void:
 	for ev in events:
 		var outcome := String(ev["outcome"])
 		var th: Dictionary = ev["threat"]
+		var th_name := String(th.get("name", "Crisis"))
 		if outcome == "averted" or outcome == "cataclysm_survived":
 			_log(String(ev["message"]), "gold")
-			dawn_highlights.append("Survived %s" % String(th["name"]))
+			dawn_highlights.append("Survived %s" % th_name)
 		elif outcome == "cataclysm_started":
 			_log(String(ev["message"]), "danger")
-			dawn_highlights.append("%s Erupted!" % String(th["name"]))
+			dawn_highlights.append("%s Erupted!" % th_name)
 		elif outcome == "cataclysm_tick_hold":
 			_log(String(ev["message"]), "warn")
 		elif outcome == "cataclysm_tick_fail":
 			var lost_c := population.apply_casualties(float(ev.get("casualty_ratio", 0.35)), hex_map, 0)
 			var lost_c_str := population.format_units(lost_c)
+			var lost_c_noun := population.get_unit_noun(lost_c).to_lower()
 			deck.inject_burden("burden_famine_panic")
-			_log("%s (-%s %s!)" % [String(ev["message"]), lost_c_str, population.get_unit_noun(lost_c).to_lower()], "danger")
-			dawn_highlights.append("%s (-%s pop)" % [String(th["name"]), lost_c_str])
+			_log("%s (-%s %s!)" % [String(ev["message"]), lost_c_str, lost_c_noun], "danger")
+			dawn_highlights.append("%s (-%s pop)" % [th_name, lost_c_str])
+			if lost_c > 0:
+				harvest_popup.emit(Vector2i.ZERO, "-%s (%s)" % [lost_c_str, th_name], Color(1.0, 0.34, 0.30))
+				dawn_incidents.append({
+					"kind": "death",
+					"title": th_name,
+					"detail": "%s killed -%s %s during the storm!" % [th_name, lost_c_str, lost_c_noun],
+				})
 			if population.is_extinct():
 				_trigger_extinction(th)
 				return
@@ -1327,23 +1344,46 @@ func end_turn() -> void:
 		elif outcome == "survived":
 			var lost := population.apply_casualties(float(ev.get("casualty_ratio", 0.55)), hex_map, 0)
 			var lost_str := population.format_units(lost)
+			var lost_noun := population.get_unit_noun(lost).to_lower()
 			var drain := int(ev.get("food_drain", 0))
 			if drain > 0:
 				resources["food"] = maxi(0, int(resources["food"]) - drain)
 			var razed_name := ""
+			var razed_lv := 1
+			var razed_coord := Vector2i.ZERO
 			if bool(ev.get("destroys_building", false)):
 				var built := hex_map.get_built_tiles()
 				if not built.is_empty():
 					var victim: Dictionary = built[rng.randi_range(0, built.size() - 1)]
 					razed_name = String(data.get_card(String(victim["building_id"])).get("name", "Building"))
+					razed_lv = maxi(1, int(victim.get("level", 1)))
+					razed_coord = victim.get("coord", Vector2i.ZERO) as Vector2i
 					victim["building_id"] = ""
 					victim["level"] = 0
 					victim["staffed_normals"] = 0
 					victim["staffed_specialists"] = 0
+					harvest_popup.emit(razed_coord, "✕ RAZED: %s!" % razed_name, Color(1.0, 0.32, 0.26))
+					enforce_hand_limit("building destroyed")
 			deck.inject_burden("burden_famine_panic")
-			var extra := (" · Razed %s!" % razed_name) if not razed_name.is_empty() else ""
-			_log("%s (-%s %s%s)" % [String(ev["message"]), lost_str, population.get_unit_noun(lost).to_lower(), extra], "danger")
-			dawn_highlights.append("%s (-%s pop)" % [String(th["name"]), lost_str])
+			var extra := (" · Razed %s at (%d,%d)!" % [razed_name, razed_coord.x, razed_coord.y]) if not razed_name.is_empty() else ""
+			_log("%s (-%s %s%s)" % [String(ev["message"]), lost_str, lost_noun, extra], "danger")
+			dawn_highlights.append("%s (-%s pop%s)" % [th_name, lost_str, (", Razed %s" % razed_name) if not razed_name.is_empty() else ""])
+			if not razed_name.is_empty():
+				var lv_tag := " (Lv %d)" % razed_lv if razed_lv > 1 else ""
+				dawn_incidents.append({
+					"kind": "destruction",
+					"title": "Structure Destroyed",
+					"detail": "%s DESTROYED %s%s at (%d, %d)!" % [th_name, razed_name, lv_tag, razed_coord.x, razed_coord.y],
+					"building_name": razed_name,
+					"coord": razed_coord,
+				})
+			if lost > 0:
+				harvest_popup.emit(Vector2i.ZERO, "-%s (%s)" % [lost_str, th_name], Color(1.0, 0.34, 0.30))
+				dawn_incidents.append({
+					"kind": "death",
+					"title": th_name,
+					"detail": "%s killed -%s %s%s!" % [th_name, lost_str, lost_noun, (" & drained -%d Food" % drain) if drain > 0 else ""],
+				})
 			if population.is_extinct():
 				_trigger_extinction(th)
 				return
@@ -1387,7 +1427,14 @@ func end_turn() -> void:
 		"died_mortality": int(demo_res["died_mortality"]),
 		"season_name": next_season_name,
 		"highlights": dawn_highlights,
+		"incidents": dawn_incidents,
 	}
+
+	if not dawn_incidents.is_empty():
+		var parts: Array[String] = []
+		for inc in dawn_incidents:
+			parts.append(String(inc.get("detail", "")))
+		tile_event_triggered.emit("LOSSES & DESTRUCTION (T%d)" % finished_turn, "  ·  ".join(parts), "danger")
 
 	ap = max_ap
 	var max_h := get_max_hand_size()
