@@ -1207,17 +1207,27 @@ func _refresh_hover_tooltip() -> void:
 				border = Color(0.32, 0.92, 1.0)
 				bg = Color(0.09, 0.20, 0.26, 0.96)
 				txt = "⚡ EVOLVE → %s (-50%% Refund!)  [%s]" % [String(card["name"]), cost_str]
-				if not finfo.is_empty() and not is_danger and not HexMap.is_building_compatible_with_feature(fid, cid):
-					txt += "\n⚠ DESTROYS %s (%s lost — incompatible building!)" % [String(finfo["name"]), String(finfo["short_tag"])]
-					border = Color(1.0, 0.56, 0.22)
+				if not finfo.is_empty() and not is_danger:
+					if HexMap.is_building_compatible_with_feature(fid, cid):
+						txt += "\n★ Preserves & harnesses %s (%s kept!)" % [String(finfo["name"]), String(finfo["short_tag"])]
+					else:
+						txt += "\n⚠ DESTROYS %s (%s lost — incompatible! Needs: %s)" % [String(finfo["name"]), String(finfo["short_tag"]), String(finfo.get("compatible_hint", "matching buildings"))]
+						border = Color(1.0, 0.56, 0.22)
+						bg = Color(0.28, 0.14, 0.08, 0.97)
 			elif mode == "replace":
 				var old_name := String(state.data.get_card(bid).get("name", "Outdated"))
 				border = Color(0.98, 0.76, 0.30)
 				bg = Color(0.24, 0.16, 0.08, 0.96)
 				txt = "↻ REPLACE Outdated %s → %s (-25%% Salvage)  [%s]" % [old_name, String(card["name"]), cost_str]
-				if not finfo.is_empty() and not is_danger and not HexMap.is_building_compatible_with_feature(fid, cid):
-					txt += "\n⚠ DESTROYS %s (%s lost — incompatible building!)" % [String(finfo["name"]), String(finfo["short_tag"])]
-					border = Color(1.0, 0.48, 0.22)
+				if not finfo.is_empty() and not is_danger:
+					if HexMap.is_building_compatible_with_feature(fid, cid):
+						txt += "\n★ Preserves & harnesses %s (%s kept!)" % [String(finfo["name"]), String(finfo["short_tag"])]
+						border = Color(0.42, 0.98, 0.62)
+						bg = Color(0.09, 0.22, 0.14, 0.97)
+					else:
+						txt += "\n⚠ DESTROYS %s (%s lost — incompatible! Needs: %s)" % [String(finfo["name"]), String(finfo["short_tag"]), String(finfo.get("compatible_hint", "matching buildings"))]
+						border = Color(1.0, 0.48, 0.22)
+						bg = Color(0.28, 0.13, 0.08, 0.97)
 			elif not finfo.is_empty():
 				if HexMap.is_building_compatible_with_feature(fid, cid):
 					var pstr := HexMap.format_payout(finfo.get("immediate_payout", {}))
@@ -1279,9 +1289,10 @@ func _refresh_hover_tooltip() -> void:
 			var pstr := HexMap.format_payout(finfo.get("immediate_payout", {}))
 			var mit_name := String(finfo.get("mitigate_tech_name", "Spears"))
 			var mit_pct := int(round(float(finfo.get("mitigate_chance", 0.15)) * 100.0))
+			var card_hint := String(finfo.get("mitigate_card_hint", "Hunting Party"))
 			var loss_label := "-%s %s" % [state.population.format_units(1), state.population.get_unit_noun(1)]
-			var txt := "⚠ DANGER: %s (%s)  ·  %d%% Ambush Risk\nBuilding Risk: Card BURNED (no benefit) & %s  |  Conquest Payout: %s\nTip: Research %s to lower risk to %d%% (or build Hunting Party)" % [
-				String(finfo["name"]), bname, risk_pct, loss_label, pstr, mit_name, mit_pct
+			var txt := "⚠ DANGER: %s (%s)  ·  %d%% Risk\nBuilding Risk: Card BURNED (no build) & %s  |  Conquest Payout: %s\nTip: Research %s to lower risk to %d%% (or build %s)" % [
+				String(finfo["name"]), bname, risk_pct, loss_label, pstr, mit_name, mit_pct, card_hint
 			]
 			hover_tooltip_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.26, 0.08, 0.09, 0.97), Color(1.0, 0.28, 0.24, 1.0), 8))
 			hover_tooltip_lbl.text = txt
@@ -2018,7 +2029,7 @@ func _build_ui() -> void:
 	hover_tooltip_panel.name = "HoverTooltipPanel"
 	hover_tooltip_panel.visible = false
 	hover_tooltip_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hover_tooltip_panel.z_index = 20
+	hover_tooltip_panel.z_index = 45
 	add_child(hover_tooltip_panel)
 	hover_tooltip_lbl = Label.new()
 	hover_tooltip_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE

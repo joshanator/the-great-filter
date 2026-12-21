@@ -667,6 +667,8 @@ func play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999)) -> 
 					harvest_popup.emit(target_coord, "★ %s (%s)" % [pstr, String(finfo.get("short_name", fname))], Color(0.54, 0.98, 0.64))
 					tile_event_triggered.emit("SETTLED %s" % fname.to_upper(), "Harvested %s + permanent %s while worked!" % [pstr, String(finfo.get("short_tag", ""))], "good")
 				else:
+					if pmode == "evolve" or pmode == "replace":
+						_log("★ %s preserved & harnessed %s (%s kept!)." % [String(card["name"]), fname, String(finfo.get("short_tag", ""))], "good")
 					harvest_popup.emit(target_coord, "%s %s (★ %s kept)" % [verb, String(card["name"]), String(finfo.get("short_name", fname))], Color(0.74, 0.98, 0.72))
 			else:
 				# Incompatible building type destroys/clears the natural resource!
@@ -674,6 +676,8 @@ func play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999)) -> 
 				target_tile["feature_claimed"] = true
 				_log("⚠ %s destroyed %s (incompatible building — %s bonus lost)." % [String(card["name"]), fname, String(finfo.get("short_tag", ""))], "warn")
 				harvest_popup.emit(target_coord, "✕ %s Destroyed" % String(finfo.get("short_name", fname)), Color(1.0, 0.60, 0.34))
+				if pmode == "evolve" or pmode == "replace":
+					tile_event_triggered.emit("RESOURCE DESTROYED", "%s was incompatible with %s (%s lost)!" % [String(card["name"]), fname, String(finfo.get("short_tag", ""))], "danger")
 		else:
 			harvest_popup.emit(target_coord, "%s %s" % [verb, String(card["name"])], Color(0.96, 0.90, 0.62))
 
@@ -1404,7 +1408,7 @@ func complete_reformation(chosen_relic_id: String) -> void:
 	var new_scale := int(age_data.get("cohort_scale", 10))
 
 	# Powers-of-Ten Map Zoom-Out & Population Cohort Promotion (preserving all built structures & staffing!)
-	var cap_bonuses := hex_map.zoom_out_for_new_age(new_radius, current_region, rng, data)
+	var cap_bonuses := hex_map.zoom_out_for_new_age(new_radius, current_region, rng, data, current_age)
 	population.promote_cohort_scale(new_scale)
 
 	# Seed new Age threats & refresh shop (top up hand to opening hand size for the new Age!)
@@ -1497,10 +1501,10 @@ func debug_jump_to_age(target_age: int) -> bool:
 	var new_radius := int(age_data.get("map_radius", 2))
 	var new_scale := int(age_data.get("cohort_scale", 1))
 	if target_age > prev_age:
-		hex_map.zoom_out_for_new_age(new_radius, current_region, rng, data)
+		hex_map.zoom_out_for_new_age(new_radius, current_region, rng, data, target_age)
 	else:
 		population.clear_all_assignments(hex_map)
-		hex_map.generate(new_radius, current_region, rng, target_age > 1)
+		hex_map.generate(new_radius, current_region, rng, target_age > 1, target_age)
 	population.cohort_scale = new_scale
 	population._update_peak()
 

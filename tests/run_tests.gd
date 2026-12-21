@@ -888,6 +888,101 @@ func _init() -> void:
 	if FileAccess.file_exists("user://test_res_compat_save.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_res_compat_save.json"))
 
+	# 7n. Age-Specific Frontier Resources & Threats + Compatible vs Incompatible Overbuilding of Old-Age Buildings
+	var fresh_save_age2f := SaveManager.new("user://test_age2_features_save.json")
+	var gs_a2f := GameState.new(data, fresh_save_age2f, steam, 77733)
+	gs_a2f.start_new_run("east_african_rift")
+	# Build two Age 1 Forager Camps on Wild Herds before entering Age 2!
+	var c_keep := Vector2i(1, 0)
+	var c_ruin := Vector2i(0, 1)
+	gs_a2f.hex_map.tiles[c_keep]["biome"] = "plains"
+	gs_a2f.hex_map.tiles[c_keep]["has_river"] = true
+	gs_a2f.hex_map.tiles[c_keep]["building_id"] = ""
+	gs_a2f.hex_map.tiles[c_keep]["feature"] = "wild_game"
+	gs_a2f.hex_map.tiles[c_keep]["feature_claimed"] = false
+	gs_a2f.hex_map.tiles[c_ruin]["biome"] = "plains"
+	gs_a2f.hex_map.tiles[c_ruin]["building_id"] = ""
+	gs_a2f.hex_map.tiles[c_ruin]["feature"] = "wild_game"
+	gs_a2f.hex_map.tiles[c_ruin]["feature_claimed"] = false
+	gs_a2f.population.normal_total = 4
+	gs_a2f.deck.hand = ["forager_camp", "forager_camp"]
+	gs_a2f.ap = 3
+	_assert(gs_a2f.play_card(0, c_keep)["ok"] and gs_a2f.play_card(0, c_ruin)["ok"],
+		"Built two Age 1 Forager Camps on Wild Herd tiles prior to Age 2 expansion")
+	# Expand to Age 2: frontier ring (dist == 3) must spawn Age 2 resources & Age 2 hazards!
+	gs_a2f.debug_jump_to_age(2)
+	var a2_sets := HexMap.get_age_feature_ids(2)
+	var a2_res_ids: Array = a2_sets["resources"]
+	var a2_haz_ids: Array = a2_sets["hazards"]
+	var found_a2_res: Array[String] = []
+	var found_a2_haz: Array[String] = []
+	var found_a1_on_frontier := 0
+	for coord_k in gs_a2f.hex_map.tiles:
+		if HexMap.hex_distance(coord_k, Vector2i.ZERO) == 3:
+			var f_id := String(gs_a2f.hex_map.tiles[coord_k].get("feature", ""))
+			if f_id.is_empty():
+				continue
+			if f_id in a2_res_ids:
+				found_a2_res.append(f_id)
+			elif f_id in a2_haz_ids:
+				found_a2_haz.append(f_id)
+			else:
+				found_a1_on_frontier += 1
+	_assert(found_a2_res.size() >= 3 and found_a2_haz.size() >= 2 and found_a1_on_frontier == 0,
+		"Age 2 frontier ring spawns Age 2 resources (%d: %s) & Age 2 threats (%d: %s) with 0 Age 1 repeats" % [
+			found_a2_res.size(), ", ".join(found_a2_res), found_a2_haz.size(), ", ".join(found_a2_haz)
+		])
+	# Overbuild old Age 1 Forager Camp on Wild Herd with COMPATIBLE Age 2 River Farmstead -> KEEPS Wild Herd & +2 Food/t bonus (no double payout)!
+	gs_a2f.resources["food"] = 20
+	gs_a2f.resources["materials"] = 20
+	gs_a2f.tech_tree.force_unlock("irrigation", 1)
+	gs_a2f.tech_tree.force_unlock("pottery_storage", 1)
+	gs_a2f.deck.hand = ["river_farmstead", "pottery_kiln"]
+	gs_a2f.ap = 3
+	var food_before_evo := int(gs_a2f.resources["food"])
+	var ov_keep := gs_a2f.play_card(0, c_keep)
+	var py_keep := gs_a2f.get_projected_yields()
+	var pt_keep: Dictionary = py_keep["per_tile"].get(c_keep, {})
+	var bd_keep: Array = py_keep["per_tile_breakdown"].get(c_keep, [])
+	_assert(ov_keep["ok"] and String(gs_a2f.hex_map.tiles[c_keep]["building_id"]) == "river_farmstead" and String(gs_a2f.hex_map.tiles[c_keep]["feature"]) == "wild_game" and bool(pt_keep.get("feature_active", false)) and ("★ Wild Herd" in " ".join(bd_keep)) and int(gs_a2f.resources["food"]) <= food_before_evo,
+		"Overbuilding old Forager Camp with compatible Age 2 River Farmstead keeps Wild Herd & factors +2 Food/t (%d Food/t, no double payout)" % int(pt_keep.get("food", 0)))
+	# Overbuild old Age 1 Forager Camp on Wild Herd with INCOMPATIBLE Age 2 Pottery Kiln -> DESTROYS Wild Herd!
+	var ov_ruin := gs_a2f.play_card(0, c_ruin)
+	var py_ruin := gs_a2f.get_projected_yields()
+	var pt_ruin: Dictionary = py_ruin["per_tile"].get(c_ruin, {})
+	var bd_ruin: Array = py_ruin["per_tile_breakdown"].get(c_ruin, [])
+	_assert(ov_ruin["ok"] and String(gs_a2f.hex_map.tiles[c_ruin]["building_id"]) == "pottery_kiln" and String(gs_a2f.hex_map.tiles[c_ruin]["feature"]).is_empty() and not bool(pt_ruin.get("feature_active", false)) and not ("★ Wild Herd" in " ".join(bd_ruin)),
+		"Overbuilding old Forager Camp with incompatible Age 2 Pottery Kiln DESTROYS Wild Herd & removes its bonus!")
+	# Age 2 Surface Copper Seam harnessed by Pottery Kiln vs Age 2 Alluvial Silt Basin destroyed by Elder Hall!
+	var c_cu := Vector2i(2, 0)
+	var c_silt := Vector2i(-2, 0)
+	gs_a2f.hex_map.tiles[c_cu]["biome"] = "hills"
+	gs_a2f.hex_map.tiles[c_cu]["building_id"] = ""
+	gs_a2f.hex_map.tiles[c_cu]["feature"] = "copper_ore"
+	gs_a2f.hex_map.tiles[c_cu]["feature_claimed"] = false
+	gs_a2f.hex_map.tiles[c_silt]["biome"] = "plains"
+	gs_a2f.hex_map.tiles[c_silt]["building_id"] = ""
+	gs_a2f.hex_map.tiles[c_silt]["feature"] = "fertile_silt"
+	gs_a2f.hex_map.tiles[c_silt]["feature_claimed"] = false
+	gs_a2f.population.normal_total = 6
+	gs_a2f.deck.hand = ["pottery_kiln", "elder_hall"]
+	gs_a2f.ap = 3
+	var b_cu := gs_a2f.play_card(0, c_cu)
+	var b_silt := gs_a2f.play_card(0, c_silt)
+	var py_a2r := gs_a2f.get_projected_yields()
+	var pt_cu: Dictionary = py_a2r["per_tile"].get(c_cu, {})
+	_assert(b_cu["ok"] and String(gs_a2f.hex_map.tiles[c_cu]["feature"]) == "copper_ore" and bool(pt_cu.get("feature_active", false)) and int(pt_cu.get("materials", 0)) >= 7 and int(pt_cu.get("insight", 0)) >= 1,
+		"Age 2 Pottery Kiln harnesses Surface Copper Seam (+3 Mat, +1 Ins/t active -> %d Mat, %d Ins/t)" % [int(pt_cu.get("materials", 0)), int(pt_cu.get("insight", 0))])
+	_assert(b_silt["ok"] and String(gs_a2f.hex_map.tiles[c_silt]["feature"]).is_empty(),
+		"Incompatible Elder Hall destroys Age 2 Alluvial Silt Basin on placement")
+	# Age 2 map hazard mitigations (Tribal Council / Watchtower for Raiders, Plant Remedies / Herb Apothecary for Blight, Irrigation / Canal for Flood)
+	_assert(HexMap.get_danger_fail_chance("raider_encampment", {}, "") > 0.35 and HexMap.get_danger_fail_chance("raider_encampment", {"village_governance": 1}, "") <= 0.15 and HexMap.get_danger_fail_chance("raider_encampment", {}, "watchtower") <= 0.15,
+		"Age 2 Rival Raider Camp risk drops with Tribal Council tech or Watchtower card")
+	_assert(HexMap.get_danger_fail_chance("blight_marsh", {}, "herb_apothecary") <= 0.12 and HexMap.get_danger_fail_chance("floodplain_rapids", {"irrigation": 1}, "") <= 0.15 and HexMap.get_danger_fail_chance("floodplain_rapids", {}, "irrigation_canal") <= 0.15,
+		"Age 2 Blight Marsh & Flood Basin risks drop with their Age 2 counter-techs and counter-buildings")
+	if FileAccess.file_exists("user://test_age2_features_save.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_age2_features_save.json"))
+
 	# 8. Smoke-load scenes/main.tscn (verifies all 3D visual scripts, shaders & HUD compile cleanly!)
 	var packed := load("res://scenes/main.tscn")
 	_assert(packed != null, "scenes/main.tscn loaded with zero GDScript or shader parse errors")

@@ -505,6 +505,137 @@ static func create_feature_mesh(feature_id: String) -> Node3D:
 				root.add_child(_box(Vector3(0.08, 0.08, 0.08), toxic, p + Vector3(0.0, 0.28, 0.0)))
 			root.add_child(_cone(0.14, 0.34, viper, Vector3(0.0, 0.17, 0.0)))
 			root.add_child(_box(Vector3(0.11, 0.11, 0.11), toxic, Vector3(0.0, 0.36, 0.0)))
+		"fertile_silt":
+			# Age 2 Alluvial Silt Basin: dark rich terraced loam + shimmering cyan rivulet + golden wild grain tufts!
+			var silt := _flat_mat(Color(0.24, 0.17, 0.10), 0.88)
+			var loam := _flat_mat(Color(0.32, 0.22, 0.13), 0.90)
+			var water := _emissive_mat(Color(0.26, 0.78, 0.96), 0.55)
+			var wheat := _flat_mat(Color(0.94, 0.78, 0.28), 0.76)
+			var stalk := _flat_mat(Color(0.42, 0.62, 0.24), 0.85)
+			root.add_child(_cyl(0.46, 0.03, silt, Vector3(0.0, 0.015, 0.0)))
+			root.add_child(_box(Vector3(0.14, 0.035, 0.72), water, Vector3(0.0, 0.022, 0.0)))
+			for side in [-1.0, 1.0]:
+				root.add_child(_box(Vector3(0.20, 0.05, 0.56), loam, Vector3(side * 0.24, 0.03, 0.0)))
+				for wz in [-0.20, 0.0, 0.20]:
+					var p := Vector3(side * 0.24, 0.05, wz)
+					root.add_child(_cyl(0.035, 0.16, stalk, p + Vector3(0.0, 0.08, 0.0)))
+					root.add_child(_cone(0.065, 0.14, wheat, p + Vector3(0.0, 0.20, 0.0)))
+		"clay_banks":
+			# Age 2 River Clay Beds: terraced terracotta clay mounds + stacked clay bricks & fired jars!
+			var clay_dark := _flat_mat(Color(0.58, 0.28, 0.16), 0.86)
+			var clay_mid := _flat_mat(Color(0.76, 0.38, 0.22), 0.82)
+			var clay_hi := _flat_mat(Color(0.86, 0.50, 0.30), 0.76)
+			var mud := _flat_mat(Color(0.44, 0.26, 0.16), 0.90)
+			root.add_child(_cyl(0.44, 0.03, mud, Vector3(0.0, 0.015, 0.0)))
+			root.add_child(_box(Vector3(0.46, 0.14, 0.30), clay_dark, Vector3(-0.08, 0.08, -0.08)))
+			root.add_child(_box(Vector3(0.32, 0.10, 0.22), clay_mid, Vector3(-0.10, 0.19, -0.06)))
+			root.add_child(_box(Vector3(0.20, 0.08, 0.14), clay_hi, Vector3(0.22, 0.06, 0.14)))
+			root.add_child(_box(Vector3(0.20, 0.08, 0.14), clay_mid, Vector3(0.22, 0.14, 0.14)))
+			for jpos in [Vector3(-0.26, 0.0, 0.20), Vector3(-0.12, 0.0, 0.26)]:
+				root.add_child(_cyl(0.065, 0.16, clay_hi, jpos + Vector3(0.0, 0.09, 0.0)))
+				root.add_child(_cyl(0.04, 0.06, clay_dark, jpos + Vector3(0.0, 0.19, 0.0)))
+		"copper_ore":
+			# Age 2 Surface Copper Seam: dark slate outcrop veined with bright copper-orange & malachite-green ore!
+			var slate := _flat_mat(Color(0.26, 0.28, 0.32), 0.84)
+			var copper := _emissive_mat(Color(0.92, 0.48, 0.20), 0.65)
+			var malachite := _emissive_mat(Color(0.22, 0.84, 0.54), 0.60)
+			root.add_child(_cyl(0.44, 0.03, slate, Vector3(0.0, 0.015, 0.0)))
+			for i in range(4):
+				var a := float(i) * 1.57 + 0.35
+				var p := Vector3(cos(a) * 0.22, 0.0, sin(a) * 0.22)
+				var rk := _cone(0.14, 0.32, slate, p + Vector3(0.0, 0.15, 0.0))
+				rk.rotation_degrees = Vector3(12, float(i) * 70.0, -8)
+				root.add_child(rk)
+				var vein := _box(Vector3(0.09, 0.16, 0.09), copper if (i % 2 == 0) else malachite, p + Vector3(0.0, 0.24, 0.0))
+				vein.rotation_degrees = Vector3(18, float(i) * 55.0, 22)
+				root.add_child(vein)
+			root.add_child(_cone(0.18, 0.40, slate, Vector3(0.0, 0.19, 0.0)))
+			var crown := _box(Vector3(0.13, 0.18, 0.13), copper, Vector3(0.03, 0.33, 0.02))
+			crown.rotation_degrees = Vector3(20, 35, 16)
+			root.add_child(crown)
+		"wild_livestock":
+			# Age 2 Wild Aurochs & Sheep: dark horned aurochs bull + woolly ivory sheep on green pasture!
+			var pasture := _flat_mat(Color(0.26, 0.48, 0.20), 0.90)
+			var bull := _flat_mat(Color(0.28, 0.18, 0.12), 0.86)
+			var wool := _flat_mat(Color(0.95, 0.93, 0.86), 0.88)
+			var face := _flat_mat(Color(0.22, 0.18, 0.16), 0.85)
+			var horn := _flat_mat(Color(0.92, 0.86, 0.72), 0.65)
+			root.add_child(_cyl(0.45, 0.02, pasture, Vector3(0.0, 0.012, 0.0)))
+			# Sturdy Aurochs Bull
+			var ox := Node3D.new()
+			ox.position = Vector3(-0.14, 0.0, -0.06)
+			ox.rotation.y = 0.55
+			ox.add_child(_box(Vector3(0.18, 0.18, 0.30), bull, Vector3(0.0, 0.20, 0.0)))
+			ox.add_child(_box(Vector3(0.14, 0.14, 0.14), bull, Vector3(0.0, 0.23, 0.18)))
+			for side in [-1.0, 1.0]:
+				var h := _cone(0.025, 0.14, horn, Vector3(side * 0.10, 0.30, 0.20))
+				h.rotation_degrees = Vector3(15, 0, -side * 48)
+				ox.add_child(h)
+			for lx in [-0.06, 0.06]:
+				for lz in [-0.10, 0.10]:
+					ox.add_child(_box(Vector3(0.045, 0.13, 0.045), bull, Vector3(lx, 0.065, lz)))
+			root.add_child(ox)
+			# Two Woolly Sheep
+			for sdata in [[Vector3(0.20, 0.0, 0.14), -0.8], [Vector3(0.16, 0.0, -0.20), 2.1]]:
+				var sh := Node3D.new()
+				sh.position = sdata[0]
+				sh.rotation.y = sdata[1]
+				sh.add_child(_box(Vector3(0.13, 0.12, 0.18), wool, Vector3(0.0, 0.13, 0.0)))
+				sh.add_child(_box(Vector3(0.08, 0.08, 0.09), face, Vector3(0.0, 0.15, 0.11)))
+				for lx in [-0.04, 0.04]:
+					for lz in [-0.06, 0.06]:
+						sh.add_child(_box(Vector3(0.03, 0.08, 0.03), face, Vector3(lx, 0.04, lz)))
+				root.add_child(sh)
+		"raider_encampment":
+			# Age 2 Rival Raider Camp: dark timber palisade stakes + crimson war-tent + burning warning braziers!
+			var dirt := _flat_mat(Color(0.32, 0.18, 0.12), 0.92)
+			var stake := _flat_mat(Color(0.28, 0.16, 0.09), 0.88)
+			var tent := _flat_mat(Color(0.56, 0.14, 0.12), 0.80)
+			var warn_glow := _emissive_mat(Color(1.0, 0.26, 0.16), 1.25)
+			root.add_child(_cyl(0.44, 0.025, dirt, Vector3(0.0, 0.012, 0.0)))
+			for m_i in range(8):
+				var ma := float(m_i) * (TAU / 8.0)
+				var mp := Vector3(cos(ma) * 0.44, 0.15, sin(ma) * 0.44)
+				var st := _cone(0.045, 0.30, stake, mp)
+				st.rotation_degrees = Vector3(sin(ma) * 14.0, 0.0, -cos(ma) * 14.0)
+				root.add_child(st)
+				if m_i % 2 == 0:
+					root.add_child(_box(Vector3(0.065, 0.08, 0.065), warn_glow, Vector3(cos(ma) * 0.56, 0.045, sin(ma) * 0.56)))
+			root.add_child(_cone(0.24, 0.36, tent, Vector3(-0.06, 0.18, -0.04)))
+			root.add_child(_box(Vector3(0.10, 0.12, 0.10), warn_glow, Vector3(0.18, 0.07, 0.14)))
+		"blight_marsh":
+			# Age 2 Miasma Blight Marsh: stagnant dark-violet bog + twisted dead reeds + glowing violet/acid spore pods!
+			var bog := _flat_mat(Color(0.16, 0.11, 0.22), 0.35)
+			var reed := _flat_mat(Color(0.22, 0.24, 0.16), 0.88)
+			var spore := _emissive_mat(Color(0.76, 0.28, 0.98), 1.35)
+			var acid := _emissive_mat(Color(0.54, 0.94, 0.24), 1.10)
+			root.add_child(_cyl(0.46, 0.022, bog, Vector3(0.0, 0.012, 0.0)))
+			for m_i in range(6):
+				var ma := float(m_i) * (TAU / 6.0)
+				var mp := Vector3(cos(ma) * 0.55, 0.045, sin(ma) * 0.55)
+				root.add_child(_box(Vector3(0.055, 0.08, 0.055), spore if (m_i % 2 == 0) else acid, mp))
+			for i in range(5):
+				var a := float(i) * (TAU / 5.0) + 0.25
+				var p := Vector3(cos(a) * 0.22, 0.0, sin(a) * 0.22)
+				root.add_child(_cyl(0.03, 0.28, reed, p + Vector3(0.0, 0.14, 0.0)))
+				root.add_child(_box(Vector3(0.09, 0.09, 0.09), spore if (i % 2 == 0) else acid, p + Vector3(0.0, 0.30, 0.0)))
+			root.add_child(_box(Vector3(0.14, 0.14, 0.14), spore, Vector3(0.0, 0.16, 0.0)))
+		"floodplain_rapids":
+			# Age 2 Violent Flood Basin: surging bright-cyan rapids + whitewater foam + jagged boulders + warning markers!
+			var torrent := _emissive_mat(Color(0.16, 0.66, 0.96), 0.85)
+			var foam := _emissive_mat(Color(0.86, 0.96, 1.0), 1.10)
+			var boulder := _flat_mat(Color(0.32, 0.34, 0.38), 0.86)
+			var warn_glow := _emissive_mat(Color(1.0, 0.34, 0.18), 1.10)
+			root.add_child(_cyl(0.46, 0.03, torrent, Vector3(0.0, 0.016, 0.0)))
+			for m_i in range(6):
+				var ma := float(m_i) * (TAU / 6.0) + 0.20
+				root.add_child(_box(Vector3(0.055, 0.085, 0.055), warn_glow, Vector3(cos(ma) * 0.56, 0.045, sin(ma) * 0.56)))
+			for bpos in [Vector3(-0.20, 0.10, -0.14), Vector3(0.22, 0.11, 0.12), Vector3(-0.08, 0.09, 0.22)]:
+				root.add_child(_cone(0.12, 0.22, boulder, bpos))
+			for fpos in [Vector3(-0.04, 0.05, -0.16), Vector3(0.08, 0.06, 0.0), Vector3(-0.12, 0.05, 0.06), Vector3(0.14, 0.05, -0.18)]:
+				var fm := _box(Vector3(0.16, 0.07, 0.09), foam, fpos)
+				fm.rotation_degrees = Vector3(0, 32, 0)
+				root.add_child(fm)
 	return root
 
 

@@ -22,7 +22,7 @@ var origin_capital_bonuses: Dictionary = {"food": 0, "materials": 0, "insight": 
 var origin_capital_name: String = "Cradle Hearth"
 
 
-func generate(map_radius: int, region: Dictionary, rng: RandomNumberGenerator, preserve_capital: bool = false) -> void:
+func generate(map_radius: int, region: Dictionary, rng: RandomNumberGenerator, preserve_capital: bool = false, target_age: int = 1) -> void:
 	radius = map_radius
 	region_id = String(region.get("id", "east_african_rift"))
 	if not preserve_capital:
@@ -164,8 +164,8 @@ func generate(map_radius: int, region: Dictionary, rng: RandomNumberGenerator, p
 	# 5. Carve continuous Civ-style Rivers BETWEEN hexes (guaranteed to border Origin Capital (0,0)!)
 	_carve_river_edges(rng)
 
-	# 6. Populate Bountiful Natural Resources (Wild Herds, Berry Groves, Flint Veins, Herbs) & Dangerous Fauna!
-	_populate_tile_features(center_neighbors, rng)
+	# 6. Populate Bountiful Natural Resources & Age-Specific Map Threats!
+	_populate_tile_features(center_neighbors, rng, target_age)
 
 
 static func get_building_era_efficiency(building_age: int, current_age: int) -> float:
@@ -177,7 +177,7 @@ static func get_building_era_efficiency(building_age: int, current_age: int) -> 
 	return 0.15
 
 
-func zoom_out_for_new_age(new_radius: int, region: Dictionary, rng: RandomNumberGenerator, data: DataLoader) -> Dictionary:
+func zoom_out_for_new_age(new_radius: int, region: Dictionary, rng: RandomNumberGenerator, data: DataLoader, target_age: int = 2) -> Dictionary:
 	# Preserve the existing inner valley and EVERY built structure intact, then expand a new outer frontier ring!
 	var built_count := 0
 	for coord in tiles:
@@ -321,8 +321,8 @@ func zoom_out_for_new_age(new_radius: int, region: Dictionary, rng: RandomNumber
 	# 5. Extend a freshwater tributary edge into the newly discovered frontier ring
 	_extend_river_into_ring(new_coords, rng)
 
-	# 6. Populate frontier Resources & Dangerous Fauna ONLY on the newly discovered outer ring
-	_populate_frontier_features(new_coords, rng)
+	# 6. Populate Age-specific Frontier Resources & Map Threats ONLY on the newly discovered outer ring
+	_populate_frontier_features(new_coords, rng, target_age)
 	sync_irrigation_soil()
 	return origin_capital_bonuses.duplicate()
 
@@ -371,31 +371,79 @@ func _extend_river_into_ring(new_coords: Array[Vector2i], rng: RandomNumberGener
 		added += 1
 
 
-func _populate_frontier_features(new_coords: Array[Vector2i], rng: RandomNumberGenerator) -> void:
+func _populate_frontier_features(new_coords: Array[Vector2i], rng: RandomNumberGenerator, target_age: int = 2) -> void:
 	var usable_land: Array[Vector2i] = []
 	for c in new_coords:
 		var b := String(tiles[c]["biome"])
 		if b == "plains" or b == "forest" or b == "hills" or b == "coast":
 			usable_land.append(c)
 	_shuffle_coords(usable_land, rng)
-	var resource_order: Array[String] = ["wild_game", "wild_berries", "flint_deposit"]
-	for fid in resource_order:
+
+	var age_sets := get_age_feature_ids(target_age)
+	var resource_order: Array = age_sets["resources"]
+	var danger_order: Array = age_sets["hazards"]
+
+	for raw_fid in resource_order:
+		var fid := String(raw_fid)
+		var chosen := Vector2i(999, 999)
 		for c in usable_land:
 			if not String(tiles[c]["feature"]).is_empty():
 				continue
 			var b := String(tiles[c]["biome"])
-			if (fid == "wild_game" and (b == "plains" or b == "forest")) \
-					or (fid == "wild_berries" and (b == "forest" or b == "plains")) \
-					or (fid == "flint_deposit" and (b == "hills" or b == "coast" or b == "plains")):
-				tiles[c]["feature"] = fid
+			var fresh := is_natural_freshwater(c)
+			var ok := false
+			match fid:
+				"wild_game", "wild_livestock":
+					ok = (b == "plains" or b == "forest")
+				"wild_berries", "medicinal_herbs":
+					ok = (b == "forest" or b == "plains")
+				"flint_deposit", "copper_ore":
+					ok = (b == "hills" or b == "coast")
+				"fertile_silt":
+					ok = fresh or b == "plains" or b == "coast"
+				"clay_banks":
+					ok = fresh or b == "coast" or b == "plains"
+				_:
+					ok = true
+			if ok:
+				chosen = c
 				break
-	var danger_order: Array[String] = ["mammoth_herd", "venomous_wilds"]
-	for dfid in danger_order:
+		if chosen == Vector2i(999, 999):
+			for c in usable_land:
+				if String(tiles[c]["feature"]).is_empty():
+					chosen = c
+					break
+		if chosen != Vector2i(999, 999):
+			tiles[chosen]["feature"] = fid
+
+	for raw_dfid in danger_order:
+		var dfid := String(raw_dfid)
+		var chosen := Vector2i(999, 999)
 		for c in usable_land:
 			if not String(tiles[c]["feature"]).is_empty():
 				continue
-			tiles[c]["feature"] = dfid
-			break
+			var b := String(tiles[c]["biome"])
+			var fresh := is_natural_freshwater(c)
+			var ok := false
+			match dfid:
+				"raider_encampment", "mammoth_herd":
+					ok = (b == "plains" or b == "hills")
+				"blight_marsh", "venomous_wilds":
+					ok = (b == "forest" or b == "coast")
+				"floodplain_rapids":
+					ok = fresh or b == "coast" or b == "plains"
+				_:
+					ok = true
+			if ok:
+				chosen = c
+				break
+		if chosen == Vector2i(999, 999):
+			for c in usable_land:
+				if String(tiles[c]["feature"]).is_empty():
+					chosen = c
+					break
+		if chosen != Vector2i(999, 999):
+			tiles[chosen]["feature"] = dfid
 
 
 func get_tile(coord: Vector2i) -> Dictionary:
@@ -1070,11 +1118,142 @@ static func get_feature_info(feature_id: String) -> Dictionary:
 				"mitigate_tech_name": "Plant Remedies",
 				"mitigate_chance": 0.12,
 				"hunter_chance": 0.18,
+				"mitigate_cards": ["hunting_party", "herb_apothecary"],
+				"mitigate_card_hint": "Hunting Party / Herb Apothecary",
 				"immediate_payout": {"insight": 6, "food": 3, "materials": 3},
 				"summary": "Deadly serpents & toxic spores! Building risks Envenomation (Card BURNED with no build & -1 Human). Conquering pays +6 Insight, +3 Food, +3 Mat!",
 			}
+		# ── Age 2 (Agrarian Dawn) Frontier Resources ─────────────────────────
+		"fertile_silt":
+			return {
+				"id": "fertile_silt",
+				"age": 2,
+				"name": "Alluvial Silt Basin",
+				"short_name": "Silt",
+				"icon_id": "food",
+				"dangerous": false,
+				"short_tag": "+3 Food/t",
+				"yields": {"food": 3},
+				"immediate_payout": {"food": 4},
+				"mortality_reduction": 0.0,
+				"compatible_buildings": ["river_farmstead", "irrigation_canal", "granary", "forager_camp", "pottery_kiln", "herb_apothecary"],
+				"compatible_hint": "Farming / Irrigation / Grain / Pottery buildings",
+				"summary": "Age 2 mineral-rich floodplain silt. +3 Food/t when worked by Farming/Irrigation/Grain buildings (+4 Food immediately; incompatible buildings ruin the silt bed).",
+			}
+		"clay_banks":
+			return {
+				"id": "clay_banks",
+				"age": 2,
+				"name": "River Clay Beds",
+				"short_name": "Clay",
+				"icon_id": "materials",
+				"dangerous": false,
+				"short_tag": "+3 Mat/t",
+				"yields": {"materials": 3},
+				"immediate_payout": {"materials": 4},
+				"mortality_reduction": 0.0,
+				"compatible_buildings": ["pottery_kiln", "stone_shelter", "clay_archive", "irrigation_canal", "elder_hall", "stone_gatherer", "flint_workshop"],
+				"compatible_hint": "Pottery / Masonry / Archive / Craft buildings",
+				"summary": "Age 2 fine potter's clay deposit. +3 Materials/t when worked by Pottery/Masonry/Craft buildings (+4 Mat immediately; incompatible buildings bury the clay beds).",
+			}
+		"copper_ore":
+			return {
+				"id": "copper_ore",
+				"age": 2,
+				"name": "Surface Copper Seam",
+				"short_name": "Copper",
+				"icon_id": "materials",
+				"dangerous": false,
+				"short_tag": "+3 Mat, +1 Ins/t",
+				"yields": {"materials": 3, "insight": 1},
+				"immediate_payout": {"materials": 4, "insight": 2},
+				"mortality_reduction": 0.0,
+				"compatible_buildings": ["pottery_kiln", "flint_workshop", "stone_shelter", "elder_hall", "stone_gatherer", "clay_archive"],
+				"compatible_hint": "Kiln / Smelting / Quarry / Craft buildings",
+				"summary": "Age 2 gleaming malachite & native copper seam. +3 Mat & +1 Insight/t when worked by Kiln/Craft/Masonry buildings (+4 Mat, +2 Ins immediately; incompatible buildings destroy the seam).",
+			}
+		"wild_livestock":
+			return {
+				"id": "wild_livestock",
+				"age": 2,
+				"name": "Wild Aurochs & Sheep",
+				"short_name": "Aurochs",
+				"icon_id": "food",
+				"dangerous": false,
+				"short_tag": "+2 Food, +1 Wrm/t",
+				"yields": {"food": 2, "warmth": 1},
+				"immediate_payout": {"food": 3, "warmth": 2},
+				"mortality_reduction": 0.0,
+				"compatible_buildings": ["river_farmstead", "granary", "forager_camp", "hunting_party", "herb_apothecary", "storyteller_circle"],
+				"compatible_hint": "Pastoral / Farming / Granary / Hunting buildings",
+				"summary": "Age 2 herds ready for domestication. +2 Food & +1 Warmth/t when worked by Farming/Pastoral/Hunting buildings (+3 Food, +2 Warmth immediately; incompatible buildings scatter the herds).",
+			}
+		# ── Age 2 (Agrarian Dawn) Frontier Map Threats ───────────────────────
+		"raider_encampment":
+			return {
+				"id": "raider_encampment",
+				"age": 2,
+				"name": "Rival Raider Camp",
+				"dangerous": true,
+				"short_tag": "⚠ RAIDERS",
+				"base_fail_chance": 0.40,
+				"mitigate_tech": "village_governance",
+				"mitigate_tech_name": "Tribal Council",
+				"mitigate_chance": 0.14,
+				"hunter_chance": 0.12,
+				"mitigate_cards": ["watchtower", "hunting_party"],
+				"mitigate_card_hint": "Watchtower / Hunting Party",
+				"immediate_payout": {"food": 6, "materials": 6, "insight": 4},
+				"summary": "Hostile Neolithic warband! Building risks Raid Ambush (Card BURNED with no build & population loss). Conquering claims +6 Food, +6 Mat, +4 Insight!",
+			}
+		"blight_marsh":
+			return {
+				"id": "blight_marsh",
+				"age": 2,
+				"name": "Miasma Blight Marsh",
+				"dangerous": true,
+				"short_tag": "⚠ BLIGHT",
+				"base_fail_chance": 0.35,
+				"mitigate_tech": "early_herbalism",
+				"mitigate_tech_name": "Plant Remedies",
+				"mitigate_chance": 0.12,
+				"hunter_chance": 0.10,
+				"mitigate_cards": ["herb_apothecary"],
+				"mitigate_card_hint": "Herb Apothecary",
+				"immediate_payout": {"insight": 8, "food": 4, "materials": 3},
+				"summary": "Fever-ridden stagnant marsh! Building risks Plague Outbreak (Card BURNED with no build & population loss). Reclaiming yields +8 Insight, +4 Food, +3 Mat!",
+			}
+		"floodplain_rapids":
+			return {
+				"id": "floodplain_rapids",
+				"age": 2,
+				"name": "Violent Flood Basin",
+				"dangerous": true,
+				"short_tag": "⚠ FLOOD",
+				"base_fail_chance": 0.38,
+				"mitigate_tech": "irrigation",
+				"mitigate_tech_name": "Irrigation",
+				"mitigate_chance": 0.14,
+				"hunter_chance": 0.12,
+				"mitigate_cards": ["irrigation_canal", "stone_shelter"],
+				"mitigate_card_hint": "Irrigation Canal / Stone Shelter",
+				"immediate_payout": {"food": 7, "materials": 5, "insight": 3},
+				"summary": "Uncontrolled raging river basin! Building risks Washout (Card BURNED with no build & population loss). Taming yields +7 Food, +5 Mat, +3 Insight!",
+			}
 		_:
 			return {}
+
+
+static func get_age_feature_ids(age_id: int) -> Dictionary:
+	if age_id >= 2:
+		return {
+			"resources": ["fertile_silt", "clay_banks", "copper_ore", "wild_livestock"],
+			"hazards": ["raider_encampment", "blight_marsh", "floodplain_rapids"],
+		}
+	return {
+		"resources": ["wild_game", "wild_berries", "flint_deposit", "medicinal_herbs"],
+		"hazards": ["apex_predators", "mammoth_herd", "venomous_wilds"],
+	}
 
 
 static func is_dangerous_feature(feature_id: String) -> bool:
@@ -1100,7 +1279,8 @@ static func get_danger_fail_chance(feature_id: String, discovered_techs: Diction
 	var mit_tech := String(info.get("mitigate_tech", ""))
 	if not mit_tech.is_empty() and discovered_techs.has(mit_tech):
 		chance = minf(chance, float(info.get("mitigate_chance", 0.15)))
-	if card_id == "hunting_party":
+	var mit_cards: Array = info.get("mitigate_cards", ["hunting_party"])
+	if not card_id.is_empty() and (card_id in mit_cards):
 		chance = minf(chance, float(info.get("hunter_chance", 0.10)))
 	return chance
 
@@ -1114,30 +1294,32 @@ static func format_payout(payout: Dictionary) -> String:
 	return ", ".join(parts)
 
 
-func _populate_tile_features(center_neighbors: Array[Vector2i], rng: RandomNumberGenerator) -> void:
+func _populate_tile_features(center_neighbors: Array[Vector2i], rng: RandomNumberGenerator, target_age: int = 1) -> void:
 	# Keep Origin Capital (0,0) clean & safe; keep first 2 Turn-1 neighbors free of dangerous fauna!
 	var safe_no_danger: Dictionary = {Vector2i.ZERO: true}
 	if center_neighbors.size() >= 2:
 		safe_no_danger[center_neighbors[0]] = true
 		safe_no_danger[center_neighbors[1]] = true
 
-	var scale_mult := 1 if radius <= 2 else 2
-	var usable_land: Array[Vector2i] = []
+	var inner_land: Array[Vector2i] = []
+	var frontier_ring: Array[Vector2i] = []
 	for c in tiles:
 		if c == Vector2i.ZERO:
 			continue
 		var b := String(tiles[c]["biome"])
-		if b == "plains" or b == "forest" or b == "hills" or b == "coast":
-			usable_land.append(c)
-	_shuffle_coords(usable_land, rng)
+		if target_age >= 2 and hex_distance(c, Vector2i.ZERO) >= 3:
+			frontier_ring.append(c)
+		elif b == "plains" or b == "forest" or b == "hills" or b == "coast":
+			inner_land.append(c)
+	_shuffle_coords(inner_land, rng)
 
-	# 1. Place Bountiful Resource Tiles (Animals, Food Groves, Flint Veins, Herb Glades)
+	# 1. Place Age 1 Inner Valley Resources (Animals, Food Groves, Flint Veins, Herb Glades)
 	var resource_order: Array[String] = ["wild_game", "wild_berries", "flint_deposit", "medicinal_herbs"]
-	if scale_mult >= 2:
+	if target_age <= 1 and radius >= 3:
 		resource_order.append_array(["wild_game", "wild_berries", "flint_deposit"])
 	for fid in resource_order:
 		var chosen := Vector2i(999, 999)
-		for c in usable_land:
+		for c in inner_land:
 			if not String(tiles[c]["feature"]).is_empty():
 				continue
 			var b := String(tiles[c]["biome"])
@@ -1156,15 +1338,15 @@ func _populate_tile_features(center_neighbors: Array[Vector2i], rng: RandomNumbe
 		if chosen != Vector2i(999, 999):
 			tiles[chosen]["feature"] = fid
 
-	# 2. Place Dangerous Fauna Tiles (Apex Predator Den, Bull Mammoth Territory, Venomous Viper Nest)
+	# 2. Place Age 1 Inner Valley Dangerous Fauna (Apex Predator Den, Bull Mammoth Territory, Venomous Viper Nest)
 	var danger_order: Array[String] = ["apex_predators", "mammoth_herd"]
 	if rng.randf() < 0.5:
 		danger_order = ["apex_predators", "venomous_wilds"]
-	if scale_mult >= 2:
+	if target_age <= 1 and radius >= 3:
 		danger_order = ["apex_predators", "mammoth_herd", "venomous_wilds", "apex_predators"]
 	for dfid in danger_order:
 		var chosen := Vector2i(999, 999)
-		for c in usable_land:
+		for c in inner_land:
 			if safe_no_danger.has(c) or not String(tiles[c]["feature"]).is_empty():
 				continue
 			var b := String(tiles[c]["biome"])
@@ -1178,9 +1360,13 @@ func _populate_tile_features(center_neighbors: Array[Vector2i], rng: RandomNumbe
 				chosen = c
 				break
 		if chosen == Vector2i(999, 999):
-			for c in usable_land:
+			for c in inner_land:
 				if not safe_no_danger.has(c) and String(tiles[c]["feature"]).is_empty():
 					chosen = c
 					break
 		if chosen != Vector2i(999, 999):
 			tiles[chosen]["feature"] = dfid
+
+	# 3. If generating directly at Age 2+, populate the outer frontier ring with Age 2 resources & threats!
+	if target_age >= 2 and not frontier_ring.is_empty():
+		_populate_frontier_features(frontier_ring, rng, target_age)
