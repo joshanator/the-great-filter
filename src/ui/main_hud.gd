@@ -93,8 +93,11 @@ var log_panel: PanelContainer
 var log_box: VBoxContainer
 
 # Bottom Card Hand & Interactive Deck Piles
-var hand_center: CenterContainer
-var hand_box: HBoxContainer
+var hand_center: Control
+var hand_box: Control
+var _hand_cards: Array[CardWidget] = []
+var _hand_hovered_index: int = -1
+var _hand_tweens: Dictionary = {}
 var deck_counts_lbl: Label
 var deck_view_btn: Button
 var draw_pile_btn: Button
@@ -143,6 +146,13 @@ var reform_purge_lbl: Label
 var summary_modal: PanelContainer
 var summary_text: RichTextLabel
 var dependent_modal: PanelContainer
+
+var card_inspect_backdrop: Control
+var card_inspect_modal: PanelContainer
+var card_inspect_preview_slot: Control
+var card_inspect_details_box: VBoxContainer
+var card_inspect_play_btn: Button
+var _inspected_card_hand_idx: int = -1
 var dev_panel: PanelContainer
 var dev_ages_box: VBoxContainer
 
@@ -174,7 +184,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				refresh()
 				return
 			if ke.keycode == KEY_ESCAPE:
-				if menu_popover != null and menu_popover.visible:
+				if card_inspect_backdrop != null and card_inspect_backdrop.visible:
+					_close_card_inspector()
+				elif menu_popover != null and menu_popover.visible:
 					menu_popover.visible = false
 				elif deck_modal != null and deck_modal.visible:
 					deck_modal.visible = false
@@ -197,7 +209,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 			# Quick HUD toggle hotkeys when no modal blocks input
 			var any_modal := (
-				(dependent_modal != null and dependent_modal.visible)
+				(card_inspect_backdrop != null and card_inspect_backdrop.visible)
+				or (dependent_modal != null and dependent_modal.visible)
 				or (deck_modal != null and deck_modal.visible)
 				or (dev_panel != null and dev_panel.visible)
 				or (dilemma_modal != null and dilemma_modal.visible)
@@ -232,6 +245,7 @@ func _sync_viewport_size() -> void:
 	if vp != null:
 		position = Vector2.ZERO
 		size = vp.get_visible_rect().size
+		_layout_hand_cards(_hand_hovered_index, false)
 
 
 func bind(game_state: GameState, world: DioramaWorld) -> void:
@@ -1091,6 +1105,13 @@ func _refresh_horizon() -> void:
 
 
 func _refresh_hand() -> void:
+	for tw_key in _hand_tweens:
+		var tw: Tween = _hand_tweens[tw_key] as Tween
+		if tw != null and tw.is_valid():
+			tw.kill()
+	_hand_tweens.clear()
+	_hand_cards.clear()
+	_hand_hovered_index = -1
 	for ch in hand_box.get_children():
 		ch.queue_free()
 	if armed_card_index >= state.deck.hand.size():
@@ -1112,15 +1133,31 @@ func _refresh_hand() -> void:
 		if not is_struct:
 			playable = state.can_play_card(i)["ok"]
 		var cw := CardWidget.new()
+		cw.hand_managed = true
 		cw.setup(i, card, i == armed_card_index, playable, state.ap, state.resources, state.data, state.population.cohort_scale)
+		cw.size = cw.custom_minimum_size
 		cw.card_clicked.connect(_on_card_clicked)
+		cw.card_hovered.connect(_on_hand_card_hovered)
+		cw.card_inspect_requested.connect(_open_card_inspector)
 		hand_box.add_child(cw)
+		_hand_cards.append(cw)
+	_layout_hand_cards(-1, false)
 
 	var turn_draw := state.get_turn_draw_count()
-	var max_h := state.get_max_hand_size()
+	var mh_bd := state.get_max_hand_size_breakdown()
+	var max_h := int(mh_bd["total"])
 	var hand_full := state.deck.hand.size() >= max_h
+	var mh_parts: Array[String] = ["%d Base" % int(mh_bd["base"])]
+	if int(mh_bd["dna"]) > 0:
+		mh_parts.append("+%d DNA" % int(mh_bd["dna"]))
+	if int(mh_bd["tech"]) > 0:
+		mh_parts.append("+%d Tech" % int(mh_bd["tech"]))
+	if int(mh_bd["buildings"]) > 0:
+		mh_parts.append("+%d Storage" % int(mh_bd["buildings"]))
 	deck_counts_lbl.text = "%d/%d%s · +%d/t" % [state.deck.hand.size(), max_h, " FULL" if hand_full else "", turn_draw]
-	deck_counts_lbl.tooltip_text = "Hand: %d / %d max  |  Fresh Draw per Turn: %d\nUnplayed cards (except Retain) go to Discard at End Turn.\nBought cards shuffle randomly into your Draw pile." % [state.deck.hand.size(), max_h, turn_draw]
+	deck_counts_lbl.tooltip_text = "Hand: %d / %d max (%s)  |  Fresh Draw/Turn: %d\nIncrease Max Hand via Ancestral Memory DNA or Granaries / Clay Archives.\nUnplayed cards (except Retain) discard at End Turn. Click ⊕ or Right-Click any card to enlarge." % [
+		state.deck.hand.size(), max_h, " ".join(mh_parts), turn_draw
+	]
 	deck_counts_lbl.add_theme_color_override("font_color", Color(1.0, 0.72, 0.34) if hand_full else Color(0.84, 0.80, 0.72))
 	if deck_view_btn != null:
 		deck_view_btn.text = "%d" % state.deck.get_all_deck_cards().size()
@@ -1150,6 +1187,80 @@ func _refresh_hand() -> void:
 		else:
 			hint_panel.visible = false
 	_refresh_hover_tooltip()
+
+
+func _on_hand_card_hovered(idx: int, is_hovered: bool) -> void:
+	if is_hovered:
+		_hand_hovered_index = idx
+	elif _hand_hovered_index == idx:
+		_hand_hovered_index = -1
+	_layout_hand_cards(_hand_hovered_index, true)
+
+
+func _layout_hand_cards(hovered_idx: int = -1, animate: bool = false) -> void:
+	if hand_box == null or _hand_cards.is_empty():
+		return
+	var n := _hand_cards.size()
+	var card_w := 206.0
+	var card_h := 256.0
+	for cw_m in _hand_cards:
+		if cw_m != null and is_instance_valid(cw_m):
+			var ms := cw_m.get_combined_minimum_size()
+			card_w = clampf(maxf(card_w, ms.x), 206.0, 240.0)
+	var avail_w := hand_box.size.x
+	if avail_w < 100.0:
+		avail_w = maxf(260.0, size.x - 592.0)
+	var avail_h := hand_box.size.y
+	if avail_h < 100.0:
+		avail_h = 264.0
+
+	var max_gap := 10.0
+	var step := 0.0
+	if n > 1:
+		step = minf(card_w + max_gap, maxf(32.0, (avail_w - card_w) / float(n - 1)))
+	var total_w := card_w + step * float(maxi(0, n - 1))
+	var start_x := maxf(0.0, (avail_w - total_w) * 0.5)
+	var overlap_amt := maxf(0.0, card_w - step) if n > 1 else 0.0
+	var spread_near := minf(42.0, overlap_amt * 0.55)
+	var spread_far := spread_near * 0.45
+
+	for i in range(n):
+		var cw: CardWidget = _hand_cards[i]
+		if cw == null or not is_instance_valid(cw):
+			continue
+		var norm_t := (float(i) / float(n - 1) - 0.5) * 2.0 if n > 1 else 0.0
+		var arch_y := absf(norm_t) * (8.0 if n >= 4 else 0.0)
+		var base_x := start_x + step * float(i)
+		var base_y := (avail_h - card_h) + arch_y
+		var is_hov := (i == hovered_idx)
+		var is_arm := (i == armed_card_index)
+
+		var target_x := base_x
+		if hovered_idx >= 0 and not is_hov and overlap_amt > 1.0:
+			var dist := absi(i - hovered_idx)
+			var push := spread_near if dist == 1 else (spread_far if dist == 2 else 0.0)
+			if i < hovered_idx:
+				target_x = maxf(0.0, base_x - push)
+			else:
+				target_x = minf(maxf(0.0, avail_w - card_w), base_x + push)
+
+		var target_y := base_y - (40.0 if is_hov else (16.0 if is_arm else 0.0))
+		var target_pos := Vector2(target_x, target_y)
+		var target_scale := Vector2(1.10, 1.10) if is_hov else (Vector2(1.04, 1.04) if is_arm else Vector2.ONE)
+		cw.z_index = 60 if is_hov else ((24 + i) if is_arm else (2 + i))
+
+		if _hand_tweens.has(i):
+			var old_tw: Tween = _hand_tweens[i] as Tween
+			if old_tw != null and old_tw.is_valid():
+				old_tw.kill()
+		if animate and is_inside_tree():
+			var tw := create_tween().set_parallel(true)
+			tw.tween_property(cw, "position", target_pos, 0.12).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+			tw.tween_property(cw, "scale", target_scale, 0.12).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+			_hand_tweens[i] = tw
+		else:
+			cw.position = target_pos
+			cw.scale = target_scale
 
 
 func _on_hex_hovered(coord: Vector2i) -> void:
@@ -1695,6 +1806,8 @@ func _refresh_shop_modal() -> void:
 
 		var cw := CardWidget.new()
 		cw.setup(-1, card, bool(offer["frozen"]), not bool(offer["sold"]), 99, {}, state.data, state.population.cohort_scale)
+		cw.card_inspect_requested.connect(_open_card_inspector)
+		cw.card_clicked.connect(func(_idx: int): _open_card_inspector(card, -1))
 		box.add_child(cw)
 
 		var btn_spacer := Control.new()
@@ -1917,6 +2030,8 @@ func _refresh_reformation_modal() -> void:
 		reform_relic_box.add_child(vb)
 		var cw := CardWidget.new()
 		cw.setup(-1, card, false, true, 99, {}, state.data, next_scale)
+		cw.card_inspect_requested.connect(_open_card_inspector)
+		cw.card_clicked.connect(func(_idx: int): _open_card_inspector(card, -1))
 		vb.add_child(cw)
 		var pick := Button.new()
 		pick.text = "Draft & Zoom Out ▶"
@@ -2801,20 +2916,27 @@ func _build_ui() -> void:
 	)
 	turn_corner.add_child(end_turn_btn)
 
-	# 4c. Bottom-Center: Pure Unobstructed Floating Card Hand (collapsible via C / ▾ Cards!)
-	hand_center = CenterContainer.new()
+	# 4c. Bottom-Center: Bounded Overlapping Card Hand Rack (strictly between Deck Dock & End Turn!)
+	hand_center = Control.new()
+	hand_center.name = "HandRackBounds"
 	hand_center.anchor_left = 0.0
 	hand_center.anchor_right = 1.0
 	hand_center.anchor_top = 1.0
 	hand_center.anchor_bottom = 1.0
-	hand_center.offset_top = -258
-	hand_center.offset_bottom = -6
+	hand_center.offset_left = 348
+	hand_center.offset_right = -240
+	hand_center.offset_top = -270
+	hand_center.offset_bottom = -4
+	hand_center.clip_contents = false
 	hand_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(hand_center)
 
-	hand_box = HBoxContainer.new()
-	hand_box.add_theme_constant_override("separation", 12)
+	hand_box = Control.new()
+	hand_box.name = "HandOverlapRack"
+	hand_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hand_box.clip_contents = false
 	hand_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hand_box.resized.connect(func(): _layout_hand_cards(_hand_hovered_index, false))
 	hand_center.add_child(hand_box)
 
 	if menu_popover != null:
@@ -3288,6 +3410,265 @@ func _build_modals() -> void:
 	)
 	add_child(extinction_ff_dialog)
 
+	# ── Enlarged Card Inspector Modal (Click ⊕ or Right-Click any Card!) ──
+	card_inspect_backdrop = ColorRect.new()
+	card_inspect_backdrop.name = "CardInspectBackdrop"
+	card_inspect_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	card_inspect_backdrop.color = Color(0.03, 0.03, 0.05, 0.72)
+	card_inspect_backdrop.visible = false
+	card_inspect_backdrop.z_index = 65
+	card_inspect_backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
+	card_inspect_backdrop.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed:
+			_close_card_inspector()
+	)
+	add_child(card_inspect_backdrop)
+
+	card_inspect_modal = PanelContainer.new()
+	card_inspect_modal.name = "CardInspectModal"
+	card_inspect_modal.anchor_left = 0.5
+	card_inspect_modal.anchor_right = 0.5
+	card_inspect_modal.anchor_top = 0.5
+	card_inspect_modal.anchor_bottom = 0.5
+	card_inspect_modal.offset_left = -430
+	card_inspect_modal.offset_right = 430
+	card_inspect_modal.offset_top = -254
+	card_inspect_modal.offset_bottom = 254
+	card_inspect_modal.mouse_filter = Control.MOUSE_FILTER_STOP
+	var cim_sb := ThemeFactory.stone_panel(Color(0.10, 0.09, 0.09, 0.98), Color(0.96, 0.80, 0.38, 0.96), 14)
+	cim_sb.content_margin_left = 18
+	cim_sb.content_margin_right = 18
+	cim_sb.content_margin_top = 16
+	cim_sb.content_margin_bottom = 16
+	card_inspect_modal.add_theme_stylebox_override("panel", cim_sb)
+	card_inspect_backdrop.add_child(card_inspect_modal)
+
+	var cim_row := HBoxContainer.new()
+	cim_row.add_theme_constant_override("separation", 22)
+	card_inspect_modal.add_child(cim_row)
+
+	# Left column: 1.32x Enlarged Card Preview
+	var left_col := VBoxContainer.new()
+	left_col.add_theme_constant_override("separation", 10)
+	left_col.alignment = BoxContainer.ALIGNMENT_CENTER
+	cim_row.add_child(left_col)
+
+	card_inspect_preview_slot = Control.new()
+	card_inspect_preview_slot.custom_minimum_size = Vector2(332, 368)
+	card_inspect_preview_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	left_col.add_child(card_inspect_preview_slot)
+
+	var hint_insp := Label.new()
+	hint_insp.text = "Click outside or press ESC to close"
+	hint_insp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint_insp.add_theme_font_size_override("font_size", 10)
+	hint_insp.add_theme_color_override("font_color", Color(0.68, 0.64, 0.56))
+	left_col.add_child(hint_insp)
+
+	# Right column: Deep Card Breakdown + Action Footer
+	var right_col := VBoxContainer.new()
+	right_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_col.add_theme_constant_override("separation", 8)
+	cim_row.add_child(right_col)
+
+	var det_scroll := ScrollContainer.new()
+	det_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	det_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	right_col.add_child(det_scroll)
+
+	card_inspect_details_box = VBoxContainer.new()
+	card_inspect_details_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card_inspect_details_box.add_theme_constant_override("separation", 7)
+	det_scroll.add_child(card_inspect_details_box)
+
+	var footer_row := HBoxContainer.new()
+	footer_row.add_theme_constant_override("separation", 10)
+	footer_row.alignment = BoxContainer.ALIGNMENT_END
+	right_col.add_child(footer_row)
+
+	card_inspect_play_btn = Button.new()
+	card_inspect_play_btn.name = "CardInspectPlayBtn"
+	card_inspect_play_btn.text = "PLAY CARD"
+	card_inspect_play_btn.custom_minimum_size = Vector2(150, 36)
+	card_inspect_play_btn.add_theme_font_size_override("font_size", 13)
+	ThemeFactory.apply_button_style(card_inspect_play_btn, "gold")
+	card_inspect_play_btn.pressed.connect(func():
+		var idx := _inspected_card_hand_idx
+		_close_card_inspector()
+		if idx >= 0 and state != null and idx < state.deck.hand.size():
+			_on_card_clicked(idx)
+	)
+	footer_row.add_child(card_inspect_play_btn)
+
+	var cim_close := Button.new()
+	cim_close.name = "CardInspectCloseBtn"
+	cim_close.text = "Close (ESC)"
+	cim_close.custom_minimum_size = Vector2(110, 36)
+	cim_close.add_theme_font_size_override("font_size", 12)
+	ThemeFactory.apply_button_style(cim_close, "stone")
+	cim_close.pressed.connect(_close_card_inspector)
+	footer_row.add_child(cim_close)
+
+
+func _close_card_inspector() -> void:
+	if card_inspect_backdrop != null:
+		card_inspect_backdrop.visible = false
+	_inspected_card_hand_idx = -1
+
+
+func _add_inspect_block(parent: VBoxContainer, heading: String, body: String, accent: Color = Color(0.98, 0.84, 0.44)) -> void:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(Color(0.07, 0.07, 0.09, 0.88), Color(accent.r, accent.g, accent.b, 0.42), 7, 10, 6))
+	parent.add_child(panel)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 3)
+	panel.add_child(vb)
+	var hl := Label.new()
+	hl.text = heading.to_upper()
+	hl.add_theme_font_size_override("font_size", 10)
+	hl.add_theme_color_override("font_color", accent)
+	vb.add_child(hl)
+	var bl := Label.new()
+	bl.text = body
+	bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	bl.add_theme_font_size_override("font_size", 12)
+	bl.add_theme_color_override("font_color", Color(0.92, 0.90, 0.84))
+	vb.add_child(bl)
+
+
+func _open_card_inspector(card: Dictionary, hand_idx: int = -1) -> void:
+	if card_inspect_backdrop == null or state == null or card.is_empty():
+		return
+	_inspected_card_hand_idx = hand_idx
+	for ch in card_inspect_preview_slot.get_children():
+		ch.queue_free()
+	for ch in card_inspect_details_box.get_children():
+		ch.queue_free()
+
+	# 1. Enlarged crisp CardWidget (up to 248x276 @ 1.25x = 310x345 with clean margin inside 332x368 slot!)
+	var big := CardWidget.new()
+	big.inspect_mode = true
+	big.setup(-1, card, false, true, state.ap, state.resources, state.data, state.population.cohort_scale)
+	big.custom_minimum_size = Vector2(226, 272)
+	big.size = Vector2(226, 272)
+	big.scale = Vector2(1.25, 1.25)
+	big.position = Vector2(4.0, 10.0)
+	card_inspect_preview_slot.add_child(big)
+
+	# 2. Header & Badges
+	var cid := String(card.get("id", ""))
+	var ctype := String(card.get("type", "STRUCTURE"))
+	var cage := int(card.get("age", 1))
+	var rarity_key := String(card.get("rarity", "common")).to_lower()
+	var rmeta: Dictionary = DeckManager.get_rarity_meta(rarity_key)
+
+	var title_lbl := Label.new()
+	title_lbl.text = String(card.get("name", cid))
+	title_lbl.add_theme_font_size_override("font_size", 20)
+	title_lbl.add_theme_color_override("font_color", Color(1.0, 0.94, 0.72))
+	card_inspect_details_box.add_child(title_lbl)
+
+	var badge_row := HFlowContainer.new()
+	badge_row.add_theme_constant_override("h_separation", 6)
+	badge_row.add_theme_constant_override("v_separation", 4)
+	card_inspect_details_box.add_child(badge_row)
+	badge_row.add_child(ThemeFactory.make_chip("AGE %d" % cage, Color(0.22, 0.17, 0.08), Color(0.96, 0.78, 0.34), Color(1.0, 0.92, 0.62), 10, 8, 2))
+	badge_row.add_child(ThemeFactory.make_chip(ctype, Color(0.14, 0.16, 0.22), Color(0.54, 0.72, 0.92), Color(0.84, 0.92, 1.0), 10, 8, 2))
+	badge_row.add_child(ThemeFactory.make_chip("%s %s" % [String(rmeta["gem"]), String(rmeta["label"])], rmeta["bg"] as Color, rmeta["border"] as Color, rmeta["color"] as Color, 10, 8, 2))
+
+	# Full description & cost
+	var cost_parts: Array[String] = ["%d AP" % int(card.get("ap_cost", 1))]
+	var rcost: Dictionary = card.get("resource_cost", {})
+	if rcost.is_empty():
+		cost_parts.append("0 Resources")
+	else:
+		for rk in rcost:
+			cost_parts.append("%d %s" % [int(rcost[rk]), String(rk).capitalize()])
+	var desc_body := "Play Cost: %s\n%s" % [", ".join(cost_parts), String(card.get("description", ""))]
+	_add_inspect_block(card_inspect_details_box, "Overview & Rules", desc_body, Color(0.98, 0.84, 0.44))
+
+	# Keywords explained
+	var kws: Array = card.get("keywords", [])
+	var kw_lines: Array[String] = []
+	if "exhaust" in kws:
+		kw_lines.append("• BURNS: Permanently removed from your deck after playing.")
+	elif ctype == "STRUCTURE":
+		kw_lines.append("• REPEATABLE: Cycles to your Discard pile and returns to Draw.")
+	if "retain" in kws:
+		kw_lines.append("• RETAIN: Stays in your hand across End Turn instead of discarding.")
+	if "innate" in kws:
+		kw_lines.append("• INNATE: Prioritized into your opening Age hand.")
+	if not kw_lines.is_empty():
+		_add_inspect_block(card_inspect_details_box, "Card Keywords", "\n".join(kw_lines), Color(0.76, 0.88, 1.0))
+
+	# Structure deep mechanics: Level scaling, Evolution, Compatible Resources, Adjacency Synergies!
+	if ctype == "STRUCTURE":
+		var struct_lines: Array[String] = []
+		if bool(card.get("stackable", false)):
+			var y: Dictionary = card.get("yields", {})
+			if not y.is_empty():
+				var lv_parts: Array[String] = []
+				for lv in [1, 2, 3]:
+					var mult := state.hex_map.get_building_multiplier(lv)
+					var yp: Array[String] = []
+					for yk in y:
+						yp.append("+%d %s" % [int(round(float(y[yk]) * mult)), "Mat" if String(yk) == "materials" else String(yk).capitalize()])
+					lv_parts.append("Lv%d: %s" % [lv, ", ".join(yp)])
+				struct_lines.append("Stacking (Max Lv 3): " + "  |  ".join(lv_parts))
+		var ev_from := String(card.get("evolves_from", ""))
+		if not ev_from.is_empty():
+			var from_name := String(state.data.get_card(ev_from).get("name", ev_from))
+			struct_lines.append("Evolves From: %s (-50%% build cost refund; keeps compatible resource!)" % from_name)
+		var ev_into: Array[String] = []
+		for oc_raw in state.data.cards:
+			var oc: Dictionary = oc_raw
+			if String(oc.get("evolves_from", "")) == cid:
+				ev_into.append(String(oc.get("name", oc.get("id", ""))))
+		if not ev_into.is_empty():
+			struct_lines.append("Evolves Into: %s" % ", ".join(ev_into))
+		if card.has("max_hand_size_bonus"):
+			struct_lines.append("Storage Capacity: +%d Max Hand Size per level while built!" % int(card["max_hand_size_bonus"]))
+		if card.has("food_storage_cap"):
+			struct_lines.append("Grain Storage: +%d Food Storage Cap per level (prevents Age 2 spoilage)." % int(card["food_storage_cap"]))
+		if not struct_lines.is_empty():
+			_add_inspect_block(card_inspect_details_box, "Structure Progression & Capacity", "\n".join(struct_lines), Color(0.48, 0.94, 0.98))
+
+		# Compatible Map Resources (Age 1 + Age 2)
+		var compat_res: Array[String] = []
+		for fid_chk in ["wild_game", "wild_berries", "flint_deposit", "medicinal_herbs", "fertile_silt", "clay_banks", "copper_ore", "wild_livestock"]:
+			if HexMap.is_building_compatible_with_feature(fid_chk, cid):
+				var fi := HexMap.get_feature_info(fid_chk)
+				compat_res.append("%s (%s)" % [String(fi["name"]), String(fi["short_tag"])])
+		if not compat_res.is_empty():
+			_add_inspect_block(card_inspect_details_box, "Compatible Map Resources (Preserves & Harnesses)", ", ".join(compat_res) + "\n⚠ Building on unlisted resources destroys them!", Color(0.46, 0.96, 0.62))
+
+		# Adjacency Synergies (both received & granted!)
+		var syn_lines: Array[String] = []
+		for oc_raw in state.data.cards:
+			var oc: Dictionary = oc_raw
+			var other_id := String(oc.get("id", ""))
+			if String(oc.get("type", "")) != "STRUCTURE" or other_id.is_empty():
+				continue
+			var s_self := HexMap._evaluate_pair_synergy(cid, other_id)
+			if not s_self.is_empty():
+				syn_lines.append("• Adjacent to %s → %s" % [String(oc["name"]), String(s_self["text"])])
+			var s_grant := HexMap._evaluate_pair_synergy(other_id, cid)
+			if not s_grant.is_empty():
+				syn_lines.append("• Boosts adjacent %s → %s" % [String(oc["name"]), String(s_grant["text"])])
+		if not syn_lines.is_empty():
+			_add_inspect_block(card_inspect_details_box, "Hex Adjacency Synergies", "\n".join(syn_lines), Color(1.0, 0.86, 0.36))
+
+	# Show Play / Arm button only when inspected from active hand
+	var from_hand := hand_idx >= 0 and hand_idx < state.deck.hand.size() and not state.in_shop_phase
+	card_inspect_play_btn.visible = from_hand
+	if from_hand:
+		var is_struct := ctype == "STRUCTURE"
+		var can_use := (state.ap >= int(card.get("ap_cost", 1)) and state.can_afford(rcost)) if is_struct else bool(state.can_play_card(hand_idx)["ok"])
+		card_inspect_play_btn.disabled = not can_use
+		card_inspect_play_btn.text = "ARM TO BUILD ▶" if is_struct else "PLAY CARD ▶"
+
+	card_inspect_backdrop.visible = true
+
 
 func _open_deck_viewer(tab: String = "full") -> void:
 	if deck_modal == null or state == null:
@@ -3327,7 +3708,7 @@ func _refresh_deck_modal() -> void:
 	var entries: Array = [] # Array of {cid: String, zone: String}
 	match _deck_modal_tab:
 		"full":
-			deck_subtitle_lbl.text = "Full Active Deck (%d cards across Draw, Hand & Discard — excludes %d Burned cards). Each card shows its current pile below." % [
+			deck_subtitle_lbl.text = "Full Active Deck (%d cards across Draw, Hand & Discard — excludes %d Burned cards). Click any card to enlarge." % [
 				full_count, state.deck.exhaust_pile.size()
 			]
 			for cid in state.deck.draw_pile:
@@ -3344,7 +3725,7 @@ func _refresh_deck_modal() -> void:
 				return na < nb
 			)
 		"draw":
-			deck_subtitle_lbl.text = "Draw Pile (%d cards) — Sorted alphabetically so exact top-of-deck order stays hidden. Shuffles from Discard automatically when empty!" % state.deck.draw_pile.size()
+			deck_subtitle_lbl.text = "Draw Pile (%d cards) — Sorted alphabetically so exact top-of-deck order stays hidden. Click any card to enlarge." % state.deck.draw_pile.size()
 			var sorted_draw: Array[String] = state.deck.draw_pile.duplicate()
 			sorted_draw.sort_custom(func(a: String, b: String) -> bool:
 				return String(state.data.get_card(a).get("name", a)) < String(state.data.get_card(b).get("name", b))
@@ -3378,6 +3759,8 @@ func _refresh_deck_modal() -> void:
 
 		var cw := CardWidget.new()
 		cw.setup(-1, card, false, true, 99, {}, state.data, state.population.cohort_scale)
+		cw.card_inspect_requested.connect(_open_card_inspector)
+		cw.card_clicked.connect(func(_idx: int): _open_card_inspector(card, -1))
 		slot.add_child(cw)
 
 		var tag := Label.new()

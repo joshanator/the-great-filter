@@ -10,14 +10,18 @@ const GameIconsScript := preload("res://src/ui/game_icons.gd")
 
 signal card_clicked(hand_index: int)
 signal card_hovered(hand_index: int, is_hovered: bool)
+signal card_inspect_requested(card_data: Dictionary, hand_index: int)
 
 var hand_index: int = -1
 var card_data: Dictionary = {}
 var is_selected: bool = false
+var hand_managed: bool = false
+var inspect_mode: bool = false
 var _is_playable: bool = true
 var _cohort_scale: int = 1
 var _base_border: Color = Color(0.84, 0.66, 0.32)
 var _card_bg: Color = Color(0.14, 0.12, 0.10, 0.98)
+var _inspect_btn: Button
 
 
 func setup(
@@ -138,6 +142,42 @@ func setup(
 	var art := CardArt.new()
 	art.setup(card_data, r_border)
 	art_frame.add_child(art)
+
+	if not inspect_mode:
+		_inspect_btn = Button.new()
+		_inspect_btn.name = "InspectCardBtn"
+		_inspect_btn.text = "⊕"
+		_inspect_btn.tooltip_text = "Click to enlarge & inspect card details (or Right-Click card)"
+		_inspect_btn.anchor_left = 1.0
+		_inspect_btn.anchor_right = 1.0
+		_inspect_btn.anchor_top = 0.0
+		_inspect_btn.anchor_bottom = 0.0
+		_inspect_btn.offset_left = -24
+		_inspect_btn.offset_right = -3
+		_inspect_btn.offset_top = 3
+		_inspect_btn.offset_bottom = 24
+		_inspect_btn.focus_mode = Control.FOCUS_NONE
+		_inspect_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		_inspect_btn.add_theme_font_size_override("font_size", 12)
+		var ib_n := StyleBoxFlat.new()
+		ib_n.bg_color = Color(0.06, 0.06, 0.08, 0.72)
+		ib_n.border_color = Color(0.95, 0.84, 0.48, 0.70)
+		ib_n.set_border_width_all(1)
+		ib_n.set_corner_radius_all(5)
+		var ib_h := ib_n.duplicate() as StyleBoxFlat
+		ib_h.bg_color = Color(0.24, 0.19, 0.09, 0.96)
+		ib_h.border_color = Color(1.0, 0.92, 0.56, 1.0)
+		_inspect_btn.add_theme_stylebox_override("normal", ib_n)
+		_inspect_btn.add_theme_stylebox_override("hover", ib_h)
+		_inspect_btn.add_theme_stylebox_override("pressed", ib_h)
+		_inspect_btn.add_theme_color_override("font_color", Color(0.98, 0.92, 0.70))
+		_inspect_btn.add_theme_color_override("font_hover_color", Color(1.0, 0.98, 0.82))
+		_inspect_btn.pressed.connect(func():
+			card_inspect_requested.emit(card_data, hand_index)
+		)
+		_inspect_btn.mouse_entered.connect(_on_mouse_entered)
+		_inspect_btn.mouse_exited.connect(_on_mouse_exited)
+		art.add_child(_inspect_btn)
 
 	# 3. REFINED TYPE, RARITY & BURN RIBBON
 	var ribbon := HBoxContainer.new()
@@ -275,15 +315,16 @@ func setup(
 			var rfg := Color(1.0, 0.56, 0.38) if val > 0 else Color(0.48, 0.94, 0.68)
 			risk_row.add_child(_make_pill(rtxt, rbg, rfg, 9))
 
-	modulate = Color(1.0, 1.0, 1.0, 1.0) if playable else Color(0.76, 0.72, 0.72, 0.92)
-	mouse_filter = Control.MOUSE_FILTER_STOP
+	modulate = Color(1.0, 1.0, 1.0, 1.0) if (playable or inspect_mode) else Color(0.76, 0.72, 0.72, 0.92)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE if inspect_mode else Control.MOUSE_FILTER_STOP
 	_set_children_mouse_ignore(self)
-	pivot_offset = Vector2(custom_minimum_size.x * 0.5, custom_minimum_size.y)
-	if is_selected:
+	pivot_offset = Vector2.ZERO if inspect_mode else Vector2(custom_minimum_size.x * 0.5, custom_minimum_size.y)
+	if is_selected and not hand_managed and not inspect_mode:
 		scale = Vector2(1.05, 1.05)
 		z_index = 15
-	mouse_entered.connect(_on_mouse_entered)
-	mouse_exited.connect(_on_mouse_exited)
+	if not inspect_mode:
+		mouse_entered.connect(_on_mouse_entered)
+		mouse_exited.connect(_on_mouse_exited)
 
 
 func _populate_stat_chips(flow: HFlowContainer) -> void:
@@ -306,6 +347,8 @@ func _populate_stat_chips(flow: HFlowContainer) -> void:
 		flow.add_child(_make_pill("+%s Cap" % h_str, Color(0.24, 0.20, 0.10), Color(1.0, 0.88, 0.44), 10, "population"))
 	if card_data.has("food_storage_cap"):
 		flow.add_child(_make_pill("+%d Cap" % int(card_data["food_storage_cap"]), Color(0.20, 0.22, 0.08), Color(0.96, 0.90, 0.44), 10, "food"))
+	if card_data.has("max_hand_size_bonus"):
+		flow.add_child(_make_pill("+%d Max" % int(card_data["max_hand_size_bonus"]), Color(0.10, 0.18, 0.28), Color(0.58, 0.90, 1.0), 10, "hand"))
 	if bool(card_data.get("irrigates_neighbors", false)):
 		flow.add_child(_make_pill("~Chains Water", Color(0.08, 0.22, 0.28), Color(0.46, 0.94, 1.0)))
 	if card_data.has("warmth_passive"):
@@ -403,30 +446,56 @@ func _apply_card_frame(hovered: bool) -> void:
 
 func _set_children_mouse_ignore(node: Node) -> void:
 	for ch in node.get_children():
+		if ch == _inspect_btn:
+			if _inspect_btn != null:
+				_inspect_btn.mouse_filter = Control.MOUSE_FILTER_STOP
+			continue
 		if ch is Control:
 			(ch as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_set_children_mouse_ignore(ch)
 
 
 func _gui_input(event: InputEvent) -> void:
+	if inspect_mode:
+		return
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
 			accept_event()
 			card_clicked.emit(hand_index)
+		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
+			accept_event()
+			card_inspect_requested.emit(card_data, hand_index)
+
+
+var _is_hovered: bool = false
 
 
 func _on_mouse_entered() -> void:
-	z_index = 25
+	if inspect_mode or _is_hovered:
+		return
+	_is_hovered = true
 	_apply_card_frame(true)
+	if hand_managed:
+		card_hovered.emit(hand_index, true)
+		return
+	z_index = 25
 	var tw := create_tween()
 	tw.tween_property(self, "scale", Vector2(1.09, 1.09), 0.11).set_ease(Tween.EASE_OUT)
 	card_hovered.emit(hand_index, true)
 
 
 func _on_mouse_exited() -> void:
-	z_index = 15 if is_selected else 0
+	if inspect_mode or not _is_hovered:
+		return
+	if is_inside_tree() and get_global_rect().has_point(get_global_mouse_position()):
+		return
+	_is_hovered = false
 	_apply_card_frame(false)
+	if hand_managed:
+		card_hovered.emit(hand_index, false)
+		return
+	z_index = 15 if is_selected else 0
 	var target_s := Vector2(1.05, 1.05) if is_selected else Vector2.ONE
 	var tw := create_tween()
 	tw.tween_property(self, "scale", target_s, 0.11).set_ease(Tween.EASE_OUT)

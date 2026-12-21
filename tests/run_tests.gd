@@ -983,6 +983,42 @@ func _init() -> void:
 	if FileAccess.file_exists("user://test_age2_features_save.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_age2_features_save.json"))
 
+	# 7o. Max Hand Size Scaling from Between-Run DNA + Map Storage Buildings (Granary & Clay Archive)
+	var fresh_save_mh := SaveManager.new("user://test_max_hand_bldg_save.json")
+	fresh_save_mh.evolution_points = 50
+	var gs_mh := GameState.new(data, fresh_save_mh, steam, 88844)
+	_assert(gs_mh.genome.purchase("ancestral_memory"), "Between-run Ancestral Memory DNA purchased (+1 Max Hand)")
+	gs_mh.start_new_run("east_african_rift")
+	_assert(gs_mh.get_max_hand_size() == 6, "Max Hand Size starts at 6 with Ancestral Memory Rank 1 (5 base + 1 DNA)")
+	gs_mh.debug_jump_to_age(2)
+	var c_gr := Vector2i(1, 0)
+	var c_ar := Vector2i(0, 1)
+	gs_mh.hex_map.tiles[c_gr]["biome"] = "plains"
+	gs_mh.hex_map.tiles[c_gr]["building_id"] = ""
+	gs_mh.hex_map.tiles[c_gr]["feature"] = ""
+	gs_mh.hex_map.tiles[c_ar]["biome"] = "plains"
+	gs_mh.hex_map.tiles[c_ar]["building_id"] = ""
+	gs_mh.hex_map.tiles[c_ar]["feature"] = ""
+	gs_mh.hex_map.place_structure(c_gr, data.get_card("granary"), gs_mh.tech_tree.discovered, data)
+	_assert(gs_mh.get_max_hand_size() == 7, "Building Lv 1 Granary on the map increases Max Hand Size to 7 (5 + 1 DNA + 1 Granary)")
+	gs_mh.hex_map.place_structure(c_gr, data.get_card("granary"), gs_mh.tech_tree.discovered, data)
+	_assert(gs_mh.get_max_hand_size() == 8, "Stacking Granary to Lv 2 increases Max Hand Size to 8 (+2 Granary)")
+	gs_mh.hex_map.place_structure(c_ar, data.get_card("clay_archive"), gs_mh.tech_tree.discovered, data)
+	gs_mh.population.specialist_total = 1
+	gs_mh.hex_map.tiles[c_ar]["staffed_specialists"] = 1
+	var mh_bd := gs_mh.get_max_hand_size_breakdown()
+	_assert(int(mh_bd["total"]) == 9 and int(mh_bd["dna"]) == 1 and int(mh_bd["buildings"]) == 3,
+		"Staffed Clay Tablet Archive raises Max Hand Size to 9 (breakdown: %d base + %d DNA + %d storage)" % [
+			int(mh_bd["base"]), int(mh_bd["dna"]), int(mh_bd["buildings"])
+		])
+	gs_mh.deck.hand.clear()
+	gs_mh.deck.draw_pile = ["forager_camp", "hearth_fire", "stone_gatherer", "cave_shelter", "watchtower", "granary", "river_farmstead", "pottery_kiln", "elder_hall", "clay_archive", "hunting_party"]
+	var drawn_9 := gs_mh.deck.draw_cards(11, gs_mh.get_max_hand_size())
+	_assert(drawn_9 == 9 and gs_mh.deck.hand.size() == 9 and gs_mh.deck.draw_pile.size() == 2,
+		"Drawing stops strictly at boosted Max Hand Size (9/9) with 2 cards preserved in Draw pile")
+	if FileAccess.file_exists("user://test_max_hand_bldg_save.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_max_hand_bldg_save.json"))
+
 	# 8. Smoke-load scenes/main.tscn (verifies all 3D visual scripts, shaders & HUD compile cleanly!)
 	var packed := load("res://scenes/main.tscn")
 	_assert(packed != null, "scenes/main.tscn loaded with zero GDScript or shader parse errors")

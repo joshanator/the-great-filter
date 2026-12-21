@@ -554,9 +554,35 @@ func get_turn_draw_count() -> int:
 	return total
 
 
-func get_max_hand_size() -> int:
+func get_max_hand_size_breakdown() -> Dictionary:
 	var tech_eff := tech_tree.get_aggregate_effects()
-	return deck.get_max_hand_size(int(tech_eff["hand_size_bonus"]))
+	var tech_bonus := int(tech_eff["hand_size_bonus"])
+	var bldg_bonus := 0
+	for c in hex_map.tiles:
+		var t: Dictionary = hex_map.tiles[c]
+		var bid := String(t["building_id"])
+		if bid.is_empty():
+			continue
+		var card := data.get_card(bid)
+		if card.has("max_hand_size_bonus"):
+			var per_lv := int(card["max_hand_size_bonus"])
+			var slots := int(card.get("slots", 0))
+			if slots <= 0 or _is_tile_staffed(t, card):
+				var lv := int(t.get("level", 1)) if bool(card.get("stackable", false)) else 1
+				bldg_bonus += per_lv * lv
+	var dna_bonus := maxi(0, deck.max_hand_size - DeckManager.BASE_MAX_HAND_SIZE)
+	var total := deck.get_max_hand_size(tech_bonus + bldg_bonus)
+	return {
+		"base": DeckManager.BASE_MAX_HAND_SIZE,
+		"dna": dna_bonus,
+		"tech": tech_bonus,
+		"buildings": bldg_bonus,
+		"total": total,
+	}
+
+
+func get_max_hand_size() -> int:
+	return int(get_max_hand_size_breakdown()["total"])
 
 
 func can_play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999)) -> Dictionary:
