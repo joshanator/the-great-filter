@@ -531,6 +531,30 @@ func _init() -> void:
 	_assert(int(c2_counts["relic"]) > 0, "Age 2 shop can roll rare Relic jackpots (%d seen across 120 shops)" % int(c2_counts["relic"]))
 	_assert(float(c2_counts["rare"]) / 480.0 > float(c1_counts["rare"]) / 240.0,
 		"Age 2 shop rolls significantly higher Rare rate than Age 1 (Age 2 R:%d vs Age 1 R:%d)" % [c2_counts["rare"], c1_counts["rare"]])
+	# Urgent Ice Age must NEVER bypass rarity odds to force Great Bonfire every shop!
+	var urgent_ice: Array = [{"id": "glacial_snap"}]
+	var pre_fire_bonfires := 0
+	for _s in range(40):
+		gs_rar.deck.shop_offers.clear()
+		gs_rar.deck.roll_shop(1, {}, urgent_ice, false, true)
+		for off in gs_rar.deck.shop_offers:
+			if String(off["card_id"]) == "warmth_expedition":
+				pre_fire_bonfires += 1
+	_assert(pre_fire_bonfires == 0, "Great Bonfire NEVER appears in shop before Fire tech is discovered (0/40)")
+	var post_fire_bonfires := 0
+	var max_rares_in_one_shop := 0
+	for _s in range(80):
+		gs_rar.deck.shop_offers.clear()
+		gs_rar.deck.roll_shop(1, all_age1_techs, urgent_ice, false, true)
+		var shop_rares := 0
+		for off in gs_rar.deck.shop_offers:
+			if String(off["card_id"]) == "warmth_expedition":
+				post_fire_bonfires += 1
+			if String(off.get("rarity", "common")) == "rare":
+				shop_rares += 1
+		max_rares_in_one_shop = maxi(max_rares_in_one_shop, shop_rares)
+	_assert(post_fire_bonfires < 20, "Even with Fire unlocked & urgent Ice Age, Great Bonfire stays genuinely rare (%d/80 shops)" % post_fire_bonfires)
+	_assert(max_rares_in_one_shop <= 1, "No single shop roll ever spawns more than 1 Rare card (max=%d)" % max_rares_in_one_shop)
 
 	# 7h. Max Hand Size Enforcement & Ancestral Memory DNA Scaling
 	var fresh_save_cap := SaveManager.new("user://test_max_hand_save.json")

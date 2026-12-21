@@ -17,9 +17,9 @@
       "requires_genius": false,
       "keystone": false,
       "prereqs": [],
-      "unlocks_cards": ["flint_workshop"],
+      "unlocks_cards": ["flint_workshop", "warmth_expedition"],
       "effects": {"hearth_warmth_bonus": 1},
-      "description": "Taming flame for heat, light, and cooking. +1 Warmth from Hearth Fires; unlocks Flint Workshop."
+      "description": "Taming flame for heat, light, and cooking. +1 Warmth from Hearth Fires; unlocks Flint Workshop & Great Bonfire (Rare)."
     },
     {
       "id": "stone_knapping",

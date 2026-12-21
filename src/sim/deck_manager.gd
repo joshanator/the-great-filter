@@ -269,10 +269,10 @@ func get_shop_rarity_odds(current_age: int) -> Dictionary:
 			"relic": float(raw_odds.get("relic", 0.0)),
 		}
 	if current_age <= 1:
-		return {"common": 0.68, "uncommon": 0.25, "rare": 0.07, "relic": 0.0}
+		return {"common": 0.74, "uncommon": 0.22, "rare": 0.04, "relic": 0.0}
 	elif current_age == 2:
-		return {"common": 0.40, "uncommon": 0.36, "rare": 0.19, "relic": 0.05}
-	return {"common": 0.25, "uncommon": 0.35, "rare": 0.30, "relic": 0.10}
+		return {"common": 0.48, "uncommon": 0.37, "rare": 0.12, "relic": 0.03}
+	return {"common": 0.35, "uncommon": 0.40, "rare": 0.19, "relic": 0.06}
 
 
 func _has_card_anywhere(card_id: String) -> bool:
@@ -284,9 +284,16 @@ func roll_shop(current_age: int, discovered_techs: Dictionary, urgent_threats: A
 		reroll_cost = 2
 
 	var preserved_frozen: Array = []
+	var has_rare_offer := false
+	var has_relic_offer := false
 	for offer in shop_offers:
 		if bool(offer.get("frozen", false)) and not bool(offer.get("sold", false)):
 			preserved_frozen.append(offer)
+			var fr := String(offer.get("rarity", "common")).to_lower()
+			if fr == "rare":
+				has_rare_offer = true
+			elif fr == "relic":
+				has_relic_offer = true
 
 	shop_offers = preserved_frozen
 	var slot_count := 4 + (1 if extra_slot else 0)
@@ -298,7 +305,9 @@ func roll_shop(current_age: int, discovered_techs: Dictionary, urgent_threats: A
 		"rare": [] as Array[String],
 		"relic": [] as Array[String],
 	}
-	var countermeasures: Array[String] = []
+	var urgent_ids: Dictionary = {}
+	for ut in urgent_threats:
+		urgent_ids[String(ut.get("id", ""))] = true
 
 	for c in data.cards:
 		var ctype := String(c.get("type", ""))
@@ -319,60 +328,55 @@ func roll_shop(current_age: int, discovered_techs: Dictionary, urgent_threats: A
 			continue
 		if pools.has(rarity):
 			(pools[rarity] as Array[String]).append(cid)
-		if ctype == "COUNTERMEASURE":
-			countermeasures.append(cid)
 
-	# Adaptive Crisis Slot: if an urgent threat is <= 5 turns away, try to stock a matching Countermeasure!
-	if not urgent_threats.is_empty() and shop_offers.size() < slot_count and not countermeasures.is_empty():
-		var picked_cm := ""
-		for cm_id in countermeasures:
-			if _shop_has_card(cm_id):
-				continue
-			var cm := data.get_card(cm_id)
-			var targets: Array = cm.get("counter_targets", [])
-			for ut in urgent_threats:
-				if String(ut["id"]) in targets:
-					picked_cm = cm_id
-					break
-			if not picked_cm.is_empty():
-				break
-		if picked_cm.is_empty():
-			for cm_id in countermeasures:
-				if not _shop_has_card(cm_id):
-					picked_cm = cm_id
-					break
-		if not picked_cm.is_empty():
-			_append_shop_offer(picked_cm)
-
-	# Fill remaining slots by rolling a rarity tier from the Age's shop_rarity_odds table first!
+	# Fill every slot strictly by rolling a rarity tier from the Age's shop_rarity_odds table.
+	# Never guarantee a Rare card (even during urgent threats), and cap at most 1 Rare & 1 Relic per shop!
 	var guard := 0
 	while shop_offers.size() < slot_count and guard < 40:
 		guard += 1
-		var tier := _roll_rarity_tier(odds, pools)
+		var tier := _roll_rarity_tier(odds, pools, not has_rare_offer, not has_relic_offer)
 		if tier.is_empty():
 			break
 		var candidates: Array[String] = []
 		var cur_age_candidates: Array[String] = []
+		var urgent_cm_candidates: Array[String] = []
 		for cid: String in (pools[tier] as Array[String]):
 			if not _shop_has_card(cid):
 				candidates.append(cid)
-				if int(data.get_card(cid).get("age", 1)) == current_age:
+				var card_d := data.get_card(cid)
+				if int(card_d.get("age", 1)) == current_age:
 					cur_age_candidates.append(cid)
+				if not urgent_ids.is_empty() and String(card_d.get("type", "")) == "COUNTERMEASURE":
+					for target_id in card_d.get("counter_targets", []):
+						if urgent_ids.has(String(target_id)):
+							urgent_cm_candidates.append(cid)
+							break
 		if candidates.is_empty():
 			continue
 		var chosen := ""
-		if current_age >= 2 and not cur_age_candidates.is_empty() and rng.randf() < 0.65:
+		# Modest bias toward a matching Countermeasure ONLY if its rarity tier rolled naturally!
+		if not urgent_cm_candidates.is_empty() and rng.randf() < 0.45:
+			chosen = urgent_cm_candidates[rng.randi_range(0, urgent_cm_candidates.size() - 1)]
+		elif current_age >= 2 and not cur_age_candidates.is_empty() and rng.randf() < 0.65:
 			chosen = cur_age_candidates[rng.randi_range(0, cur_age_candidates.size() - 1)]
 		else:
 			chosen = candidates[rng.randi_range(0, candidates.size() - 1)]
 		_append_shop_offer(chosen)
+		if tier == "rare":
+			has_rare_offer = true
+		elif tier == "relic":
+			has_relic_offer = true
 
 
-func _roll_rarity_tier(odds: Dictionary, pools: Dictionary) -> String:
+func _roll_rarity_tier(odds: Dictionary, pools: Dictionary, allow_rare: bool = true, allow_relic: bool = true) -> String:
 	var active_tiers: Array[String] = []
 	var weights: Array[float] = []
 	var total_w := 0.0
 	for tier: String in ["common", "uncommon", "rare", "relic"]:
+		if tier == "rare" and not allow_rare:
+			continue
+		if tier == "relic" and not allow_relic:
+			continue
 		var w := float(odds.get(tier, 0.0))
 		if w <= 0.0:
 			continue
