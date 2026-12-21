@@ -123,9 +123,9 @@
       "ap_cost": 1,
       "resource_cost": {},
       "keywords": ["exhaust"],
-      "effect": {"insight": 4, "genius_bonus_insight": 4, "draw": 1},
+      "effect": {"insight": 3, "genius_bonus_insight": 3, "draw": 1},
       "risk": {},
-      "description": "Burns on play. Gain +4 Insight (+4 with a Named Genius) and draw 1 card."
+      "description": "Burns on play. Gain +3 Insight (+3 with a Named Genius) and draw 1 card."
     },
     {
       "id": "hunting_party",

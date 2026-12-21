@@ -227,11 +227,18 @@ func _draw() -> void:
 
 	var font := ThemeDB.fallback_font
 	if font != null:
+		var a1 := state.data.get_age(1)
 		var k1 := state.tech_tree.count_keystones_for_age(1)
-		draw_string(font, Vector2(PAD_X, 24.0), "AGE 1: DAWN AGE   (◆ Keystones: %d/2 · ★ Breakthrough Wall)" % k1, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.88, 0.46))
+		var k1_req := int(a1.get("keystones_required", 3))
+		var t_surv := state.horizon.filters_averted + state.horizon.crises_survived
+		var t1_req := int(a1.get("min_threats_survived", 1))
+		draw_string(font, Vector2(PAD_X, 24.0), "AGE 1: DAWN AGE   (◆ Keystones: %d/%d · Threats: %d/%d · ★ Wall)" % [k1, k1_req, mini(t_surv, t1_req), t1_req], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1.0, 0.88, 0.46))
 		var age2_col := Color(1.0, 0.88, 0.46) if state.current_age >= 2 else Color(0.62, 0.58, 0.54)
-		var age2_suffix := "" if state.current_age >= 2 else "  [LOCKED UNTIL AGE 2]"
-		draw_string(font, Vector2(div_x + 16.0, 24.0), "AGE 2: AGRARIAN AGE" + age2_suffix, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, age2_col)
+		var a2 := state.data.get_age(2)
+		var k2 := state.tech_tree.count_keystones_for_age(2)
+		var k2_req := int(a2.get("keystones_required", 2))
+		var age2_suffix := ("   (◆ Keystones: %d/%d)" % [k2, k2_req]) if state.current_age >= 2 else "  [LOCKED UNTIL AGE 2]"
+		draw_string(font, Vector2(div_x + 16.0, 24.0), "AGE 2: AGRARIAN AGE" + age2_suffix, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, age2_col)
 
 	# Draw crisp stepped prerequisite connector lines between parent & child tech nodes!
 	for t in state.data.techs:

@@ -9,7 +9,8 @@
       "cohort_label": "1x Individual",
       "age_score": 100,
       "strategic_resources": ["warmth"],
-      "keystones_required": 2,
+      "keystones_required": 3,
+      "min_threats_survived": 1,
       "ui_theme": "stone_gold",
       "shop_rarity_odds": {
         "common": 0.68,
@@ -29,6 +30,7 @@
       "age_score": 250,
       "strategic_resources": ["warmth"],
       "keystones_required": 2,
+      "min_threats_survived": 2,
       "ui_theme": "stone_gold",
       "shop_rarity_odds": {
         "common": 0.40,
@@ -47,7 +49,8 @@
       "cohort_label": "1K City",
       "age_score": 500,
       "strategic_resources": ["metals"],
-      "keystones_required": 2,
+      "keystones_required": 3,
+      "min_threats_survived": 3,
       "ui_theme": "stone_gold",
       "implemented": false,
       "shop_rarity_odds": {

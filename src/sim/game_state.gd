@@ -721,7 +721,7 @@ func perform_tribal_action(action_id: String) -> Dictionary:
 				harvest_popup.emit(Vector2i.ZERO, "Scout: +2 Mat, +15% Clarity", Color(0.46, 0.90, 1.0))
 		"observe":
 			ap -= 1
-			var ins_gain := 5 if not population.geniuses.is_empty() else 3
+			var ins_gain := 3 if not population.geniuses.is_empty() else 2
 			resources["insight"] = int(resources["insight"]) + ins_gain
 			_apply_accumulated_insight()
 			_log("Tribal Observe (1 AP): Gathered +%d Insight toward active research!" % ins_gain, "info")
@@ -1313,8 +1313,31 @@ func end_turn() -> void:
 	state_changed.emit()
 
 
+func get_age_advance_status() -> Dictionary:
+	var age_data := data.get_age(current_age)
+	var next_age := data.get_age(current_age + 1)
+	var next_ready := (not next_age.is_empty()) and bool(next_age.get("implemented", true))
+	var k_have := tech_tree.count_keystones_for_age(current_age)
+	var k_need := int(age_data.get("keystones_required", 3))
+	var t_have := horizon.filters_averted + horizon.crises_survived
+	var t_need := int(age_data.get("min_threats_survived", 1))
+	var ok := next_ready and k_have >= k_need and t_have >= t_need
+	return {
+		"can_advance": ok,
+		"next_age_ready": next_ready,
+		"keystones_have": k_have,
+		"keystones_need": k_need,
+		"threats_have": t_have,
+		"threats_need": t_need,
+	}
+
+
+func can_advance_current_age() -> bool:
+	return bool(get_age_advance_status()["can_advance"])
+
+
 func begin_age_advance() -> bool:
-	if in_shop_phase or not tech_tree.can_advance_age(current_age):
+	if in_shop_phase or not can_advance_current_age():
 		return false
 	awaiting_reformation = true
 	deck.prepare_age_reformation(current_age + 1)
@@ -1584,7 +1607,7 @@ func _is_tile_staffed(tile: Dictionary, card: Dictionary) -> bool:
 
 
 func _check_age_ready() -> void:
-	if tech_tree.can_advance_age(current_age):
+	if can_advance_current_age():
 		age_transition_ready.emit(current_age + 1)
 
 

@@ -532,10 +532,10 @@ func refresh() -> void:
 		tribal_scout_btn.tooltip_text = "Tribal Scout (1 AP): %s & +15%% Horizon Clarity this turn!" % ("Hand full → +2 Mat" if hand_full_s else "Draw +1 Card")
 	if tribal_observe_btn != null:
 		tribal_observe_btn.disabled = tribal_locked
-		var ig := 5 if not state.population.geniuses.is_empty() else 3
+		var ig := 3 if not state.population.geniuses.is_empty() else 2
 		tribal_observe_btn.tooltip_text = "Tribal Observe (1 AP): Immediately gain +%d Insight toward Active Research!" % ig
 
-	var can_adv := state.tech_tree.can_advance_age(state.current_age)
+	var can_adv := state.can_advance_current_age()
 	advance_age_btn.visible = can_adv and not state.awaiting_reformation and not locked_by_shop
 	advance_age_btn.text = "★ ADVANCE TO AGE %d! ★" % (state.current_age + 1)
 
@@ -630,16 +630,29 @@ func _apply_panel_toggles() -> void:
 
 func _refresh_research_strip(insight_per_turn: int) -> void:
 	var tid := state.tech_tree.active_tech_id
-	var k_cur := state.tech_tree.count_keystones_for_age(state.current_age)
+	var adv := state.get_age_advance_status()
+	var k_cur := int(adv["keystones_have"])
+	var k_need := int(adv["keystones_need"])
+	var t_cur := int(adv["threats_have"])
+	var t_need := int(adv["threats_need"])
 	var g_cnt := state.population.geniuses.size()
 	if keystone_pill != null:
 		var klbl := keystone_pill.get_node("Row/Label") as Label
-		klbl.text = "%d/2" % k_cur
-		keystone_pill.tooltip_text = "Age %d Keystones Discovered: %d / 2 (Need 2 Keystones to Advance Age)" % [state.current_age, k_cur]
-		var kdone := k_cur >= 2
+		var kdone := k_cur >= k_need
+		var tdone := t_cur >= t_need
+		if kdone and not tdone:
+			klbl.text = "%d/%d · %d/%d!" % [k_cur, k_need, t_cur, t_need]
+		else:
+			klbl.text = "%d/%d" % [k_cur, k_need]
+		keystone_pill.tooltip_text = "Age %d Advancement Requirements:\n• Tier-2 Keystones: %d / %d %s\n• Extinction Threats Survived: %d / %d %s" % [
+			state.current_age,
+			k_cur, k_need, "✓" if kdone else "(discover Tier-2 Capstone techs)",
+			t_cur, t_need, "✓" if tdone else "(avert or survive a Horizon threat)",
+		]
+		var all_done := kdone and tdone
 		keystone_pill.add_theme_stylebox_override("panel", ThemeFactory.pill_box(
-			Color(0.10, 0.24, 0.16, 0.94) if kdone else Color(0.20, 0.16, 0.08, 0.92),
-			Color(0.45, 0.96, 0.66, 0.92) if kdone else Color(0.86, 0.70, 0.34, 0.80),
+			Color(0.10, 0.24, 0.16, 0.94) if all_done else (Color(0.24, 0.16, 0.08, 0.94) if kdone else Color(0.20, 0.16, 0.08, 0.92)),
+			Color(0.45, 0.96, 0.66, 0.92) if all_done else (Color(1.0, 0.66, 0.26, 0.92) if kdone else Color(0.86, 0.70, 0.34, 0.80)),
 			6, 7, 1
 		))
 	if genius_ready_pill != null:
@@ -1996,7 +2009,7 @@ func _build_ui() -> void:
 	genius_ready_pill.visible = false
 	res_row.add_child(genius_ready_pill)
 
-	keystone_pill = ThemeFactory.make_icon_chip("keystone", "0/2", Color(0.20, 0.16, 0.08, 0.92), Color(0.86, 0.70, 0.34, 0.80), Color(1.0, 0.90, 0.54), 10, 14, 6, 1)
+	keystone_pill = ThemeFactory.make_icon_chip("keystone", "0/3", Color(0.20, 0.16, 0.08, 0.92), Color(0.86, 0.70, 0.34, 0.80), Color(1.0, 0.90, 0.54), 10, 14, 6, 1)
 	res_row.add_child(keystone_pill)
 
 	research_bar = ProgressBar.new()

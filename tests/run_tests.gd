@@ -148,14 +148,14 @@ func _init() -> void:
 		"Spending Math Genius shattered Breakthrough Wall (2/2) -> INSPIRATION HIT & Genius consumed!")
 	_assert(gs.ap == ap_before + 1 and gs.tech_tree.active_tech_id == "counting_tally",
 		"Hitting Inspiration awarded +1 AP and unlocked Counting for Insight research")
-	gs.resources["insight"] = 20
+	gs.resources["insight"] = 22
 	gs.select_active_tech("counting_tally") # finishes remaining Insight!
 	_assert(gs.tech_tree.is_discovered("counting_tally"), "Insight completed Inspired Counting on the Tech Tree")
 	var engraved := String(gs.tech_tree.discovered["counting_tally"]["discovered_by"])
 	_assert(String(g_eng["name"]) in engraved and String(g_math["name"]) in engraved,
 		"Chronicle engraved both contributing Geniuses (%s)" % engraved)
 
-	# 5. 2-of-3 Keystone Age Advancement + Age 2 Map Expansion (19 -> 37 hexes) preserving ALL buildings (now outdated!)
+	# 5. Tier-2 Capstone Keystones (3) + Extinction Threat Survival Gate + Age 2 Map Expansion preserving ALL buildings!
 	var age1_shelter_hex := neighbor_hex
 	var age1_story_hex := gs.hex_map.get_neighbors(target)[1]
 	gs.hex_map.tiles[age1_shelter_hex]["biome"] = "plains"
@@ -172,8 +172,18 @@ func _init() -> void:
 	_assert(cap_age1_with_cave == 8 and ins_age1_story == 4 and draw_age1_with_story >= 4,
 		"Age 1 buildings operate at 100%% efficiency in Age 1 (Cap:%d, Story Ins:%d, Draw:%d)" % [cap_age1_with_cave, ins_age1_story, draw_age1_with_story])
 
+	# Tier-1 foundations alone (Fire, Stone Tools, Language) do NOT unlock Age 2!
 	gs.tech_tree.force_unlock("controlled_fire", 1)
-	_assert(gs.tech_tree.can_advance_age(1), "2 of 3 Age 1 Keystones unlocks Age 2 Advancement")
+	gs.tech_tree.force_unlock("stone_knapping", 1)
+	_assert(gs.tech_tree.count_keystones_for_age(1) == 1 and not gs.can_advance_current_age(),
+		"Tier-1 foundations alone cannot rush Age 2 (only 1/3 Tier-2 Keystones: Counting)")
+	# Discover 2 more Tier-2 Capstones (Clothing + Spears -> 3/3 Keystones), STILL gated until 1 Threat survived!
+	gs.tech_tree.force_unlock("tailored_clothing", 1)
+	gs.tech_tree.force_unlock("tracking_spears", 1)
+	_assert(gs.tech_tree.can_advance_age(1) and not gs.can_advance_current_age(),
+		"3/3 Tier-2 Keystones still require surviving >= 1 Extinction Horizon threat before advancing Age!")
+	gs.horizon.crises_survived = 1
+	_assert(gs.can_advance_current_age(), "3 Tier-2 Keystones + 1 Survived Threat unlocks Age 2 Advancement!")
 	_assert(gs.begin_age_advance(), "Entered Age Transition Reformation")
 	_assert(gs.deck.free_purges_remaining == 2, "Granted 2 free Deck Purges")
 	var relic_choice := gs.deck.reformation_choices[0]
