@@ -104,6 +104,16 @@ func get_modifiers() -> Dictionary:
 		"shop_freeze": 0,
 		"start_with_fire": 0,
 		"extra_starting_human": 0,
+		# Tier-5 & Late-Era Gold Bridge Genome Modifiers
+		"disaster_resistance": 0.0,
+		"golden_age_rate": 0.0,
+		"shop_discount": 0.0,
+		"materials_mult": 0.0,
+		"age_golden_burst": 0,
+		"planetary_stewardship": 0,
+		"starting_ap_bonus": 0,
+		"ep_bonus_mult": 0.0,
+		"start_with_genius": 0,
 	}
 
 	for node in data.genome_nodes:

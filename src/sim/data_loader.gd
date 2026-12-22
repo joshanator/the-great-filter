@@ -13,6 +13,7 @@ var cards_by_id: Dictionary = {}
 var techs: Array = []
 var techs_by_id: Dictionary = {}
 var genius_names: Dictionary = {}
+var era_genius_names: Dictionary = {}
 var threats: Array = []
 var threats_by_id: Dictionary = {}
 var genome_strands: Array = []
@@ -53,6 +54,7 @@ func load_all(base_path: String = "res://data") -> bool:
 		cards_by_id[String(c["id"])] = c
 
 	genius_names = techs_data.get("genius_names", {})
+	era_genius_names = techs_data.get("era_genius_names", {})
 	techs = techs_data.get("techs", [])
 	techs_by_id.clear()
 	for t in techs:

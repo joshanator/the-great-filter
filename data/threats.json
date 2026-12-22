@@ -23,8 +23,8 @@
       "age_max": 1,
       "vector": "geo",
       "severity": "CRISIS",
-      "eta_min": 3,
-      "eta_max": 5,
+      "eta_min": 5,
+      "eta_max": 7,
       "base_weight": 12,
       "vector_weights": {
         "geo": 3,
@@ -33,9 +33,9 @@
       "threshold": {
         "type": "defense",
         "key": "predator_surge",
-        "amount": 3
+        "amount": 2
       },
-      "casualty_ratio": 0.6,
+      "casualty_ratio": 0.45,
       "destroys_building": true,
       "food_drain": 3,
       "counter_hint": "Play Spear Defense, or reach Predator Def >= 3 (Hunting Party + Spears) \u2014 Failure kills 60% & razes a camp!",
@@ -201,18 +201,18 @@
       "threshold": {
         "type": "resource",
         "key": "warmth",
-        "per_pop": 1.6,
-        "min_flat": 12
+        "per_pop": 1.0,
+        "min_flat": 7
       },
       "active_event": {
-        "duration": 4,
-        "food_yield_mult": 0.35,
+        "duration": 3,
+        "food_yield_mult": 0.45,
         "drain": {
-          "food": 4,
-          "materials": 2
+          "food": 3,
+          "materials": 1
         },
-        "fail_casualty_ratio": 0.4,
-        "summary": "Food -65% \u00b7 -4 Food/t \u00b7 -2 Mat/t \u00b7 Need Warmth >= 12 (1.6/pop)/t"
+        "fail_casualty_ratio": 0.35,
+        "summary": "Food -55% \u00b7 -3 Food/t \u00b7 -1 Mat/t \u00b7 Need Warmth >= 7 (1.0/pop)/t"
       },
       "counter_hint": "LASTS 4 TURNS: Food -65%, -4 Food/t, -2 Mat/t, & Warmth >= 12 (1.6/pop) every turn! Build huge reserves before it strikes!",
       "visual_tag": "frost",
@@ -1196,6 +1196,328 @@
       "visual_tag": "ai",
       "epitaph": "Our orbital minds diverged into alien goals and left baseline humanity behind.",
       "archive_ep": 145
+    },
+    {
+      "id": "bronze_tin_embargo",
+      "name": "Tin Supply Collapse",
+      "age_min": 3,
+      "age_max": 4,
+      "severity": "CRISIS",
+      "vector": "soc",
+      "eta_min": 5,
+      "eta_max": 8,
+      "base_weight": 5,
+      "vector_weights": {
+        "soc": 1.5
+      },
+      "threshold": {
+        "type": "resource",
+        "key": "materials",
+        "min_flat": 10
+      },
+      "visual_tag": "none",
+      "casualty_ratio": 0.35,
+      "destroys_building": false,
+      "food_drain": 4,
+      "is_great_filter": false,
+      "description": "Collapsed trade lanes cut off vital tin & bronze ore. Stockpile >= 10 Materials!",
+      "epitaph": "Without bronze tools or weapons, the river cities crumbled into ash."
+    },
+    {
+      "id": "vesuvius_eruption",
+      "name": "Volcanic Winter",
+      "age_min": 4,
+      "age_max": 5,
+      "severity": "CRISIS",
+      "vector": "geo",
+      "eta_min": 6,
+      "eta_max": 9,
+      "base_weight": 5,
+      "vector_weights": {
+        "geo": 1.8
+      },
+      "threshold": {
+        "type": "resource",
+        "key": "warmth",
+        "min_flat": 6
+      },
+      "visual_tag": "ash",
+      "casualty_ratio": 0.45,
+      "destroys_building": false,
+      "food_drain": 0,
+      "is_great_filter": false,
+      "description": "A Mediterranean stratovolcano shrouds the sun in ash for 2 turns! Hold Warmth >= 6!",
+      "epitaph": "Pyroclastic ash buried the granaries and froze the harvests.",
+      "active_event": {
+        "duration": 2,
+        "food_yield_mult": 0.65,
+        "warmth_penalty": 2,
+        "drain": {
+          "food": 4,
+          "materials": 2
+        },
+        "fail_casualty_ratio": 0.3,
+        "summary": "-35% Food, -2 Warmth, -4 Food/t"
+      }
+    },
+    {
+      "id": "feudal_famine",
+      "name": "Great European Famine",
+      "age_min": 5,
+      "age_max": 5,
+      "severity": "CRISIS",
+      "vector": "eco",
+      "eta_min": 5,
+      "eta_max": 8,
+      "base_weight": 5,
+      "vector_weights": {
+        "eco": 1.5
+      },
+      "threshold": {
+        "type": "resource",
+        "key": "food",
+        "min_flat": 14
+      },
+      "visual_tag": "none",
+      "casualty_ratio": 0.4,
+      "destroys_building": false,
+      "food_drain": 8,
+      "is_great_filter": false,
+      "description": "Torrential rains rot harvests across three consecutive summers. Keep >= 14 Food stored!",
+      "epitaph": "Empty tithe barns turned a rainy decade into demographic collapse."
+    },
+    {
+      "id": "inquisition_schism",
+      "name": "Dogma & Censorship Crisis",
+      "age_min": 6,
+      "age_max": 6,
+      "severity": "CRISIS",
+      "vector": "soc",
+      "eta_min": 5,
+      "eta_max": 8,
+      "base_weight": 5,
+      "vector_weights": {
+        "soc": 1.6
+      },
+      "threshold": {
+        "type": "resource",
+        "key": "insight",
+        "min_flat": 16
+      },
+      "visual_tag": "none",
+      "casualty_ratio": 0.3,
+      "destroys_building": false,
+      "food_drain": 0,
+      "is_great_filter": false,
+      "description": "Reactionary factions try to burn presses and silence astronomers. Hold >= 16 Insight!",
+      "epitaph": "When the printing presses fell silent, the Enlightenment died in its cradle."
+    },
+    {
+      "id": "financial_panic",
+      "name": "Industrial Panic of 1873",
+      "age_min": 7,
+      "age_max": 8,
+      "severity": "CRISIS",
+      "vector": "soc",
+      "eta_min": 6,
+      "eta_max": 9,
+      "base_weight": 5,
+      "vector_weights": {
+        "soc": 1.6
+      },
+      "threshold": {
+        "type": "resource",
+        "key": "materials",
+        "min_flat": 22
+      },
+      "visual_tag": "none",
+      "casualty_ratio": 0.32,
+      "destroys_building": false,
+      "food_drain": 6,
+      "is_great_filter": false,
+      "description": "Speculative rail bubbles burst, halting factories. Stockpile >= 22 Materials!",
+      "epitaph": "Factories rusted and soup lines stretched to the horizon."
+    },
+    {
+      "id": "cuban_brinkmanship",
+      "name": "Cold War Brinkmanship",
+      "age_min": 8,
+      "age_max": 8,
+      "severity": "CRISIS",
+      "vector": "hub",
+      "eta_min": 5,
+      "eta_max": 8,
+      "base_weight": 6,
+      "vector_weights": {
+        "hub": 2.0
+      },
+      "threshold": {
+        "type": "defense",
+        "key": "nuclear_winter",
+        "amount": 2
+      },
+      "visual_tag": "none",
+      "casualty_ratio": 0.48,
+      "destroys_building": true,
+      "food_drain": 0,
+      "is_great_filter": false,
+      "description": "Hair-trigger missile alerts threaten global escalation! Build Nuclear Def >= 2 or sign treaties!",
+      "epitaph": "A single misread radar echo lit a thousand artificial suns."
+    },
+    {
+      "id": "global_supply_shock",
+      "name": "Semiconductor Supply Shock",
+      "age_min": 9,
+      "age_max": 9,
+      "severity": "CRISIS",
+      "vector": "soc",
+      "eta_min": 5,
+      "eta_max": 8,
+      "base_weight": 5,
+      "vector_weights": {
+        "soc": 1.5
+      },
+      "threshold": {
+        "type": "resource",
+        "key": "materials",
+        "min_flat": 32
+      },
+      "visual_tag": "none",
+      "casualty_ratio": 0.3,
+      "destroys_building": false,
+      "food_drain": 0,
+      "is_great_filter": false,
+      "description": "Strait blockades and fab outages stall the global digital economy! Hold >= 32 Materials!",
+      "epitaph": "Without replacement chips, hospitals, grids, and satellites slowly went dark."
+    },
+    {
+      "id": "deepfake_collapse",
+      "name": "Epistemic Reality Collapse",
+      "age_min": 9,
+      "age_max": 10,
+      "severity": "CRISIS",
+      "vector": "ai",
+      "eta_min": 5,
+      "eta_max": 8,
+      "base_weight": 5,
+      "vector_weights": {
+        "ai": 1.8
+      },
+      "threshold": {
+        "type": "ai_aligned",
+        "min_alignment": 8
+      },
+      "visual_tag": "none",
+      "casualty_ratio": 0.35,
+      "destroys_building": false,
+      "food_drain": 0,
+      "is_great_filter": false,
+      "description": "Synthetic disinformation erodes democratic trust & early warning! Keep AI Alignment >= Compute!",
+      "epitaph": "Humanity could no longer agree on what was real \u2014 until the crises arrived."
+    },
+    {
+      "id": "carrington_superflare",
+      "name": "Carrington Solar Superflare",
+      "age_min": 9,
+      "age_max": 11,
+      "severity": "CRISIS",
+      "vector": "cos",
+      "eta_min": 6,
+      "eta_max": 9,
+      "base_weight": 5,
+      "vector_weights": {
+        "cos": 2.0
+      },
+      "threshold": {
+        "type": "defense",
+        "key": "cyber_blackout",
+        "amount": 4
+      },
+      "visual_tag": "none",
+      "casualty_ratio": 0.38,
+      "destroys_building": true,
+      "food_drain": 0,
+      "is_great_filter": false,
+      "description": "An X-class coronal mass ejection threatens unshielded power grids & satellites! Cyber/Grid Def >= 4!",
+      "epitaph": "Every transformer on Earth melted under auroras visible at the equator."
+    },
+    {
+      "id": "rogue_nanocloud",
+      "name": "Containment Breach: Nanocloud",
+      "age_min": 10,
+      "age_max": 11,
+      "severity": "CRISIS",
+      "vector": "hub",
+      "eta_min": 5,
+      "eta_max": 8,
+      "base_weight": 5,
+      "vector_weights": {
+        "hub": 1.8
+      },
+      "threshold": {
+        "type": "defense",
+        "key": "grey_goo",
+        "amount": 4
+      },
+      "visual_tag": "none",
+      "casualty_ratio": 0.45,
+      "destroys_building": true,
+      "food_drain": 0,
+      "is_great_filter": false,
+      "description": "Self-replicating industrial assemblers escape quarantine! Build Nanite Def >= 4!",
+      "epitaph": "A shimmering grey fog dissolved the industrial heartland in 72 hours."
+    },
+    {
+      "id": "martian_dust_storm",
+      "name": "Global Dust & Supply Cutoff",
+      "age_min": 11,
+      "age_max": 11,
+      "severity": "CRISIS",
+      "vector": "cos",
+      "eta_min": 5,
+      "eta_max": 8,
+      "base_weight": 5,
+      "vector_weights": {
+        "cos": 1.6
+      },
+      "threshold": {
+        "type": "resource",
+        "key": "food",
+        "min_flat": 50
+      },
+      "visual_tag": "none",
+      "casualty_ratio": 0.35,
+      "destroys_building": false,
+      "food_drain": 18,
+      "is_great_filter": false,
+      "description": "A planet-encircling dust storm blocks Martian solar arrays for months! Hold >= 50 Food!",
+      "epitaph": "Orbital supply lines snapped during the darkest season."
+    },
+    {
+      "id": "entropy_anomaly",
+      "name": "Local Entropy Spike",
+      "age_min": 12,
+      "age_max": 12,
+      "severity": "CRISIS",
+      "vector": "cos",
+      "eta_min": 5,
+      "eta_max": 8,
+      "base_weight": 6,
+      "vector_weights": {
+        "cos": 2.0
+      },
+      "threshold": {
+        "type": "defense",
+        "key": "false_vacuum",
+        "amount": 6
+      },
+      "visual_tag": "none",
+      "casualty_ratio": 0.45,
+      "destroys_building": true,
+      "food_drain": 0,
+      "is_great_filter": false,
+      "description": "Quantum spacetime foam destabilizes around the Dyson Swarm! Build Cosmic/Vacuum Def >= 6!",
+      "epitaph": "The laws of physics fractured across the inner Solar System."
     }
   ]
 }

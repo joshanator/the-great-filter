@@ -10,10 +10,11 @@ signal tech_selected(tech_id: String)
 
 const NODE_W := 196.0
 const NODE_H := 74.0
-const COL_SPACING := 246.0
-const ROW_SPACING := 84.0
+const COL_SPACING := 238.0
+const ROW_SPACING := 82.0
 const PAD_X := 24.0
 const PAD_Y := 40.0
+const MAX_ROWS_PER_COL := 5
 
 var state: GameState
 var inspected_tech_id: String = ""
@@ -37,17 +38,15 @@ static func get_scroll_x_for_age(age_id: int) -> int:
 func _compute_topological_layout() -> void:
 	_layout_coords.clear()
 	_age_start_cols.clear()
-	_max_rows = 5
+	_max_rows = MAX_ROWS_PER_COL
 	if state == null:
 		return
 
-	# Group techs by Age and compute strict intra-Age prerequisite depth so arrows always flow left-to-right!
+	# Group techs by Age and compute strict intra-Age prerequisite depth so arrows always flow left-to-right,
+	# wrapping dense depths cleanly across sub-columns (<= MAX_ROWS_PER_COL rows tall) for all 170+ techs!
 	var by_age: Dictionary = {}
-	var tech_by_id: Dictionary = {}
 	for t in state.data.techs:
-		var tid := String(t["id"])
 		var a := int(t.get("age", 1))
-		tech_by_id[tid] = t
 		if not by_age.has(a):
 			by_age[a] = []
 		by_age[a].append(t)
@@ -63,7 +62,7 @@ func _compute_topological_layout() -> void:
 		for t in list:
 			depth_map[String(t["id"])] = 0
 		# Relax intra-Age dependency depths (DAG)
-		for _pass in range(6):
+		for _pass in range(8):
 			var changed := false
 			for t in list:
 				var tid := String(t["id"])
@@ -79,20 +78,36 @@ func _compute_topological_layout() -> void:
 			if not changed:
 				break
 		var max_d := 0
-		var col_buckets: Dictionary = {} # local_col -> Array[Dictionary]
+		var col_buckets: Dictionary = {} # local_depth -> Array[Dictionary]
 		for t in list:
 			var d := int(depth_map[String(t["id"])])
 			max_d = maxi(max_d, d)
 			if not col_buckets.has(d):
 				col_buckets[d] = []
 			col_buckets[d].append(t)
+		var local_col := 0
 		for d in range(max_d + 1):
 			var bucket: Array = col_buckets.get(d, [])
-			_max_rows = maxi(_max_rows, bucket.size())
-			for r_idx in range(bucket.size()):
-				var tid := String(bucket[r_idx]["id"])
-				_layout_coords[tid] = Vector2i(cur_col + d, r_idx)
-		cur_col += maxi(2, max_d + 1)
+			if bucket.is_empty():
+				continue
+			# Sort within depth by discipline for visual grouping
+			bucket.sort_custom(func(x: Dictionary, y: Dictionary) -> bool:
+				var dx := String(x.get("discipline", ""))
+				var dy := String(y.get("discipline", ""))
+				if dx != dy:
+					return dx < dy
+				return String(x.get("name", "")) < String(y.get("name", ""))
+			)
+			var sub_cols := maxi(1, int(ceil(float(bucket.size()) / float(MAX_ROWS_PER_COL))))
+			var rows_this_sub := int(ceil(float(bucket.size()) / float(sub_cols)))
+			for idx in range(bucket.size()):
+				var sc := idx / rows_this_sub
+				var rw := idx % rows_this_sub
+				var tid := String(bucket[idx]["id"])
+				_layout_coords[tid] = Vector2i(cur_col + local_col + sc, rw)
+				_max_rows = maxi(_max_rows, rw + 1)
+			local_col += sub_cols
+		cur_col += maxi(2, local_col)
 	_total_cols = maxi(2, cur_col)
 
 
@@ -210,7 +225,15 @@ func rebuild(game_state: GameState, inspected_id: String = "") -> void:
 		disc_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		disc_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		disc_lbl.add_theme_font_size_override("font_size", 10)
-		disc_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.42) if not eureka_tag.is_empty() else Color(0.70, 0.76, 0.82))
+		var disc_col := Color(0.70, 0.76, 0.82)
+		match disc:
+			"Biology": disc_col = Color(0.46, 0.92, 0.64)
+			"Engineering": disc_col = Color(0.96, 0.76, 0.42)
+			"Physics": disc_col = Color(0.46, 0.88, 1.0)
+			"Math": disc_col = Color(0.84, 0.64, 1.0)
+			"Society": disc_col = Color(1.0, 0.86, 0.56)
+			"Compute": disc_col = Color(0.42, 0.78, 1.0)
+		disc_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.42) if not eureka_tag.is_empty() else disc_col)
 		meta_row.add_child(disc_lbl)
 
 		var cost := int(t.get("insight_cost", 10))

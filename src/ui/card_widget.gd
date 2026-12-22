@@ -397,6 +397,21 @@ func _populate_stat_chips(flow: HFlowContainer) -> void:
 	if eff.has("spawn_normal"):
 		var sp_str := PopulationManager.format_pop(int(eff["spawn_normal"]) * _cohort_scale)
 		flow.add_child(_make_pill("+%s" % sp_str, Color(0.24, 0.20, 0.10), Color(1.0, 0.88, 0.44), 10, "population"))
+	if eff.has("spawn_specialist"):
+		var ss_str := PopulationManager.format_pop(int(eff["spawn_specialist"]) * _cohort_scale)
+		flow.add_child(_make_pill("+%s Spec" % ss_str, Color(0.26, 0.20, 0.08), Color(1.0, 0.86, 0.42)))
+	if eff.has("spawn_genius"):
+		flow.add_child(_make_pill("+★ Genius", Color(0.28, 0.22, 0.06), Color(1.0, 0.92, 0.42), 10, "genius"))
+	if eff.has("ap_gain"):
+		flow.add_child(_make_pill("+%d AP" % int(eff["ap_gain"]), Color(0.08, 0.20, 0.30), Color(0.56, 0.94, 1.0), 10, "ap"))
+	if eff.has("golden_age_boost"):
+		flow.add_child(_make_pill("+%d%% GA" % int(eff["golden_age_boost"]), Color(0.30, 0.22, 0.05), Color(1.0, 0.90, 0.36)))
+	if eff.has("climate_cool"):
+		flow.add_child(_make_pill("-%d Heat" % int(eff["climate_cool"]), Color(0.08, 0.24, 0.28), Color(0.46, 0.94, 0.92)))
+	if eff.has("alignment_boost"):
+		flow.add_child(_make_pill("+%d Align" % int(eff["alignment_boost"]), Color(0.14, 0.16, 0.34), Color(0.70, 0.82, 1.0)))
+	if eff.has("delay_all_threats"):
+		flow.add_child(_make_pill("All +%dt" % int(eff["delay_all_threats"]), Color(0.32, 0.16, 0.10), Color(1.0, 0.74, 0.44)))
 	if String(card_data.get("counter_mode", "")) == "neutralize":
 		flow.add_child(_make_pill("NEUTRALIZE", Color(0.36, 0.14, 0.10), Color(1.0, 0.64, 0.40)))
 	elif String(card_data.get("counter_mode", "")) == "delay":

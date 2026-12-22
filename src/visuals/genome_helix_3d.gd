@@ -26,6 +26,7 @@ var spin_angle: float = 0.0
 var auto_spin_speed: float = 0.24
 var scroll_y: float = 0.0
 var target_scroll_y: float = 0.0
+var _scroll_limit: float = 5.5
 var _dragging: bool = false
 var _last_mouse: Vector2 = Vector2.ZERO
 var _wave_timer: float = 0.0
@@ -131,10 +132,11 @@ func _build_helix() -> void:
 		strand_colors[String(s["id"])] = Color.from_string(String(s["color"]), Color.CYAN)
 
 	var total_nodes := data.genome_nodes.size()
-	var spacing := 0.72
+	var spacing := 0.66 if total_nodes > 20 else 0.72
 	var radius := 1.45
-	var twist_per_step := 0.58
+	var twist_per_step := 0.56
 	var start_y := -float(total_nodes) * spacing * 0.45
+	_scroll_limit = maxf(5.5, float(total_nodes) * spacing * 0.44)
 
 	# Build smooth glowing twin sugar-phosphate backbone beads/segments
 	var steps := total_nodes * 4 + 9
@@ -244,7 +246,7 @@ func _process(delta: float) -> void:
 
 	if _wave_timer > 0.0:
 		_wave_timer = max(0.0, _wave_timer - delta)
-		var wave_y := lerpf(-6.0, 7.0, 1.0 - (_wave_timer / 1.2))
+		var wave_y := lerpf(-_scroll_limit - 1.0, _scroll_limit + 1.0, 1.0 - (_wave_timer / 1.2))
 		for nid in node_visuals:
 			var ny := float(node_visuals[nid]["y"])
 			var boost := clampf(1.0 - abs(ny - wave_y) * 0.55, 0.0, 1.0) * 2.8
@@ -260,9 +262,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
-			target_scroll_y = clampf(target_scroll_y - 0.85, -5.5, 5.5)
+			target_scroll_y = clampf(target_scroll_y - 0.85, -_scroll_limit, _scroll_limit)
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
-			target_scroll_y = clampf(target_scroll_y + 0.85, -5.5, 5.5)
+			target_scroll_y = clampf(target_scroll_y + 0.85, -_scroll_limit, _scroll_limit)
 		elif mb.button_index == MOUSE_BUTTON_RIGHT:
 			_dragging = mb.pressed
 			_last_mouse = mb.position
@@ -283,7 +285,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			var d := mm.position - _last_mouse
 			_last_mouse = mm.position
 			spin_angle += d.x * 0.01
-			target_scroll_y = clampf(target_scroll_y - d.y * 0.014, -5.5, 5.5)
+			target_scroll_y = clampf(target_scroll_y - d.y * 0.014, -_scroll_limit, _scroll_limit)
 		else:
 			var picked := _raycast_node(mm.position)
 			if picked != hovered_node_id:

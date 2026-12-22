@@ -47,6 +47,8 @@ var age_pill: PanelContainer
 var age_badge_lbl: Label
 var season_pill: PanelContainer
 var season_lbl: Label
+var golden_age_pill: PanelContainer
+var golden_age_lbl: Label
 var milestone_pill: PanelContainer
 var milestone_lbl: Label
 var top_stats_row: HBoxContainer
@@ -144,6 +146,7 @@ var reform_modal: PanelContainer
 var reform_relic_box: HBoxContainer
 var reform_purge_box: HBoxContainer
 var reform_purge_lbl: Label
+var reform_modernize_btn: Button
 
 var summary_modal: PanelContainer
 var summary_text: RichTextLabel
@@ -374,6 +377,19 @@ func refresh() -> void:
 			season_lbl.text = String(sinfo["short"])
 			season_lbl.add_theme_color_override("font_color", sinfo["color"] as Color)
 			season_pill.tooltip_text = "AGE 2 SEASON: %s (%s)\n%s" % [String(sinfo["name"]), String(sinfo["effect_short"]), String(sinfo["summary"])]
+	if golden_age_pill != null and golden_age_lbl != null:
+		if state.golden_age_turns > 0:
+			golden_age_pill.add_theme_stylebox_override("panel", ThemeFactory.pill_box(Color(0.32, 0.22, 0.04, 0.96), Color(1.0, 0.86, 0.28, 0.95), 7, 8, 2))
+			golden_age_lbl.text = "★ GOLDEN AGE (%dt)" % state.golden_age_turns
+			golden_age_lbl.add_theme_color_override("font_color", Color(1.0, 0.94, 0.56))
+			golden_age_pill.tooltip_text = "★ GOLDEN AGE ACTIVE (%d turn%s remaining)!\n• +1 Action Point per turn\n• +25%% Food, Materials & Insight yields\n• +25%% Named Genius birth chance\nNext Golden Age charge: %d%%" % [
+				state.golden_age_turns, "" if state.golden_age_turns == 1 else "s", state.golden_age_meter
+			]
+		else:
+			golden_age_pill.add_theme_stylebox_override("panel", ThemeFactory.pill_box(Color(0.14, 0.12, 0.08, 0.86), Color(0.68, 0.54, 0.26, 0.45), 7, 7, 2))
+			golden_age_lbl.text = "✦ GA %d%%" % state.golden_age_meter
+			golden_age_lbl.add_theme_color_override("font_color", Color(0.92, 0.82, 0.54))
+			golden_age_pill.tooltip_text = "GOLDEN AGE MOMENTUM (%d / 100%%)\nEarn Momentum from prosperous surplus turns (+12%%), Tech discoveries (+18%%), surviving Horizon threats (+20%%), Era Evolution Leaps (+10%%), & Policies/Relics!\nAt 100%%, ignite a 3-Turn GOLDEN AGE (+1 AP/t, +25%% Yields, +25%% Genius Chance)!" % state.golden_age_meter
 
 	if milestone_pill != null and milestone_lbl != null:
 		var m_cnt := state.claimed_milestones.size()
@@ -2203,8 +2219,24 @@ func _refresh_tech_detail_footer() -> void:
 
 
 func _refresh_reformation_modal() -> void:
+	var next_age := state.current_age + 1
+	if reform_modernize_btn != null:
+		var mod_targets := state.deck.get_modernizable_cards(next_age)
+		if next_age >= 3 and (not mod_targets.is_empty() or state.reformation_modernized):
+			reform_modernize_btn.visible = true
+			if state.reformation_modernized:
+				reform_modernize_btn.disabled = true
+				reform_modernize_btn.text = "✓ Ancient Cards Modernized for Age %d!" % next_age
+				ThemeFactory.apply_button_style(reform_modernize_btn, "stone")
+			else:
+				var up_cnt := mini(3, mod_targets.size())
+				reform_modernize_btn.disabled = false
+				reform_modernize_btn.text = "★ Modernize %d Ancient Card%s → Age %d Cards (FREE)" % [up_cnt, "" if up_cnt == 1 else "s", next_age]
+				ThemeFactory.apply_button_style(reform_modernize_btn, "emerald")
+		else:
+			reform_modernize_btn.visible = false
 	reform_purge_lbl.text = "Optional: Purge up to %d outdated cards from your deck before zooming out to Age %d:" % [
-		state.deck.free_purges_remaining, state.current_age + 1
+		state.deck.free_purges_remaining, next_age
 	]
 	for ch in reform_purge_box.get_children():
 		ch.queue_free()
@@ -2395,6 +2427,11 @@ func _build_ui() -> void:
 	season_pill.visible = false
 	season_lbl = season_pill.get_node("Row/Label") as Label
 	row1.add_child(season_pill)
+
+	golden_age_pill = ThemeFactory.make_chip("✦ GA 0%", Color(0.14, 0.12, 0.08, 0.86), Color(0.68, 0.54, 0.26, 0.45), Color(0.92, 0.82, 0.54), 11, 7, 2)
+	golden_age_pill.name = "GoldenAgePill"
+	golden_age_lbl = golden_age_pill.get_node("Label") as Label
+	row1.add_child(golden_age_pill)
 
 	row1.add_child(ThemeFactory.make_hairline_vsep(18))
 
@@ -3380,7 +3417,7 @@ func _build_modals() -> void:
 	shop_footer.add_child(done_shop_btn)
 
 	# Visual Branching Tech Tree Modal (12 Ages · 96 Techs + 1-Click Age Jump Bar!)
-	tech_modal = _make_modal("HISTORICAL TECH TREE  //  12 AGES OF HUMANITY (96 TECHS)", 1140, 700)
+	tech_modal = _make_modal("HISTORICAL TECH TREE  //  12 AGES OF HUMANITY (170 TECHS)", 1140, 700)
 	var tv: VBoxContainer = tech_modal.get_node("Body")
 
 	tech_age_bar = HBoxContainer.new()
@@ -3438,8 +3475,17 @@ func _build_modals() -> void:
 	dh.add_child(tech_action_btn)
 
 	# Age-Transition Reformation Modal
-	reform_modal = _make_modal("AGE TRANSITION REFORMATION — ZOOM OUT ACROSS EARTH!", 860, 540, false)
+	reform_modal = _make_modal("AGE TRANSITION REFORMATION — ZOOM OUT ACROSS EARTH!", 860, 565, false)
 	var rv: VBoxContainer = reform_modal.get_node("Body")
+	reform_modernize_btn = Button.new()
+	reform_modernize_btn.name = "ReformModernizeBtn"
+	reform_modernize_btn.custom_minimum_size = Vector2(0, 34)
+	reform_modernize_btn.visible = false
+	reform_modernize_btn.pressed.connect(func():
+		state.modernize_deck_in_reformation()
+		_refresh_reformation_modal()
+	)
+	rv.add_child(reform_modernize_btn)
 	reform_purge_lbl = Label.new()
 	rv.add_child(reform_purge_lbl)
 	var rps := ScrollContainer.new()

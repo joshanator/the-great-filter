@@ -34,7 +34,7 @@
       "strategic_resources": [
         "warmth"
       ],
-      "keystones_required": 2,
+      "keystones_required": 3,
       "min_threats_survived": 2,
       "ui_theme": "stone_gold",
       "implemented": true,
@@ -57,7 +57,7 @@
       "strategic_resources": [
         "warmth"
       ],
-      "keystones_required": 2,
+      "keystones_required": 3,
       "min_threats_survived": 2,
       "ui_theme": "stone_gold",
       "implemented": true,
@@ -81,7 +81,7 @@
       "strategic_resources": [
         "warmth"
       ],
-      "keystones_required": 2,
+      "keystones_required": 3,
       "min_threats_survived": 2,
       "ui_theme": "stone_gold",
       "implemented": true,
@@ -104,7 +104,7 @@
       "strategic_resources": [
         "warmth"
       ],
-      "keystones_required": 2,
+      "keystones_required": 3,
       "min_threats_survived": 2,
       "ui_theme": "stone_gold",
       "implemented": true,
@@ -128,7 +128,7 @@
       "strategic_resources": [
         "warmth"
       ],
-      "keystones_required": 2,
+      "keystones_required": 3,
       "min_threats_survived": 2,
       "ui_theme": "stone_gold",
       "implemented": true,
@@ -152,7 +152,7 @@
         "power",
         "climate"
       ],
-      "keystones_required": 2,
+      "keystones_required": 3,
       "min_threats_survived": 2,
       "ui_theme": "stone_gold",
       "implemented": true,
@@ -176,7 +176,7 @@
         "power",
         "climate"
       ],
-      "keystones_required": 2,
+      "keystones_required": 3,
       "min_threats_survived": 2,
       "ui_theme": "stone_gold",
       "implemented": true,
@@ -203,7 +203,7 @@
         "climate",
         "compute"
       ],
-      "keystones_required": 2,
+      "keystones_required": 3,
       "min_threats_survived": 2,
       "ui_theme": "stone_gold",
       "implemented": true,
@@ -228,7 +228,7 @@
         "power",
         "compute"
       ],
-      "keystones_required": 2,
+      "keystones_required": 3,
       "min_threats_survived": 2,
       "ui_theme": "stone_gold",
       "implemented": true,
@@ -254,7 +254,7 @@
         "power",
         "compute"
       ],
-      "keystones_required": 2,
+      "keystones_required": 3,
       "min_threats_survived": 2,
       "ui_theme": "stone_gold",
       "implemented": true,

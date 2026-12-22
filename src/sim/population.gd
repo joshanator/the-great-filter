@@ -426,22 +426,40 @@ func train_specialist(hex_map: HexMap) -> bool:
 	return true
 
 
-func spawn_genius(preferred_discipline: String = "") -> Dictionary:
-	var disciplines := data.genius_names.keys()
-	if disciplines.is_empty():
-		disciplines = ["Engineering", "Physics", "Biology", "Math", "Society"]
+func _get_era_genius_bucket(current_age: int) -> String:
+	if current_age <= 2:
+		return "early"
+	elif current_age <= 4:
+		return "ancient"
+	elif current_age <= 6:
+		return "medieval_ren"
+	elif current_age <= 8:
+		return "industrial_atomic"
+	elif current_age <= 10:
+		return "info_singularity"
+	return "cosmic"
+
+
+func spawn_genius(preferred_discipline: String = "", current_age: int = 1) -> Dictionary:
 	var disc := preferred_discipline
-	if disc.is_empty() or not data.genius_names.has(disc):
-		# Weight Age 1-2 historical disciplines (no Compute yet!)
-		var early_discs := ["Engineering", "Biology", "Society", "Math", "Physics"]
-		disc = early_discs[rng.randi_range(0, early_discs.size() - 1)]
-	var pool: Array = data.genius_names.get(disc, ["Luminary"])
+	var allowed_discs: Array[String] = ["Engineering", "Biology", "Society", "Math", "Physics"]
+	if current_age >= 8:
+		allowed_discs.append("Compute")
+	if disc.is_empty() or (not (disc in allowed_discs) and disc != "Compute"):
+		disc = allowed_discs[rng.randi_range(0, allowed_discs.size() - 1)]
+
+	var era_key := _get_era_genius_bucket(current_age)
+	var era_dict: Dictionary = data.era_genius_names.get(era_key, {})
+	var pool: Array = era_dict.get(disc, data.genius_names.get(disc, ["Luminary"]))
+	if pool.is_empty():
+		pool = ["Luminary"]
 	var gname := String(pool[rng.randi_range(0, pool.size() - 1)])
 	_genius_counter += 1
 	var g := {
 		"id": "genius_%d" % _genius_counter,
 		"name": gname,
 		"discipline": disc,
+		"era_age": current_age,
 		"assigned_hex": Vector2i(999, 999),
 	}
 	geniuses.append(g)
@@ -522,7 +540,7 @@ func process_demographics(demo: Dictionary, hex_map: HexMap, dependent_reduction
 		# Check Named Genius spark!
 		var g_chance := clampf(0.18 + genius_bonus, 0.05, 0.85)
 		if geniuses.size() < 3 and rng.randf() < g_chance:
-			result["born_genius"] = spawn_genius()
+			result["born_genius"] = spawn_genius("", current_age)
 
 	# Negative accumulation -> Mortality deaths!
 	while pop_bank <= -1.0 and not is_extinct():

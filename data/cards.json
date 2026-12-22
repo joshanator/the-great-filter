@@ -113,7 +113,10 @@
       "risk": {
         "eco": 1
       },
-      "description": "Burns on build. Staff with 1 Normal for +2 Warmth. Essential defense against Ice Age frost."
+      "description": "Burns on build. Staff with 1 Normal for +2 Warmth. Essential defense against Ice Age frost. Firelight wards off predators (+1 Predator Def).",
+      "threat_defense": {
+        "predator_surge": 1
+      }
     },
     {
       "id": "cave_shelter",
@@ -265,7 +268,10 @@
       "chain": "foresight",
       "mesh_type": "tower",
       "risk": {},
-      "description": "Burns on build. +2 Insight & shrinks Extinction Horizon ETA uncertainty by 35%."
+      "description": "Burns on build. +2 Insight & shrinks Extinction Horizon ETA uncertainty by 35%. Early warning adds +1 Predator Def.",
+      "threat_defense": {
+        "predator_surge": 1
+      }
     },
     {
       "id": "storyteller_circle",
@@ -540,7 +546,8 @@
       "slots": 1,
       "yields": {
         "materials": 4,
-        "food": 2
+        "food": 2,
+        "warmth": 2
       },
       "food_storage_cap": 4,
       "stackable": true,
@@ -885,7 +892,7 @@
       "slots": 1,
       "yields": {
         "materials": 7,
-        "warmth": 1
+        "warmth": 3
       },
       "stackable": true,
       "mesh_type": "foundry",
@@ -970,7 +977,8 @@
       "defense_bonus": {
         "bronze_collapse": 2,
         "great_flood": 2
-      }
+      },
+      "warmth_passive": 2
     },
     {
       "id": "barge_wharf",
@@ -4164,6 +4172,2864 @@
       },
       "risk": {},
       "description": "Relic (Innate, 0 AP). +34 Materials, +80 Insight, and draw 3 cards!"
+    },
+    {
+      "id": "bone_weir",
+      "name": "River Bone Weir",
+      "type": "STRUCTURE",
+      "age": 1,
+      "rarity": "uncommon",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 2
+      },
+      "shop_cost": {
+        "materials": 3
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "forest",
+        "coast"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "food": 3,
+        "materials": 1
+      },
+      "mesh_type": "camp",
+      "description": "Barbed bone traps pull steady fish from shallows. +3 Food, +1 Mat.",
+      "unlock_tech": "bone_harpoons"
+    },
+    {
+      "id": "stone_circle",
+      "name": "Solstice Stone Circle",
+      "type": "STRUCTURE",
+      "age": 2,
+      "rarity": "rare",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 4
+      },
+      "shop_cost": {
+        "materials": 5
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills"
+      ],
+      "slots": 1,
+      "slot_type": "specialist",
+      "stackable": false,
+      "yields": {
+        "insight": 5
+      },
+      "mesh_type": "observatory",
+      "description": "Aligns standing megaliths with sun & moon. +5 Insight, +15% Genius chance.",
+      "unlock_tech": "megalithic_astronomy",
+      "genius_chance_bonus": 0.15
+    },
+    {
+      "id": "harvest_feast",
+      "name": "Autumn Harvest Feast",
+      "type": "POLICY",
+      "age": 2,
+      "rarity": "common",
+      "ap_cost": 1,
+      "resource_cost": {
+        "food": 2
+      },
+      "shop_cost": {
+        "materials": 2
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "effect": {
+        "golden_age_boost": 30,
+        "spawn_normal": 1,
+        "draw": 1
+      },
+      "description": "Celebrate the grain harvest! +30% Golden Age Momentum, +1 Human cohort, Draw 1.",
+      "unlock_tech": "fermentation_granaries"
+    },
+    {
+      "id": "barter_caravan",
+      "name": "Obsidian Barter Caravan",
+      "type": "POLICY",
+      "age": 2,
+      "rarity": "uncommon",
+      "ap_cost": 1,
+      "resource_cost": {},
+      "shop_cost": {
+        "food": 3
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "effect": {
+        "materials": 5,
+        "food": 4,
+        "draw": 2
+      },
+      "description": "Trade flint & obsidian across river valleys. +5 Mat, +4 Food, Draw 2.",
+      "unlock_tech": "ochre_barter"
+    },
+    {
+      "id": "floodgate_dam",
+      "name": "Floodgate Sluice Dam",
+      "type": "STRUCTURE",
+      "age": 3,
+      "rarity": "uncommon",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 4
+      },
+      "shop_cost": {
+        "materials": 4
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "desert",
+        "hills"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "food": 6,
+        "materials": 2
+      },
+      "mesh_type": "canal",
+      "description": "Tames river surges into fertile silt. Evolves from Irrigation Canal. +2 Water Def.",
+      "unlock_tech": "floodplain_dams",
+      "evolves_from": "irrigation_canal",
+      "threat_defense": {
+        "great_flood": 2,
+        "megadrought": 2
+      }
+    },
+    {
+      "id": "copper_market",
+      "name": "Tin & Copper Bazaar",
+      "type": "STRUCTURE",
+      "age": 3,
+      "rarity": "uncommon",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 4
+      },
+      "shop_cost": {
+        "food": 4
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills",
+        "coast"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "materials": 6,
+        "insight": 2
+      },
+      "mesh_type": "hall",
+      "description": "Hub of the Bronze Age trade network! Trade Node, +6 Mat, +2 Ins.",
+      "unlock_tech": "tin_trade_routes",
+      "trade_node": true
+    },
+    {
+      "id": "bronze_phalanx",
+      "name": "Bronze Phalanx Citadel",
+      "type": "STRUCTURE",
+      "age": 3,
+      "rarity": "uncommon",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 5
+      },
+      "shop_cost": {
+        "materials": 4
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "materials": 3
+      },
+      "mesh_type": "castle",
+      "description": "Composite archers & bronze shields defend the realm. +3 Fortification & Predator Def.",
+      "unlock_tech": "composite_bows",
+      "housing": 3,
+      "threat_defense": {
+        "sea_peoples": 3,
+        "predator_surge": 3
+      }
+    },
+    {
+      "id": "royal_kiln",
+      "name": "Royal Faience Workshop",
+      "type": "STRUCTURE",
+      "age": 3,
+      "rarity": "rare",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 5
+      },
+      "shop_cost": {
+        "materials": 5
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "hills",
+        "plains"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "materials": 5,
+        "insight": 5
+      },
+      "mesh_type": "workshop",
+      "description": "Glazed luxury wares and bronze castings. Evolves from Pottery Kiln. +1 Spec/t.",
+      "unlock_tech": "glassmaking_glaze",
+      "evolves_from": "pottery_kiln",
+      "specialist_convert_per_turn": 1
+    },
+    {
+      "id": "relic_gilgamesh_tablet",
+      "name": "Epic of Gilgamesh Tablet",
+      "type": "RELIC",
+      "age": 3,
+      "rarity": "relic",
+      "ap_cost": 0,
+      "resource_cost": {},
+      "shop_cost": {
+        "materials": 7
+      },
+      "keywords": [
+        "innate",
+        "exhaust"
+      ],
+      "effect": {
+        "insight": 12,
+        "golden_age_boost": 50,
+        "draw": 2
+      },
+      "description": "RELIC (0 AP): Humanity's first epic! +12 Insight, +50% Golden Age Momentum, Draw 2."
+    },
+    {
+      "id": "relic_uluburun_wreck",
+      "name": "Uluburun Bronze Cargo",
+      "type": "RELIC",
+      "age": 3,
+      "rarity": "relic",
+      "ap_cost": 0,
+      "resource_cost": {},
+      "shop_cost": {
+        "food": 7
+      },
+      "keywords": [
+        "innate",
+        "exhaust"
+      ],
+      "effect": {
+        "materials": 16,
+        "food": 10,
+        "ap_gain": 1
+      },
+      "description": "RELIC (0 AP): Ingots of Cypriot copper & Afghan tin! +16 Mat, +10 Food, +1 AP this turn!"
+    },
+    {
+      "id": "grand_amphitheater",
+      "name": "Grand Amphitheater",
+      "type": "STRUCTURE",
+      "age": 4,
+      "rarity": "uncommon",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 6
+      },
+      "shop_cost": {
+        "materials": 5
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "insight": 6
+      },
+      "mesh_type": "ziggurat",
+      "description": "Civic drama and assembly unite the polis. +5 Housing, +6 Ins, +15% Genius chance.",
+      "unlock_tech": "roman_concrete",
+      "housing": 5,
+      "genius_chance_bonus": 0.15
+    },
+    {
+      "id": "imperial_mint",
+      "name": "Imperial Silver Mint",
+      "type": "STRUCTURE",
+      "age": 4,
+      "rarity": "uncommon",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 5
+      },
+      "shop_cost": {
+        "materials": 5
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills",
+        "coast"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "materials": 8,
+        "food": 4
+      },
+      "mesh_type": "bank",
+      "description": "Mints pure silver drachmas. Trade Node, +8 Mat, +4 Food.",
+      "unlock_tech": "standardized_coinage",
+      "trade_node": true
+    },
+    {
+      "id": "bronze_orrery",
+      "name": "Antikythera Orrery",
+      "type": "STRUCTURE",
+      "age": 4,
+      "rarity": "rare",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 6
+      },
+      "shop_cost": {
+        "materials": 6
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "hills",
+        "plains",
+        "mountain"
+      ],
+      "slots": 1,
+      "slot_type": "specialist",
+      "stackable": false,
+      "yields": {
+        "insight": 10
+      },
+      "mesh_type": "observatory",
+      "description": "Clockwork cosmos predictor! +10 Insight, +2 Asteroid Def.",
+      "unlock_tech": "antikythera_gears",
+      "threat_defense": {
+        "near_asteroid": 2
+      }
+    },
+    {
+      "id": "civic_bathhouse",
+      "name": "Thermae & Sewer Works",
+      "type": "STRUCTURE",
+      "age": 4,
+      "rarity": "uncommon",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 5
+      },
+      "shop_cost": {
+        "materials": 4
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "coast"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "food": 4,
+        "warmth": 4
+      },
+      "mesh_type": "aqueduct",
+      "description": "Heated stone baths & sewers curb epidemics. +3 Plague Def, -0.15 Mortality.",
+      "unlock_tech": "civic_sanitation",
+      "threat_defense": {
+        "antonine_plague": 3,
+        "zoonotic_plague": 3
+      },
+      "mortality_reduction": 0.15
+    },
+    {
+      "id": "silk_caravan",
+      "name": "Silk Road Grand Caravan",
+      "type": "POLICY",
+      "age": 4,
+      "rarity": "uncommon",
+      "ap_cost": 1,
+      "resource_cost": {},
+      "shop_cost": {
+        "food": 4
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "effect": {
+        "materials": 10,
+        "food": 8,
+        "insight": 6,
+        "draw": 2
+      },
+      "description": "Exotic goods & ideas flood your markets! +10 Mat, +8 Food, +6 Ins, Draw 2.",
+      "unlock_tech": "silk_road_caravans"
+    },
+    {
+      "id": "great_lighthouse",
+      "name": "Pharos Great Lighthouse",
+      "type": "STRUCTURE",
+      "age": 4,
+      "rarity": "rare",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 7
+      },
+      "shop_cost": {
+        "materials": 6
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "coast",
+        "ocean"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "materials": 6,
+        "insight": 6
+      },
+      "mesh_type": "tower",
+      "description": "Guiding beam across the wine-dark sea! Trade Node, +1 Draw/t, +2 Fortification Def.",
+      "unlock_tech": "lighthouse_cartography",
+      "threat_defense": {
+        "sea_peoples": 2,
+        "imperial_overstretch": 2
+      },
+      "trade_node": true,
+      "draw_per_turn": 1
+    },
+    {
+      "id": "relic_archimedes_screw",
+      "name": "Archimedes' Mirror & Screw",
+      "type": "RELIC",
+      "age": 4,
+      "rarity": "relic",
+      "ap_cost": 0,
+      "resource_cost": {},
+      "shop_cost": {
+        "materials": 8
+      },
+      "keywords": [
+        "innate",
+        "exhaust"
+      ],
+      "effect": {
+        "materials": 18,
+        "insight": 12,
+        "delay_all_threats": 2
+      },
+      "description": "RELIC (0 AP): Genius war & irrigation engines! +18 Mat, +12 Ins, Delay ALL Horizon threats +2t!"
+    },
+    {
+      "id": "relic_pax_laurel",
+      "name": "Laurel of Pax Romana",
+      "type": "RELIC",
+      "age": 4,
+      "rarity": "relic",
+      "ap_cost": 0,
+      "resource_cost": {},
+      "shop_cost": {
+        "food": 8
+      },
+      "keywords": [
+        "innate",
+        "exhaust"
+      ],
+      "effect": {
+        "food": 16,
+        "golden_age_boost": 60,
+        "ap_gain": 1,
+        "draw": 2
+      },
+      "description": "RELIC (0 AP): Two centuries of civic peace! +16 Food, +60% Golden Age, +1 AP, Draw 2!"
+    },
+    {
+      "id": "medieval_ironworks",
+      "name": "Water-Powered Blast Forge",
+      "type": "STRUCTURE",
+      "age": 5,
+      "rarity": "uncommon",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 6
+      },
+      "shop_cost": {
+        "materials": 5
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "hills",
+        "mountain",
+        "forest"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "materials": 12
+      },
+      "mesh_type": "foundry",
+      "description": "Continuous molten iron casting! Evolves from Iron Foundry. +12 Mat.",
+      "unlock_tech": "blast_furnace",
+      "evolves_from": "iron_foundry"
+    },
+    {
+      "id": "civic_clocktower",
+      "name": "Astronomical Clocktower",
+      "type": "STRUCTURE",
+      "age": 5,
+      "rarity": "uncommon",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 6
+      },
+      "shop_cost": {
+        "materials": 5
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "insight": 10,
+        "materials": 4
+      },
+      "mesh_type": "tower",
+      "description": "Synchronizes guild work and star charts! +10 Ins, +4 Mat, +1 Hand Size.",
+      "unlock_tech": "mechanical_clock",
+      "hand_size_bonus": 1
+    },
+    {
+      "id": "lensmakers_guild",
+      "name": "Opticians & Lens Guild",
+      "type": "STRUCTURE",
+      "age": 5,
+      "rarity": "uncommon",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 5
+      },
+      "shop_cost": {
+        "materials": 5
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills",
+        "coast"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "insight": 11
+      },
+      "mesh_type": "workshop",
+      "description": "Precision glass lenses double scholar productivity! +11 Ins, +1 Spec/t.",
+      "unlock_tech": "eyeglasses_optics",
+      "specialist_convert_per_turn": 1
+    },
+    {
+      "id": "merchant_ledger",
+      "name": "Hanseatic Credit Bill",
+      "type": "POLICY",
+      "age": 5,
+      "rarity": "common",
+      "ap_cost": 0,
+      "resource_cost": {},
+      "shop_cost": {
+        "food": 4
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "effect": {
+        "materials": 12,
+        "food": 10,
+        "draw": 2
+      },
+      "description": "0 AP! Merchants extend instant credit across ports. +12 Mat, +10 Food, Draw 2.",
+      "unlock_tech": "double_entry_ledgers"
+    },
+    {
+      "id": "royal_granary_hall",
+      "name": "Tithe Barn & Mill",
+      "type": "STRUCTURE",
+      "age": 5,
+      "rarity": "uncommon",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 6
+      },
+      "shop_cost": {
+        "materials": 5
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "forest"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "food": 12
+      },
+      "mesh_type": "granary",
+      "description": "Massive vaulted grain stores survive the Little Ice Age! Evolves from Granary. +25 Food Cap.",
+      "unlock_tech": "heavy_crop_mills",
+      "evolves_from": "granary",
+      "food_storage": 25
+    },
+    {
+      "id": "scholarly_fellowship",
+      "name": "House of Wisdom Fellowship",
+      "type": "POLICY",
+      "age": 5,
+      "rarity": "rare",
+      "ap_cost": 1,
+      "resource_cost": {
+        "food": 5
+      },
+      "shop_cost": {
+        "materials": 6
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "effect": {
+        "spawn_genius": 1,
+        "insight": 12,
+        "golden_age_boost": 35
+      },
+      "description": "Attract a brilliant Medieval Named Genius immediately! +1 Genius, +12 Ins, +35% Golden Age.",
+      "unlock_tech": "monastic_scriptoria"
+    },
+    {
+      "id": "relic_magna_carta",
+      "name": "Magna Carta Charter",
+      "type": "RELIC",
+      "age": 5,
+      "rarity": "relic",
+      "ap_cost": 0,
+      "resource_cost": {},
+      "shop_cost": {
+        "materials": 9
+      },
+      "keywords": [
+        "innate",
+        "exhaust"
+      ],
+      "effect": {
+        "golden_age_boost": 70,
+        "ap_gain": 2,
+        "draw": 2
+      },
+      "description": "RELIC (0 AP): Rule of law unlocks civic vigor! +70% Golden Age Momentum, +2 AP, Draw 2!"
+    },
+    {
+      "id": "relic_ibn_sina_canon",
+      "name": "Canon of Medicine",
+      "type": "RELIC",
+      "age": 5,
+      "rarity": "relic",
+      "ap_cost": 0,
+      "resource_cost": {},
+      "shop_cost": {
+        "food": 9
+      },
+      "keywords": [
+        "innate",
+        "exhaust"
+      ],
+      "effect": {
+        "food": 18,
+        "insight": 16,
+        "delay_all_threats": 2,
+        "spawn_normal": 1
+      },
+      "description": "RELIC (0 AP): Five-volume medical encyclopedia! +18 Food, +16 Ins, +1 Pop, Delay ALL threats +2t!"
+    },
+    {
+      "id": "grand_shipyard",
+      "name": "Grand Ocean Shipyard",
+      "type": "STRUCTURE",
+      "age": 6,
+      "rarity": "uncommon",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 7
+      },
+      "shop_cost": {
+        "materials": 6
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "coast",
+        "ocean"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "materials": 12,
+        "food": 8
+      },
+      "mesh_type": "port",
+      "description": "Builds swift caravels & galleons. Evolves from Maritime Trade Port. Trade Node.",
+      "unlock_tech": "marine_chronometer",
+      "evolves_from": "trade_port",
+      "trade_node": true
+    },
+    {
+      "id": "botanical_gardens",
+      "name": "Royal Botanical Gardens",
+      "type": "STRUCTURE",
+      "age": 6,
+      "rarity": "uncommon",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 6
+      },
+      "shop_cost": {
+        "materials": 5
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "forest"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "food": 12,
+        "insight": 8
+      },
+      "mesh_type": "farm",
+      "description": "Catalogs New World crops (potato, maize) & medicinal herbs. +12 Food, +8 Ins.",
+      "unlock_tech": "seed_drill_agronomy",
+      "mortality_reduction": 0.15
+    },
+    {
+      "id": "clockwork_arsenal",
+      "name": "Precision Machine Shop",
+      "type": "STRUCTURE",
+      "age": 6,
+      "rarity": "uncommon",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 7
+      },
+      "shop_cost": {
+        "materials": 6
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "hills",
+        "plains",
+        "mountain"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "materials": 15,
+        "insight": 4
+      },
+      "mesh_type": "workshop",
+      "description": "Screw lathes and calibrated boring mills! +15 Mat, +4 Ins, +1 Spec/t.",
+      "unlock_tech": "precision_lathe",
+      "specialist_convert_per_turn": 1
+    },
+    {
+      "id": "global_atlas",
+      "name": "Mercator World Atlas",
+      "type": "POLICY",
+      "age": 6,
+      "rarity": "common",
+      "ap_cost": 1,
+      "resource_cost": {},
+      "shop_cost": {
+        "materials": 4
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "effect": {
+        "insight": 14,
+        "clarity_boost": 0.4,
+        "draw": 3
+      },
+      "description": "Chart every coastline on Earth! +14 Ins, +40% Horizon Clarity, Draw 3.",
+      "unlock_tech": "global_cartography"
+    },
+    {
+      "id": "age_of_reason",
+      "name": "Declaration of Reason",
+      "type": "POLICY",
+      "age": 6,
+      "rarity": "rare",
+      "ap_cost": 0,
+      "resource_cost": {},
+      "shop_cost": {
+        "materials": 6
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "effect": {
+        "golden_age_boost": 80,
+        "insight": 16,
+        "ap_gain": 1,
+        "spawn_genius": 1
+      },
+      "description": "0 AP! Ignite an Enlightenment surge! +80% Golden Age, +16 Ins, +1 AP, +1 Named Genius!",
+      "unlock_tech": "enlightenment_rights"
+    },
+    {
+      "id": "royal_infirmary",
+      "name": "Inoculation Infirmary",
+      "type": "STRUCTURE",
+      "age": 6,
+      "rarity": "uncommon",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 6
+      },
+      "shop_cost": {
+        "materials": 5
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills",
+        "coast"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "insight": 6
+      },
+      "mesh_type": "hospital",
+      "description": "Systematic variolation wards crush epidemics! Evolves from Plague Sanctuary. +4 Plague Def.",
+      "unlock_tech": "vaccination_variolation",
+      "evolves_from": "plague_sanctuary",
+      "threat_defense": {
+        "columbian_plague": 4,
+        "black_death": 4,
+        "spanish_flu": 3
+      },
+      "mortality_reduction": 0.22
+    },
+    {
+      "id": "relic_principia",
+      "name": "Newton's Principia Mathematica",
+      "type": "RELIC",
+      "age": 6,
+      "rarity": "relic",
+      "ap_cost": 0,
+      "resource_cost": {},
+      "shop_cost": {
+        "materials": 10
+      },
+      "keywords": [
+        "innate",
+        "exhaust"
+      ],
+      "effect": {
+        "insight": 26,
+        "spawn_genius": 1,
+        "draw": 2
+      },
+      "description": "RELIC (0 AP): Laws of motion & universal gravitation! +26 Insight, +1 Named Genius, Draw 2!"
+    },
+    {
+      "id": "relic_medici_patronage",
+      "name": "Medici Renaissance Patronage",
+      "type": "RELIC",
+      "age": 6,
+      "rarity": "relic",
+      "ap_cost": 0,
+      "resource_cost": {},
+      "shop_cost": {
+        "food": 10
+      },
+      "keywords": [
+        "innate",
+        "exhaust"
+      ],
+      "effect": {
+        "materials": 22,
+        "food": 16,
+        "golden_age_boost": 65,
+        "ap_gain": 1
+      },
+      "description": "RELIC (0 AP): Fund cathedrals, telescopes, and polymaths! +22 Mat, +16 Food, +65% GA, +1 AP!"
+    },
+    {
+      "id": "telegraph_hub",
+      "name": "Transoceanic Telegraph Hub",
+      "type": "STRUCTURE",
+      "age": 7,
+      "rarity": "uncommon",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 7
+      },
+      "shop_cost": {
+        "materials": 6
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "coast",
+        "plains",
+        "hills"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "insight": 12,
+        "materials": 8
+      },
+      "mesh_type": "tower",
+      "description": "Instant continental communications! Trade Node, +1 Draw/t, 1 Power demand.",
+      "unlock_tech": "telegraph_cables",
+      "power_demand": 1,
+      "trade_node": true,
+      "draw_per_turn": 1
+    },
+    {
+      "id": "physics_institute",
+      "name": "Maxwell Physics Institute",
+      "type": "STRUCTURE",
+      "age": 7,
+      "rarity": "rare",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 9
+      },
+      "shop_cost": {
+        "materials": 8
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills"
+      ],
+      "slots": 1,
+      "slot_type": "specialist",
+      "stackable": false,
+      "yields": {
+        "insight": 22
+      },
+      "mesh_type": "university",
+      "description": "Electromagnetism & thermodynamics lab! Evolves from Royal Academy. +22 Ins, +20% Genius.",
+      "unlock_tech": "thermodynamics_maxwell",
+      "evolves_from": "royal_academy",
+      "power_demand": 2,
+      "genius_chance_bonus": 0.2
+    },
+    {
+      "id": "surgical_pavilion",
+      "name": "Antiseptic Surgical Wing",
+      "type": "STRUCTURE",
+      "age": 7,
+      "rarity": "uncommon",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 7
+      },
+      "shop_cost": {
+        "materials": 6
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "coast",
+        "hills"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "insight": 8
+      },
+      "mesh_type": "hospital",
+      "description": "Sterile operating theaters slash surgical mortality! +4 Plague Def, +6 Housing.",
+      "unlock_tech": "anesthesia_antisepsis",
+      "housing": 6,
+      "threat_defense": {
+        "spanish_flu": 4,
+        "columbian_plague": 4
+      },
+      "mortality_reduction": 0.25
+    },
+    {
+      "id": "workers_charter",
+      "name": "Universal Education Charter",
+      "type": "POLICY",
+      "age": 7,
+      "rarity": "uncommon",
+      "ap_cost": 1,
+      "resource_cost": {
+        "food": 6
+      },
+      "shop_cost": {
+        "materials": 5
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "effect": {
+        "golden_age_boost": 60,
+        "spawn_specialist": 2,
+        "draw": 2
+      },
+      "description": "Public schools & labor reform! +60% Golden Age, +2 Specialists, Draw 2!",
+      "unlock_tech": "labor_reform_act"
+    },
+    {
+      "id": "turbine_station",
+      "name": "High-Pressure Turbine Plant",
+      "type": "STRUCTURE",
+      "age": 7,
+      "rarity": "uncommon",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 8
+      },
+      "shop_cost": {
+        "materials": 7
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills",
+        "coast"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "materials": 8
+      },
+      "mesh_type": "coal_plant",
+      "description": "High-efficiency steam turbines! +9 Power (+2 Carbon/t). Evolves from Coal Power Plant.",
+      "unlock_tech": "steam_turbines",
+      "evolves_from": "coal_plant",
+      "power_output": 9,
+      "carbon_per_turn": 2
+    },
+    {
+      "id": "broadcast_tower",
+      "name": "Wireless Radio Tower",
+      "type": "STRUCTURE",
+      "age": 7,
+      "rarity": "uncommon",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 6
+      },
+      "shop_cost": {
+        "materials": 5
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "hills",
+        "plains",
+        "mountain"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "insight": 14
+      },
+      "mesh_type": "tower",
+      "description": "National radio broadcasts rally society! +14 Ins, +1 Hand Size, 1 Power demand.",
+      "unlock_tech": "photography_cinematography",
+      "power_demand": 1,
+      "hand_size_bonus": 1
+    },
+    {
+      "id": "chemical_works",
+      "name": "Synthetic Chemical Works",
+      "type": "STRUCTURE",
+      "age": 7,
+      "rarity": "uncommon",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 8
+      },
+      "shop_cost": {
+        "materials": 7
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "materials": 18,
+        "food": 10
+      },
+      "mesh_type": "factory",
+      "description": "Industrial chemistry & fertilizers! +18 Mat, +10 Food (+1 Carbon, 2 Power demand).",
+      "unlock_tech": "chemical_synthesis",
+      "power_demand": 2,
+      "carbon_per_turn": 1
+    },
+    {
+      "id": "assembly_plant",
+      "name": "Automated Assembly Plant",
+      "type": "STRUCTURE",
+      "age": 7,
+      "rarity": "rare",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 10
+      },
+      "shop_cost": {
+        "materials": 9
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "materials": 26
+      },
+      "mesh_type": "factory",
+      "description": "Mass production at continental scale! Evolves from Bessemer Steel Mill. +26 Mat (3 Power demand).",
+      "unlock_tech": "assembly_line",
+      "evolves_from": "steel_factory",
+      "power_demand": 3,
+      "carbon_per_turn": 1
+    },
+    {
+      "id": "relic_bessemer_patent",
+      "name": "Bessemer Sovereign Patent",
+      "type": "RELIC",
+      "age": 7,
+      "rarity": "relic",
+      "ap_cost": 0,
+      "resource_cost": {},
+      "shop_cost": {
+        "materials": 12
+      },
+      "keywords": [
+        "innate",
+        "exhaust"
+      ],
+      "effect": {
+        "materials": 35,
+        "ap_gain": 2,
+        "draw": 2
+      },
+      "description": "RELIC (0 AP): Steel rails span the continent overnight! +35 Materials, +2 AP, Draw 2!"
+    },
+    {
+      "id": "relic_maxwell_equations",
+      "name": "Maxwell's Field Equations",
+      "type": "RELIC",
+      "age": 7,
+      "rarity": "relic",
+      "ap_cost": 0,
+      "resource_cost": {},
+      "shop_cost": {
+        "food": 12
+      },
+      "keywords": [
+        "innate",
+        "exhaust"
+      ],
+      "effect": {
+        "insight": 36,
+        "spawn_genius": 1,
+        "golden_age_boost": 55
+      },
+      "description": "RELIC (0 AP): Unifies light, electricity & magnetism! +36 Insight, +1 Genius, +55% Golden Age!"
+    },
+    {
+      "id": "antibiotic_depot",
+      "name": "Penicillin Bio-Plant",
+      "type": "STRUCTURE",
+      "age": 8,
+      "rarity": "uncommon",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 8
+      },
+      "shop_cost": {
+        "materials": 7
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "forest",
+        "coast"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "food": 10,
+        "insight": 10
+      },
+      "mesh_type": "biotech",
+      "description": "Industrial fermentation of life-saving antibiotics! +5 Plague Def, -0.25 Mortality.",
+      "unlock_tech": "penicillin_mass_prod",
+      "power_demand": 1,
+      "threat_defense": {
+        "spanish_flu": 5,
+        "bioweapon": 3
+      },
+      "mortality_reduction": 0.25
+    },
+    {
+      "id": "molecular_lab",
+      "name": "DNA Sequencing Institute",
+      "type": "STRUCTURE",
+      "age": 8,
+      "rarity": "rare",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 10
+      },
+      "shop_cost": {
+        "materials": 9
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills"
+      ],
+      "slots": 1,
+      "slot_type": "specialist",
+      "stackable": false,
+      "yields": {
+        "insight": 28
+      },
+      "mesh_type": "biotech",
+      "description": "X-ray crystallography & genetic decoding! +28 Ins, +25% Genius, +4 Plague Def.",
+      "unlock_tech": "dna_double_helix",
+      "power_demand": 2,
+      "threat_defense": {
+        "bioweapon": 4,
+        "spanish_flu": 4
+      },
+      "genius_chance_bonus": 0.25
+    },
+    {
+      "id": "global_airhub",
+      "name": "Intercontinental Jet Hub",
+      "type": "STRUCTURE",
+      "age": 8,
+      "rarity": "uncommon",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 9
+      },
+      "shop_cost": {
+        "materials": 8
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "coast",
+        "desert"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "materials": 16,
+        "food": 12
+      },
+      "mesh_type": "launchpad",
+      "description": "Rapid global air cargo & passenger network! Trade Node, +16 Mat, +12 Food (+1 Carbon).",
+      "unlock_tech": "jet_aviation",
+      "power_demand": 2,
+      "carbon_per_turn": 1,
+      "trade_node": true
+    },
+    {
+      "id": "silicon_fab",
+      "name": "Integrated Circuit Foundry",
+      "type": "STRUCTURE",
+      "age": 8,
+      "rarity": "rare",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 11
+      },
+      "shop_cost": {
+        "materials": 10
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills",
+        "desert"
+      ],
+      "slots": 1,
+      "slot_type": "specialist",
+      "stackable": false,
+      "yields": {
+        "materials": 14,
+        "insight": 20
+      },
+      "mesh_type": "datacenter",
+      "description": "Photolithography silicon wafer fab! +10 Compute, +20 Ins, +14 Mat (3 Power demand).",
+      "unlock_tech": "transistor_miniaturization",
+      "power_demand": 3,
+      "compute_output": 10
+    },
+    {
+      "id": "who_initiative",
+      "name": "Global Vaccination Campaign",
+      "type": "POLICY",
+      "age": 8,
+      "rarity": "uncommon",
+      "ap_cost": 1,
+      "resource_cost": {
+        "food": 8
+      },
+      "shop_cost": {
+        "materials": 6
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "effect": {
+        "golden_age_boost": 55,
+        "delay_all_threats": 2,
+        "spawn_normal": 2
+      },
+      "description": "Eradicate deadly plagues across every continent! +55% GA, +2 Pop, Delay ALL threats +2t!",
+      "unlock_tech": "polio_eradication"
+    },
+    {
+      "id": "weather_command",
+      "name": "Orbital Weather Command",
+      "type": "STRUCTURE",
+      "age": 8,
+      "rarity": "uncommon",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 8
+      },
+      "shop_cost": {
+        "materials": 7
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "hills",
+        "mountain",
+        "coast"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "insight": 16,
+        "food": 10
+      },
+      "mesh_type": "observatory",
+      "description": "Satellite meteorology saves harvests & cities! +16 Ins, +10 Food, +2 Asteroid Def.",
+      "unlock_tech": "global_weather_radar",
+      "power_demand": 2,
+      "threat_defense": {
+        "chicxulub_impact": 2,
+        "ozone_collapse": 3
+      }
+    },
+    {
+      "id": "lunar_mission",
+      "name": "Apollo Lunar Landing",
+      "type": "POLICY",
+      "age": 8,
+      "rarity": "rare",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 12
+      },
+      "shop_cost": {
+        "materials": 10
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "effect": {
+        "golden_age_boost": 100,
+        "insight": 35,
+        "ap_gain": 2,
+        "spawn_genius": 1
+      },
+      "description": "One giant leap for mankind! Instant 100% GOLDEN AGE, +35 Ins, +2 AP, +1 Named Genius!",
+      "unlock_tech": "apollo_moon_program"
+    },
+    {
+      "id": "ozone_protocol",
+      "name": "Global Ozone Accord",
+      "type": "COUNTERMEASURE",
+      "age": 8,
+      "rarity": "uncommon",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 6
+      },
+      "shop_cost": {
+        "materials": 6
+      },
+      "keywords": [
+        "retain",
+        "exhaust"
+      ],
+      "counter_targets": [
+        "ozone_collapse",
+        "coal_smog",
+        "climate_tipping"
+      ],
+      "counter_mode": "neutralize",
+      "delay_turns": 4,
+      "effect": {
+        "climate_cool": 4,
+        "insight": 10
+      },
+      "description": "NEUTRALIZES Ozone Collapse / Coal Smog & cools Climate Heat by -4! +10 Ins.",
+      "unlock_tech": "environmental_protection"
+    },
+    {
+      "id": "relic_voyager_golden_record",
+      "name": "Pale Blue Dot Photograph",
+      "type": "RELIC",
+      "age": 8,
+      "rarity": "relic",
+      "ap_cost": 0,
+      "resource_cost": {},
+      "shop_cost": {
+        "food": 13
+      },
+      "keywords": [
+        "innate",
+        "exhaust"
+      ],
+      "effect": {
+        "golden_age_boost": 85,
+        "climate_cool": 4,
+        "alignment_boost": 4,
+        "draw": 2
+      },
+      "description": "RELIC (0 AP): Earth seen as a fragile mote in a sunbeam. +85% GA, -4 Heat, +4 AI Align, Draw 2!"
+    },
+    {
+      "id": "relic_apollo_guidance",
+      "name": "Apollo Guidance Computer",
+      "type": "RELIC",
+      "age": 8,
+      "rarity": "relic",
+      "ap_cost": 0,
+      "resource_cost": {},
+      "shop_cost": {
+        "materials": 13
+      },
+      "keywords": [
+        "innate",
+        "exhaust"
+      ],
+      "effect": {
+        "insight": 40,
+        "materials": 25,
+        "ap_gain": 2
+      },
+      "description": "RELIC (0 AP): Hand-woven core rope memory lands humanity on the Moon! +40 Ins, +25 Mat, +2 AP!"
+    },
+    {
+      "id": "subsea_fiber_hub",
+      "name": "Subsea Fiber Exchange",
+      "type": "STRUCTURE",
+      "age": 9,
+      "rarity": "uncommon",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 10
+      },
+      "shop_cost": {
+        "materials": 9
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "coast",
+        "ocean"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "insight": 22,
+        "materials": 12
+      },
+      "mesh_type": "datacenter",
+      "description": "Intercontinental laser cables! Trade Node, +10 Compute, +22 Ins (2 Power demand).",
+      "unlock_tech": "fiber_optic_backbone",
+      "power_demand": 2,
+      "compute_output": 10,
+      "trade_node": true
+    },
+    {
+      "id": "planetary_telemetry",
+      "name": "Planetary GPS Array",
+      "type": "STRUCTURE",
+      "age": 9,
+      "rarity": "uncommon",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 10
+      },
+      "shop_cost": {
+        "materials": 9
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "hills",
+        "mountain",
+        "plains"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "insight": 24,
+        "food": 12
+      },
+      "mesh_type": "observatory",
+      "description": "Real-time global telemetry! +4 Cyber & Asteroid Def, +24 Ins (2 Power demand).",
+      "unlock_tech": "gps_earth_mesh",
+      "power_demand": 2,
+      "threat_defense": {
+        "cyber_blackout": 4,
+        "chicxulub_impact": 3
+      }
+    },
+    {
+      "id": "megabattery_park",
+      "name": "Grid Megabattery & HVDC",
+      "type": "STRUCTURE",
+      "age": 9,
+      "rarity": "uncommon",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 10
+      },
+      "shop_cost": {
+        "materials": 9
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "desert",
+        "hills"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "materials": 10
+      },
+      "mesh_type": "solar_farm",
+      "description": "Stores clean renewable energy 24/7! +16 Power, -3 Carbon/t! Evolves from Solar Farm.",
+      "unlock_tech": "grid_battery_storage",
+      "evolves_from": "solar_farm",
+      "power_output": 16,
+      "carbon_per_turn": -3
+    },
+    {
+      "id": "mrna_bioprinter",
+      "name": "mRNA Vaccine Foundry",
+      "type": "STRUCTURE",
+      "age": 9,
+      "rarity": "rare",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 11
+      },
+      "shop_cost": {
+        "materials": 10
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "coast",
+        "hills"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "insight": 20,
+        "food": 14
+      },
+      "mesh_type": "biotech",
+      "description": "Rapid-response genetic therapeutics! +6 Plague/Bioweapon Def, -0.30 Mortality.",
+      "unlock_tech": "mrna_therapeutics",
+      "power_demand": 2,
+      "threat_defense": {
+        "bioweapon": 6,
+        "mirror_plague": 4
+      },
+      "mortality_reduction": 0.3
+    },
+    {
+      "id": "global_hackathon",
+      "name": "Planetary Open-Source Sprint",
+      "type": "POLICY",
+      "age": 9,
+      "rarity": "uncommon",
+      "ap_cost": 1,
+      "resource_cost": {},
+      "shop_cost": {
+        "food": 8
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "effect": {
+        "insight": 32,
+        "golden_age_boost": 50,
+        "draw": 3,
+        "alignment_boost": 3
+      },
+      "description": "Millions of developers collaborate across Earth! +32 Ins, +50% GA, +3 AI Align, Draw 3!",
+      "unlock_tech": "open_source_science"
+    },
+    {
+      "id": "robotic_megafactory",
+      "name": "Autonomous Lights-Out Fab",
+      "type": "STRUCTURE",
+      "age": 9,
+      "rarity": "rare",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 13
+      },
+      "shop_cost": {
+        "materials": 11
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills",
+        "desert"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "materials": 38
+      },
+      "mesh_type": "factory",
+      "description": "Robotic precision manufacturing! Evolves from Assembly Plant. +38 Mat, +6 Compute (4 Power).",
+      "unlock_tech": "autonomous_robotics",
+      "evolves_from": "assembly_plant",
+      "power_demand": 4,
+      "compute_output": 6
+    },
+    {
+      "id": "zero_trust_grid",
+      "name": "Post-Quantum Firewall Core",
+      "type": "STRUCTURE",
+      "age": 9,
+      "rarity": "uncommon",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 11
+      },
+      "shop_cost": {
+        "materials": 10
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills",
+        "coast"
+      ],
+      "slots": 1,
+      "slot_type": "specialist",
+      "stackable": false,
+      "yields": {
+        "insight": 18
+      },
+      "mesh_type": "ai_safety",
+      "description": "Unbreakable lattice cryptography! +10 AI Alignment, +6 Cyber Def (2 Power).",
+      "unlock_tech": "quantum_cryptography_early",
+      "power_demand": 2,
+      "alignment_output": 10,
+      "threat_defense": {
+        "cyber_blackout": 6,
+        "unaligned_agi": 3
+      }
+    },
+    {
+      "id": "desalination_plant",
+      "name": "Solar Desalination Coast",
+      "type": "STRUCTURE",
+      "age": 9,
+      "rarity": "uncommon",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 9
+      },
+      "shop_cost": {
+        "materials": 8
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "coast",
+        "desert"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "food": 32
+      },
+      "mesh_type": "aqueduct",
+      "description": "Turns seawater into lush coastal agriculture! +32 Food, +35 Food Cap (2 Power).",
+      "unlock_tech": "ocean_thermal_desalination",
+      "power_demand": 2,
+      "food_storage": 35
+    },
+    {
+      "id": "relic_arpanet_packet",
+      "name": "First ARPANET Packet",
+      "type": "RELIC",
+      "age": 9,
+      "rarity": "relic",
+      "ap_cost": 0,
+      "resource_cost": {},
+      "shop_cost": {
+        "materials": 15
+      },
+      "keywords": [
+        "innate",
+        "exhaust"
+      ],
+      "effect": {
+        "insight": 48,
+        "draw": 3,
+        "ap_gain": 2
+      },
+      "description": "RELIC (0 AP): 'LO' \u2014 the two letters that wired the planet! +48 Insight, Draw 3, +2 AP!"
+    },
+    {
+      "id": "relic_crispr_key",
+      "name": "CRISPR Cas9 Helix Key",
+      "type": "RELIC",
+      "age": 9,
+      "rarity": "relic",
+      "ap_cost": 0,
+      "resource_cost": {},
+      "shop_cost": {
+        "food": 15
+      },
+      "keywords": [
+        "innate",
+        "exhaust"
+      ],
+      "effect": {
+        "food": 40,
+        "spawn_genius": 1,
+        "golden_age_boost": 70,
+        "climate_cool": 3
+      },
+      "description": "RELIC (0 AP): Precision molecular scissors rewrite biology! +40 Food, +1 Genius, +70% GA, -3 Heat!"
+    },
+    {
+      "id": "maglev_supergrid",
+      "name": "Superconducting Maglev Grid",
+      "type": "STRUCTURE",
+      "age": 10,
+      "rarity": "uncommon",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 14
+      },
+      "shop_cost": {
+        "materials": 12
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills",
+        "mountain",
+        "coast"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "materials": 28
+      },
+      "mesh_type": "fusion",
+      "description": "Lossless planetary power & hyperloop transit! +24 Power, -2 Carbon/t, +28 Mat.",
+      "unlock_tech": "room_temp_superconductors",
+      "power_output": 24,
+      "carbon_per_turn": -2
+    },
+    {
+      "id": "quantum_core",
+      "name": "Fault-Tolerant Quantum Nexus",
+      "type": "STRUCTURE",
+      "age": 10,
+      "rarity": "rare",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 16
+      },
+      "shop_cost": {
+        "materials": 14
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "hills",
+        "mountain",
+        "plains"
+      ],
+      "slots": 1,
+      "slot_type": "specialist",
+      "stackable": false,
+      "yields": {
+        "insight": 46
+      },
+      "mesh_type": "datacenter",
+      "description": "Millions of error-corrected qubits! Evolves from Cloud Datacenter. +24 Compute, +46 Ins (5 Power).",
+      "unlock_tech": "quantum_error_correction",
+      "evolves_from": "cloud_datacenter",
+      "power_demand": 5,
+      "compute_output": 24
+    },
+    {
+      "id": "interpretability_lab",
+      "name": "Neural Interpretability Core",
+      "type": "STRUCTURE",
+      "age": 10,
+      "rarity": "rare",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 14
+      },
+      "shop_cost": {
+        "materials": 12
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills"
+      ],
+      "slots": 1,
+      "slot_type": "specialist",
+      "stackable": false,
+      "yields": {
+        "insight": 26
+      },
+      "mesh_type": "ai_safety",
+      "description": "Real-time mechanistic oversight of frontier AGI! +22 AI Alignment, +5 AGI Def (3 Power).",
+      "unlock_tech": "mechanistic_interpretability",
+      "power_demand": 3,
+      "alignment_output": 22,
+      "threat_defense": {
+        "unaligned_agi": 5,
+        "singularity_divergence": 4
+      }
+    },
+    {
+      "id": "formal_proof_audit",
+      "name": "Formal Alignment Proof",
+      "type": "POLICY",
+      "age": 10,
+      "rarity": "rare",
+      "ap_cost": 1,
+      "resource_cost": {
+        "insight": 10
+      },
+      "shop_cost": {
+        "materials": 11
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "effect": {
+        "alignment_boost": 14,
+        "delay_all_threats": 2,
+        "golden_age_boost": 60,
+        "draw": 2
+      },
+      "description": "Mathematically lock superintelligence to human flourishing! +14 Permanent AI Align, Delay ALL +2t, +60% GA!",
+      "unlock_tech": "formal_safety_proofs"
+    },
+    {
+      "id": "synth_biosphere",
+      "name": "Synthetic Photosynthesis Dome",
+      "type": "STRUCTURE",
+      "age": 10,
+      "rarity": "uncommon",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 13
+      },
+      "shop_cost": {
+        "materials": 11
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "desert",
+        "tundra",
+        "hills"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "food": 52
+      },
+      "mesh_type": "arcology",
+      "description": "Converts atmospheric CO2 straight into food! Evolves from Vertical Farm. +52 Food, -4 Carbon/t.",
+      "unlock_tech": "synthetic_photosynthesis",
+      "evolves_from": "vertical_farm",
+      "housing": 10,
+      "power_demand": 3,
+      "carbon_per_turn": -4
+    },
+    {
+      "id": "smart_matter_yard",
+      "name": "Programmable Matter Forge",
+      "type": "STRUCTURE",
+      "age": 10,
+      "rarity": "rare",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 15
+      },
+      "shop_cost": {
+        "materials": 13
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "hills",
+        "mountain",
+        "plains"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "materials": 55
+      },
+      "mesh_type": "foundry",
+      "description": "Self-assembling structural catoms! Evolves from Nanofab Forge. +55 Mat, +4 Nanite Def (4 Power).",
+      "unlock_tech": "programmable_matter",
+      "evolves_from": "nanofab_forge",
+      "power_demand": 4,
+      "threat_defense": {
+        "grey_goo": 4
+      }
+    },
+    {
+      "id": "climate_thermostat_act",
+      "name": "Planetary Thermostat Lock",
+      "type": "COUNTERMEASURE",
+      "age": 10,
+      "rarity": "uncommon",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 10
+      },
+      "shop_cost": {
+        "materials": 10
+      },
+      "keywords": [
+        "retain",
+        "exhaust"
+      ],
+      "counter_targets": [
+        "climate_tipping",
+        "ozone_collapse",
+        "tambora_winter"
+      ],
+      "counter_mode": "neutralize",
+      "delay_turns": 5,
+      "effect": {
+        "climate_cool": 10,
+        "golden_age_boost": 45
+      },
+      "description": "NEUTRALIZES Climate Tipping & cools Climate Heat by -10! +45% Golden Age Momentum.",
+      "unlock_tech": "planetary_thermostat"
+    },
+    {
+      "id": "connectome_sanctuary",
+      "name": "Connectome Research Spire",
+      "type": "STRUCTURE",
+      "age": 10,
+      "rarity": "rare",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 15
+      },
+      "shop_cost": {
+        "materials": 13
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "coast",
+        "hills"
+      ],
+      "slots": 1,
+      "slot_type": "specialist",
+      "stackable": false,
+      "yields": {
+        "insight": 38
+      },
+      "mesh_type": "university",
+      "description": "Non-invasive neural harmony empowers every citizen! +38 Ins, +10 AI Align, +30% Genius.",
+      "unlock_tech": "whole_brain_emulation",
+      "housing": 8,
+      "power_demand": 3,
+      "alignment_output": 10,
+      "genius_chance_bonus": 0.3
+    },
+    {
+      "id": "relic_fusion_ignition",
+      "name": "First Net-Gain Fusion Spark",
+      "type": "RELIC",
+      "age": 10,
+      "rarity": "relic",
+      "ap_cost": 0,
+      "resource_cost": {},
+      "shop_cost": {
+        "materials": 18
+      },
+      "keywords": [
+        "innate",
+        "exhaust"
+      ],
+      "effect": {
+        "materials": 55,
+        "climate_cool": 6,
+        "ap_gain": 2,
+        "golden_age_boost": 75
+      },
+      "description": "RELIC (0 AP): Star-fire bottled on Earth! +55 Materials, -6 Heat, +2 AP, +75% Golden Age!"
+    },
+    {
+      "id": "relic_aslov_compact",
+      "name": "The Sovereign Alignment Compact",
+      "type": "RELIC",
+      "age": 10,
+      "rarity": "relic",
+      "ap_cost": 0,
+      "resource_cost": {},
+      "shop_cost": {
+        "food": 18
+      },
+      "keywords": [
+        "innate",
+        "exhaust"
+      ],
+      "effect": {
+        "alignment_boost": 18,
+        "insight": 60,
+        "spawn_genius": 1,
+        "draw": 3
+      },
+      "description": "RELIC (0 AP): Unbreakable value-alignment treaty! +18 Permanent AI Align, +60 Ins, +1 Genius, Draw 3!"
+    },
+    {
+      "id": "oneill_habitat",
+      "name": "O'Neill Orbital Cylinder",
+      "type": "STRUCTURE",
+      "age": 11,
+      "rarity": "uncommon",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 16
+      },
+      "shop_cost": {
+        "materials": 14
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills",
+        "mountain",
+        "coast",
+        "desert",
+        "ocean"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "food": 75,
+        "insight": 25
+      },
+      "mesh_type": "arcology",
+      "description": "Rotating space biosphere! +75 Food, +25 Ins, +18 Housing, +4 Cosmic Def (4 Power).",
+      "unlock_tech": "closed_loop_biospheres",
+      "housing": 18,
+      "power_demand": 4,
+      "threat_defense": {
+        "kessler_cascade": 3,
+        "relativistic_impactor": 2
+      }
+    },
+    {
+      "id": "mars_colony_link",
+      "name": "Martian Colony Tether",
+      "type": "STRUCTURE",
+      "age": 11,
+      "rarity": "rare",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 18
+      },
+      "shop_cost": {
+        "materials": 15
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "desert",
+        "hills",
+        "mountain",
+        "plains"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "materials": 65,
+        "insight": 35
+      },
+      "mesh_type": "launchpad",
+      "description": "Two-planet civilization! Evolves from Orbital Megaport. +65 Mat, +35 Ins, +5 Cosmic Def.",
+      "unlock_tech": "martian_paraterraforming",
+      "evolves_from": "orbital_megaport",
+      "power_demand": 5,
+      "threat_defense": {
+        "relativistic_impactor": 4,
+        "dark_forest_grb": 3
+      }
+    },
+    {
+      "id": "venus_aerostat",
+      "name": "Venusian Cloud Relay",
+      "type": "STRUCTURE",
+      "age": 11,
+      "rarity": "uncommon",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 16
+      },
+      "shop_cost": {
+        "materials": 14
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "ocean",
+        "coast",
+        "plains",
+        "hills"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "insight": 45
+      },
+      "mesh_type": "solar_farm",
+      "description": "Harvests Venus's upper atmosphere & beams power to Earth! +34 Power, +45 Ins.",
+      "unlock_tech": "venusian_aerostats",
+      "power_output": 34
+    },
+    {
+      "id": "kuiper_harvester",
+      "name": "Kuiper Comet Harvester",
+      "type": "STRUCTURE",
+      "age": 11,
+      "rarity": "uncommon",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 17
+      },
+      "shop_cost": {
+        "materials": 14
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "tundra",
+        "mountain",
+        "hills",
+        "ocean"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "food": 55,
+        "materials": 55
+      },
+      "mesh_type": "port",
+      "description": "Imports cometary volatiles & rare metals! Trade Node, +55 Food, +55 Mat (4 Power).",
+      "unlock_tech": "kuiper_ice_mining",
+      "power_demand": 4,
+      "trade_node": true
+    },
+    {
+      "id": "l1_mag_shield",
+      "name": "L1 Heliospheric Dipole Shield",
+      "type": "STRUCTURE",
+      "age": 11,
+      "rarity": "rare",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 18
+      },
+      "shop_cost": {
+        "materials": 15
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "mountain",
+        "hills",
+        "plains",
+        "coast"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "insight": 30
+      },
+      "mesh_type": "planetary_laser",
+      "description": "Protects Earth & orbit from solar superflares and GRBs! +7 Cosmic & Asteroid Def (4 Power).",
+      "unlock_tech": "heliospheric_shield",
+      "power_demand": 4,
+      "threat_defense": {
+        "dark_forest_grb": 7,
+        "relativistic_impactor": 5,
+        "kessler_cascade": 5
+      }
+    },
+    {
+      "id": "belt_foundry",
+      "name": "Asteroid Belt Megafoundry",
+      "type": "STRUCTURE",
+      "age": 11,
+      "rarity": "rare",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 20
+      },
+      "shop_cost": {
+        "materials": 16
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "mountain",
+        "hills",
+        "desert",
+        "plains"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "materials": 95
+      },
+      "mesh_type": "foundry",
+      "description": "Zero-G automated asteroid smelting! Evolves from Smart Matter Forge. +95 Mat, +14 Compute (6 Power).",
+      "unlock_tech": "autonomous_asteroid_drones",
+      "evolves_from": "smart_matter_yard",
+      "power_demand": 6,
+      "compute_output": 14
+    },
+    {
+      "id": "torchship_fleet",
+      "name": "Fusion Torchship Armada",
+      "type": "POLICY",
+      "age": 11,
+      "rarity": "rare",
+      "ap_cost": 0,
+      "resource_cost": {
+        "materials": 14
+      },
+      "shop_cost": {
+        "materials": 13
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "effect": {
+        "ap_gain": 2,
+        "materials": 50,
+        "insight": 50,
+        "delay_all_threats": 2,
+        "draw": 2
+      },
+      "description": "0 AP! Continuous 1-g fusion cruisers span the Solar System! +2 AP, +50 Mat, +50 Ins, Delay ALL +2t, Draw 2!",
+      "unlock_tech": "fusion_torch_drives"
+    },
+    {
+      "id": "orbital_ring_hub",
+      "name": "Equatorial Orbital Ring Node",
+      "type": "STRUCTURE",
+      "age": 11,
+      "rarity": "rare",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 22
+      },
+      "shop_cost": {
+        "materials": 18
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "coast",
+        "ocean",
+        "hills"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "materials": 50,
+        "insight": 50
+      },
+      "mesh_type": "space_elevator",
+      "description": "Planet-girdling active ring! Evolves from Space Elevator Anchor. +40 Power, +50 Mat, +50 Ins, +1 Draw/t.",
+      "unlock_tech": "orbital_ring_habitat",
+      "evolves_from": "space_elevator_anchor",
+      "power_output": 40,
+      "draw_per_turn": 1
+    },
+    {
+      "id": "relic_mars_first_bloom",
+      "name": "First Martian Greenhouse Bloom",
+      "type": "RELIC",
+      "age": 11,
+      "rarity": "relic",
+      "ap_cost": 0,
+      "resource_cost": {},
+      "shop_cost": {
+        "food": 20
+      },
+      "keywords": [
+        "innate",
+        "exhaust"
+      ],
+      "effect": {
+        "food": 90,
+        "golden_age_boost": 100,
+        "spawn_genius": 1,
+        "ap_gain": 2
+      },
+      "description": "RELIC (0 AP): Life takes root on a second world! Instant 100% GOLDEN AGE, +90 Food, +1 Genius, +2 AP!"
+    },
+    {
+      "id": "relic_lunar_beacon",
+      "name": "Tranquility Type-I Beacon",
+      "type": "RELIC",
+      "age": 11,
+      "rarity": "relic",
+      "ap_cost": 0,
+      "resource_cost": {},
+      "shop_cost": {
+        "materials": 20
+      },
+      "keywords": [
+        "innate",
+        "exhaust"
+      ],
+      "effect": {
+        "materials": 90,
+        "insight": 85,
+        "delay_all_threats": 3,
+        "draw": 3
+      },
+      "description": "RELIC (0 AP): Humanity achieves Kardashev Type-I mastery! +90 Mat, +85 Ins, Delay ALL +3t, Draw 3!"
+    },
+    {
+      "id": "mercury_disassembler",
+      "name": "Mercury Mass-Driver Swarm",
+      "type": "STRUCTURE",
+      "age": 12,
+      "rarity": "rare",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 24
+      },
+      "shop_cost": {
+        "materials": 20
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "mountain",
+        "hills",
+        "desert",
+        "plains",
+        "coast",
+        "ocean"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "materials": 150
+      },
+      "mesh_type": "dyson",
+      "description": "Disassembles Mercury into gleaming Dyson mirrors! +60 Power, +150 Mat.",
+      "unlock_tech": "mercury_disassembly",
+      "power_output": 60
+    },
+    {
+      "id": "femto_lattice",
+      "name": "Femto-Matter Aegis Dome",
+      "type": "STRUCTURE",
+      "age": 12,
+      "rarity": "rare",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 24
+      },
+      "shop_cost": {
+        "materials": 20
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills",
+        "mountain",
+        "coast",
+        "ocean"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "materials": 90,
+        "insight": 70
+      },
+      "mesh_type": "arcology",
+      "description": "Degenerate-matter planetary shield! +10 Cosmic & Vacuum Def, +90 Mat, +70 Ins (5 Power).",
+      "unlock_tech": "femtotechnology",
+      "power_demand": 5,
+      "threat_defense": {
+        "false_vacuum": 10,
+        "dark_forest_grb": 10,
+        "singularity_divergence": 8
+      }
+    },
+    {
+      "id": "zero_point_core",
+      "name": "Casimir Zero-Point Tap",
+      "type": "STRUCTURE",
+      "age": 12,
+      "rarity": "rare",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 25
+      },
+      "shop_cost": {
+        "materials": 22
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills",
+        "mountain",
+        "ocean",
+        "coast"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "insight": 95
+      },
+      "mesh_type": "fusion",
+      "description": "Harvests the quantum vacuum itself! Evolves from Fusion Grid. +120 Power, +30 Compute, +95 Ins!",
+      "unlock_tech": "zero_point_tapping",
+      "evolves_from": "fusion_grid",
+      "power_output": 120,
+      "compute_output": 30
+    },
+    {
+      "id": "akashic_nexus",
+      "name": "Entangled Akashic Archive",
+      "type": "STRUCTURE",
+      "age": 12,
+      "rarity": "rare",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 24
+      },
+      "shop_cost": {
+        "materials": 20
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills",
+        "coast",
+        "ocean"
+      ],
+      "slots": 1,
+      "slot_type": "specialist",
+      "stackable": false,
+      "yields": {
+        "insight": 130
+      },
+      "mesh_type": "matrioshka",
+      "description": "Quantum-entangled memory of all humanity! +40 AI Alignment, +35 Compute, +130 Ins (6 Power).",
+      "unlock_tech": "entangled_cosmology",
+      "power_demand": 6,
+      "compute_output": 35,
+      "alignment_output": 40
+    },
+    {
+      "id": "penrose_engine",
+      "name": "Kugelblitz Penrose Core",
+      "type": "STRUCTURE",
+      "age": 12,
+      "rarity": "rare",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 28
+      },
+      "shop_cost": {
+        "materials": 24
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "mountain",
+        "desert",
+        "ocean",
+        "plains"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "materials": 140,
+        "insight": 90
+      },
+      "mesh_type": "dyson",
+      "description": "Micro-black-hole power plant! +160 Power, +140 Mat, +90 Ins, +8 Cosmic Def.",
+      "unlock_tech": "penrose_black_hole",
+      "power_output": 160,
+      "threat_defense": {
+        "false_vacuum": 8,
+        "dark_forest_grb": 8
+      }
+    },
+    {
+      "id": "metric_weaver",
+      "name": "Spacetime Curvature Fold",
+      "type": "POLICY",
+      "age": 12,
+      "rarity": "rare",
+      "ap_cost": 0,
+      "resource_cost": {},
+      "shop_cost": {
+        "materials": 18
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "effect": {
+        "ap_gain": 3,
+        "materials": 120,
+        "insight": 120,
+        "draw": 3,
+        "delay_all_threats": 3
+      },
+      "description": "0 AP! Bend spacetime around the Solar System! +3 AP, +120 Mat, +120 Ins, Draw 3, Delay ALL +3t!",
+      "unlock_tech": "metric_engineering"
+    },
+    {
+      "id": "harmonic_ascension",
+      "name": "Omega Point Consensus",
+      "type": "POLICY",
+      "age": 12,
+      "rarity": "rare",
+      "ap_cost": 0,
+      "resource_cost": {},
+      "shop_cost": {
+        "food": 18
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "effect": {
+        "golden_age_boost": 100,
+        "alignment_boost": 30,
+        "insight": 110,
+        "spawn_genius": 1
+      },
+      "description": "0 AP! Billions of minds sing in unison! Instant 100% GOLDEN AGE, +30 AI Align, +110 Ins, +1 Genius!",
+      "unlock_tech": "omega_point_consensus"
+    },
+    {
+      "id": "cosmic_seed_vault",
+      "name": "Diamond Multiverse Vault",
+      "type": "STRUCTURE",
+      "age": 12,
+      "rarity": "uncommon",
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 22
+      },
+      "shop_cost": {
+        "materials": 18
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "mountain",
+        "tundra",
+        "plains",
+        "hills"
+      ],
+      "slots": 1,
+      "slot_type": "normal",
+      "stackable": false,
+      "yields": {
+        "insight": 85,
+        "materials": 85
+      },
+      "mesh_type": "archive",
+      "description": "Indestructible archive of Earth's biosphere & history! +6 Cosmic Def, +20 AI Align (3 Power).",
+      "unlock_tech": "multiverse_seed_vault",
+      "power_demand": 3,
+      "alignment_output": 20,
+      "threat_defense": {
+        "false_vacuum": 6,
+        "singularity_divergence": 6
+      }
+    },
+    {
+      "id": "relic_crown_of_sol",
+      "name": "Crown of the Sun",
+      "type": "RELIC",
+      "age": 12,
+      "rarity": "relic",
+      "ap_cost": 0,
+      "resource_cost": {},
+      "shop_cost": {
+        "materials": 25
+      },
+      "keywords": [
+        "innate",
+        "exhaust"
+      ],
+      "effect": {
+        "materials": 180,
+        "insight": 140,
+        "ap_gain": 3
+      },
+      "description": "RELIC (0 AP): Full Kardashev Type-II stellar ignition! +180 Materials, +140 Insight, +3 AP!"
+    },
+    {
+      "id": "relic_seed_of_cosmos",
+      "name": "Seed of a New Universe",
+      "type": "RELIC",
+      "age": 12,
+      "rarity": "relic",
+      "ap_cost": 0,
+      "resource_cost": {},
+      "shop_cost": {
+        "food": 25
+      },
+      "keywords": [
+        "innate",
+        "exhaust"
+      ],
+      "effect": {
+        "golden_age_boost": 100,
+        "alignment_boost": 40,
+        "delay_all_threats": 4,
+        "draw": 4
+      },
+      "description": "RELIC (0 AP): Carry Earth's spark beyond spacetime! Instant GOLDEN AGE, +40 AI Align, Delay ALL +4t, Draw 4!"
     }
   ]
 }

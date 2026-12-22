@@ -302,7 +302,7 @@ func _has_card_anywhere(card_id: String) -> bool:
 	return (card_id in draw_pile) or (card_id in hand) or (card_id in discard_pile) or (card_id in exhaust_pile)
 
 
-func roll_shop(current_age: int, discovered_techs: Dictionary, urgent_threats: Array, extra_slot: bool = false, reset_reroll: bool = true) -> void:
+func roll_shop(current_age: int, discovered_techs: Dictionary, urgent_threats: Array, extra_slot: bool = false, reset_reroll: bool = true, shop_discount: float = 0.0) -> void:
 	if reset_reroll:
 		reroll_cost = 2
 
@@ -336,8 +336,20 @@ func roll_shop(current_age: int, discovered_techs: Dictionary, urgent_threats: A
 		var ctype := String(c.get("type", ""))
 		if ctype == "BURDEN":
 			continue
-		if int(c.get("age", 1)) > current_age:
+		var card_age := int(c.get("age", 1))
+		if card_age > current_age:
 			continue
+		# Era-Windowed Shop: from Age 3 onward, stop polluting shops with obsolete Structures & Policies from 2+ Ages ago!
+		if current_age >= 3 and (ctype == "STRUCTURE" or ctype == "POLICY") and card_age <= current_age - 2:
+			continue
+		if current_age >= 3 and ctype == "COUNTERMEASURE" and card_age <= current_age - 3:
+			var matches_urgent := false
+			for tid in c.get("counter_targets", []):
+				if urgent_ids.has(String(tid)):
+					matches_urgent = true
+					break
+			if not matches_urgent:
+				continue
 		var req_tech := String(c.get("unlock_tech", ""))
 		if not req_tech.is_empty() and not discovered_techs.has(req_tech):
 			continue
@@ -380,11 +392,11 @@ func roll_shop(current_age: int, discovered_techs: Dictionary, urgent_threats: A
 		# Modest bias toward a matching Countermeasure ONLY if its rarity tier rolled naturally!
 		if not urgent_cm_candidates.is_empty() and rng.randf() < 0.45:
 			chosen = urgent_cm_candidates[rng.randi_range(0, urgent_cm_candidates.size() - 1)]
-		elif current_age >= 2 and not cur_age_candidates.is_empty() and rng.randf() < 0.65:
+		elif current_age >= 2 and not cur_age_candidates.is_empty() and rng.randf() < 0.72:
 			chosen = cur_age_candidates[rng.randi_range(0, cur_age_candidates.size() - 1)]
 		else:
 			chosen = candidates[rng.randi_range(0, candidates.size() - 1)]
-		_append_shop_offer(chosen)
+		_append_shop_offer(chosen, shop_discount)
 		if tier == "rare":
 			has_rare_offer = true
 		elif tier == "relic":
@@ -427,13 +439,86 @@ func prepare_age_reformation(new_age: int) -> void:
 	prunes_this_age = 0
 	free_purges_remaining = 2
 	reformation_choices.clear()
-	var relics: Array[String] = []
+	var era_relics: Array[String] = []
+	var older_relics: Array[String] = []
 	for c in data.cards:
-		if String(c.get("type", "")) == "RELIC" and int(c.get("age", 2)) <= new_age:
-			relics.append(String(c["id"]))
-	_shuffle_array(relics)
-	for i in range(min(3, relics.size())):
-		reformation_choices.append(relics[i])
+		if String(c.get("type", "")) != "RELIC":
+			continue
+		var cid := String(c["id"])
+		if _has_card_anywhere(cid):
+			continue
+		var cage := int(c.get("age", 2))
+		if cage == new_age:
+			era_relics.append(cid)
+		elif cage < new_age:
+			older_relics.append(cid)
+	_shuffle_array(era_relics)
+	_shuffle_array(older_relics)
+	for rid in era_relics:
+		if reformation_choices.size() < 3:
+			reformation_choices.append(rid)
+	for rid in older_relics:
+		if reformation_choices.size() < 3:
+			reformation_choices.append(rid)
+
+
+func get_modernizable_cards(new_age: int) -> Array[String]:
+	# Finds obsolete Structure cards in the deck that are >= 2 Ages behind new_age!
+	var res: Array[String] = []
+	if new_age < 3:
+		return res
+	for cid in get_all_deck_cards():
+		var card := data.get_card(cid)
+		if String(card.get("type", "")) == "STRUCTURE" and int(card.get("age", 1)) <= new_age - 2:
+			res.append(cid)
+	return res
+
+
+func modernize_ancient_cards(new_age: int, discovered_techs: Dictionary) -> Array[Dictionary]:
+	# Replaces up to 3 obsolete Structure cards (age <= new_age - 2) with fresh current/recent-era cards!
+	var upgraded: Array[Dictionary] = []
+	if new_age < 3:
+		return upgraded
+	var replacements: Array[String] = []
+	var fallback_replacements: Array[String] = []
+	var era_unrestricted: Array[String] = []
+	for c in data.cards:
+		var ctype := String(c.get("type", ""))
+		if ctype != "STRUCTURE" and ctype != "POLICY":
+			continue
+		var cage := int(c.get("age", 1))
+		if cage > new_age or cage < new_age - 2:
+			continue
+		var req := String(c.get("unlock_tech", ""))
+		var unlocked := req.is_empty() or discovered_techs.has(req)
+		if unlocked and cage == new_age:
+			replacements.append(String(c["id"]))
+		elif unlocked and cage == new_age - 1:
+			fallback_replacements.append(String(c["id"]))
+		elif unlocked and cage == new_age - 2:
+			era_unrestricted.append(String(c["id"]))
+	var pool: Array[String] = replacements
+	if pool.is_empty():
+		pool = fallback_replacements
+	if pool.is_empty():
+		pool = era_unrestricted
+	if pool.is_empty():
+		return upgraded
+
+	var targets := get_modernizable_cards(new_age)
+	var limit := mini(3, targets.size())
+	for i in range(limit):
+		var old_id: String = targets[i]
+		if remove_card_from_deck(old_id):
+			var new_id: String = pool[rng.randi_range(0, pool.size() - 1)]
+			add_card_to_draw_pile_random(new_id)
+			upgraded.append({
+				"from_id": old_id,
+				"from_name": String(data.get_card(old_id).get("name", old_id)),
+				"to_id": new_id,
+				"to_name": String(data.get_card(new_id).get("name", new_id)),
+			})
+	return upgraded
 
 
 static func format_cost(cost: Dictionary) -> String:
@@ -446,7 +531,7 @@ static func format_cost(cost: Dictionary) -> String:
 	return ", ".join(parts) if not parts.is_empty() else "Free"
 
 
-func _append_shop_offer(card_id: String) -> void:
+func _append_shop_offer(card_id: String, shop_discount: float = 0.0) -> void:
 	var card := data.get_card(card_id)
 	var raw_cost = card.get("shop_cost", {"food": 3})
 	var cost_dict: Dictionary = {}
@@ -454,6 +539,10 @@ func _append_shop_offer(card_id: String) -> void:
 		cost_dict = raw_cost.duplicate(true)
 	else:
 		cost_dict = {"food": int(raw_cost)}
+	if shop_discount > 0.001:
+		var mult := clampf(1.0 - shop_discount, 0.45, 1.0)
+		for rk in cost_dict:
+			cost_dict[rk] = maxi(1, int(floor(float(int(cost_dict[rk])) * mult)))
 	shop_offers.append({
 		"card_id": card_id,
 		"rarity": String(card.get("rarity", "common")).to_lower(),

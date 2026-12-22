@@ -245,6 +245,12 @@ func get_aggregate_effects() -> Dictionary:
 		"dependent_upkeep_mult": 0.0,
 		"dependent_empowered": false,
 		"no_food_upkeep": false,
+		# Deep Overhaul Economic, Tempo & Golden Age Multipliers
+		"materials_mult": 0.0,
+		"ap_bonus": 0,
+		"golden_age_rate": 0.0,
+		"shop_discount": 0.0,
+		"build_cost_discount": 0.0,
 	}
 	for tid in discovered:
 		var t := data.get_tech(tid)

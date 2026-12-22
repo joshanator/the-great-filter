@@ -71,7 +71,8 @@ static func score_and_commit_run(
 			ach_ep += int(chk["ep"])
 
 	var tech_eff := state.tech_tree.get_aggregate_effects()
-	var ep_mult := 1.0 + float(tech_eff.get("ep_bonus_mult", 0.0))
+	var genome_mods := state.genome.get_modifiers()
+	var ep_mult := 1.0 + float(tech_eff.get("ep_bonus_mult", 0.0)) + float(genome_mods.get("ep_bonus_mult", 0.0))
 	var milestone_ep := state.milestone_ep_earned
 	var total_ep_earned := int(round(float(base_ep + new_archive_ep + new_chronicle_ep + ach_ep + milestone_ep + victory_ep) * ep_mult))
 

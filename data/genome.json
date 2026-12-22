@@ -1,10 +1,30 @@
 {
   "strands": [
-    {"id": "physiology", "name": "Physiology", "color": "#34d399"},
-    {"id": "cognition", "name": "Cognition", "color": "#38bdf8"},
-    {"id": "demographics", "name": "Demographics", "color": "#fbbf24"},
-    {"id": "epigenetic", "name": "Epigenetic", "color": "#a78bfa"},
-    {"id": "keystone", "name": "Gold Bridge", "color": "#fde047"}
+    {
+      "id": "physiology",
+      "name": "Physiology",
+      "color": "#34d399"
+    },
+    {
+      "id": "cognition",
+      "name": "Cognition",
+      "color": "#38bdf8"
+    },
+    {
+      "id": "demographics",
+      "name": "Demographics",
+      "color": "#fbbf24"
+    },
+    {
+      "id": "epigenetic",
+      "name": "Epigenetic",
+      "color": "#a78bfa"
+    },
+    {
+      "id": "keystone",
+      "name": "Gold Bridge",
+      "color": "#fde047"
+    }
   ],
   "nodes": [
     {
@@ -13,10 +33,18 @@
       "strand": "physiology",
       "tier": 1,
       "max_rank": 3,
-      "costs": [10, 25, 60],
+      "costs": [
+        10,
+        25,
+        60
+      ],
       "prereqs": [],
       "effect_type": "food_upkeep_mult",
-      "values": [-0.15, -0.25, -0.35],
+      "values": [
+        -0.15,
+        -0.25,
+        -0.35
+      ],
       "description": "Reduces Food upkeep of all humans (including Dependents) by 15% / 25% / 35%."
     },
     {
@@ -25,10 +53,16 @@
       "strand": "physiology",
       "tier": 2,
       "max_rank": 1,
-      "costs": [15],
-      "prereqs": ["efficient_metabolism"],
+      "costs": [
+        15
+      ],
+      "prereqs": [
+        "efficient_metabolism"
+      ],
       "effect_type": "cold_adaptation",
-      "values": [1],
+      "values": [
+        1
+      ],
       "description": "+2 passive Warmth/turn and -30% casualties from Glacial Snaps & Ice Ages."
     },
     {
@@ -37,10 +71,16 @@
       "strand": "physiology",
       "tier": 3,
       "max_rank": 1,
-      "costs": [25],
-      "prereqs": ["cold_adaptation"],
+      "costs": [
+        25
+      ],
+      "prereqs": [
+        "cold_adaptation"
+      ],
       "effect_type": "physical_fortitude",
-      "values": [1],
+      "values": [
+        1
+      ],
       "description": "+1 Materials/turn from Origin Capital and -25% Predator & Disaster casualties."
     },
     {
@@ -49,10 +89,18 @@
       "strand": "physiology",
       "tier": 4,
       "max_rank": 2,
-      "costs": [35, 80],
-      "prereqs": ["physical_fortitude"],
+      "costs": [
+        35,
+        80
+      ],
+      "prereqs": [
+        "physical_fortitude"
+      ],
       "effect_type": "bio_resistance",
-      "values": [0.30, 0.60],
+      "values": [
+        0.3,
+        0.6
+      ],
       "description": "Reduces Plague & Zoonotic disease casualties by 30% / 60%."
     },
     {
@@ -61,10 +109,16 @@
       "strand": "cognition",
       "tier": 1,
       "max_rank": 2,
-      "costs": [10, 30],
+      "costs": [
+        10,
+        30
+      ],
       "prereqs": [],
       "effect_type": "insight_mult",
-      "values": [0.20, 0.45],
+      "values": [
+        0.2,
+        0.45
+      ],
       "description": "+20% / +45% global Insight generated from all buildings and policies."
     },
     {
@@ -73,10 +127,20 @@
       "strand": "cognition",
       "tier": 2,
       "max_rank": 3,
-      "costs": [15, 40, 95],
-      "prereqs": ["inquisitive_minds"],
+      "costs": [
+        15,
+        40,
+        95
+      ],
+      "prereqs": [
+        "inquisitive_minds"
+      ],
       "effect_type": "genius_chance_bonus",
-      "values": [0.15, 0.30, 0.50],
+      "values": [
+        0.15,
+        0.3,
+        0.5
+      ],
       "description": "Boosts Named Genius spawn chance per population growth cycle (+15% / +30% / +50%)."
     },
     {
@@ -85,10 +149,18 @@
       "strand": "cognition",
       "tier": 3,
       "max_rank": 2,
-      "costs": [20, 55],
-      "prereqs": ["spark_of_genius"],
+      "costs": [
+        20,
+        55
+      ],
+      "prereqs": [
+        "spark_of_genius"
+      ],
       "effect_type": "horizon_clarity",
-      "values": [0.35, 0.65],
+      "values": [
+        0.35,
+        0.65
+      ],
       "description": "Tightens Extinction Horizon ETA uncertainty by 35% / 65% from Turn 1."
     },
     {
@@ -97,10 +169,16 @@
       "strand": "cognition",
       "tier": 4,
       "max_rank": 1,
-      "costs": [45],
-      "prereqs": ["pattern_recognition"],
+      "costs": [
+        45
+      ],
+      "prereqs": [
+        "pattern_recognition"
+      ],
       "effect_type": "specialist_keep_normal_chance",
-      "values": [0.50],
+      "values": [
+        0.5
+      ],
       "description": "50% chance Specialist buildings (Elder Hall, etc.) create +1 Specialist WITHOUT consuming -1 Normal!"
     },
     {
@@ -109,10 +187,18 @@
       "strand": "demographics",
       "tier": 1,
       "max_rank": 3,
-      "costs": [10, 25, 65],
+      "costs": [
+        10,
+        25,
+        65
+      ],
       "prereqs": [],
       "effect_type": "growth_mult",
-      "values": [0.25, 0.55, 0.90],
+      "values": [
+        0.25,
+        0.55,
+        0.9
+      ],
       "description": "Accelerates population growth from Adam & Eve by +25% / +55% / +90%."
     },
     {
@@ -121,10 +207,18 @@
       "strand": "demographics",
       "tier": 2,
       "max_rank": 2,
-      "costs": [15, 45],
-      "prereqs": ["fertile_lineage"],
+      "costs": [
+        15,
+        45
+      ],
+      "prereqs": [
+        "fertile_lineage"
+      ],
       "effect_type": "dependent_reduction",
-      "values": [0.20, 0.40],
+      "values": [
+        0.2,
+        0.4
+      ],
       "description": "Lowers Dependent ratio by 20% / 40% and reduces base Mortality by 0.10 / 0.20 per turn."
     },
     {
@@ -133,10 +227,16 @@
       "strand": "demographics",
       "tier": 3,
       "max_rank": 1,
-      "costs": [30],
-      "prereqs": ["sturdy_constitution"],
+      "costs": [
+        30
+      ],
+      "prereqs": [
+        "sturdy_constitution"
+      ],
       "effect_type": "starting_stockpile",
-      "values": [1],
+      "values": [
+        1
+      ],
       "description": "+1 passive Food/turn and +1 passive Materials/turn from your Origin Capital."
     },
     {
@@ -145,10 +245,16 @@
       "strand": "demographics",
       "tier": 4,
       "max_rank": 1,
-      "costs": [80],
-      "prereqs": ["ancestral_stockpile"],
+      "costs": [
+        80
+      ],
+      "prereqs": [
+        "ancestral_stockpile"
+      ],
       "effect_type": "genius_keep_chance",
-      "values": [0.50],
+      "values": [
+        0.5
+      ],
       "description": "50% chance a Named Genius survives after being spent to chip away a Tech Breakthrough Wall!"
     },
     {
@@ -157,10 +263,16 @@
       "strand": "epigenetic",
       "tier": 1,
       "max_rank": 2,
-      "costs": [15, 65],
+      "costs": [
+        15,
+        65
+      ],
       "prereqs": [],
       "effect_type": "hand_size_bonus",
-      "values": [1, 2],
+      "values": [
+        1,
+        2
+      ],
       "description": "+1 / +2 Starting & Max Hand Size (start with 4/5 cards; hold up to 6/7 cards!)."
     },
     {
@@ -169,10 +281,16 @@
       "strand": "epigenetic",
       "tier": 2,
       "max_rank": 1,
-      "costs": [20],
-      "prereqs": ["ancestral_memory"],
+      "costs": [
+        20
+      ],
+      "prereqs": [
+        "ancestral_memory"
+      ],
       "effect_type": "prune_discount",
-      "values": [0.50],
+      "values": [
+        0.5
+      ],
       "description": "50% cheaper Card Pruning (Food cost) in the per-turn Civilization Shop."
     },
     {
@@ -181,10 +299,16 @@
       "strand": "epigenetic",
       "tier": 3,
       "max_rank": 1,
-      "costs": [25],
-      "prereqs": ["selective_tradition"],
+      "costs": [
+        25
+      ],
+      "prereqs": [
+        "selective_tradition"
+      ],
       "effect_type": "choose_region",
-      "values": [1],
+      "values": [
+        1
+      ],
       "description": "Choose your starting Earth birthplace from 3 valleys instead of random!"
     },
     {
@@ -193,10 +317,16 @@
       "strand": "epigenetic",
       "tier": 4,
       "max_rank": 1,
-      "costs": [40],
-      "prereqs": ["chosen_cradle"],
+      "costs": [
+        40
+      ],
+      "prereqs": [
+        "chosen_cradle"
+      ],
       "effect_type": "shop_freeze",
-      "values": [1],
+      "values": [
+        1
+      ],
       "description": "Unlock freezing 1 Shop card between turns + 1 extra Shop slot."
     },
     {
@@ -205,10 +335,17 @@
       "strand": "keystone",
       "tier": 2,
       "max_rank": 1,
-      "costs": [45],
-      "prereqs": ["cold_adaptation", "spark_of_genius"],
+      "costs": [
+        45
+      ],
+      "prereqs": [
+        "cold_adaptation",
+        "spark_of_genius"
+      ],
       "effect_type": "start_with_fire",
-      "values": [1],
+      "values": [
+        1
+      ],
       "description": "GOLD BRIDGE: Start every run with Fire already discovered (+1 Warmth per Hearth)!"
     },
     {
@@ -217,11 +354,212 @@
       "strand": "keystone",
       "tier": 3,
       "max_rank": 1,
-      "costs": [60],
-      "prereqs": ["physical_fortitude", "ancestral_stockpile"],
+      "costs": [
+        60
+      ],
+      "prereqs": [
+        "physical_fortitude",
+        "ancestral_stockpile"
+      ],
       "effect_type": "extra_starting_human",
-      "values": [1],
+      "values": [
+        1
+      ],
       "description": "GOLD BRIDGE: Start Turn 1 with 3 Normal Humans instead of 2!"
+    },
+    {
+      "id": "cellular_resilience",
+      "name": "Cellular Resilience",
+      "strand": "physiology",
+      "tier": 5,
+      "max_rank": 2,
+      "costs": [
+        55,
+        115
+      ],
+      "prereqs": [
+        "adaptive_immunity"
+      ],
+      "effect_type": "disaster_resistance",
+      "values": [
+        0.15,
+        0.3
+      ],
+      "description": "Reduces all Cataclysm, Disaster & Radiation casualties by 15% / 30% across all 12 Ages."
+    },
+    {
+      "id": "quantum_intuition",
+      "name": "Quantum Intuition",
+      "strand": "cognition",
+      "tier": 5,
+      "max_rank": 2,
+      "costs": [
+        60,
+        125
+      ],
+      "prereqs": [
+        "accelerated_apprenticeship"
+      ],
+      "effect_type": "insight_mult",
+      "values": [
+        0.2,
+        0.45
+      ],
+      "description": "+20% / +45% additional global Insight & deeper late-Age breakthrough clarity."
+    },
+    {
+      "id": "golden_age_resonance",
+      "name": "Golden Age Resonance",
+      "strand": "demographics",
+      "tier": 5,
+      "max_rank": 2,
+      "costs": [
+        50,
+        110
+      ],
+      "prereqs": [
+        "polymath_lineage"
+      ],
+      "effect_type": "golden_age_rate",
+      "values": [
+        0.35,
+        0.7
+      ],
+      "description": "Fills your Golden Age Momentum meter +35% / +70% faster every turn!"
+    },
+    {
+      "id": "evolutionary_momentum",
+      "name": "Evolutionary Momentum",
+      "strand": "epigenetic",
+      "tier": 5,
+      "max_rank": 2,
+      "costs": [
+        55,
+        120
+      ],
+      "prereqs": [
+        "archive_lock"
+      ],
+      "effect_type": "shop_discount",
+      "values": [
+        0.15,
+        0.3
+      ],
+      "description": "Reduces all Civilization Shop card costs by 15% / 30% throughout every run!"
+    },
+    {
+      "id": "artisan_instinct",
+      "name": "Artisan Instinct",
+      "strand": "keystone",
+      "tier": 3,
+      "max_rank": 1,
+      "costs": [
+        55
+      ],
+      "prereqs": [
+        "physical_fortitude",
+        "pattern_recognition"
+      ],
+      "effect_type": "materials_mult",
+      "values": [
+        0.15
+      ],
+      "description": "GOLD BRIDGE: +15% global Materials yield from every quarry, forge, and orbital foundry!"
+    },
+    {
+      "id": "renaissance_spirit",
+      "name": "Renaissance Spirit",
+      "strand": "keystone",
+      "tier": 4,
+      "max_rank": 1,
+      "costs": [
+        75
+      ],
+      "prereqs": [
+        "sturdy_constitution",
+        "chosen_cradle"
+      ],
+      "effect_type": "age_golden_burst",
+      "values": [
+        45
+      ],
+      "description": "GOLD BRIDGE: Entering each new Age immediately grants +45% Golden Age Momentum!"
+    },
+    {
+      "id": "planetary_stewards",
+      "name": "Planetary Stewards",
+      "strand": "keystone",
+      "tier": 4,
+      "max_rank": 1,
+      "costs": [
+        85
+      ],
+      "prereqs": [
+        "adaptive_immunity",
+        "accelerated_apprenticeship"
+      ],
+      "effect_type": "planetary_stewardship",
+      "values": [
+        1
+      ],
+      "description": "GOLD BRIDGE: -1 Climate Heat/turn in Ages 7+ and +4 permanent AI Alignment in Ages 9+!"
+    },
+    {
+      "id": "master_archivists",
+      "name": "Master Archivists",
+      "strand": "keystone",
+      "tier": 5,
+      "max_rank": 1,
+      "costs": [
+        120
+      ],
+      "prereqs": [
+        "quantum_intuition",
+        "evolutionary_momentum"
+      ],
+      "effect_type": "starting_ap_bonus",
+      "values": [
+        1
+      ],
+      "description": "GOLD BRIDGE: +1 Max Action Point per turn (4 AP/turn base) from Turn 1!"
+    },
+    {
+      "id": "cosmic_pioneer",
+      "name": "Cosmic Pioneer",
+      "strand": "keystone",
+      "tier": 5,
+      "max_rank": 1,
+      "costs": [
+        110
+      ],
+      "prereqs": [
+        "cellular_resilience",
+        "golden_age_resonance"
+      ],
+      "effect_type": "ep_bonus_mult",
+      "values": [
+        0.25
+      ],
+      "description": "GOLD BRIDGE: +25% Evolution Points earned from every run's final score!"
+    },
+    {
+      "id": "transcendent_genome",
+      "name": "Transcendent Genome",
+      "strand": "keystone",
+      "tier": 5,
+      "max_rank": 1,
+      "costs": [
+        160
+      ],
+      "prereqs": [
+        "master_archivists",
+        "cosmic_pioneer"
+      ],
+      "effect_type": "start_with_genius",
+      "values": [
+        1
+      ],
+      "description": "GOLD BRIDGE CAPSTONE: Begin every run on Turn 1 with a Named Genius already awakened!"
     }
   ]
 }

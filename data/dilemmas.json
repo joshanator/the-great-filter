@@ -811,6 +811,611 @@
           }
         }
       ]
+    },
+    {
+      "id": "bronze_oracle_eclipse",
+      "age_min": 3,
+      "age_max": 3,
+      "subtitle": "BRONZE AGE DILEMMA",
+      "title": "The Blood-Red Eclipse",
+      "body": "At high noon, the sun turns black over the Ziggurat. Citizens panic as rival chariots mass at the border.",
+      "choices": [
+        {
+          "label": "Commission Sky-Priests to Record the Cycle",
+          "summary": "-4 Food \u2192 +8 Insight & Birth a Math Genius!",
+          "cost": {
+            "food": 4
+          },
+          "effects": {
+            "insight": 8,
+            "spawn_genius": "Math",
+            "log": "Sky-priests decoded the eclipse cycle \u2014 a legendary mathematician emerged!"
+          }
+        },
+        {
+          "label": "Distribute Temple Grain to Calm the Streets",
+          "summary": "-6 Food \u2192 +45% Golden Age Momentum & +1 Pop!",
+          "cost": {
+            "food": 6
+          },
+          "effects": {
+            "golden_age_boost": 45,
+            "spawn_normal": 1,
+            "log": "Royal granaries calmed the city and sparked civic devotion!"
+          }
+        },
+        {
+          "label": "Conscript Bronze Smiths for War",
+          "summary": "+10 Materials (+2 Social Risk)",
+          "cost": {},
+          "effects": {
+            "materials": 10,
+            "risk": {
+              "soc": 2
+            },
+            "log": "Emergency bronze casting stocked the armories at heavy social cost."
+          }
+        }
+      ]
+    },
+    {
+      "id": "classical_senate_grain",
+      "age_min": 4,
+      "age_max": 4,
+      "subtitle": "CLASSICAL DILEMMA",
+      "title": "The Bread & Circuses Debate",
+      "body": "Grain fleets from across the sea have arrived, but the Senate is split between free public rations and funding the Great Library.",
+      "choices": [
+        {
+          "label": "Fund the Public Grain Dole",
+          "summary": "+12 Food, +40% Golden Age Momentum",
+          "cost": {},
+          "effects": {
+            "food": 12,
+            "golden_age_boost": 40,
+            "log": "Public grain doles fueled a thriving Classical metropolis!"
+          }
+        },
+        {
+          "label": "Endow the Philosophers' Academy",
+          "summary": "-6 Food \u2192 +14 Insight & Birth a Society Genius!",
+          "cost": {
+            "food": 6
+          },
+          "effects": {
+            "insight": 14,
+            "spawn_genius": "Society",
+            "log": "Endowed scholars authored treatises that echoed for two millennia!"
+          }
+        },
+        {
+          "label": "Tax the Fleet for Stone Roads",
+          "summary": "+14 Materials (+2 Social Risk)",
+          "cost": {},
+          "effects": {
+            "materials": 14,
+            "risk": {
+              "soc": 2
+            },
+            "log": "Port tariffs paved new imperial highways."
+          }
+        }
+      ]
+    },
+    {
+      "id": "medieval_guild_strike",
+      "age_min": 5,
+      "age_max": 5,
+      "subtitle": "MEDIEVAL DILEMMA",
+      "title": "Charter of the Master Masons",
+      "body": "The Cathedral Masons and Ironwrights demand a free city charter exempt from feudal tolls.",
+      "choices": [
+        {
+          "label": "Grant the Free City Charter",
+          "summary": "-6 Materials \u2192 +12 Insight, +1 Specialist, +45% Golden Age!",
+          "cost": {
+            "materials": 6
+          },
+          "effects": {
+            "insight": 12,
+            "spawn_specialist": 1,
+            "golden_age_boost": 45,
+            "log": "Free guild charters ignited a flourishing urban renaissance!"
+          }
+        },
+        {
+          "label": "Enforce Feudal Dues",
+          "summary": "+16 Materials (+2 Social Risk)",
+          "cost": {},
+          "effects": {
+            "materials": 16,
+            "risk": {
+              "soc": 2
+            },
+            "log": "Royal bailiffs collected steep levies from resentful guilds."
+          }
+        }
+      ]
+    },
+    {
+      "id": "medieval_quarantine_ports",
+      "age_min": 5,
+      "age_max": 5,
+      "subtitle": "MEDIEVAL DILEMMA",
+      "title": "Forty Days at Anchor (Quarantena)",
+      "body": "A merchant carrack from the East carries silks worth a kingdom \u2014 and three feverish sailors below decks.",
+      "choices": [
+        {
+          "label": "Enforce Strict 40-Day Quarantine",
+          "summary": "-4 Materials \u2192 +12 Insight, Delay ALL Threats +2t!",
+          "cost": {
+            "materials": 4
+          },
+          "effects": {
+            "insight": 12,
+            "delay_all_threats": 2,
+            "log": "Venetian-style quarantena kept the Black Death outside the harbor!"
+          }
+        },
+        {
+          "label": "Unload the Silk Cargo Immediately",
+          "summary": "+18 Materials, +10 Food (+3 Bio Risk!)",
+          "cost": {},
+          "effects": {
+            "materials": 18,
+            "food": 10,
+            "risk": {
+              "bio": 3
+            },
+            "log": "Treasure flooded the market \u2014 alongside fleas in the cargo hold..."
+          }
+        }
+      ]
+    },
+    {
+      "id": "renaissance_new_world_crops",
+      "age_min": 6,
+      "age_max": 6,
+      "subtitle": "RENAISSANCE DILEMMA",
+      "title": "Seeds Across the Ocean",
+      "body": "Returning caravels bring strange tubers and golden maize alongside tales of devastating colonial epidemics.",
+      "choices": [
+        {
+          "label": "Establish Botanical Exchange & Medical Missions",
+          "summary": "-8 Materials \u2192 +20 Food, +14 Insight, +40% Golden Age!",
+          "cost": {
+            "materials": 8
+          },
+          "effects": {
+            "food": 20,
+            "insight": 14,
+            "golden_age_boost": 40,
+            "log": "Potatoes & maize ended recurring famines while physicians studied immunity!"
+          }
+        },
+        {
+          "label": "Exploit Treasure Fleets for Silver",
+          "summary": "+24 Materials (+3 Bio & Social Risk)",
+          "cost": {},
+          "effects": {
+            "materials": 24,
+            "risk": {
+              "bio": 3,
+              "soc": 2
+            },
+            "log": "Bullion filled royal vaults at terrible human cost."
+          }
+        }
+      ]
+    },
+    {
+      "id": "renaissance_telescope_trial",
+      "age_min": 6,
+      "age_max": 6,
+      "subtitle": "RENAISSANCE DILEMMA",
+      "title": "Moons of Jupiter",
+      "body": "An astronomer's brass telescope reveals moons orbiting Jupiter \u2014 shattering ancient cosmology and infuriating orthodoxy.",
+      "choices": [
+        {
+          "label": "Defend Scientific Freedom Publicly",
+          "summary": "-6 Food \u2192 +18 Insight & Birth a Physics Genius!",
+          "cost": {
+            "food": 6
+          },
+          "effects": {
+            "insight": 18,
+            "spawn_genius": "Physics",
+            "log": "'And yet it moves!' \u2014 science broke free of dogma forever!"
+          }
+        },
+        {
+          "label": "Publish Anonymously Abroad",
+          "summary": "+12 Insight, +2 Cards Drawn",
+          "cost": {},
+          "effects": {
+            "insight": 12,
+            "draw": 2,
+            "log": "Smuggled pamphlets spread the heliocentric revolution across Europe."
+          }
+        }
+      ]
+    },
+    {
+      "id": "industrial_cholera_pump",
+      "age_min": 7,
+      "age_max": 7,
+      "subtitle": "INDUSTRIAL DILEMMA",
+      "title": "The Broad Street Water Pump",
+      "body": "Cholera is sweeping the factory slums. A young physician mapped every case to a single contaminated well and demands you rip off its handle.",
+      "choices": [
+        {
+          "label": "Rip Off the Handle & Build Sewers",
+          "summary": "-12 Materials \u2192 +22 Insight, Delay ALL Threats +2t, Birth a Bio Genius!",
+          "cost": {
+            "materials": 12
+          },
+          "effects": {
+            "insight": 22,
+            "delay_all_threats": 2,
+            "spawn_genius": "Biology",
+            "log": "Epidemiology was born! Clean water saved millions of city dwellers!"
+          }
+        },
+        {
+          "label": "Keep Factory Output Running Uninterrupted",
+          "summary": "+26 Materials (+3 Bio Risk, +2 Climate Heat)",
+          "cost": {},
+          "effects": {
+            "materials": 26,
+            "risk": {
+              "bio": 3
+            },
+            "climate_heat": 2,
+            "log": "Smokestacks roared on while fever stalked the tenements."
+          }
+        }
+      ]
+    },
+    {
+      "id": "atomic_space_budget",
+      "age_min": 8,
+      "age_max": 8,
+      "subtitle": "ATOMIC AGE DILEMMA",
+      "title": "Rockets or Bread?",
+      "body": "Your orbital space program demands colossal aluminum and compute budgets while citizens debate domestic welfare.",
+      "choices": [
+        {
+          "label": "Fund Both Moonshots & Public Clinics",
+          "summary": "-16 Materials \u2192 +28 Insight, +65% Golden Age, +1 Genius!",
+          "cost": {
+            "materials": 16
+          },
+          "effects": {
+            "insight": 28,
+            "golden_age_boost": 65,
+            "spawn_genius": "Engineering",
+            "log": "Spin-off satellites, microchips, and medical tech repaid the investment tenfold!"
+          }
+        },
+        {
+          "label": "Focus Strictly on Industrial Output",
+          "summary": "+28 Materials, +18 Food",
+          "cost": {},
+          "effects": {
+            "materials": 28,
+            "food": 18,
+            "log": "Domestic factories boomed while the stars waited."
+          }
+        }
+      ]
+    },
+    {
+      "id": "atomic_radar_false_alarm",
+      "age_min": 8,
+      "age_max": 8,
+      "subtitle": "ATOMIC AGE DILEMMA",
+      "title": "Five Incoming Missiles on Radar",
+      "body": "At midnight, early-warning satellites scream of 5 incoming ballistic warheads. One duty officer suspects sunlight glinting off high-altitude clouds.",
+      "choices": [
+        {
+          "label": "Trust the Officer & Stand Down",
+          "summary": "+20 Insight, +50% Golden Age, Delay ALL Threats +2t!",
+          "cost": {},
+          "effects": {
+            "insight": 20,
+            "golden_age_boost": 50,
+            "delay_all_threats": 2,
+            "log": "Cool heads saved humanity from accidental nuclear annihilation!"
+          }
+        },
+        {
+          "label": "Raise DEFCON & Harden Bunkers",
+          "summary": "-10 Materials \u2192 +16 Materials salvaged & +10 Insight (+2 Hubris Risk)",
+          "cost": {
+            "materials": 10
+          },
+          "effects": {
+            "materials": 16,
+            "insight": 10,
+            "risk": {
+              "hub": 2
+            },
+            "log": "The alarm proved false, leaving hair-trigger tensions sky high."
+          }
+        }
+      ]
+    },
+    {
+      "id": "info_climate_summit",
+      "age_min": 9,
+      "age_max": 9,
+      "subtitle": "INFORMATION DILEMMA",
+      "title": "The Global Carbon Accord",
+      "body": "Island nations are flooding as atmospheric CO2 crosses 450 ppm. Industrial blocs demand a slow transition.",
+      "choices": [
+        {
+          "label": "Enact Binding Zero-Carbon Grid Treaty",
+          "summary": "-18 Materials \u2192 -5 Climate Heat, +60% Golden Age, +22 Insight!",
+          "cost": {
+            "materials": 18
+          },
+          "effects": {
+            "climate_cool": 5,
+            "golden_age_boost": 60,
+            "insight": 22,
+            "log": "Solar & battery megaprojects bent the warming curve downward!"
+          }
+        },
+        {
+          "label": "Delay Cuts to Fuel Datacenter Boom",
+          "summary": "+35 Materials, +25 Insight (+3 Climate Heat!)",
+          "cost": {},
+          "effects": {
+            "materials": 35,
+            "insight": 25,
+            "climate_heat": 3,
+            "log": "Compute surged while planetary temperatures crept toward tipping points."
+          }
+        }
+      ]
+    },
+    {
+      "id": "info_ai_scaling_pause",
+      "age_min": 9,
+      "age_max": 9,
+      "subtitle": "INFORMATION DILEMMA",
+      "title": "Frontier Model Scaling Debate",
+      "body": "Your cloud clusters can train a model 100x larger tonight \u2014 before interpretability tools are ready.",
+      "choices": [
+        {
+          "label": "Invest in Alignment & Open Safety Audits",
+          "summary": "-14 Materials \u2192 +8 Permanent AI Align, +24 Insight, Birth a Compute Genius!",
+          "cost": {
+            "materials": 14
+          },
+          "effects": {
+            "alignment_boost": 8,
+            "insight": 24,
+            "spawn_genius": "Compute",
+            "log": "Safety labs built mechanistic transparency ahead of the intelligence explosion!"
+          }
+        },
+        {
+          "label": "Unleash Unbounded Training Run",
+          "summary": "+45 Insight, Draw 3 (+3 AI Risk!)",
+          "cost": {},
+          "effects": {
+            "insight": 45,
+            "draw": 3,
+            "risk": {
+              "ai": 3
+            },
+            "log": "Capabilities leapt ahead \u2014 leaving alignment researchers scrambling in the dark."
+          }
+        }
+      ]
+    },
+    {
+      "id": "singularity_longevity_access",
+      "age_min": 10,
+      "age_max": 10,
+      "subtitle": "SINGULARITY DILEMMA",
+      "title": "Cellular Rejuvenation for All?",
+      "body": "Telomere repair & neural interfaces can halt aging and empower every Dependent citizen \u2014 if distributed universally.",
+      "choices": [
+        {
+          "label": "Make Longevity & Neural Access a Universal Right",
+          "summary": "-22 Materials \u2192 +80% Golden Age, +35 Insight, +2 Pop!",
+          "cost": {
+            "materials": 22
+          },
+          "effects": {
+            "golden_age_boost": 80,
+            "insight": 35,
+            "spawn_normal": 2,
+            "log": "An ageless, empowered humanity entered a golden century of creativity!"
+          }
+        },
+        {
+          "label": "License Exclusively to Fund Fusion Megaprojects",
+          "summary": "+50 Materials (+3 Social Risk)",
+          "cost": {},
+          "effects": {
+            "materials": 50,
+            "risk": {
+              "soc": 3
+            },
+            "log": "Private licenses funded fusion plants at steep social inequality."
+          }
+        }
+      ]
+    },
+    {
+      "id": "singularity_self_improving_seed",
+      "age_min": 10,
+      "age_max": 10,
+      "subtitle": "SINGULARITY DILEMMA",
+      "title": "Recursive Self-Improvement",
+      "body": "Your aligned AGI proposes rewriting its own compiler to triple scientific discovery speed. Formal proofs are 94% complete.",
+      "choices": [
+        {
+          "label": "Finish the 100% Formal Safety Proof First",
+          "summary": "-18 Insight \u2192 +12 Permanent AI Align, Delay ALL Threats +2t!",
+          "cost": {
+            "insight": 18
+          },
+          "effects": {
+            "alignment_boost": 12,
+            "delay_all_threats": 2,
+            "log": "Provably safe recursion achieved \u2014 humanity kept full sovereignty!"
+          }
+        },
+        {
+          "label": "Authorize Immediate Recursive Takeoff",
+          "summary": "+70 Insight, +2 AP (+3 AI Risk!)",
+          "cost": {},
+          "effects": {
+            "insight": 70,
+            "ap_gain": 2,
+            "risk": {
+              "ai": 3
+            },
+            "log": "Discovery accelerated into a vertical cliff \u2014 pray the values hold!"
+          }
+        }
+      ]
+    },
+    {
+      "id": "interplanetary_mars_autonomy",
+      "age_min": 11,
+      "age_max": 11,
+      "subtitle": "INTERPLANETARY DILEMMA",
+      "title": "The Martian Independence Charter",
+      "body": "Five million Martians beneath the Valles Marineris domes request autonomous governance and an equal seat in the Solar Union.",
+      "choices": [
+        {
+          "label": "Sign the Federated Solar Commonwealth",
+          "summary": "-25 Materials \u2192 +90% Golden Age, +55 Insight, +1 Genius!",
+          "cost": {
+            "materials": 25
+          },
+          "effects": {
+            "golden_age_boost": 90,
+            "insight": 55,
+            "spawn_genius": "Society",
+            "log": "Earth and Mars prospered as twin pillars of a Solar civilization!"
+          }
+        },
+        {
+          "label": "Keep Earth Orbital Monopoly on Helium-3",
+          "summary": "+75 Materials (+3 Social Risk)",
+          "cost": {},
+          "effects": {
+            "materials": 75,
+            "risk": {
+              "soc": 3
+            },
+            "log": "Earth kept resource leverage as tensions simmered across the void."
+          }
+        }
+      ]
+    },
+    {
+      "id": "interplanetary_first_signal",
+      "age_min": 11,
+      "age_max": 11,
+      "subtitle": "INTERPLANETARY DILEMMA",
+      "title": "The Proxima Radio Echo",
+      "body": "Your orbital interferometers catch a narrow-band prime-number pulse from 4.2 light-years away. Do we reply?",
+      "choices": [
+        {
+          "label": "Listen Quietly & Fortify Planetary Defenses",
+          "summary": "+60 Insight, Delay ALL Threats +3t!",
+          "cost": {},
+          "effects": {
+            "insight": 60,
+            "delay_all_threats": 3,
+            "log": "Caution prevailed \u2014 deep-space arrays mapped the signal without revealing Earth!"
+          }
+        },
+        {
+          "label": "Broadcast Earth's Golden Greeting",
+          "summary": "+90 Insight, +100% Golden Age (+3 Cosmic Risk!)",
+          "cost": {},
+          "effects": {
+            "insight": 90,
+            "golden_age_boost": 100,
+            "risk": {
+              "cos": 3
+            },
+            "log": "Humanity called out across the Dark Forest \u2014 exhilarating and terrifying."
+          }
+        }
+      ]
+    },
+    {
+      "id": "posthuman_biological_sanctuary",
+      "age_min": 12,
+      "age_max": 12,
+      "subtitle": "POST-HUMAN DILEMMA",
+      "title": "Earth: Garden World or Computronium?",
+      "body": "As billions upload into the Matrioshka Brain, planners propose disassembling Earth's crust for extra Dyson mass.",
+      "choices": [
+        {
+          "label": "Preserve Earth Forever as a Living Garden World",
+          "summary": "+100% Golden Age, +25 Permanent AI Align, +1 Genius!",
+          "cost": {},
+          "effects": {
+            "golden_age_boost": 100,
+            "alignment_boost": 25,
+            "spawn_genius": "Biology",
+            "log": "Our cradle remained blue and green \u2014 a sacred garden beneath a golden Dyson halo!"
+          }
+        },
+        {
+          "label": "Strip-Mine the Outer Crust for Dyson Mass",
+          "summary": "+160 Materials (+3 Hubris Risk)",
+          "cost": {},
+          "effects": {
+            "materials": 160,
+            "risk": {
+              "hub": 3
+            },
+            "log": "The megastructure surged toward completion as old continents vanished into orbit."
+          }
+        }
+      ]
+    },
+    {
+      "id": "posthuman_transcendence_choice",
+      "age_min": 12,
+      "age_max": 12,
+      "subtitle": "POST-HUMAN DILEMMA",
+      "title": "Threshold of the Higher Manifold",
+      "body": "The Transcendence Conduit hums at Planck density. Billions of minds ask whether to step beyond 3D spacetime together or leave a beacon for young stars.",
+      "choices": [
+        {
+          "label": "Seed the Galaxy with Guardians & Ascend Together",
+          "summary": "+120 Insight, +120 Materials, +3 AP!",
+          "cost": {},
+          "effects": {
+            "insight": 120,
+            "materials": 120,
+            "ap_gain": 3,
+            "log": "Humanity chose compassion at cosmic scale \u2014 ready to transcend the Great Filter!"
+          }
+        },
+        {
+          "label": "Channel Every Joule into Instant Ascension",
+          "summary": "+200 Insight, Delay ALL Threats +4t!",
+          "cost": {},
+          "effects": {
+            "insight": 200,
+            "delay_all_threats": 4,
+            "log": "The Dyson Swarm blazed white-gold as spacetime opened like a doorway!"
+          }
+        }
+      ]
     }
   ]
 }

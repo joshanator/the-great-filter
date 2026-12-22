@@ -15,6 +15,7 @@ var risk_vectors: Dictionary = {
 }
 
 var active_threats: Array = [] # Array of threat instance Dictionaries
+var recent_threat_cooldowns: Dictionary = {} # threat_id -> turns remaining before it can respawn
 var crises_survived: int = 0
 var filters_averted: int = 0
 var starvation_turns: int = 0
@@ -35,6 +36,7 @@ func reset(region: Dictionary) -> void:
 		if risk_vectors.has(k):
 			risk_vectors[k] += int(bias[k])
 	active_threats.clear()
+	recent_threat_cooldowns.clear()
 	crises_survived = 0
 	filters_averted = 0
 	starvation_turns = 0
@@ -75,14 +77,21 @@ func spawn_next_weighted_threat(age_id: int) -> Dictionary:
 	if active_threats.size() >= 3:
 		return {}
 	var pool: Array = []
+	var fallback_pool: Array = []
 	for th in data.threats:
 		if bool(th.get("dynamic_only", false)):
 			continue
 		if age_id < int(th.get("age_min", 1)) or age_id > int(th.get("age_max", 12)):
 			continue
-		if _has_active_threat(String(th["id"])):
+		var tid := String(th["id"])
+		if _has_active_threat(tid):
 			continue
-		pool.append(th)
+		if int(recent_threat_cooldowns.get(tid, 0)) > 0:
+			fallback_pool.append(th)
+		else:
+			pool.append(th)
+	if pool.is_empty():
+		pool = fallback_pool
 	if pool.is_empty():
 		return {}
 	var picked := _weighted_pick(pool)
@@ -180,6 +189,20 @@ func get_urgent_threats() -> Array:
 	return res
 
 
+func delay_all_approaching_threats(turns: int) -> int:
+	var affected := 0
+	for inst in active_threats:
+		if String(inst.get("id", "")) == "starvation_cascade":
+			continue
+		if bool(inst.get("active", false)):
+			inst["turns_remaining"] = maxi(1, int(inst.get("turns_remaining", 1)) - 1)
+			affected += 1
+		else:
+			inst["true_eta"] = int(inst.get("true_eta", 1)) + maxi(1, turns)
+			affected += 1
+	return affected
+
+
 func apply_countermeasure(card: Dictionary) -> Dictionary:
 	var targets: Array = card.get("counter_targets", [])
 	var mode := String(card.get("counter_mode", "delay"))
@@ -191,6 +214,7 @@ func apply_countermeasure(card: Dictionary) -> Dictionary:
 			if mode == "neutralize":
 				var removed := inst
 				active_threats.remove_at(i)
+				recent_threat_cooldowns[String(removed["id"])] = 3
 				if String(removed["severity"]) == "FILTER":
 					filters_averted += 1
 				else:
@@ -202,6 +226,7 @@ func apply_countermeasure(card: Dictionary) -> Dictionary:
 				if int(inst["turns_remaining"]) <= 0:
 					var finished := inst
 					active_threats.remove_at(i)
+					recent_threat_cooldowns[String(finished["id"])] = 3
 					if String(finished["severity"]) == "FILTER":
 						filters_averted += 1
 					else:
@@ -215,6 +240,17 @@ func apply_countermeasure(card: Dictionary) -> Dictionary:
 
 
 func tick_dawn(current_age: int, context: Dictionary) -> Array:
+	# Tick down recently-resolved threat cooldowns so threats don't spam back-to-back!
+	var expired_cd: Array[String] = []
+	for k in recent_threat_cooldowns:
+		var nv := int(recent_threat_cooldowns[k]) - 1
+		if nv <= 0:
+			expired_cd.append(String(k))
+		else:
+			recent_threat_cooldowns[k] = nv
+	for k in expired_cd:
+		recent_threat_cooldowns.erase(k)
+
 	# Ticks all active threats down:
 	# - Active multi-turn cataclysms evaluate their per-turn threshold check & countdown turns_remaining!
 	# - Approaching threats with active_event ERUPT into active multi-turn cataclysms at ETA <= 0!
@@ -302,6 +338,10 @@ func tick_dawn(current_age: int, context: Dictionary) -> Array:
 
 	to_remove.reverse()
 	for idx in to_remove:
+		var removed_th: Dictionary = active_threats[idx]
+		var rtid := String(removed_th.get("id", ""))
+		if not rtid.is_empty() and rtid != "starvation_cascade":
+			recent_threat_cooldowns[rtid] = 3
 		active_threats.remove_at(idx)
 
 	# Keep Horizon relentless: maintain 2 threats early and 3 active threats once pressure builds!
@@ -417,7 +457,7 @@ func get_threshold_status(inst: Dictionary, ctx: Dictionary) -> Dictionary:
 	var thresh: Dictionary = inst.get("threshold", {})
 	if thresh.is_empty():
 		return {"has_check": false, "passed": false, "summary": "", "current": 0, "target": 1, "ratio": 0.0}
-	var esc_mult := 1.0 + float(filters_averted) * 0.35
+	var esc_mult := 1.0 + minf(float(filters_averted) * 0.10, 0.60)
 	var ttype := String(thresh.get("type", ""))
 	if ttype == "resource":
 		var key := String(thresh.get("key", "warmth"))

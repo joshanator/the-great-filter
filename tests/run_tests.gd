@@ -16,12 +16,11 @@ func _init() -> void:
 	var data := DataLoader.new()
 	_assert(data.load_all("res://data"), "Load all 6 JSON catalogs")
 	_assert(data.ages.size() == 12, "Loaded all 12 Historical & Future Ages (%d)" % data.ages.size())
-	_assert(data.cards.size() >= 120, "Loaded >= 120 Ages 1-12 cards (%d)" % data.cards.size())
-	_assert(data.techs.size() >= 96, "Loaded >= 96 Ages 1-12 Historical Achievements (%d)" % data.techs.size())
-	_assert(data.threats.size() >= 40, "Loaded >= 40 Ages 1-12 Extinction Threats (%d)" % data.threats.size())
-	_assert(data.dilemmas.size() >= 20, "Loaded >= 20 Ages 1-12 Survival Dilemmas (%d)" % data.dilemmas.size())
-	_assert(data.threats.size() >= 25, "Loaded >= 25 Ages 1-6 Extinction Horizon threats (%d)" % data.threats.size())
-	_assert(data.genome_nodes.size() == 18, "Loaded 18 Genome DNA nodes")
+	_assert(data.cards.size() >= 210, "Loaded >= 210 Ages 1-12 cards (%d)" % data.cards.size())
+	_assert(data.techs.size() >= 168, "Loaded >= 168 Ages 1-12 Historical Achievements (%d)" % data.techs.size())
+	_assert(data.threats.size() >= 52, "Loaded >= 52 Ages 1-12 Extinction Threats (%d)" % data.threats.size())
+	_assert(data.dilemmas.size() >= 36, "Loaded >= 36 Ages 1-12 Survival Dilemmas (%d)" % data.dilemmas.size())
+	_assert(data.genome_nodes.size() >= 28, "Loaded >= 28 Genome DNA nodes (%d)" % data.genome_nodes.size())
 
 	var save := SaveManager.new(test_save_path)
 	var steam := SteamBridge.new()
@@ -1286,6 +1285,121 @@ func _init() -> void:
 	_assert("ACH_TRANSCENDENCE" in fresh_save_era.steam_achievements and "ACH_INTERPLANETARY" in fresh_save_era.steam_achievements, "Transcendence Victory unlocks ACH_INTERPLANETARY & ACH_TRANSCENDENCE")
 	if FileAccess.file_exists("user://test_eras12_save.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_eras12_save.json"))
+
+	# 7s. Deep Overhaul Systems: 170+ Techs, 3 Relics/Age, 3+ Dilemmas/Age, Golden Age Momentum,
+	#     Era Evolution Leap Combo, Era-Windowed Shop, 1-Click Deck Modernization, Threat Cooldown,
+	#     Era-Authentic Geniuses, & Age 12 Megaproject Auto-Blueprint!
+	var every_age_deep := true
+	var every_age_relics := true
+	var every_age_dilemmas := true
+	for aid in range(1, 13):
+		var tc := 0
+		for t in data.techs:
+			if int(t.get("age", 0)) == aid:
+				tc += 1
+		if (aid >= 7 and aid <= 11 and tc < 16) or tc < 10:
+			every_age_deep = false
+		if aid >= 2:
+			var rc := 0
+			for c in data.cards:
+				if int(c.get("age", 0)) == aid and String(c.get("type", "")) == "RELIC":
+					rc += 1
+			if rc < 3:
+				every_age_relics = false
+		var dc := 0
+		for d in data.dilemmas:
+			if int(d.get("age_min", 1)) <= aid and aid <= int(d.get("age_max", 12)):
+				dc += 1
+		if dc < 3:
+			every_age_dilemmas = false
+	_assert(every_age_deep, "All 12 Ages have deep tech trees (10-16 techs/Age; 16 each in Ages 7-11!)")
+	_assert(every_age_relics, "Every Age 2-12 has >= 3 unique Era Relics (33+ total Relics!)")
+	_assert(every_age_dilemmas, "Every Age 1-12 has >= 3 authentic Survival Dilemmas (38+ total Dilemmas!)")
+
+	var save_deep := SaveManager.new("user://test_deep_overhaul.json")
+	var gs_d := GameState.new(data, save_deep, steam, 77777)
+	gs_d.start_new_run("mesopotamian_bend")
+
+	# Golden Age Momentum + 3-Turn Golden Age + non-infinite cap while active!
+	var ap_pre_ga := gs_d.ap
+	_assert(not gs_d.is_golden_age_active() and gs_d.golden_age_meter == 0, "Run starts with 0% Golden Age Momentum")
+	gs_d.add_golden_age_momentum(60, "Test")
+	_assert(gs_d.golden_age_meter == 60 and not gs_d.is_golden_age_active(), "60% Golden Age Momentum accumulates cleanly")
+	var triggered_ga := gs_d.add_golden_age_momentum(50, "Test Peak")
+	_assert(triggered_ga and gs_d.is_golden_age_active() and gs_d.golden_age_turns == 3 and gs_d.ap == ap_pre_ga + 1,
+		"Reaching 100% Momentum ignites a 3-Turn Golden Age with immediate +1 AP!")
+	_assert(not gs_d.add_golden_age_momentum(100, "Blocked"), "Golden Age meter pauses while already in a Golden Age (prevents infinite loops!)")
+
+	# Era Evolution Leap Combo: first evolve/turn refunds +1 AP & draws +1 Card!
+	gs_d.resources["materials"] = 20
+	gs_d.deck.hand = ["forager_camp", "river_farmstead"]
+	gs_d.deck.draw_pile = ["hearth_fire", "cave_shelter"]
+	gs_d.tech_tree.force_unlock("agriculture", 1)
+	gs_d.play_card(0, Vector2i.ZERO) # build forager_camp
+	var ap_before_leap := gs_d.ap
+	var hand_before_leap := gs_d.deck.hand.size()
+	var leap_res := gs_d.play_card(0, Vector2i.ZERO) # evolve into river_farmstead!
+	_assert(leap_res["ok"] and bool(leap_res.get("evo_leap", false)) and gs_d.ap == ap_before_leap and gs_d.deck.hand.size() == hand_before_leap,
+		"Era Evolution Leap Combo refunds +1 AP & draws +1 Card on first evolution of the turn!")
+
+	# Age 1 Predator balance: Hearth Fire & Watchtower both provide +1 Predator Def!
+	var hf_def := int(data.get_card("hearth_fire").get("threat_defense", {}).get("predator_surge", 0))
+	var wt_def := int(data.get_card("watchtower").get("threat_defense", {}).get("predator_surge", 0))
+	_assert(hf_def >= 1 and wt_def >= 1, "Hearth Fire & Watchtower each grant +1 Predator Defense for Turn 1-5 counterplay")
+
+	# Era-Windowed Shop (Age 7 shop has 0 obsolete Age 1-5 Structures!) & 3-Relic Reformation + 1-Click Deck Modernization!
+	gs_d.debug_jump_to_age(7)
+	var obsolete_in_shop := 0
+	for _s in range(15):
+		gs_d.deck.roll_shop(7, gs_d.tech_tree.discovered, [], false, true, gs_d.get_shop_discount())
+		for off in gs_d.deck.shop_offers:
+			var cd := data.get_card(String(off["card_id"]))
+			if String(cd.get("type", "")) == "STRUCTURE" and int(cd.get("age", 1)) <= 5:
+				obsolete_in_shop += 1
+	_assert(obsolete_in_shop == 0, "Era-Windowed Shop in Age 7 offers 0 obsolete Age 1-5 Structures across 15 rolls!")
+
+	gs_d.deck.prepare_age_reformation(8)
+	var all_a8_relics := gs_d.deck.reformation_choices.size() == 3
+	for rid in gs_d.deck.reformation_choices:
+		if int(data.get_card(rid).get("age", 0)) != 8:
+			all_a8_relics = false
+	_assert(all_a8_relics, "Age 8 Reformation drafts 3 unique Age 8 Relics!")
+
+	gs_d.deck.draw_pile = ["forager_camp", "stone_gatherer", "hearth_fire"]
+	gs_d.deck.hand.clear()
+	gs_d.deck.discard_pile.clear()
+	gs_d.awaiting_reformation = true
+	gs_d.reformation_modernized = false
+	var mod_res := gs_d.modernize_deck_in_reformation()
+	_assert(mod_res["ok"] and (mod_res["upgraded"] as Array).size() == 3 and gs_d.reformation_modernized,
+		"1-Click Deck Modernization upgrades 3 obsolete Age 1 starter cards into modern Age 7-8 cards!")
+
+	# Era-Authentic Named Geniuses & Age 12 Auto-Blueprint Grant!
+	var g_a1 := gs_d.population.spawn_genius("Engineering", 1)
+	var g_a7 := gs_d.population.spawn_genius("Physics", 7)
+	var g_a12 := gs_d.population.spawn_genius("Compute", 12)
+	_assert(String(g_a1["name"]) in data.era_genius_names["early"]["Engineering"]
+		and String(g_a7["name"]) in data.era_genius_names["industrial_atomic"]["Physics"]
+		and String(g_a12["name"]) in data.era_genius_names["cosmic"]["Compute"],
+		"Named Geniuses pull era-authentic luminaries (%s -> %s -> %s)" % [String(g_a1["name"]), String(g_a7["name"]), String(g_a12["name"])])
+
+	# Threat cooldown prevents immediate back-to-back respawning of neutralized threats!
+	gs_d.horizon.recent_threat_cooldowns["financial_panic"] = 3
+	gs_d.horizon.tick_dawn(7, gs_d.get_projected_threat_context())
+	_assert(int(gs_d.horizon.recent_threat_cooldowns.get("financial_panic", 0)) == 2,
+		"ExtinctionHorizon decrements recently-resolved threat cooldowns cleanly (3 -> 2)")
+
+	# Save/Load preserves Golden Age & Bonus AI Alignment!
+	gs_d.awaiting_reformation = false
+	gs_d.golden_age_turns = 2
+	gs_d.golden_age_meter = 45
+	gs_d.bonus_ai_alignment = 14
+	gs_d.save_active_run()
+	var gs_d_rel := GameState.new(data, save_deep, steam, 77777)
+	_assert(gs_d_rel.restore_active_run() and gs_d_rel.golden_age_turns == 2 and gs_d_rel.golden_age_meter == 45 and gs_d_rel.bonus_ai_alignment == 14,
+		"Save/Load restores Golden Age turns/meter & permanent AI Alignment cleanly!")
+	if FileAccess.file_exists("user://test_deep_overhaul.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_deep_overhaul.json"))
 
 	# 8. Smoke-load scenes/main.tscn (verifies all 3D visual scripts, shaders & HUD compile cleanly!)
 	var packed := load("res://scenes/main.tscn")

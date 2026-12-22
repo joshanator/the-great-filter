@@ -67,6 +67,12 @@ var ap: int = 3
 var max_ap: int = 3
 var turn_bonus_warmth: int = 0
 var turn_bonus_clarity: float = 0.0
+var golden_age_meter: int = 0       # 0..100 -> crossing 100 triggers a 3-turn GOLDEN AGE!
+var golden_age_turns: int = 0       # Remaining turns of active Golden Age (+1 AP, +25% yields, +25% Genius!)
+var golden_ages_triggered: int = 0
+var bonus_ai_alignment: int = 0     # Permanent run AI Alignment from Policies, Relics & Dilemmas
+var _evo_leap_used_this_turn: bool = false
+var reformation_modernized: bool = false
 
 var last_dawn_summary: Dictionary = {}
 var active_dilemma: Dictionary = {}
@@ -234,6 +240,49 @@ func get_effective_frost_intensity() -> float:
 	return f
 
 
+func get_effective_max_ap() -> int:
+	var mods := genome.get_modifiers()
+	var tech_eff := tech_tree.get_aggregate_effects()
+	var bonus := int(mods.get("starting_ap_bonus", 0)) + int(tech_eff.get("ap_bonus", 0)) + (1 if golden_age_turns > 0 else 0)
+	return maxi(3, 3 + bonus)
+
+
+func get_shop_discount() -> float:
+	var mods := genome.get_modifiers()
+	var tech_eff := tech_tree.get_aggregate_effects()
+	return clampf(float(mods.get("shop_discount", 0.0)) + float(tech_eff.get("shop_discount", 0.0)), 0.0, 0.50)
+
+
+func is_golden_age_active() -> bool:
+	return golden_age_turns > 0
+
+
+func add_golden_age_momentum(raw_amount: int, reason: String = "") -> bool:
+	if raw_amount <= 0:
+		return false
+	# Keep Golden Ages as special, celebratory peaks (don't loop infinitely while one is already active!)
+	if golden_age_turns > 0:
+		return false
+	var mods := genome.get_modifiers()
+	var tech_eff := tech_tree.get_aggregate_effects()
+	var rate := minf(2.0, 1.0 + float(mods.get("golden_age_rate", 0.0)) + float(tech_eff.get("golden_age_rate", 0.0)))
+	var gain := maxi(1, int(round(float(raw_amount) * rate)))
+	golden_age_meter += gain
+	if golden_age_meter >= 100:
+		golden_age_meter = 0
+		golden_age_turns = 3
+		golden_ages_triggered += 1
+		max_ap = get_effective_max_ap()
+		ap += 1
+		var home_c := hex_map.globe_home_coord if hex_map.is_globe else Vector2i.ZERO
+		var r_txt := (" (%s)" % reason) if not reason.is_empty() else ""
+		_log("★★★ GOLDEN AGE DAWNED%s! 3 Turns of +1 AP, +25%% Yields, & +25%% Genius Birth Chance! ★★★" % r_txt, "gold")
+		harvest_popup.emit(home_c, "★ GOLDEN AGE! +1 AP, +25% Yields!", Color(1.0, 0.90, 0.34))
+		tile_event_triggered.emit("★ GOLDEN AGE!", "3 Turns of +1 AP/turn, +25%% Food/Mat/Insight, and +25%% Genius Chance!", "gold")
+		return true
+	return false
+
+
 func start_new_run(chosen_region_id: String = "") -> void:
 	var mods := genome.get_modifiers()
 	run_active = true
@@ -247,6 +296,12 @@ func start_new_run(chosen_region_id: String = "") -> void:
 	victory_achieved = false
 	turn_bonus_warmth = 0
 	turn_bonus_clarity = 0.0
+	golden_age_meter = 0
+	golden_age_turns = 0
+	golden_ages_triggered = 0
+	bonus_ai_alignment = 0
+	_evo_leap_used_this_turn = false
+	reformation_modernized = false
 	last_dawn_summary.clear()
 	active_dilemma.clear()
 	seen_dilemmas.clear()
@@ -285,14 +340,19 @@ func start_new_run(chosen_region_id: String = "") -> void:
 		tech_tree.force_unlock("controlled_fire", 0)
 		_log("Prometheus Gene active: Fire unlocked at Dawn!", "gold")
 
+	# Gold Bridge Capstone: Transcendent Genome awakens a Named Genius on Turn 1!
+	if int(mods.get("start_with_genius", 0)) > 0:
+		var g0 := population.spawn_genius("", 1)
+		_log("Transcendent Genome active: Named Genius %s (%s) awakened at Dawn!" % [String(g0["name"]), String(g0["discipline"])], "gold")
+
 	tech_tree.ensure_active_tech(current_age)
 	horizon.seed_age_threats(current_age)
 	hex_map.update_frost_overlay(get_effective_frost_intensity())
 
-	max_ap = 3
+	max_ap = get_effective_max_ap()
 	ap = max_ap
 	deck.draw_opening_hand()
-	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, true)
+	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, true, get_shop_discount())
 
 	_log("Humanity awakens in %s with %d humans and bare hands (0 resources)!" % [String(current_region["name"]), start_humans], "info")
 	save_active_run()
@@ -327,12 +387,14 @@ func get_horizon_clarity() -> float:
 
 func get_era_systems_status() -> Dictionary:
 	var tech_eff := tech_tree.get_aggregate_effects()
+	var mods := genome.get_modifiers()
+	var steward := int(mods.get("planetary_stewardship", 0))
 	var trade_ports := 0
 	var power_gen := int(tech_eff.get("power_bonus", 0))
 	var power_demand := 0
-	var net_carbon := -int(tech_eff.get("climate_cooling", 0))
+	var net_carbon := -int(tech_eff.get("climate_cooling", 0)) - (1 if (steward > 0 and current_age >= 7) else 0)
 	var compute := int(tech_eff.get("compute_bonus", 0))
-	var ai_alignment := int(tech_eff.get("alignment_bonus", 0))
+	var ai_alignment := int(tech_eff.get("alignment_bonus", 0)) + bonus_ai_alignment + (4 if (steward > 0 and current_age >= 9) else 0)
 	var has_dyson := false
 	var has_matrioshka := false
 	var has_conduit := false
@@ -600,9 +662,11 @@ func get_projected_yields() -> Dictionary:
 		out["per_tile"][c] = tile_out
 		out["per_tile_breakdown"][c] = bd_parts
 
-	out["food"] = int(round(float(out["food"]) * (1.0 + float(tech_eff["food_mult"]))))
+	var ga_mult := 1.25 if golden_age_turns > 0 else 1.0
+	out["food"] = int(round(float(out["food"]) * (1.0 + float(tech_eff["food_mult"])) * ga_mult))
+	out["materials"] = int(round(float(out["materials"]) * (1.0 + float(tech_eff.get("materials_mult", 0.0)) + float(mods.get("materials_mult", 0.0))) * ga_mult))
 	var compute_ins_mult := float(era_sys["compute"]) * 0.04
-	out["insight"] = int(round(float(out["insight"]) * (1.0 + float(tech_eff["insight_mult"]) + float(mods["insight_mult"]) + compute_ins_mult)))
+	out["insight"] = int(round(float(out["insight"]) * (1.0 + float(tech_eff["insight_mult"]) + float(mods["insight_mult"]) + compute_ins_mult) * ga_mult))
 
 	# Apply Age 2+ Seasonal Modifiers (Spring/Summer/Autumn/Winter)
 	var season_growth_mult := 1.0
@@ -742,6 +806,9 @@ func can_play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999))
 			return check
 		mode = String(check["mode"])
 		refund_ratio = float(check.get("refund_ratio", 0.0))
+		var tech_eff := tech_tree.get_aggregate_effects()
+		var build_disc := clampf(float(tech_eff.get("build_cost_discount", 0.0)), 0.0, 0.45)
+		refund_ratio = clampf(1.0 - (1.0 - refund_ratio) * (1.0 - build_disc), 0.0, 0.75)
 
 	var rcost: Dictionary = card.get("resource_cost", {})
 	for rk in rcost:
@@ -770,6 +837,7 @@ func play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999)) -> 
 
 	var ctype := String(card.get("type", ""))
 	var conquest_outcome := ""
+	var trigger_evo_leap := false
 	if ctype == "STRUCTURE":
 		var target_tile: Dictionary = hex_map.get_tile(target_coord)
 		var fid := String(target_tile.get("feature", ""))
@@ -803,6 +871,15 @@ func play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999)) -> 
 		var pmode := String(place_res["mode"])
 		var verb := "Built" if pmode == "build" else ("Upgraded to Lv %d" % int(hex_map.tiles[target_coord]["level"]) if pmode == "stack" else ("Evolved into" if pmode == "evolve" else "Replaced outdated %s with" % String(place_res.get("replaced_name", "structure"))))
 		_log("%s %s at (%d, %d)" % [verb, String(card["name"]), target_coord.x, target_coord.y], "info")
+
+		# Era Evolution Leap Combo: first historical building evolution each turn grants +1 AP & +1 Card!
+		if pmode == "evolve" and not _evo_leap_used_this_turn:
+			_evo_leap_used_this_turn = true
+			trigger_evo_leap = true
+			ap += 1
+			add_golden_age_momentum(10, "Era Evolution Leap")
+			_log("★ ERA EVOLUTION LEAP! Evolving into %s refunded +1 AP, drew +1 Card, & +10%% Golden Age!" % String(card["name"]), "gold")
+			harvest_popup.emit(target_coord, "★ ERA LEAP! +1 AP, +1 Card!", Color(1.0, 0.88, 0.36))
 
 		if conquest_outcome == "conquered":
 			danger_tiles_conquered += 1
@@ -861,8 +938,10 @@ func play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999)) -> 
 			var act := String(cm_res["action"])
 			if act == "neutralized":
 				_log("%s NEUTRALIZED %s!" % [String(card["name"]), th_name], "gold")
+				add_golden_age_momentum(20, "Neutralized " + th_name)
 			elif act == "ended_early":
 				_log("%s BROKE %s early — humanity survived the storm!" % [String(card["name"]), th_name], "gold")
+				add_golden_age_momentum(20, "Broke " + th_name)
 			elif act == "shortened":
 				_log("%s shortened active %s by %d turns!" % [String(card["name"]), th_name, int(cm_res["turns"])], "gold")
 			else:
@@ -883,15 +962,44 @@ func play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999)) -> 
 		resources["insight"] += int(eff["genius_bonus_insight"])
 	if eff.has("spawn_normal"):
 		population.normal_total += int(eff["spawn_normal"])
+		population._update_peak()
+	if eff.has("spawn_specialist"):
+		population.specialist_total += int(eff["spawn_specialist"])
+		population._update_peak()
+		_log("%s trained +%s Specialist!" % [String(card["name"]), population.format_units(int(eff["spawn_specialist"]))], "gold")
+	if eff.has("spawn_genius"):
+		var sg_val = eff["spawn_genius"]
+		var sg_count := int(sg_val) if typeof(sg_val) == TYPE_INT or typeof(sg_val) == TYPE_FLOAT else 1
+		var sg_disc := String(sg_val) if typeof(sg_val) == TYPE_STRING else ""
+		for _gi in range(maxi(1, sg_count)):
+			var g := population.spawn_genius(sg_disc, current_age)
+			_log("★ %s awakened Named Genius %s (%s)!" % [String(card["name"]), String(g["name"]), String(g["discipline"])], "gold")
+	if eff.has("ap_gain"):
+		ap += int(eff["ap_gain"])
+	if eff.has("climate_cool"):
+		climate_heat = maxi(0, climate_heat - int(eff["climate_cool"]))
+		_log("%s cooled Earth's Climate Heat to %d!" % [String(card["name"]), climate_heat], "good")
+	if eff.has("climate_heat"):
+		climate_heat = clampi(climate_heat + int(eff["climate_heat"]), 0, 20)
+	if eff.has("alignment_boost"):
+		bonus_ai_alignment += int(eff["alignment_boost"])
+		_log("%s raised permanent AI Alignment by +%d (Total Bonus: +%d)!" % [String(card["name"]), int(eff["alignment_boost"]), bonus_ai_alignment], "gold")
+	if eff.has("delay_all_threats"):
+		var d_cnt := horizon.delay_all_approaching_threats(int(eff["delay_all_threats"]))
+		if d_cnt > 0:
+			_log("%s delayed %d Horizon threat%s by +%d turns!" % [String(card["name"]), d_cnt, "" if d_cnt == 1 else "s", int(eff["delay_all_threats"])], "gold")
+	if eff.has("golden_age_boost"):
+		add_golden_age_momentum(int(eff["golden_age_boost"]), String(card["name"]))
+
 	# Remove played card from hand BEFORE drawing so draw cards played at Max Hand Size can use the freed slot!
 	deck.play_from_hand(hand_index)
 
-	if eff.has("draw"):
-		var want_draw := int(eff["draw"])
+	var total_draw := int(eff.get("draw", 0)) + (1 if trigger_evo_leap else 0)
+	if total_draw > 0:
 		var max_h := get_max_hand_size()
-		var drawn := deck.draw_cards(want_draw, max_h)
-		if drawn < want_draw and deck.hand.size() >= max_h:
-			_log("Hand full (%d/%d) — drew %d/%d card%s." % [deck.hand.size(), max_h, drawn, want_draw, "s" if want_draw != 1 else ""], "warn")
+		var drawn := deck.draw_cards(total_draw, max_h)
+		if drawn < total_draw and deck.hand.size() >= max_h:
+			_log("Hand full (%d/%d) — drew %d/%d card%s." % [deck.hand.size(), max_h, drawn, total_draw, "s" if total_draw != 1 else ""], "warn")
 
 	# Apply Risk Footprint to Risk Engine!
 	horizon.add_risk(card.get("risk", {}))
@@ -903,7 +1011,7 @@ func play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999)) -> 
 	enforce_hand_limit("storage changed")
 	check_milestones()
 	state_changed.emit()
-	return {"ok": true, "conquered": conquest_outcome == "conquered", "card": card}
+	return {"ok": true, "conquered": conquest_outcome == "conquered", "evo_leap": trigger_evo_leap, "card": card}
 
 
 func perform_tribal_action(action_id: String) -> Dictionary:
@@ -915,13 +1023,15 @@ func perform_tribal_action(action_id: String) -> Dictionary:
 	if ap < 1:
 		return {"ok": false, "reason": "Not enough AP (need 1)"}
 
+	var era_step := maxi(0, current_age - 1)
 	match action_id:
 		"forage":
 			ap -= 1
-			var food_gain := 3 if tech_tree.is_discovered("foraging_lore") else 2
+			var food_gain := (3 if tech_tree.is_discovered("foraging_lore") else 2) + era_step * 2
+			var mat_gain := 1 + era_step
 			resources["food"] = int(resources["food"]) + food_gain
-			resources["materials"] = int(resources["materials"]) + 1
-			var txt := "+%d Food, +1 Mat" % food_gain
+			resources["materials"] = int(resources["materials"]) + mat_gain
+			var txt := "+%d Food, +%d Mat" % [food_gain, mat_gain]
 			_log("Tribal Forage (1 AP): Scavenged %s!" % txt, "good")
 			harvest_popup.emit(Vector2i.ZERO, "Forage: %s" % txt, Color(0.54, 0.98, 0.64))
 		"scout":
@@ -932,15 +1042,16 @@ func perform_tribal_action(action_id: String) -> Dictionary:
 			if deck.hand.size() < max_h:
 				drew = deck.draw_cards(1, max_h)
 			if drew > 0:
-				_log("Tribal Scout (1 AP): Drew +1 card & sharpened Horizon Clarity (+15%)!", "info")
+				_log("Tribal Scout (1 AP): Drew +1 card & sharpened Horizon Clarity (+15%%)!", "info")
 				harvest_popup.emit(Vector2i.ZERO, "Scout: +1 Card, +15% Clarity", Color(0.46, 0.90, 1.0))
 			else:
-				resources["materials"] = int(resources["materials"]) + 2
-				_log("Tribal Scout (1 AP): Hand full — salvaged +2 Mat & +15% Horizon Clarity!", "info")
-				harvest_popup.emit(Vector2i.ZERO, "Scout: +2 Mat, +15% Clarity", Color(0.46, 0.90, 1.0))
+				var salv := 2 + era_step * 2
+				resources["materials"] = int(resources["materials"]) + salv
+				_log("Tribal Scout (1 AP): Hand full — salvaged +%d Mat & +15%% Horizon Clarity!" % salv, "info")
+				harvest_popup.emit(Vector2i.ZERO, "Scout: +%d Mat, +15%% Clarity" % salv, Color(0.46, 0.90, 1.0))
 		"observe":
 			ap -= 1
-			var ins_gain := 3 if not population.geniuses.is_empty() else 2
+			var ins_gain := (3 if not population.geniuses.is_empty() else 2) + era_step * 2
 			resources["insight"] = int(resources["insight"]) + ins_gain
 			_apply_accumulated_insight()
 			_log("Tribal Observe (1 AP): Gathered +%d Insight toward active research!" % ins_gain, "info")
@@ -988,14 +1099,40 @@ func resolve_dilemma(choice_index: int) -> Dictionary:
 		var ch := int(eff["climate_heat"])
 		climate_heat = clampi(climate_heat + ch, 0, 20)
 		outcomes.append("%+d Climate Heat" % ch)
+	if eff.has("climate_cool"):
+		var cc := int(eff["climate_cool"])
+		climate_heat = maxi(0, climate_heat - cc)
+		outcomes.append("-%d Climate Heat" % cc)
 	if eff.has("clarity_bonus"):
 		turn_bonus_clarity = minf(0.45, turn_bonus_clarity + float(eff["clarity_bonus"]))
 		outcomes.append("+%d%% Clarity" % int(round(float(eff["clarity_bonus"]) * 100.0)))
+	if eff.has("ap_gain"):
+		var apg := int(eff["ap_gain"])
+		ap += apg
+		outcomes.append("+%d AP" % apg)
+	if eff.has("alignment_boost"):
+		var ab := int(eff["alignment_boost"])
+		bonus_ai_alignment += ab
+		outcomes.append("+%d AI Align" % ab)
+	if eff.has("delay_all_threats"):
+		var dt := int(eff["delay_all_threats"])
+		var dcnt := horizon.delay_all_approaching_threats(dt)
+		if dcnt > 0:
+			outcomes.append("Delayed %d Threats +%dt" % [dcnt, dt])
+	if eff.has("draw"):
+		var drawn := deck.draw_cards(int(eff["draw"]), get_max_hand_size())
+		if drawn > 0:
+			outcomes.append("+%d Card%s" % [drawn, "" if drawn == 1 else "s"])
 	if eff.has("spawn_normal"):
 		var sn := int(eff["spawn_normal"])
 		population.normal_total += sn
 		population._update_peak()
 		outcomes.append("+%s Normal" % population.format_units(sn))
+	if eff.has("spawn_specialist"):
+		var ss := int(eff["spawn_specialist"])
+		population.specialist_total += ss
+		population._update_peak()
+		outcomes.append("+%s Specialist" % population.format_units(ss))
 	if eff.has("spawn_dependent"):
 		var sd := int(eff["spawn_dependent"])
 		var dep_reason := population.add_dependent(String(eff.get("dependent_reason", "")), sd)
@@ -1008,8 +1145,12 @@ func resolve_dilemma(choice_index: int) -> Dictionary:
 			first_dependent_born.emit()
 	if eff.has("spawn_genius"):
 		var disc := String(eff["spawn_genius"])
-		var g := population.spawn_genius(disc)
+		var g := population.spawn_genius(disc, current_age)
 		outcomes.append("★ Genius %s (%s)!" % [String(g["name"]), String(g["discipline"])])
+	if eff.has("golden_age_boost"):
+		var gab := int(eff["golden_age_boost"])
+		add_golden_age_momentum(gab, title)
+		outcomes.append("+%d%% Golden Age" % gab)
 	if eff.has("risk"):
 		horizon.add_risk(eff["risk"])
 	if eff.has("burden"):
@@ -1213,6 +1354,7 @@ func spend_genius_on_tech(genius_id: String, tech_id: String) -> Dictionary:
 		_log("★ INSPIRATION HIT! " + msg, "gold")
 		harvest_popup.emit(Vector2i.ZERO, "★ INSPIRATION: %s! +1 AP" % String(t["name"]), Color(1.0, 0.88, 0.36))
 		tile_event_triggered.emit("INSPIRATION HIT: %s!" % String(t["name"]), msg, "gold")
+		add_golden_age_momentum(15, "Genius Inspiration")
 		if int(resources["insight"]) > 0:
 			_apply_accumulated_insight()
 		check_milestones()
@@ -1266,7 +1408,7 @@ func reroll_shop() -> Dictionary:
 	resources["food"] -= deck.reroll_cost
 	deck.reroll_cost += 1
 	var mods := genome.get_modifiers()
-	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, false)
+	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, false, get_shop_discount())
 	state_changed.emit()
 	return {"ok": true}
 
@@ -1406,7 +1548,7 @@ func end_turn() -> void:
 				_log("Atmospheric cooling reduced Climate Heat to %d (%d/t)." % [climate_heat, net_c], "good")
 
 	# 4. Population Births minus Mortality (visible per-turn demographics — mortality can go negative!)
-	var genius_bonus := float(mods["genius_chance_bonus"]) + float(tech_eff["genius_chance"])
+	var genius_bonus := float(mods["genius_chance_bonus"]) + float(tech_eff["genius_chance"]) + (0.25 if golden_age_turns > 0 else 0.0)
 	if int(tech_eff.get("dependent_empowered", 0)) > 0 and population.dependent_total > 0:
 		genius_bonus += 0.20
 	var dep_reduce := float(mods["dependent_reduction"]) + float(tech_eff["dependent_rate_reduction"])
@@ -1476,6 +1618,7 @@ func end_turn() -> void:
 		if outcome == "averted" or outcome == "cataclysm_survived":
 			_log(String(ev["message"]), "gold")
 			dawn_highlights.append("Survived %s" % th_name)
+			add_golden_age_momentum(20, "Survived " + th_name)
 		elif outcome == "cataclysm_started":
 			_log(String(ev["message"]), "danger")
 			dawn_highlights.append("%s Erupted!" % th_name)
@@ -1596,6 +1739,16 @@ func end_turn() -> void:
 			parts.append(String(inc.get("detail", "")))
 		tile_event_triggered.emit("LOSSES & DESTRUCTION (T%d)" % finished_turn, "  ·  ".join(parts), "danger")
 
+	# Golden Age Momentum: thriving surplus turns advance your civilization toward a Golden Age!
+	if golden_age_turns > 0:
+		golden_age_turns -= 1
+		if golden_age_turns == 0:
+			_log("The Golden Age concludes — its legacy lives on!", "info")
+	elif not starved_this_turn and int(resources["food"]) > 0 and int(demo_res["died_mortality"]) == 0:
+		add_golden_age_momentum(12, "Prosperous Turn")
+
+	_evo_leap_used_this_turn = false
+	max_ap = get_effective_max_ap()
 	ap = max_ap
 	var max_h := get_max_hand_size()
 	var dropped_ret := deck.end_turn_discard(max_h)
@@ -1609,7 +1762,7 @@ func end_turn() -> void:
 		if drawn < turn_draw and deck.hand.size() >= max_h:
 			_log("Hand full (%d/%d) — skipped %d card draw%s!" % [deck.hand.size(), max_h, turn_draw - drawn, "s" if (turn_draw - drawn) != 1 else ""], "warn")
 	enforce_hand_limit()
-	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, true)
+	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, true, get_shop_discount())
 	hex_map.update_frost_overlay(get_effective_frost_intensity())
 	in_shop_phase = true
 
@@ -1695,9 +1848,28 @@ func begin_age_advance() -> bool:
 	if in_shop_phase or not can_advance_current_age():
 		return false
 	awaiting_reformation = true
+	reformation_modernized = false
 	deck.prepare_age_reformation(current_age + 1)
 	state_changed.emit()
 	return true
+
+
+func modernize_deck_in_reformation() -> Dictionary:
+	if not awaiting_reformation:
+		return {"ok": false, "reason": "Only available during Age Reformation"}
+	if reformation_modernized:
+		return {"ok": false, "reason": "Already modernized ancient cards for this Age"}
+	var target_age := current_age + 1
+	var upgraded := deck.modernize_ancient_cards(target_age, tech_tree.discovered)
+	if upgraded.is_empty():
+		return {"ok": false, "reason": "No obsolete cards to modernize"}
+	reformation_modernized = true
+	var parts: Array[String] = []
+	for u in upgraded:
+		parts.append("%s → %s" % [String(u["from_name"]), String(u["to_name"])])
+	_log("★ DECK MODERNIZED (Age %d): %s!" % [target_age, ", ".join(parts)], "gold")
+	state_changed.emit()
+	return {"ok": true, "upgraded": upgraded}
 
 
 func complete_reformation(chosen_relic_id: String) -> void:
@@ -1711,6 +1883,7 @@ func complete_reformation(chosen_relic_id: String) -> void:
 	current_age += 1
 	season_index = 0
 	awaiting_reformation = false
+	reformation_modernized = false
 	var age_data := data.get_age(current_age)
 	var new_radius := int(age_data.get("map_radius", 3))
 	var new_scale := int(age_data.get("cohort_scale", 10))
@@ -1731,6 +1904,7 @@ func complete_reformation(chosen_relic_id: String) -> void:
 				})
 		population.clear_all_assignments(hex_map)
 		var gres := hex_map.generate_planet_globe(rng, carried, current_age, data)
+		population.auto_staff_idle(hex_map)
 		cap_bonuses = hex_map.origin_capital_bonuses.duplicate()
 		_log("PLANETARY SCALE ACHIEVED! Zoomed out to Full 3D Planet Earth (%d geodesic tiles) — %d key districts anchored on your home continent & %d older settlements consolidated into Capital Legacy yields!" % [
 			int(gres.get("globe_tiles", 92)), int(gres.get("placed_preserved", 0)), int(gres.get("absorbed_preserved", 0))
@@ -1768,9 +1942,12 @@ func complete_reformation(chosen_relic_id: String) -> void:
 	hex_map.update_frost_overlay(get_effective_frost_intensity())
 	var mods := genome.get_modifiers()
 	var tech_eff := tech_tree.get_aggregate_effects()
+	if int(mods.get("age_golden_burst", 0)) > 0:
+		add_golden_age_momentum(int(mods["age_golden_burst"]), "Renaissance Spirit")
+	max_ap = get_effective_max_ap()
 	deck.draw_hand(int(tech_eff["hand_size_bonus"]), true, get_max_hand_size())
 	enforce_hand_limit()
-	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, true)
+	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, true, get_shop_discount())
 	tech_tree.ensure_active_tech(current_age)
 
 	_log("Entered Age %d — %s! Population scaled to %s (%s people, ±%s per increment) · %d tiles." % [
@@ -1976,8 +2153,9 @@ func debug_jump_to_age(target_age: int) -> bool:
 	hex_map.update_frost_overlay(get_effective_frost_intensity())
 
 	var mods := genome.get_modifiers()
-	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, true)
+	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, true, get_shop_discount())
 	tech_tree.ensure_active_tech(current_age)
+	max_ap = get_effective_max_ap()
 	ap = max_ap
 
 	_log("[DEV] Hopped to Age %d: %s (%d %s · %s)!" % [
@@ -2003,7 +2181,7 @@ func debug_grant_test_resources() -> void:
 
 
 func debug_spawn_genius() -> Dictionary:
-	var g := population.spawn_genius("")
+	var g := population.spawn_genius("", current_age)
 	_log("[DEV] Spawned Named Genius: %s (%s)!" % [String(g["name"]), String(g["discipline"])], "gold")
 	save_active_run()
 	state_changed.emit()
@@ -2073,6 +2251,15 @@ func _apply_accumulated_insight() -> void:
 				msg += " ★ EUREKA! (+3 Food, +2 Mat, +1 AP)"
 			_log(msg, "gold")
 			harvest_popup.emit(Vector2i.ZERO, "★ DISCOVERED: %s!" % String(t["name"]), Color(0.56, 0.94, 1.0))
+			# Grant Age 12 Transcendence Megaproject Blueprints immediately upon researching their Capstone Tech!
+			for uc_id in t.get("unlocks_cards", []):
+				var uc := data.get_card(String(uc_id))
+				if not String(uc.get("megaproject_id", "")).is_empty():
+					var to_hand := deck.add_card_to_hand(String(uc_id), get_max_hand_size())
+					_log("★ MEGAPROJECT BLUEPRINT READY: %s added to your %s!" % [String(uc["name"]), "hand" if to_hand else "Discard pile"], "gold")
+					tile_event_triggered.emit("MEGAPROJECT BLUEPRINT!", "%s unlocked and added to your deck!" % String(uc["name"]), "gold")
+			add_golden_age_momentum(18, String(t["name"]))
+			max_ap = get_effective_max_ap()
 			tech_discovered.emit(t, eureka, by_name)
 			check_milestones()
 			_check_age_ready()
@@ -2117,7 +2304,7 @@ func _build_threat_context(mods: Dictionary, tech_eff: Dictionary) -> Dictionary
 		if not _is_tile_staffed(t, card):
 			continue
 		var era_eff := HexMap.get_building_era_efficiency(int(card.get("age", 1)), current_age)
-		for def_field in ["threat_defense", "defense_bonus"]:
+		for def_field in ["threat_defense", "defense_bonus", "defends"]:
 			var td: Dictionary = card.get(def_field, {})
 			for dk in td:
 				var raw_d := int(td[dk]) * int(t["level"])
@@ -2145,7 +2332,7 @@ func _build_threat_context(mods: Dictionary, tech_eff: Dictionary) -> Dictionary
 		"discovered_techs": tech_tree.discovered,
 		"defenses": defenses,
 		"cold_resistance": float(tech_eff["cold_resistance"]) + (0.30 if int(mods["cold_adaptation"]) > 0 else 0.0),
-		"disaster_resistance": float(tech_eff["disaster_resistance"]) + (0.25 if int(mods["physical_fortitude"]) > 0 else 0.0),
+		"disaster_resistance": float(tech_eff["disaster_resistance"]) + (0.25 if int(mods["physical_fortitude"]) > 0 else 0.0) + float(mods.get("disaster_resistance", 0.0)),
 		"bio_resistance": float(mods["bio_resistance"]),
 	}
 
@@ -2242,6 +2429,12 @@ func save_active_run() -> void:
 		"max_ap": max_ap,
 		"turn_bonus_warmth": turn_bonus_warmth,
 		"turn_bonus_clarity": turn_bonus_clarity,
+		"golden_age_meter": golden_age_meter,
+		"golden_age_turns": golden_age_turns,
+		"golden_ages_triggered": golden_ages_triggered,
+		"bonus_ai_alignment": bonus_ai_alignment,
+		"evo_leap_used_this_turn": _evo_leap_used_this_turn,
+		"reformation_modernized": reformation_modernized,
 		"last_dawn_summary": last_dawn_summary.duplicate(true),
 		"active_dilemma": active_dilemma.duplicate(true),
 		"seen_dilemmas": Array(seen_dilemmas),
@@ -2299,6 +2492,7 @@ func save_active_run() -> void:
 		"horizon": {
 			"risk_vectors": horizon.risk_vectors.duplicate(true),
 			"active_threats": horizon.active_threats.duplicate(true),
+			"recent_threat_cooldowns": horizon.recent_threat_cooldowns.duplicate(true),
 			"crises_survived": horizon.crises_survived,
 			"filters_averted": horizon.filters_averted,
 			"starvation_turns": horizon.starvation_turns,
@@ -2337,6 +2531,12 @@ func restore_active_run() -> bool:
 	max_ap = int(snap.get("max_ap", 3))
 	turn_bonus_warmth = int(snap.get("turn_bonus_warmth", 0))
 	turn_bonus_clarity = float(snap.get("turn_bonus_clarity", 0.0))
+	golden_age_meter = int(snap.get("golden_age_meter", 0))
+	golden_age_turns = int(snap.get("golden_age_turns", 0))
+	golden_ages_triggered = int(snap.get("golden_ages_triggered", 0))
+	bonus_ai_alignment = int(snap.get("bonus_ai_alignment", 0))
+	_evo_leap_used_this_turn = bool(snap.get("evo_leap_used_this_turn", false))
+	reformation_modernized = bool(snap.get("reformation_modernized", false))
 	last_dawn_summary = snap.get("last_dawn_summary", {}).duplicate(true)
 	active_dilemma = snap.get("active_dilemma", {}).duplicate(true)
 	seen_dilemmas = _to_string_array(snap.get("seen_dilemmas", []))
@@ -2453,6 +2653,7 @@ func restore_active_run() -> bool:
 		"ai": int(rv_raw.get("ai", 0)),
 	}
 	horizon.active_threats = hz.get("active_threats", []).duplicate(true)
+	horizon.recent_threat_cooldowns = hz.get("recent_threat_cooldowns", {}).duplicate(true)
 	horizon.crises_survived = int(hz.get("crises_survived", 0))
 	horizon.filters_averted = int(hz.get("filters_averted", 0))
 	horizon.starvation_turns = int(hz.get("starvation_turns", 0))
