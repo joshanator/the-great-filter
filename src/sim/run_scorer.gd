@@ -55,9 +55,10 @@ static func score_and_commit_run(
 		{"id": "ACH_FROZEN_ASSETS", "cond": fatal_id in ["glacial_snap", "major_glaciation"], "ep": 15},
 		{"id": "ACH_FILTER_SURVIVOR", "cond": state.horizon.filters_averted >= 1, "ep": 30},
 		{"id": "ACH_NO_DOWNGRADES", "cond": state.current_age >= 2 and state.population.specialist_downgrades_this_run == 0, "ep": 25},
-		{"id": "ACH_CLASSICAL_DAWN", "cond": state.current_age >= 3, "ep": 35},
-		{"id": "ACH_INDUSTRIAL_GRID", "cond": state.current_age >= 4, "ep": 45},
-		{"id": "ACH_PLANETARY_EARTH", "cond": state.current_age >= 5, "ep": 60},
+		{"id": "ACH_CLASSICAL_DAWN", "cond": state.current_age >= 4, "ep": 35},
+		{"id": "ACH_INDUSTRIAL_GRID", "cond": state.current_age >= 7, "ep": 45},
+		{"id": "ACH_PLANETARY_EARTH", "cond": state.current_age >= 9, "ep": 60},
+		{"id": "ACH_INTERPLANETARY", "cond": state.current_age >= 11, "ep": 75},
 		{"id": "ACH_ALIGNED_MINDS", "cond": state.tech_tree.is_discovered("ai_alignment"), "ep": 50},
 		{"id": "ACH_TRANSCENDENCE", "cond": is_victory, "ep": 150},
 	]

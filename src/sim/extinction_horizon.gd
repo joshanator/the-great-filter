@@ -53,7 +53,7 @@ func seed_age_threats(age_id: int) -> void:
 	for th in data.threats:
 		if bool(th.get("dynamic_only", false)):
 			continue
-		if age_id < int(th.get("age_min", 1)) or age_id > int(th.get("age_max", 9)):
+		if age_id < int(th.get("age_min", 1)) or age_id > int(th.get("age_max", 12)):
 			continue
 		if _has_active_threat(String(th["id"])):
 			continue
@@ -78,7 +78,7 @@ func spawn_next_weighted_threat(age_id: int) -> Dictionary:
 	for th in data.threats:
 		if bool(th.get("dynamic_only", false)):
 			continue
-		if age_id < int(th.get("age_min", 1)) or age_id > int(th.get("age_max", 9)):
+		if age_id < int(th.get("age_min", 1)) or age_id > int(th.get("age_max", 12)):
 			continue
 		if _has_active_threat(String(th["id"])):
 			continue
@@ -473,13 +473,17 @@ func get_threshold_status(inst: Dictionary, ctx: Dictionary) -> Dictionary:
 		var dlabel: String = dkey.replace("_", " ").capitalize()
 		match dkey:
 			"predator_surge": dlabel = "Predator Def"
-			"megadrought": dlabel = "Drought Def"
+			"megadrought", "great_flood": dlabel = "Water Def"
 			"supervolcano": dlabel = "Volcanic Def"
-			"zoonotic_plague", "black_death", "spanish_flu", "bioweapon": dlabel = "Plague Def"
-			"near_asteroid", "chicxulub_impact": dlabel = "Asteroid Def"
+			"sea_peoples", "steppe_horde", "imperial_overstretch": dlabel = "Fortification Def"
+			"zoonotic_plague", "antonine_plague", "black_death", "columbian_plague", "spanish_flu", "bioweapon", "mirror_plague": dlabel = "Plague Def"
+			"coal_smog", "ozone_collapse": dlabel = "Clean Air Def"
+			"near_asteroid", "chicxulub_impact", "relativistic_impactor": dlabel = "Asteroid Def"
 			"nuclear_winter": dlabel = "Nuclear Def"
+			"cyber_blackout": dlabel = "Cyber Def"
 			"unaligned_agi": dlabel = "AGI Def"
 			"grey_goo": dlabel = "Nanite Def"
+			"kessler_cascade": dlabel = "Orbital Def"
 			"false_vacuum", "dark_forest_grb": dlabel = "Cosmic Def"
 		return {
 			"has_check": true,

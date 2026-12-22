@@ -9,76 +9,91 @@ extends Control
 signal tech_selected(tech_id: String)
 
 const NODE_W := 196.0
-const NODE_H := 82.0
-const COL_SPACING := 248.0
-const ROW_SPACING := 98.0
+const NODE_H := 74.0
+const COL_SPACING := 246.0
+const ROW_SPACING := 84.0
 const PAD_X := 24.0
-const PAD_Y := 44.0
-
-# Hand-tuned topological (col, row) layout strictly left-to-right across all 6 Ages (44 techs)
-const NODE_LAYOUT := {
-	# Age 1 — Dawn Age (Cols 0-1)
-	"controlled_fire": Vector2i(0, 0),
-	"stone_knapping": Vector2i(0, 1),
-	"foraging_lore": Vector2i(0, 2),
-	"spoken_language": Vector2i(0, 3),
-	"tailored_clothing": Vector2i(1, 0),
-	"tracking_spears": Vector2i(1, 1),
-	"early_herbalism": Vector2i(1, 2),
-	"cave_art": Vector2i(1, 3),
-	"counting_tally": Vector2i(1, 4),
-	# Age 2 — Agrarian Age (Cols 2-3)
-	"pottery_storage": Vector2i(2, 0),
-	"animal_domestication": Vector2i(2, 1),
-	"agriculture": Vector2i(2, 2),
-	"village_governance": Vector2i(2, 3),
-	"masonry_shelter": Vector2i(2, 4),
-	"copper_smelting": Vector2i(3, 0),
-	"weaving_looms": Vector2i(3, 1),
-	"irrigation": Vector2i(3, 2),
-	"early_calendar": Vector2i(3, 4),
-	# Age 3 — Classical & Renaissance Age (Cols 4-5)
-	"iron_metallurgy": Vector2i(4, 0),
-	"sailing_compass": Vector2i(4, 1),
-	"classical_medicine": Vector2i(4, 2),
-	"writing_laws": Vector2i(4, 3),
-	"classical_geometry": Vector2i(4, 4),
-	"printing_press": Vector2i(5, 2),
-	"astronomy": Vector2i(5, 4),
-	# Age 4 — Industrial & Atomic Age (Cols 6-9)
-	"steam_industry": Vector2i(6, 0),
-	"germ_theory": Vector2i(6, 2),
-	"electricity_grid": Vector2i(7, 0),
-	"assistive_medicine": Vector2i(7, 2),
-	"nuclear_fission": Vector2i(8, 0),
-	"rocketry_radar": Vector2i(8, 1),
-	"arms_control": Vector2i(9, 0),
-	# Age 5 — Singularity Age (Cols 10-11)
-	"nuclear_fusion": Vector2i(10, 0),
-	"transistors_internet": Vector2i(10, 1),
-	"genomics_longevity": Vector2i(11, 2),
-	"ai_alignment": Vector2i(11, 1),
-	"carbon_capture": Vector2i(11, 0),
-	"neural_accessibility": Vector2i(11, 3),
-	"nanotechnology": Vector2i(11, 4),
-	# Age 6 — Post-Human Age (Cols 12-13)
-	"dyson_engineering": Vector2i(12, 0),
-	"quantum_gravity": Vector2i(12, 1),
-	"consciousness_uploading": Vector2i(12, 2),
-	"dimensional_manifold": Vector2i(13, 0),
-	"vacuum_stabilization": Vector2i(13, 1),
-}
-
-const AGE_START_COLS := {1: 0, 2: 2, 3: 4, 4: 6, 5: 10, 6: 12}
+const PAD_Y := 40.0
 
 var state: GameState
 var inspected_tech_id: String = ""
 var _node_rects: Dictionary = {} # tech_id -> Rect2
+var _layout_coords: Dictionary = {} # tech_id -> Vector2i(col, row)
+var _age_start_cols: Dictionary = {} # age_id -> int start_col
+var _total_cols: int = 24
+var _max_rows: int = 5
+
+
+func get_scroll_x_for_age_id(age_id: int) -> int:
+	var col: int = int(_age_start_cols.get(clampi(age_id, 1, 12), (clampi(age_id, 1, 12) - 1) * 2))
+	return maxi(0, int(PAD_X + float(col) * COL_SPACING - 36.0))
 
 
 static func get_scroll_x_for_age(age_id: int) -> int:
-	var col: int = int(AGE_START_COLS.get(clampi(age_id, 1, 6), 0))
+	var col: int = (clampi(age_id, 1, 12) - 1) * 2
 	return maxi(0, int(PAD_X + float(col) * COL_SPACING - 36.0))
+
+
+func _compute_topological_layout() -> void:
+	_layout_coords.clear()
+	_age_start_cols.clear()
+	_max_rows = 5
+	if state == null:
+		return
+
+	# Group techs by Age and compute strict intra-Age prerequisite depth so arrows always flow left-to-right!
+	var by_age: Dictionary = {}
+	var tech_by_id: Dictionary = {}
+	for t in state.data.techs:
+		var tid := String(t["id"])
+		var a := int(t.get("age", 1))
+		tech_by_id[tid] = t
+		if not by_age.has(a):
+			by_age[a] = []
+		by_age[a].append(t)
+
+	var cur_col := 0
+	var max_age := maxi(12, state.data.ages.size())
+	for a in range(1, max_age + 1):
+		_age_start_cols[a] = cur_col
+		var list: Array = by_age.get(a, [])
+		if list.is_empty():
+			continue
+		var depth_map: Dictionary = {}
+		for t in list:
+			depth_map[String(t["id"])] = 0
+		# Relax intra-Age dependency depths (DAG)
+		for _pass in range(6):
+			var changed := false
+			for t in list:
+				var tid := String(t["id"])
+				var d := int(depth_map[tid])
+				for pre in t.get("prereqs", []):
+					var pid := String(pre)
+					if depth_map.has(pid):
+						var cand := int(depth_map[pid]) + 1
+						if cand > d:
+							d = cand
+							changed = true
+				depth_map[tid] = d
+			if not changed:
+				break
+		var max_d := 0
+		var col_buckets: Dictionary = {} # local_col -> Array[Dictionary]
+		for t in list:
+			var d := int(depth_map[String(t["id"])])
+			max_d = maxi(max_d, d)
+			if not col_buckets.has(d):
+				col_buckets[d] = []
+			col_buckets[d].append(t)
+		for d in range(max_d + 1):
+			var bucket: Array = col_buckets.get(d, [])
+			_max_rows = maxi(_max_rows, bucket.size())
+			for r_idx in range(bucket.size()):
+				var tid := String(bucket[r_idx]["id"])
+				_layout_coords[tid] = Vector2i(cur_col + d, r_idx)
+		cur_col += maxi(2, max_d + 1)
+	_total_cols = maxi(2, cur_col)
 
 
 func rebuild(game_state: GameState, inspected_id: String = "") -> void:
@@ -91,8 +106,9 @@ func rebuild(game_state: GameState, inspected_id: String = "") -> void:
 	for ch in get_children():
 		ch.queue_free()
 	_node_rects.clear()
+	_compute_topological_layout()
 
-	custom_minimum_size = Vector2(PAD_X * 2.0 + COL_SPACING * 13.0 + NODE_W + 32.0, PAD_Y + ROW_SPACING * 5.0 + 18.0)
+	custom_minimum_size = Vector2(PAD_X * 2.0 + COL_SPACING * float(_total_cols - 1) + NODE_W + 48.0, PAD_Y + ROW_SPACING * float(_max_rows) + 22.0)
 
 	var living_discs: Dictionary = {}
 	for g in state.population.geniuses:
@@ -100,7 +116,7 @@ func rebuild(game_state: GameState, inspected_id: String = "") -> void:
 
 	for t in state.data.techs:
 		var tid := String(t["id"])
-		var grid: Vector2i = NODE_LAYOUT.get(tid, Vector2i(0, 0))
+		var grid: Vector2i = _layout_coords.get(tid, Vector2i(0, 0))
 		var pos := Vector2(PAD_X + float(grid.x) * COL_SPACING, PAD_Y + float(grid.y) * ROW_SPACING)
 		var rect := Rect2(pos, Vector2(NODE_W, NODE_H))
 		_node_rects[tid] = rect
@@ -257,38 +273,36 @@ func _draw() -> void:
 		return
 
 	var font := ThemeDB.fallback_font
-	var age_headers := [
-		{"age": 1, "col": 0, "title": "AGE 1: DAWN AGE"},
-		{"age": 2, "col": 2, "title": "AGE 2: AGRARIAN AGE"},
-		{"age": 3, "col": 4, "title": "AGE 3: CLASSICAL & RENAISSANCE"},
-		{"age": 4, "col": 6, "title": "AGE 4: INDUSTRIAL & ATOMIC"},
-		{"age": 5, "col": 10, "title": "AGE 5: SINGULARITY (EARTH)"},
-		{"age": 6, "col": 12, "title": "AGE 6: POST-HUMAN (FINALE)"},
-	]
-	for item in age_headers:
-		var a_id := int(item["age"])
-		var col_i := int(item["col"])
+	for a_data in state.data.ages:
+		var a_id := int(a_data["id"])
+		if not _age_start_cols.has(a_id):
+			continue
+		var col_i := int(_age_start_cols[a_id])
 		var x_pos := PAD_X + float(col_i) * COL_SPACING
 		if a_id > 1:
 			var div_x := x_pos - (COL_SPACING - NODE_W) * 0.5
 			draw_line(Vector2(div_x, 8.0), Vector2(div_x, size.y - 8.0), Color(0.86, 0.72, 0.36, 0.34), 2.0)
 		if font != null:
 			var unlocked := state.current_age >= a_id
+			var is_final := bool(a_data.get("final_age", false))
 			var h_col := Color(1.0, 0.88, 0.46) if unlocked else Color(0.58, 0.54, 0.50)
-			if a_id == 6 and unlocked:
+			if is_final and unlocked:
 				h_col = Color(0.46, 0.94, 1.0)
-			var a_data := state.data.get_age(a_id)
+			elif bool(a_data.get("planet_globe", false)) and unlocked:
+				h_col = Color(0.56, 0.88, 1.0)
 			var k_have := state.tech_tree.count_keystones_for_age(a_id)
 			var k_req := int(a_data.get("keystones_required", 2))
 			var suffix := ""
-			if a_id == 6 and unlocked:
+			if is_final and unlocked:
 				var mp: Dictionary = state.get_era_systems_status()["megaprojects"]
 				suffix = "  (★ Megaprojects: %d/3)" % int(mp["count"])
 			elif unlocked:
 				suffix = "  (◆ Keystones: %d/%d)" % [k_have, k_req]
 			else:
 				suffix = "  [AGE %d]" % a_id
-			draw_string(font, Vector2(x_pos, 24.0), String(item["title"]) + suffix, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, h_col)
+			var globe_tag := " 🌍" if bool(a_data.get("planet_globe", false)) else ""
+			var title_str := "AGE %d: %s%s%s" % [a_id, String(a_data["name"]).to_upper(), globe_tag, suffix]
+			draw_string(font, Vector2(x_pos, 24.0), title_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, h_col)
 
 	# Draw crisp stepped prerequisite connector lines between parent & child tech nodes!
 	for t in state.data.techs:

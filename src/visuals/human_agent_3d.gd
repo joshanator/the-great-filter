@@ -82,15 +82,21 @@ func setup(p_class: String, start_pos: Vector3, phase_offset: float = 0.0) -> vo
 		_body_pivot.add_child(light)
 
 
-func move_to(dest: Vector3, working: bool) -> void:
+var on_globe: bool = false
+
+func move_to(dest: Vector3, working: bool, surf_basis: Basis = Basis.IDENTITY, globe_mode: bool = false) -> void:
 	target_pos = dest
 	is_working = working
+	on_globe = globe_mode
+	if on_globe:
+		position = dest
+		basis = surf_basis
 
 
 func _process(delta: float) -> void:
 	_phase += delta
 	var dist := position.distance_to(target_pos)
-	if dist > 0.04:
+	if not on_globe and dist > 0.04:
 		var dir := (target_pos - position).normalized()
 		position = position.move_toward(target_pos, delta * 2.6)
 		_body_pivot.position.y = abs(sin(_phase * 11.0)) * 0.095

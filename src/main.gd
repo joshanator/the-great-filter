@@ -97,6 +97,7 @@ func _ready() -> void:
 	main_hud.open_genome_requested.connect(_show_genome_screen)
 	main_hud.open_home_requested.connect(_show_home_screen)
 	main_hud.card_selected_for_preview.connect(diorama_world.set_preview_card)
+	diorama_world.globe_mode_changed.connect(_on_globe_mode_changed)
 
 	genome_ui.next_run_requested.connect(_start_run_from_genome)
 	genome_ui.return_to_game_requested.connect(_show_diorama_screen)
@@ -104,6 +105,20 @@ func _ready() -> void:
 
 	# Boot onto the atmospheric Home Screen & Profile Manager!
 	_show_home_screen()
+
+
+func _on_globe_mode_changed(_is_globe: bool) -> void:
+	if diorama_world != null and diorama_world.visible:
+		_apply_diorama_environment()
+
+
+func _apply_diorama_environment() -> void:
+	if shared_world_env == null:
+		return
+	if state != null and state.hex_map != null and state.hex_map.is_globe:
+		shared_world_env.environment = cosmic_env
+	else:
+		shared_world_env.environment = diorama_env
 
 
 func _build_environments() -> void:
@@ -134,19 +149,19 @@ func _build_environments() -> void:
 	diorama_env.glow_hdr_threshold = 1.15
 	diorama_env.fog_enabled = false
 
-	# 2. Deep Dark Cosmic Space for the Glowing 3D Human Genome Helix & Home Screen!
+	# 2. Deep Dark Cosmic Space for the 3D Planet Earth Globe, Genome Helix & Home Screen!
 	cosmic_env = Environment.new()
 	cosmic_env.background_mode = Environment.BG_COLOR
-	cosmic_env.background_color = Color(0.025, 0.04, 0.08)
+	cosmic_env.background_color = Color(0.018, 0.028, 0.062)
 	cosmic_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	cosmic_env.ambient_light_color = Color(0.14, 0.22, 0.36)
-	cosmic_env.ambient_light_energy = 0.55
+	cosmic_env.ambient_light_color = Color(0.22, 0.32, 0.48)
+	cosmic_env.ambient_light_energy = 0.65
 	cosmic_env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	cosmic_env.tonemap_exposure = 1.05
 	cosmic_env.glow_enabled = true
-	cosmic_env.glow_intensity = 0.95
-	cosmic_env.glow_bloom = 0.30
-	cosmic_env.glow_hdr_threshold = 0.85
+	cosmic_env.glow_intensity = 0.58
+	cosmic_env.glow_bloom = 0.12
+	cosmic_env.glow_hdr_threshold = 1.05
 
 
 func _show_home_screen() -> void:
@@ -164,7 +179,7 @@ func _show_home_screen() -> void:
 
 
 func _show_diorama_screen() -> void:
-	shared_world_env.environment = diorama_env
+	_apply_diorama_environment()
 	genome_helix.set_active(false)
 	diorama_world.set_active(true)
 	home_screen.visible = false

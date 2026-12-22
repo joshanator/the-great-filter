@@ -15,8 +15,11 @@ func _init() -> void:
 
 	var data := DataLoader.new()
 	_assert(data.load_all("res://data"), "Load all 6 JSON catalogs")
-	_assert(data.cards.size() >= 55, "Loaded >= 55 Ages 1-6 cards (%d)" % data.cards.size())
-	_assert(data.techs.size() >= 44, "Loaded >= 44 Ages 1-6 Historical Achievements (%d)" % data.techs.size())
+	_assert(data.ages.size() == 12, "Loaded all 12 Historical & Future Ages (%d)" % data.ages.size())
+	_assert(data.cards.size() >= 120, "Loaded >= 120 Ages 1-12 cards (%d)" % data.cards.size())
+	_assert(data.techs.size() >= 96, "Loaded >= 96 Ages 1-12 Historical Achievements (%d)" % data.techs.size())
+	_assert(data.threats.size() >= 40, "Loaded >= 40 Ages 1-12 Extinction Threats (%d)" % data.threats.size())
+	_assert(data.dilemmas.size() >= 20, "Loaded >= 20 Ages 1-12 Survival Dilemmas (%d)" % data.dilemmas.size())
 	_assert(data.threats.size() >= 25, "Loaded >= 25 Ages 1-6 Extinction Horizon threats (%d)" % data.threats.size())
 	_assert(data.genome_nodes.size() == 18, "Loaded 18 Genome DNA nodes")
 
@@ -413,7 +416,7 @@ func _init() -> void:
 	_assert(gs_hop.debug_jump_to_age(2), "Dev hopper jumped cleanly to Age 2 (Agrarian Age)")
 	_assert(gs_hop.current_age == 2 and gs_hop.hex_map.tiles.size() == 37 and gs_hop.population.cohort_scale == 10, "Age 2 hop zoomed out to 37 hexes & 10x Clan scale")
 	_assert(gs_hop.tech_tree.is_discovered("controlled_fire") and gs_hop.tech_tree.is_discovered("foraging_lore"), "Age 2 hop auto-unlocked Age 1 foundation techs")
-	_assert(not gs_hop.debug_jump_to_age(7), "Nonexistent Age 7 hop safely returns false")
+	_assert(not gs_hop.debug_jump_to_age(13), "Nonexistent Age 13 hop safely returns false")
 	_assert(gs_hop.debug_jump_to_age(1), "Dev hopper jumped back to Age 1 (Dawn Age)")
 	_assert(gs_hop.current_age == 1 and gs_hop.hex_map.tiles.size() == 19 and gs_hop.population.cohort_scale == 1, "Age 1 hop restored 19-hex Dawn Valley & 1x scale")
 
@@ -1133,39 +1136,64 @@ func _init() -> void:
 	if FileAccess.file_exists("user://test_incidents_save.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_incidents_save.json"))
 
-	# 7r. Ages 3-6 Full Historical Arc: Trade Network, Power Grid, Climate Heat, Earth Map, AI Alignment, Dependent Accommodations & Post-Human Transcendence Victory!
-	var fresh_save_era := SaveManager.new("user://test_eras36_save.json")
+	# 7r. Full 12-Age Historical Arc, Smart Tile Consolidation, 92-Tile 3D Goldberg Planet Earth Globe & Age 12 Transcendence Victory!
+	var fresh_save_era := SaveManager.new("user://test_eras12_save.json")
 	var gs_e := GameState.new(data, fresh_save_era, steam, 88990)
 	gs_e.start_new_run("east_african_rift")
 
-	# Age 3: Classical & Renaissance (r=4 -> 61 hexes, 1K scale, Mountain/Ocean unlocks, Trade Network, Stage 1 Dependent Accommodation)
-	_assert(gs_e.debug_jump_to_age(3), "Age 3 hop succeeds")
-	_assert(gs_e.current_age == 3 and gs_e.hex_map.tiles.size() == 61 and gs_e.population.cohort_scale == 1000, "Age 3 has 61 hexes (r=4) & 1K City cohort scale")
+	# Age 3: Bronze Age (r=3 -> 37 hexes, 100x Town scale)
+	_assert(gs_e.debug_jump_to_age(3), "Age 3 (Bronze Age) hop succeeds")
+	_assert(gs_e.current_age == 3 and gs_e.hex_map.tiles.size() == 37 and gs_e.population.cohort_scale == 100, "Age 3 has 37 hexes & 100x Town cohort scale")
+
+	# Smart Tile Consolidation test before/at Age 4: build 3 Age 1 Forager Camps -> consolidate_tiles_for_new_age merges them into 1 Lv 3 District + Capital Legacy Food!
+	var fc_coords := [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1)]
+	for fc in fc_coords:
+		gs_e.hex_map.tiles[fc]["biome"] = "plains"
+		gs_e.hex_map.tiles[fc]["building_id"] = "forager_camp"
+		gs_e.hex_map.tiles[fc]["level"] = 1
+	var cap_food_pre := int(gs_e.hex_map.origin_capital_bonuses.get("food", 0))
+	var consol := gs_e.hex_map.consolidate_tiles_for_new_age(4, data)
+	_assert(int(consol["merged_count"]) >= 1 and int(consol["freed_tiles"]) >= 2 and int(gs_e.hex_map.origin_capital_bonuses.get("food", 0)) > cap_food_pre,
+		"Smart Tile Consolidation merges 3 outdated Age 1 Forager Camps -> 1 upgraded District + frees %d tiles + grants Capital Legacy Food!" % int(consol["freed_tiles"]))
+	var surviving_fc := 0
+	var max_fc_lv := 0
+	for fc in fc_coords:
+		if String(gs_e.hex_map.tiles[fc]["building_id"]) == "forager_camp":
+			surviving_fc += 1
+			max_fc_lv = maxi(max_fc_lv, int(gs_e.hex_map.tiles[fc]["level"]))
+	_assert(surviving_fc == 1 and max_fc_lv == 3, "Consolidated cluster kept 1 Lv 3 Forager Camp & cleared 2 redundant hexes")
+
+	# Age 4: Classical Age (r=4 -> 61 hexes, 1K City, Mountain/Ocean unlocks, Maritime Trade Network!)
+	_assert(gs_e.debug_jump_to_age(4), "Age 4 (Classical Age) hop succeeds")
+	_assert(gs_e.current_age == 4 and gs_e.hex_map.tiles.size() == 61 and gs_e.population.cohort_scale == 1000, "Age 4 has 61 hexes (r=4) & 1K City cohort scale")
 	gs_e.tech_tree.force_unlock("iron_metallurgy", 1)
 	gs_e.tech_tree.force_unlock("sailing_compass", 1)
-	_assert(bool(HexMap.get_tile_unlock_info("mountain", gs_e.tech_tree.discovered)["usable"]), "Iron Metallurgy unlocks Mountain hexes")
-	_assert(bool(HexMap.get_tile_unlock_info("ocean", gs_e.tech_tree.discovered)["usable"]), "Compass & Seafaring unlocks Ocean hexes")
-	# Link 2 Trade Ports -> Trade Network bonus activates!
+	_assert(bool(HexMap.get_tile_unlock_info("mountain", gs_e.tech_tree.discovered)["usable"]), "Age 4 Iron Metallurgy unlocks Mountain hexes")
+	_assert(bool(HexMap.get_tile_unlock_info("ocean", gs_e.tech_tree.discovered)["usable"]), "Age 4 Seafaring & Compass unlocks Ocean hexes")
 	var tp1 := Vector2i(0, 0)
 	var tp2 := Vector2i(1, 0)
 	gs_e.hex_map.tiles[tp1]["biome"] = "coast"
 	gs_e.hex_map.tiles[tp2]["biome"] = "coast"
+	gs_e.hex_map.tiles[tp1]["building_id"] = ""
+	gs_e.hex_map.tiles[tp2]["building_id"] = ""
 	gs_e.hex_map.place_structure(tp1, data.get_card("trade_port"), gs_e.tech_tree.discovered, data)
 	gs_e.hex_map.place_structure(tp2, data.get_card("trade_port"), gs_e.tech_tree.discovered, data)
 	gs_e.hex_map.tiles[tp1]["staffed_normals"] = 1
 	gs_e.hex_map.tiles[tp2]["staffed_normals"] = 1
-	var era3 := gs_e.get_era_systems_status()
-	_assert(int(era3["trade_ports"]) == 2 and int(era3["trade_bonus_each"]) >= 4, "2 linked Trade Ports + Sailing tech activate Trade Network bonus (+4 Food/Mat per port)")
-	# Stage 1 Dependent Accommodation (Printing Press -> +1 Insight/t per Dependent)
+	var era4 := gs_e.get_era_systems_status()
+	_assert(int(era4["trade_ports"]) == 2 and int(era4["trade_bonus_each"]) >= 4, "2 linked Trade Ports + Sailing tech activate Maritime Trade Network (+4 Food/Mat per port)")
+
+	# Age 5: Medieval Age (r=4, 10K Kingdom) & Age 6: Renaissance Age (r=5 -> 91 hexes, 50K Republic, Stage 1 Dependent Accommodation!)
+	_assert(gs_e.debug_jump_to_age(5) and gs_e.population.cohort_scale == 10000, "Age 5 (Medieval Age) scales to 10K Kingdom")
+	_assert(gs_e.debug_jump_to_age(6) and gs_e.hex_map.tiles.size() == 91 and gs_e.population.cohort_scale == 50000, "Age 6 (Renaissance Age) expands to 91 hexes & 50K Republic")
 	gs_e.population.add_dependent("disabled", 2)
 	var ins_before_pp := int(gs_e.get_projected_yields()["insight"])
 	gs_e.tech_tree.force_unlock("printing_press", 1)
 	var ins_after_pp := int(gs_e.get_projected_yields()["insight"])
-	_assert(ins_after_pp > ins_before_pp, "Stage 1 Dependent Accommodation (Printing Press) empowers Dependents to generate Insight")
+	_assert(ins_after_pp > ins_before_pp, "Age 6 Printing Press (Stage 1 Dependent Accommodation) empowers Dependents to generate Insight")
 
-	# Age 4: Industrial & Atomic (r=5 -> 91 hexes, 100K Metro, Power Grid 150%/50% + Climate Heat!)
-	_assert(gs_e.debug_jump_to_age(4), "Age 4 hop succeeds")
-	_assert(gs_e.current_age == 4 and gs_e.hex_map.tiles.size() == 91 and gs_e.population.cohort_scale == 100000, "Age 4 has 91 hexes (r=5) & 100K Metro scale")
+	# Age 7: Industrial Age (250K Metro, Power Grid 150%/50% + Carbon Climate Heat!)
+	_assert(gs_e.debug_jump_to_age(7) and gs_e.population.cohort_scale == 250000, "Age 7 (Industrial Age) scales to 250K Metro")
 	var f_coord := Vector2i(0, 1)
 	gs_e.hex_map.tiles[f_coord]["biome"] = "plains"
 	gs_e.hex_map.tiles[f_coord]["building_id"] = ""
@@ -1178,59 +1206,86 @@ func _init() -> void:
 	gs_e.hex_map.place_structure(c_coord, data.get_card("coal_plant"), gs_e.tech_tree.discovered, data)
 	gs_e.hex_map.tiles[c_coord]["staffed_normals"] = 1
 	var powered_mat := int(gs_e.get_projected_yields()["per_tile"][f_coord]["materials"])
-	_assert(powered_mat > brownout_mat, "Power Grid boosts Steel Factory output (150% powered vs 50% brownout)")
-	# Verify Carbon accumulates into climate_heat on end_turn!
+	_assert(powered_mat > brownout_mat, "Age 7 Power Grid boosts Steel Factory output (150% powered vs 50% brownout)")
 	gs_e.resources["food"] = 100
 	gs_e.climate_heat = 0
 	gs_e.end_turn()
-	_assert(gs_e.climate_heat > 0, "Coal Power Plant + Steel Factory accumulate planetary Climate Heat on End Turn")
+	_assert(gs_e.climate_heat > 0, "Age 7 Coal Power Plant + Steel Factory accumulate planetary Climate Heat on End Turn")
 	gs_e.in_shop_phase = false
 
-	# Age 5: Singularity (Full Stylized Earth Continents Map! + Compute vs AI Alignment!)
-	_assert(gs_e.debug_jump_to_age(5), "Age 5 hop succeeds")
-	_assert(gs_e.current_age == 5 and gs_e.hex_map.tiles.size() == 91 and gs_e.population.cohort_scale == 10000000, "Age 5 has 91-hex Earth Map & 10M Nation scale")
+	# Age 8: Atomic Age (1M Superpower)
+	_assert(gs_e.debug_jump_to_age(8) and gs_e.population.cohort_scale == 1000000 and not gs_e.hex_map.is_globe, "Age 8 (Atomic Age) scales to 1M Superpower on continental map")
+
+	# Age 9: Information Age -> FULL 3D ROTATING PLANET EARTH GLOBE (92-tile G(3,0) Goldberg Polyhedron)!
+	_assert(gs_e.debug_jump_to_age(9), "Age 9 (Information Age) hop succeeds")
+	_assert(gs_e.current_age == 9 and gs_e.hex_map.is_globe and gs_e.hex_map.tiles.size() == 92 and gs_e.population.cohort_scale == 10000000,
+		"Age 9 launches Full 3D Planet Earth Globe (92 geodesic tiles, is_globe=true, 10M Nation scale)")
+	var pent_count := 0
+	var hex_count := 0
 	var ocean_count := 0
 	var land_count := 0
-	for c in gs_e.hex_map.tiles:
-		if String(gs_e.hex_map.tiles[c]["biome"]) == "ocean":
+	for gc in gs_e.hex_map.tiles:
+		var deg := gs_e.hex_map.get_neighbors(gc).size()
+		if deg == 5:
+			pent_count += 1
+		elif deg == 6:
+			hex_count += 1
+		if String(gs_e.hex_map.tiles[gc]["biome"]) == "ocean":
 			ocean_count += 1
 		else:
 			land_count += 1
-	_assert(ocean_count >= 15 and land_count >= 35, "Age 5 Earth Globe sculpt forms recognizable oceans (%d) & continents (%d)" % [ocean_count, land_count])
-	# Verify Unaligned Compute triggers ai_aligned == false, and AI Safety Core restores alignment!
-	var dc_coord := Vector2i(1, -1)
+	_assert(pent_count == 12 and hex_count == 80, "Goldberg G(3,0) sphere topology is exact: %d pentagons + %d hexagons = 92 watertight tiles!" % [pent_count, hex_count])
+	_assert(ocean_count >= 25 and land_count >= 35, "3D Planet Earth maps real oceans (%d) & continents (%d)" % [ocean_count, land_count])
+	var home_basis := gs_e.hex_map.get_tile_surface_basis(gs_e.hex_map.globe_home_coord)
+	_assert(absf(home_basis.determinant() - 1.0) < 0.01, "Globe radial surface basis is right-handed orthonormal (det=%.3f)" % home_basis.determinant())
+	# Save & restore preserves the 92-tile 3D Planet Earth Globe seamlessly!
+	gs_e.save_active_run()
+	var gs_globe_reload := GameState.new(data, fresh_save_era, steam, 88991)
+	_assert(gs_globe_reload.restore_active_run() and gs_globe_reload.hex_map.is_globe and gs_globe_reload.hex_map.tiles.size() == 92 and gs_globe_reload.hex_map.get_neighbors(gs_globe_reload.hex_map.globe_home_coord).size() >= 5,
+		"Save/Load restores the 92-tile 3D Planet Earth Globe & full spherical neighbor topology intact!")
+
+	# Age 10: Singularity Age (100M Bloc, Compute vs AI Alignment on 3D Planet Earth!)
+	_assert(gs_e.debug_jump_to_age(10) and gs_e.hex_map.is_globe and gs_e.population.cohort_scale == 100000000, "Age 10 (Singularity Age) runs on 3D Planet Earth at 100M Bloc scale")
+	var g_land: Array[Vector2i] = []
+	for gc in gs_e.hex_map.tiles:
+		var gb := String(gs_e.hex_map.tiles[gc]["biome"])
+		if gb != "ocean" and gb != "lake" and String(gs_e.hex_map.tiles[gc]["building_id"]).is_empty():
+			g_land.append(gc)
+	var dc_coord: Vector2i = g_land[0]
+	var sa_coord: Vector2i = g_land[1]
 	gs_e.hex_map.tiles[dc_coord]["biome"] = "plains"
-	gs_e.hex_map.tiles[dc_coord]["building_id"] = ""
 	gs_e.hex_map.place_structure(dc_coord, data.get_card("compute_cluster"), gs_e.tech_tree.discovered, data)
 	gs_e.hex_map.tiles[dc_coord]["staffed_specialists"] = 1
-	_assert(not bool(gs_e.get_era_systems_status()["ai_aligned"]), "Hyper-Compute Cluster without AI Safety Core triggers UNALIGNED state")
-	var sa_coord := Vector2i(-1, 0)
+	_assert(not bool(gs_e.get_era_systems_status()["ai_aligned"]), "Hyper-Compute Cluster on 3D Earth without AI Safety Core triggers UNALIGNED state")
 	gs_e.hex_map.tiles[sa_coord]["biome"] = "plains"
-	gs_e.hex_map.tiles[sa_coord]["building_id"] = ""
 	gs_e.hex_map.place_structure(sa_coord, data.get_card("ai_safety_core"), gs_e.tech_tree.discovered, data)
 	gs_e.hex_map.tiles[sa_coord]["staffed_specialists"] = 1
-	_assert(bool(gs_e.get_era_systems_status()["ai_aligned"]), "AI Safety Core restores AI Alignment >= Compute")
+	_assert(bool(gs_e.get_era_systems_status()["ai_aligned"]), "AI Safety Core on 3D Earth restores AI Alignment >= Compute")
 
-	# Age 6: Post-Human Finale (Orbital Dyson Ring + Consciousness Upload 0 Food Upkeep + 3 Megaprojects -> TRANSCENDENCE VICTORY!)
-	_assert(gs_e.debug_jump_to_age(6), "Age 6 hop succeeds")
-	_assert(gs_e.current_age == 6 and gs_e.population.cohort_scale == 1000000000, "Age 6 scales to 1B Ascended cohorts")
-	gs_e.tech_tree.force_unlock("consciousness_uploading", 5)
+	# Age 11: Interplanetary Age (500M, Orbital Ring around 3D Earth!)
+	_assert(gs_e.debug_jump_to_age(11) and gs_e.hex_map.is_globe and gs_e.population.cohort_scale == 500000000 and bool(data.get_age(11).get("orbital_ring", false)),
+		"Age 11 (Interplanetary Age) activates 500M scale & Geostationary Orbital Ring around 3D Planet Earth")
+
+	# Age 12: Post-Human Finale (1B, Multi-Ring Dyson Swarm + 0 Food Upkeep + 3 Megaprojects -> TRANSCENDENCE VICTORY!)
+	_assert(gs_e.debug_jump_to_age(12), "Age 12 (Post-Human Age) hop succeeds")
+	_assert(gs_e.current_age == 12 and gs_e.hex_map.is_globe and gs_e.population.cohort_scale == 1000000000 and bool(data.get_age(12).get("dyson_halo", false)),
+		"Age 12 scales to 1B Ascended cohorts with Multi-Ring Dyson Swarm around 3D Planet Earth")
+	gs_e.tech_tree.force_unlock("consciousness_uploading", 12)
 	_assert(int(gs_e.get_projected_yields()["food_upkeep"]) == 0, "Consciousness Uploading eliminates Food upkeep completely (0 Food/t)")
 	_assert(not gs_e.can_transcend_victory(), "Cannot trigger Transcendence Victory before all 3 Megaprojects are built")
-	var mp_coords := [Vector2i(0, -1), Vector2i(1, -1), Vector2i(-1, 1)]
 	var mp_ids := ["dyson_collector", "matrioshka_brain", "transcendence_conduit"]
 	for mi in range(3):
-		var mc: Vector2i = mp_coords[mi]
+		var mc: Vector2i = g_land[2 + mi]
 		gs_e.hex_map.tiles[mc]["biome"] = "plains"
 		gs_e.hex_map.tiles[mc]["building_id"] = ""
 		gs_e.hex_map.place_structure(mc, data.get_card(mp_ids[mi]), gs_e.tech_tree.discovered, data)
-	_assert(gs_e.can_transcend_victory(), "Building Dyson Swarm + Matrioshka Brain + Transcendence Conduit unlocks Transcendence Victory!")
+	_assert(gs_e.can_transcend_victory(), "Building Dyson Swarm + Matrioshka Brain + Transcendence Conduit on 3D Earth unlocks Transcendence Victory!")
 	var win_sum := gs_e.trigger_transcendence_victory()
-	_assert(bool(win_sum.get("victory", false)) and gs_e.victory_achieved and not gs_e.run_active, "Post-Human Transcendence Victory ends run triumphantly with victory=true")
+	_assert(bool(win_sum.get("victory", false)) and gs_e.victory_achieved and not gs_e.run_active, "Age 12 Post-Human Transcendence Victory ends run triumphantly with victory=true")
 	_assert(int(win_sum.get("victory_score", 0)) == 2500 and int(win_sum.get("victory_ep", 0)) == 200, "Transcendence Victory awards +2500 Victory Score & +200 Victory EP")
-	_assert("ACH_TRANSCENDENCE" in fresh_save_era.steam_achievements, "Transcendence Victory unlocks ACH_TRANSCENDENCE achievement")
-	if FileAccess.file_exists("user://test_eras36_save.json"):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_eras36_save.json"))
+	_assert("ACH_TRANSCENDENCE" in fresh_save_era.steam_achievements and "ACH_INTERPLANETARY" in fresh_save_era.steam_achievements, "Transcendence Victory unlocks ACH_INTERPLANETARY & ACH_TRANSCENDENCE")
+	if FileAccess.file_exists("user://test_eras12_save.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_eras12_save.json"))
 
 	# 8. Smoke-load scenes/main.tscn (verifies all 3D visual scripts, shaders & HUD compile cleanly!)
 	var packed := load("res://scenes/main.tscn")

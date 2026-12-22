@@ -115,19 +115,19 @@ func _draw() -> void:
 		"burden_famine_panic":
 			sky_top = Color(0.12, 0.07, 0.14)
 			sky_bot = Color(0.28, 0.14, 0.22)
-		"foundry", "coal_plant", "factory":
+		"foundry", "coal_plant", "factory", "ziggurat":
 			sky_top = Color(0.12, 0.08, 0.10)
 			sky_bot = Color(0.46, 0.22, 0.12)
-		"library", "aqueduct", "university":
+		"library", "aqueduct", "university", "bank", "cathedral":
 			sky_top = Color(0.10, 0.22, 0.36)
 			sky_bot = Color(0.56, 0.48, 0.34)
-		"port":
+		"port", "windmill", "castle":
 			sky_top = Color(0.08, 0.20, 0.38)
 			sky_bot = Color(0.48, 0.44, 0.38)
-		"observatory", "launchpad", "celestial_chart":
+		"observatory", "launchpad", "celestial_chart", "space_elevator", "planetary_laser":
 			sky_top = Color(0.04, 0.06, 0.18)
 			sky_bot = Color(0.14, 0.24, 0.44)
-		"nuclear_plant", "fusion", "datacenter":
+		"nuclear_plant", "fusion", "datacenter", "solar_farm":
 			sky_top = Color(0.05, 0.08, 0.18)
 			sky_bot = Color(0.12, 0.32, 0.48)
 		"hospital", "biotech", "arcology", "scrubber", "ai_safety":
@@ -202,7 +202,23 @@ func _draw() -> void:
 			_draw_relic_oracle(w, h)
 		"burden_famine_panic":
 			_draw_burden_famine(w, h)
-		# Age 3-6 Bespoke Vector Illustrations!
+		# Age 3-12 Bespoke Vector Illustrations!
+		"ziggurat":
+			_draw_ziggurat(w, h)
+		"windmill":
+			_draw_windmill(w, h)
+		"castle":
+			_draw_castle(w, h)
+		"cathedral":
+			_draw_cathedral(w, h)
+		"bank":
+			_draw_bank(w, h)
+		"solar_farm":
+			_draw_solar_farm(w, h)
+		"space_elevator":
+			_draw_space_elevator(w, h)
+		"planetary_laser":
+			_draw_planetary_laser(w, h)
 		"foundry", "coal_plant", "factory":
 			_draw_industrial_foundry(w, h, key)
 		"library", "university":
@@ -645,6 +661,85 @@ func _draw_transcendence_conduit(w: float, h: float) -> void:
 	draw_rect(Rect2(w * 0.20, h * 0.16, w * 0.60, h * 0.08), Color(1.0, 0.84, 0.34), true)
 	draw_arc(Vector2(w * 0.50, h * 0.54), 19.0, 0.0, TAU, 28, Color(0.92, 0.44, 1.0), 4.5, true)
 	draw_circle(Vector2(w * 0.50, h * 0.54), 11.0, Color(0.46, 0.96, 1.0, 0.85))
+
+
+func _draw_ziggurat(w: float, h: float) -> void:
+	draw_rect(Rect2(0, h * 0.76, w, h * 0.24), Color(0.36, 0.24, 0.14), true)
+	draw_rect(Rect2(w * 0.14, h * 0.62, w * 0.72, h * 0.18), Color(0.76, 0.54, 0.32), true)
+	draw_rect(Rect2(w * 0.24, h * 0.46, w * 0.52, h * 0.17), Color(0.82, 0.60, 0.36), true)
+	draw_rect(Rect2(w * 0.35, h * 0.32, w * 0.30, h * 0.15), Color(0.86, 0.66, 0.42), true)
+	draw_rect(Rect2(w * 0.41, h * 0.20, w * 0.18, h * 0.13), Color(0.16, 0.36, 0.72), true)
+	draw_circle(Vector2(w * 0.50, h * 0.18), 8.0, Color(1.0, 0.84, 0.34, 0.75))
+
+
+func _draw_windmill(w: float, h: float) -> void:
+	draw_rect(Rect2(0, h * 0.72, w, h * 0.28), Color(0.32, 0.50, 0.22), true)
+	draw_polygon(PackedVector2Array([Vector2(w * 0.38, h * 0.78), Vector2(w * 0.42, h * 0.32), Vector2(w * 0.58, h * 0.32), Vector2(w * 0.62, h * 0.78)]), PackedColorArray([Color(0.86, 0.80, 0.68)]))
+	draw_polygon(PackedVector2Array([Vector2(w * 0.40, h * 0.34), Vector2(w * 0.50, h * 0.18), Vector2(w * 0.60, h * 0.34)]), PackedColorArray([Color(0.54, 0.24, 0.16)]))
+	var c := Vector2(w * 0.50, h * 0.36)
+	for a in [0.4, 1.97, 3.54, 5.11]:
+		var tip := c + Vector2(cos(a), sin(a)) * 28.0
+		draw_line(c, tip, Color(0.46, 0.30, 0.16), 3.0, true)
+		var side := Vector2(-sin(a), cos(a)) * 7.0
+		draw_polygon(PackedVector2Array([c + (tip - c) * 0.25, tip, tip + side, c + (tip - c) * 0.25 + side]), PackedColorArray([Color(0.96, 0.94, 0.86, 0.92)]))
+
+
+func _draw_castle(w: float, h: float) -> void:
+	draw_rect(Rect2(0, h * 0.76, w, h * 0.24), Color(0.24, 0.34, 0.20), true)
+	var st := Color(0.62, 0.61, 0.58)
+	draw_rect(Rect2(w * 0.20, h * 0.44, w * 0.60, h * 0.36), st, true)
+	draw_rect(Rect2(w * 0.16, h * 0.30, w * 0.16, h * 0.50), st.lightened(0.08), true)
+	draw_rect(Rect2(w * 0.68, h * 0.30, w * 0.16, h * 0.50), st.lightened(0.08), true)
+	draw_rect(Rect2(w * 0.40, h * 0.24, w * 0.20, h * 0.56), st.lightened(0.14), true)
+	draw_polygon(PackedVector2Array([Vector2(w * 0.14, h * 0.30), Vector2(w * 0.24, h * 0.14), Vector2(w * 0.34, h * 0.30)]), PackedColorArray([Color(0.20, 0.32, 0.54)]))
+	draw_polygon(PackedVector2Array([Vector2(w * 0.66, h * 0.30), Vector2(w * 0.76, h * 0.14), Vector2(w * 0.86, h * 0.30)]), PackedColorArray([Color(0.20, 0.32, 0.54)]))
+	draw_polygon(PackedVector2Array([Vector2(w * 0.50, h * 0.10), Vector2(w * 0.64, h * 0.16), Vector2(w * 0.50, h * 0.22)]), PackedColorArray([Color(0.92, 0.22, 0.20)]))
+
+
+func _draw_cathedral(w: float, h: float) -> void:
+	draw_rect(Rect2(0, h * 0.76, w, h * 0.24), Color(0.24, 0.26, 0.28), true)
+	var lime := Color(0.86, 0.82, 0.74)
+	draw_rect(Rect2(w * 0.24, h * 0.42, w * 0.52, h * 0.38), lime, true)
+	for sx in [0.24, 0.62]:
+		draw_rect(Rect2(w * sx, h * 0.28, w * 0.14, h * 0.52), lime.lightened(0.06), true)
+		draw_polygon(PackedVector2Array([Vector2(w * sx, h * 0.28), Vector2(w * (sx + 0.07), h * 0.08), Vector2(w * (sx + 0.14), h * 0.28)]), PackedColorArray([Color(0.24, 0.32, 0.42)]))
+	draw_circle(Vector2(w * 0.50, h * 0.50), 9.0, Color(1.0, 0.78, 0.32))
+	draw_arc(Vector2(w * 0.50, h * 0.50), 9.0, 0.0, TAU, 16, Color(0.32, 0.24, 0.18), 2.0, true)
+
+
+func _draw_bank(w: float, h: float) -> void:
+	draw_rect(Rect2(0, h * 0.76, w, h * 0.24), Color(0.28, 0.26, 0.22), true)
+	var m := Color(0.92, 0.90, 0.85)
+	draw_arc(Vector2(w * 0.50, h * 0.40), 22.0, PI, TAU, 20, Color(0.96, 0.80, 0.32), 14.0, true)
+	draw_rect(Rect2(w * 0.18, h * 0.38, w * 0.64, h * 0.08), m, true)
+	for bx in [0.22, 0.36, 0.50, 0.64, 0.74]:
+		draw_rect(Rect2(w * bx, h * 0.46, w * 0.05, h * 0.28), m, true)
+	draw_rect(Rect2(w * 0.14, h * 0.72, w * 0.72, h * 0.08), m, true)
+
+
+func _draw_solar_farm(w: float, h: float) -> void:
+	draw_rect(Rect2(0, h * 0.68, w, h * 0.32), Color(0.56, 0.44, 0.26), true)
+	draw_circle(Vector2(w * 0.76, h * 0.22), 14.0, Color(1.0, 0.92, 0.44, 0.85))
+	for px in [0.14, 0.38, 0.62]:
+		draw_polygon(PackedVector2Array([Vector2(w * px, h * 0.74), Vector2(w * (px + 0.06), h * 0.44), Vector2(w * (px + 0.24), h * 0.44), Vector2(w * (px + 0.18), h * 0.74)]), PackedColorArray([Color(0.12, 0.34, 0.78)]))
+		draw_line(Vector2(w * (px + 0.03), h * 0.59), Vector2(w * (px + 0.21), h * 0.59), Color(0.46, 0.82, 1.0), 1.5)
+
+
+func _draw_space_elevator(w: float, h: float) -> void:
+	_draw_stars(w, h, 9)
+	draw_arc(Vector2(w * 0.50, h * 1.18), w * 0.62, PI * 1.15, PI * 1.85, 24, Color(0.16, 0.52, 0.86), 18.0, true)
+	draw_line(Vector2(w * 0.50, h * 0.76), Vector2(w * 0.50, h * 0.06), Color(0.32, 0.94, 1.0), 4.0, true)
+	draw_rect(Rect2(w * 0.36, h * 0.68, w * 0.28, h * 0.12), Color(0.28, 0.32, 0.42), true)
+	draw_rect(Rect2(w * 0.30, h * 0.22, w * 0.40, h * 0.08), Color(1.0, 0.84, 0.36), true)
+
+
+func _draw_planetary_laser(w: float, h: float) -> void:
+	_draw_stars(w, h, 9)
+	draw_rect(Rect2(0, h * 0.76, w, h * 0.24), Color(0.18, 0.22, 0.28), true)
+	draw_arc(Vector2(w * 0.34, h * 0.78), 22.0, PI, TAU, 18, Color(0.36, 0.42, 0.52), 12.0, true)
+	draw_line(Vector2(w * 0.40, h * 0.58), Vector2(w * 0.88, h * 0.12), Color(0.32, 0.94, 1.0), 5.0, true)
+	draw_line(Vector2(w * 0.40, h * 0.58), Vector2(w * 0.88, h * 0.12), Color(0.92, 0.98, 1.0), 2.0, true)
+	draw_circle(Vector2(w * 0.82, h * 0.18), 9.0, Color(1.0, 0.52, 0.22, 0.85))
 
 
 func _draw_era_card_emblem(w: float, h: float) -> void:

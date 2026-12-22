@@ -8,17 +8,20 @@
       "cohort_scale": 1,
       "cohort_label": "1x Individual",
       "age_score": 100,
-      "strategic_resources": ["warmth"],
+      "strategic_resources": [
+        "warmth"
+      ],
       "keystones_required": 3,
       "min_threats_survived": 1,
       "ui_theme": "stone_gold",
+      "implemented": true,
       "shop_rarity_odds": {
         "common": 0.74,
         "uncommon": 0.22,
         "rare": 0.04,
         "relic": 0.0
       },
-      "description": "Two humans in a wild primordial valley. Master fire, stone, and language before the first frost claims the Earth."
+      "description": "Two humans in a primordial valley. Master fire, stone, and speech before the first frost claims the Earth."
     },
     {
       "id": 2,
@@ -27,28 +30,80 @@
       "map_radius": 3,
       "cohort_scale": 10,
       "cohort_label": "10x Clan",
-      "age_score": 250,
-      "strategic_resources": ["warmth"],
+      "age_score": 200,
+      "strategic_resources": [
+        "warmth"
+      ],
       "keystones_required": 2,
       "min_threats_survived": 2,
       "ui_theme": "stone_gold",
+      "implemented": true,
       "shop_rarity_odds": {
-        "common": 0.48,
-        "uncommon": 0.37,
-        "rare": 0.12,
-        "relic": 0.03
+        "common": 0.54,
+        "uncommon": 0.34,
+        "rare": 0.1,
+        "relic": 0.02
       },
-      "description": "Zoom out across the river basin. Cultivate the soil, store grain across seasons, train Specialists, and weather drought and glaciation."
+      "description": "Zoom out across the river basin. Cultivate soil across 4 Seasons, store grain in Granaries, train Specialists, and weather drought."
     },
     {
       "id": 3,
-      "name": "Classical & Renaissance Age",
-      "subtitle": "Antiquity to Enlightenment",
+      "name": "Bronze Age",
+      "subtitle": "Ancient Empires",
+      "map_radius": 3,
+      "cohort_scale": 100,
+      "cohort_label": "100x Town",
+      "age_score": 320,
+      "strategic_resources": [
+        "warmth"
+      ],
+      "keystones_required": 2,
+      "min_threats_survived": 2,
+      "ui_theme": "stone_gold",
+      "implemented": true,
+      "shop_rarity_odds": {
+        "common": 0.46,
+        "uncommon": 0.38,
+        "rare": 0.13,
+        "relic": 0.03
+      },
+      "description": "Smelt tin and copper into Bronze! Raise Ziggurats, carve Cuneiform law, and survive the Late Bronze Age Collapse."
+    },
+    {
+      "id": 4,
+      "name": "Classical Age",
+      "subtitle": "Antiquity",
       "map_radius": 4,
       "cohort_scale": 1000,
       "cohort_label": "1K City",
-      "age_score": 500,
-      "strategic_resources": ["warmth"],
+      "consolidate_tiles": true,
+      "age_score": 460,
+      "strategic_resources": [
+        "warmth"
+      ],
+      "keystones_required": 2,
+      "min_threats_survived": 2,
+      "ui_theme": "stone_gold",
+      "implemented": true,
+      "shop_rarity_odds": {
+        "common": 0.42,
+        "uncommon": 0.39,
+        "rare": 0.15,
+        "relic": 0.04
+      },
+      "description": "Old settlements consolidate as the map expands! Forge Iron to mine Mountains, link Maritime Trade Ports across Oceans, and raise Aqueducts & Great Libraries."
+    },
+    {
+      "id": 5,
+      "name": "Medieval Age",
+      "subtitle": "Feudal & Guilds",
+      "map_radius": 4,
+      "cohort_scale": 10000,
+      "cohort_label": "10K Kingdom",
+      "age_score": 620,
+      "strategic_resources": [
+        "warmth"
+      ],
       "keystones_required": 2,
       "min_threats_survived": 2,
       "ui_theme": "stone_gold",
@@ -59,74 +114,185 @@
         "rare": 0.18,
         "relic": 0.05
       },
-      "description": "Forge iron, link coastal Trade Ports & Aqueducts, chart the stars, unlock Mountains, and awaken Printing Press scholar accommodations."
-    },
-    {
-      "id": 4,
-      "name": "Industrial & Atomic Age",
-      "subtitle": "Steam to Nuclear",
-      "map_radius": 5,
-      "cohort_scale": 100000,
-      "cohort_label": "100K Metro",
-      "age_score": 900,
-      "strategic_resources": ["power", "climate"],
-      "keystones_required": 2,
-      "min_threats_survived": 2,
-      "ui_theme": "stone_gold",
-      "implemented": true,
-      "shop_rarity_odds": {
-        "common": 0.30,
-        "uncommon": 0.40,
-        "rare": 0.23,
-        "relic": 0.07
-      },
-      "description": "Electrify your continental grid! Balance Power vs. Demand while fighting Carbon Climate Heat, Pandemics, and Nuclear Winter."
-    },
-    {
-      "id": 5,
-      "name": "Singularity Age",
-      "subtitle": "Information to AGI (Full Earth)",
-      "map_radius": 5,
-      "earth_globe_map": true,
-      "cohort_scale": 10000000,
-      "cohort_label": "10M Nation",
-      "age_score": 1500,
-      "strategic_resources": ["power", "compute"],
-      "keystones_required": 2,
-      "min_threats_survived": 2,
-      "ui_theme": "stone_gold",
-      "implemented": true,
-      "shop_rarity_odds": {
-        "common": 0.22,
-        "uncommon": 0.38,
-        "rare": 0.29,
-        "relic": 0.11
-      },
-      "description": "Zoom out to the full stylized Earth! Scale Compute & Nuclear Fusion while keeping AI Alignment ahead of Unaligned Superintelligence."
+      "description": "Harness watermills, three-field crop rotation, fortified Keeps, Guildhalls, and Cathedral Universities against the Black Death and Little Ice Age."
     },
     {
       "id": 6,
-      "name": "Post-Human Age",
-      "subtitle": "Orbital Ascension (Finale)",
+      "name": "Renaissance Age",
+      "subtitle": "Discovery & Enlightenment",
       "map_radius": 5,
-      "earth_globe_map": true,
+      "cohort_scale": 50000,
+      "cohort_label": "50K Republic",
+      "consolidate_tiles": true,
+      "age_score": 800,
+      "strategic_resources": [
+        "warmth"
+      ],
+      "keystones_required": 2,
+      "min_threats_survived": 2,
+      "ui_theme": "stone_gold",
+      "implemented": true,
+      "shop_rarity_odds": {
+        "common": 0.34,
+        "uncommon": 0.4,
+        "rare": 0.2,
+        "relic": 0.06
+      },
+      "description": "Regional districts consolidate across a 91-hex continent! Unleash the Printing Press (Stage 1 Dependent Accommodation), Ocean Caravels, Telescopes, and Calculus."
+    },
+    {
+      "id": 7,
+      "name": "Industrial Age",
+      "subtitle": "Steam, Steel & Coal",
+      "map_radius": 5,
+      "cohort_scale": 250000,
+      "cohort_label": "250K Metro",
+      "age_score": 1050,
+      "strategic_resources": [
+        "power",
+        "climate"
+      ],
+      "keystones_required": 2,
+      "min_threats_survived": 2,
+      "ui_theme": "stone_gold",
+      "implemented": true,
+      "shop_rarity_odds": {
+        "common": 0.3,
+        "uncommon": 0.4,
+        "rare": 0.23,
+        "relic": 0.07
+      },
+      "description": "Electrify your continental grid! Balance Power vs. Demand (150% Powered / 50% Brownout) while managing rising Carbon Climate Heat and Vaccines."
+    },
+    {
+      "id": 8,
+      "name": "Atomic Age",
+      "subtitle": "Nuclear & Space Race",
+      "map_radius": 5,
+      "cohort_scale": 1000000,
+      "cohort_label": "1M Superpower",
+      "age_score": 1350,
+      "strategic_resources": [
+        "power",
+        "climate"
+      ],
+      "keystones_required": 2,
+      "min_threats_survived": 2,
+      "ui_theme": "stone_gold",
+      "implemented": true,
+      "shop_rarity_odds": {
+        "common": 0.27,
+        "uncommon": 0.39,
+        "rare": 0.26,
+        "relic": 0.08
+      },
+      "description": "Split the atom, launch rockets to orbit, unlock Assistive Tech (Stage 2 Dependent Accommodation), and steer clear of Global Nuclear Winter."
+    },
+    {
+      "id": 9,
+      "name": "Information Age",
+      "subtitle": "Global Earth & Digital Web",
+      "map_radius": 5,
+      "planet_globe": true,
+      "consolidate_tiles": true,
+      "cohort_scale": 10000000,
+      "cohort_label": "10M Nation",
+      "age_score": 1700,
+      "strategic_resources": [
+        "power",
+        "climate",
+        "compute"
+      ],
+      "keystones_required": 2,
+      "min_threats_survived": 2,
+      "ui_theme": "stone_gold",
+      "implemented": true,
+      "shop_rarity_odds": {
+        "common": 0.24,
+        "uncommon": 0.38,
+        "rare": 0.28,
+        "relic": 0.1
+      },
+      "description": "ZOOM OUT TO THE FULL 3D PLANET EARTH! Orbit all 360\u00b0 of the globe, consolidate your empire onto its home continent, wire the Internet, and arrest Runaway Climate Tipping."
+    },
+    {
+      "id": 10,
+      "name": "Singularity Age",
+      "subtitle": "AGI, Fusion & Nanotech",
+      "map_radius": 5,
+      "planet_globe": true,
+      "cohort_scale": 100000000,
+      "cohort_label": "100M Bloc",
+      "age_score": 2100,
+      "strategic_resources": [
+        "power",
+        "compute"
+      ],
+      "keystones_required": 2,
+      "min_threats_survived": 2,
+      "ui_theme": "stone_gold",
+      "implemented": true,
+      "shop_rarity_odds": {
+        "common": 0.2,
+        "uncommon": 0.37,
+        "rare": 0.31,
+        "relic": 0.12
+      },
+      "description": "Scale planetary Compute & Nuclear Fusion while keeping AI Alignment ahead of Unaligned Superintelligence, and awaken Neural Accessibility (Stage 3 Dependent Accommodation)."
+    },
+    {
+      "id": 11,
+      "name": "Interplanetary Age",
+      "subtitle": "Orbital Ring & Solar System",
+      "map_radius": 5,
+      "planet_globe": true,
       "orbital_ring": true,
+      "cohort_scale": 500000000,
+      "cohort_label": "500M Planetary",
+      "age_score": 2600,
+      "strategic_resources": [
+        "power",
+        "compute"
+      ],
+      "keystones_required": 2,
+      "min_threats_survived": 2,
+      "ui_theme": "stone_gold",
+      "implemented": true,
+      "shop_rarity_odds": {
+        "common": 0.17,
+        "uncommon": 0.35,
+        "rare": 0.34,
+        "relic": 0.14
+      },
+      "description": "Ring Earth in Space Elevators, Lunar Helium-3 refineries, and Planetary Defense Lasers! Harness Type-I stellar energy against cosmic extinction."
+    },
+    {
+      "id": 12,
+      "name": "Post-Human Age",
+      "subtitle": "Dyson Swarm & Ascension",
+      "map_radius": 5,
+      "planet_globe": true,
+      "orbital_ring": true,
+      "dyson_halo": true,
       "final_age": true,
       "cohort_scale": 1000000000,
       "cohort_label": "1B Ascended",
-      "age_score": 3000,
-      "strategic_resources": ["power", "compute"],
+      "age_score": 3500,
+      "strategic_resources": [
+        "power",
+        "compute"
+      ],
       "keystones_required": 3,
       "min_threats_survived": 1,
       "ui_theme": "stone_gold",
       "implemented": true,
       "shop_rarity_odds": {
-        "common": 0.15,
-        "uncommon": 0.33,
-        "rare": 0.36,
+        "common": 0.14,
+        "uncommon": 0.32,
+        "rare": 0.38,
         "relic": 0.16
       },
-      "description": "Humanity rings Earth in orbital megastructures. Survive False Vacuum Decay and construct all 3 Transcendence Megaprojects to ascend beyond 3D spacetime!"
+      "description": "Surround Earth in a glowing Dyson Swarm! Upload consciousness, survive False Vacuum Decay, and build all 3 Transcendence Megaprojects to step beyond 3D spacetime!"
     }
   ]
 }

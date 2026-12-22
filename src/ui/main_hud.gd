@@ -157,7 +157,8 @@ var card_inspect_details_box: VBoxContainer
 var card_inspect_play_btn: Button
 var _inspected_card_hand_idx: int = -1
 var dev_panel: PanelContainer
-var dev_ages_box: VBoxContainer
+var dev_ages_box: GridContainer
+var tech_age_bar: HBoxContainer
 
 var downgrade_dialog: ConfirmationDialog
 var extinction_ff_dialog: ConfirmationDialog
@@ -296,11 +297,19 @@ func _process(delta: float) -> void:
 	var log_open := log_panel != null and log_panel.visible
 	var bottom_cut := (size.y - 252.0) if hand_visible else (size.y - 102.0)
 
+	var is_globe := state != null and state.hex_map != null and state.hex_map.is_globe
+	var cam_dir := cam.global_position.normalized() if is_globe else Vector3.UP
+
 	if labels_visible:
 		for coord in hex_overlay_widgets:
 			var entry: Dictionary = hex_overlay_widgets[coord]
 			var panel: PanelContainer = entry["panel"]
 			var wp: Vector3 = entry["world_pos"]
+			if is_globe:
+				var nrm: Vector3 = entry.get("normal", Vector3.UP)
+				if nrm.dot(cam_dir) < 0.18:
+					panel.visible = false
+					continue
 			if cam.is_position_behind(wp):
 				panel.visible = false
 				continue
@@ -316,11 +325,11 @@ func _process(delta: float) -> void:
 			panel.visible = true
 			panel.position = screen_pt - Vector2(panel.size.x * 0.5, panel.size.y)
 
-	# Keep live placement/biome hover tooltip anchored cleanly above the hovered 3D hex!
+	# Keep live placement/biome hover tooltip anchored cleanly above the hovered 3D tile!
 	if hover_tooltip_panel != null and hover_tooltip_panel.visible and state != null and state.hex_map.has_tile(hovered_hex):
 		var ht := state.hex_map.get_tile(hovered_hex)
-		var hwp := HexMap.axial_to_world(hovered_hex)
-		hwp.y = float(ht["elevation"]) + (1.35 if not String(ht["building_id"]).is_empty() else 0.55)
+		var h_off := 1.35 if not String(ht["building_id"]).is_empty() else 0.55
+		var hwp := state.hex_map.get_tile_surface_pos(hovered_hex) + state.hex_map.get_tile_surface_normal(hovered_hex) * h_off
 		if cam.is_position_behind(hwp):
 			hover_tooltip_panel.visible = false
 		else:
@@ -551,7 +560,7 @@ func refresh() -> void:
 			tr_chip.tooltip_text = "AGE 3+ MARITIME TRADE NETWORK\nActive Trade Ports: %d  |  Bonus per Port: +%d Food & +%d Mat/t\nLink multiple Coast/Ocean Trade Ports to multiply yields!" % [t_ports, t_bon, t_bon]
 			top_stats_row.add_child(tr_chip)
 
-		if state.current_age >= 4:
+		if state.current_age >= 7:
 			var p_gen := int(era_sys.get("power_gen", 0))
 			var p_dem := int(era_sys.get("power_demand", 0))
 			var powered := bool(era_sys.get("grid_powered", true))
@@ -562,7 +571,7 @@ func refresh() -> void:
 				Color(0.76, 1.0, 0.80) if powered else Color(1.0, 0.72, 0.68),
 				11, 7, 2
 			)
-			p_chip.tooltip_text = "AGE 4+ ELECTRICAL POWER GRID: %d Generated / %d Demand (%s)\n• Powered (Gen >= Demand): Powered factories & labs run at 150%% output!\n• Brownout (Gen < Demand): Powered buildings drop to 50%% output!" % [
+			p_chip.tooltip_text = "AGE 7+ ELECTRICAL POWER GRID: %d Generated / %d Demand (%s)\n• Powered (Gen >= Demand): Powered factories & labs run at 150%% output!\n• Brownout (Gen < Demand): Powered buildings drop to 50%% output!" % [
 				p_gen, p_dem, "POWERED 150%" if powered else "⚠ BROWNOUT 50%"
 			]
 			top_stats_row.add_child(p_chip)
@@ -577,10 +586,10 @@ func refresh() -> void:
 				Color(1.0, 0.70, 0.48) if heat_bad else Color(0.86, 0.82, 0.74),
 				11, 7, 2
 			)
-			c_chip.tooltip_text = "AGE 4+ PLANETARY CLIMATE HEAT: %d / 6 Safe Threshold (%+d/turn)\n• Above 6 Heat accelerates Runaway Climate Tipping!\n• Cool Earth with Nuclear Power, Fusion Grids, & Atmospheric Scrubbers." % [heat, net_c]
+			c_chip.tooltip_text = "AGE 7+ PLANETARY CLIMATE HEAT: %d / 6 Safe Threshold (%+d/turn)\n• Above 6 Heat accelerates Runaway Climate Tipping!\n• Cool Earth with Solar, Nuclear, Fusion Grids, & Atmospheric Scrubbers." % [heat, net_c]
 			top_stats_row.add_child(c_chip)
 
-		if state.current_age >= 5:
+		if state.current_age >= 9:
 			var comp := int(era_sys.get("compute", 0))
 			var align := int(era_sys.get("ai_alignment", 0))
 			var aligned := bool(era_sys.get("ai_aligned", true))
@@ -591,13 +600,13 @@ func refresh() -> void:
 				Color(0.72, 0.98, 1.0) if aligned else Color(1.0, 0.68, 0.76),
 				11, 7, 2
 			)
-			ai_chip.tooltip_text = "AGE 5+ COMPUTE vs AI ALIGNMENT\nAI Alignment: %d  |  Global Compute: %d (+%d%% Insight)\n• %s" % [
+			ai_chip.tooltip_text = "AGE 9+ GLOBAL COMPUTE vs AI ALIGNMENT (3D PLANET EARTH)\nAI Alignment: %d  |  Global Compute: %d (+%d%% Insight)\n• %s" % [
 				align, comp, comp * 4,
 				"ALIGNED ✓ — Superintelligence remains safely bounded." if aligned else "⚠ UNALIGNED! Compute exceeds Alignment — Rogue AGI accelerates 2x!"
 			]
 			top_stats_row.add_child(ai_chip)
 
-		if state.current_age >= 6:
+		if bool(age_data.get("final_age", false)):
 			var mp: Dictionary = era_sys.get("megaprojects", {})
 			var mp_c := int(mp.get("count", 0))
 			var mp_ready := bool(mp.get("ready_to_transcend", false))
@@ -901,9 +910,9 @@ func _rebuild_hex_staffing_overlays() -> void:
 					flbl.add_theme_color_override("font_color", Color(0.76, 1.0, 0.82))
 				fpill.add_child(flbl)
 
-				var fwp := HexMap.axial_to_world(coord)
-				fwp.y = float(t["elevation"]) + (0.64 if is_danger else 0.54)
-				hex_overlay_widgets[coord] = {"panel": fpill, "world_pos": fwp, "is_feature": true}
+				var fnrm := state.hex_map.get_tile_surface_normal(coord)
+				var fwp := state.hex_map.get_tile_surface_pos(coord) + fnrm * (0.64 if is_danger else 0.54)
+				hex_overlay_widgets[coord] = {"panel": fpill, "world_pos": fwp, "normal": fnrm, "is_feature": true}
 			continue
 		var card := state.data.get_card(bid)
 		var lvl := int(t["level"])
@@ -1074,9 +1083,9 @@ func _rebuild_hex_staffing_overlays() -> void:
 		if out_row.get_child_count() > 0:
 			pv.add_child(out_row)
 
-		var wp := HexMap.axial_to_world(coord)
-		wp.y = float(t["elevation"]) + 0.92
-		hex_overlay_widgets[coord] = {"panel": pill, "world_pos": wp}
+		var bnrm := state.hex_map.get_tile_surface_normal(coord)
+		var wp := state.hex_map.get_tile_surface_pos(coord) + bnrm * 0.92
+		hex_overlay_widgets[coord] = {"panel": pill, "world_pos": wp, "normal": bnrm}
 
 
 func _quick_add_staff(coord: Vector2i, slot_type: String) -> void:
@@ -2080,6 +2089,31 @@ func _refresh_tech_modal() -> void:
 			genius_strip.add_child(gb)
 
 	tech_canvas.rebuild(state, _inspected_tech_id)
+	if tech_age_bar != null:
+		for ch in tech_age_bar.get_children():
+			ch.queue_free()
+		var short_names := {
+			1: "A1 Dawn", 2: "A2 Farm", 3: "A3 Bronze", 4: "A4 Classic",
+			5: "A5 Medvl", 6: "A6 Renais", 7: "A7 Indust", 8: "A8 Atomic",
+			9: "A9 Global", 10: "A10 AI", 11: "A11 Space", 12: "A12 Post",
+		}
+		for age_dict in state.data.ages:
+			var aid := int(age_dict["id"])
+			var is_cur := state.current_age == aid
+			var unlocked := state.current_age >= aid
+			var ab := Button.new()
+			ab.text = String(short_names.get(aid, "A%d" % aid))
+			ab.tooltip_text = "Jump to Age %d: %s (%s)" % [aid, String(age_dict["name"]), String(age_dict.get("subtitle", ""))]
+			ab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			ab.custom_minimum_size = Vector2(0, 24)
+			ab.add_theme_font_size_override("font_size", 10)
+			ThemeFactory.apply_button_style(ab, "gold" if is_cur else ("emerald" if unlocked else "stone"))
+			ab.pressed.connect(func():
+				var ts := tech_modal.get_node_or_null("Body/TechScroll") as ScrollContainer
+				if ts != null and tech_canvas != null:
+					ts.scroll_horizontal = tech_canvas.get_scroll_x_for_age_id(aid)
+			)
+			tech_age_bar.add_child(ab)
 	_refresh_tech_detail_footer()
 
 
@@ -2245,11 +2279,11 @@ func _refresh_dilemma_modal() -> void:
 func _on_harvest_popup(coord: Vector2i, text: String, col: Color) -> void:
 	if popups_layer == null or diorama == null or diorama.camera == null or not visible:
 		return
-	var wp := HexMap.axial_to_world(coord)
-	var elev := 0.25
+	var wp := Vector3.ZERO
 	if state != null and state.hex_map.has_tile(coord):
-		elev = float(state.hex_map.get_tile(coord).get("elevation", 0.25))
-	wp.y = elev + 1.15
+		wp = state.hex_map.get_tile_surface_pos(coord) + state.hex_map.get_tile_surface_normal(coord) * 1.15
+	else:
+		wp = HexMap.axial_to_world(coord) + Vector3(0.0, 1.4, 0.0)
 	if diorama.camera.is_position_behind(wp):
 		return
 	var sp := diorama.camera.unproject_position(wp)
@@ -2485,8 +2519,8 @@ func _build_ui() -> void:
 		if tech_modal.visible:
 			_refresh_tech_modal()
 			var ts := tech_modal.get_node_or_null("Body/TechScroll") as ScrollContainer
-			if ts != null and state != null:
-				ts.set_deferred("scroll_horizontal", TechTreeCanvas.get_scroll_x_for_age(state.current_age))
+			if ts != null and state != null and tech_canvas != null:
+				ts.set_deferred("scroll_horizontal", tech_canvas.get_scroll_x_for_age_id(state.current_age))
 	)
 	res_row.add_child(tech_open_btn)
 
@@ -3345,9 +3379,14 @@ func _build_modals() -> void:
 	)
 	shop_footer.add_child(done_shop_btn)
 
-	# Visual Branching Tech Tree Modal!
-	tech_modal = _make_modal("HISTORICAL TECH TREE  //  INSIGHT PROGRESSION", 1100, 710)
+	# Visual Branching Tech Tree Modal (12 Ages · 96 Techs + 1-Click Age Jump Bar!)
+	tech_modal = _make_modal("HISTORICAL TECH TREE  //  12 AGES OF HUMANITY (96 TECHS)", 1140, 700)
 	var tv: VBoxContainer = tech_modal.get_node("Body")
+
+	tech_age_bar = HBoxContainer.new()
+	tech_age_bar.name = "TechAgeBar"
+	tech_age_bar.add_theme_constant_override("separation", 4)
+	tv.add_child(tech_age_bar)
 
 	genius_strip = HBoxContainer.new()
 	genius_strip.add_theme_constant_override("separation", 10)
@@ -3485,10 +3524,10 @@ func _build_modals() -> void:
 	dev_panel.anchor_right = 0.5
 	dev_panel.anchor_top = 0.5
 	dev_panel.anchor_bottom = 0.5
-	dev_panel.offset_left = -225
-	dev_panel.offset_right = 225
-	dev_panel.offset_top = -270
-	dev_panel.offset_bottom = 278
+	dev_panel.offset_left = -325
+	dev_panel.offset_right = 325
+	dev_panel.offset_top = -215
+	dev_panel.offset_bottom = 215
 	dev_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.10, 0.11, 0.14, 0.97), Color(0.54, 0.78, 0.98, 0.96), 10))
 	add_child(dev_panel)
 
@@ -3499,7 +3538,7 @@ func _build_modals() -> void:
 	var dev_h := HBoxContainer.new()
 	dev_v.add_child(dev_h)
 	var dtitle := Label.new()
-	dtitle.text = "DEV TOOLS  (TESTING)"
+	dtitle.text = "DEV TOOLS  //  12-AGE HOPPER & SANDBOX"
 	dtitle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	dtitle.add_theme_font_size_override("font_size", 15)
 	dtitle.add_theme_color_override("font_color", Color(0.58, 0.88, 1.0))
@@ -3511,60 +3550,74 @@ func _build_modals() -> void:
 	dev_h.add_child(dclose)
 
 	var age_hdr := Label.new()
-	age_hdr.text = "Hop to Age:"
-	age_hdr.add_theme_font_size_override("font_size", 12)
+	age_hdr.text = "Hop to Any of the 12 Ages (Ages 9–12 = Full 3D Rotating Planet Earth!):"
+	age_hdr.add_theme_font_size_override("font_size", 11)
 	age_hdr.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
 	dev_v.add_child(age_hdr)
 
-	dev_ages_box = VBoxContainer.new()
+	dev_ages_box = GridContainer.new()
 	dev_ages_box.name = "DevAgesBox"
-	dev_ages_box.add_theme_constant_override("separation", 5)
+	dev_ages_box.columns = 2
+	dev_ages_box.add_theme_constant_override("h_separation", 6)
+	dev_ages_box.add_theme_constant_override("v_separation", 5)
 	dev_v.add_child(dev_ages_box)
 
 	var help_hdr := Label.new()
 	help_hdr.text = "Quick Test Helpers:"
-	help_hdr.add_theme_font_size_override("font_size", 12)
+	help_hdr.add_theme_font_size_override("font_size", 11)
 	help_hdr.add_theme_color_override("font_color", Color(0.76, 0.88, 0.98))
 	dev_v.add_child(help_hdr)
 
+	var help_grid := GridContainer.new()
+	help_grid.columns = 2
+	help_grid.add_theme_constant_override("h_separation", 6)
+	help_grid.add_theme_constant_override("v_separation", 5)
+	dev_v.add_child(help_grid)
+
 	var btn_res := Button.new()
 	btn_res.text = "+20 Food & Mat  ·  +15 Insight"
+	btn_res.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ThemeFactory.apply_button_style(btn_res, "stone")
 	btn_res.pressed.connect(func(): state.debug_grant_test_resources())
-	dev_v.add_child(btn_res)
+	help_grid.add_child(btn_res)
 
 	var btn_gen := Button.new()
 	btn_gen.text = "★ Spawn Living Genius"
+	btn_gen.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ThemeFactory.apply_button_style(btn_gen, "stone")
 	btn_gen.pressed.connect(func(): state.debug_spawn_genius())
-	dev_v.add_child(btn_gen)
+	help_grid.add_child(btn_gen)
 
 	var btn_irr := Button.new()
 	btn_irr.text = "Unlock Irrigation (Unlocks Desert)"
+	btn_irr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ThemeFactory.apply_button_style(btn_irr, "stone")
 	btn_irr.pressed.connect(func(): state.debug_unlock_irrigation())
-	dev_v.add_child(btn_irr)
+	help_grid.add_child(btn_irr)
 
 	var btn_season := Button.new()
 	btn_season.name = "DevSeasonBtn"
-	btn_season.text = "Cycle Season (Age 2+: Spr→Sum→Aut→Win)"
+	btn_season.text = "Cycle Season (Spr→Sum→Aut→Win)"
+	btn_season.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ThemeFactory.apply_button_style(btn_season, "stone")
 	btn_season.pressed.connect(func(): state.debug_cycle_season())
-	dev_v.add_child(btn_season)
+	help_grid.add_child(btn_season)
 
 	var btn_dil := Button.new()
 	btn_dil.name = "DevDilemmaBtn"
-	btn_dil.text = "Trigger Tribal Survival Dilemma"
+	btn_dil.text = "Trigger Survival Dilemma"
+	btn_dil.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ThemeFactory.apply_button_style(btn_dil, "stone")
 	btn_dil.pressed.connect(func():
 		dev_panel.visible = false
 		state.in_shop_phase = false
 		state.debug_trigger_dilemma()
 	)
-	dev_v.add_child(btn_dil)
+	help_grid.add_child(btn_dil)
 
 	var btn_shop := Button.new()
 	btn_shop.text = "Re-Open Current Age Shop"
+	btn_shop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ThemeFactory.apply_button_style(btn_shop, "stone")
 	btn_shop.pressed.connect(func():
 		state.in_shop_phase = true
@@ -3572,7 +3625,7 @@ func _build_modals() -> void:
 		dev_panel.visible = false
 		state.state_changed.emit()
 	)
-	dev_v.add_child(btn_shop)
+	help_grid.add_child(btn_shop)
 
 	# Tribal Survival Dilemma Modal (Intentional Genius Mentorship & Frostpunk Crisis Choices!)
 	dilemma_modal = _make_modal("TRIBAL COUNCIL DILEMMA", 660, 470, false)
@@ -4131,14 +4184,18 @@ func _refresh_dev_panel() -> void:
 		ch.queue_free()
 	for age_dict in state.data.ages:
 		var aid := int(age_dict["id"])
-		var aname := String(age_dict["name"])
-		var clabel := String(age_dict.get("cohort_label", "1x"))
+		var aname := String(age_dict["name"]).replace(" Age", "")
+		var clabel := String(age_dict.get("cohort_label", "1x")).split(" ")[0]
+		var is_globe_age := bool(age_dict.get("planet_globe", false))
 		var impl := bool(age_dict.get("implemented", true))
 		var is_cur := state.current_age == aid
 		var b := Button.new()
 		b.name = "DevAgeBtn_%d" % aid
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_font_size_override("font_size", 12)
 		if impl:
-			b.text = "Age %d: %s (%s)%s" % [aid, aname, clabel, "  ✓ ACTIVE" if is_cur else ""]
+			var g_tag := " 🌍" if is_globe_age else ""
+			b.text = "A%d %s (%s)%s%s" % [aid, aname, clabel, g_tag, " ✓" if is_cur else ""]
 			ThemeFactory.apply_button_style(b, "gold" if is_cur else "emerald")
 			b.pressed.connect(func():
 				armed_card_index = -1
@@ -4147,7 +4204,7 @@ func _refresh_dev_panel() -> void:
 				_refresh_dev_panel()
 			)
 		else:
-			b.text = "Age %d: %s (%s · Soon)" % [aid, aname, clabel]
+			b.text = "A%d %s (Soon)" % [aid, aname]
 			b.disabled = true
 			ThemeFactory.apply_button_style(b, "stone")
 		dev_ages_box.add_child(b)

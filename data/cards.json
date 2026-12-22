@@ -18,14 +18,25 @@
       "type": "STRUCTURE",
       "age": 1,
       "rarity": "common",
-      "shop_cost": {"materials": 2},
+      "shop_cost": {
+        "materials": 2
+      },
       "ap_cost": 1,
       "resource_cost": {},
-      "biomes": ["plains", "forest"],
+      "biomes": [
+        "plains",
+        "forest"
+      ],
       "slot_type": "normal",
       "slots": 1,
-      "yields": {"food": 2},
-      "adjacency_bonus": {"biome": "river", "resource": "food", "amount": 1},
+      "yields": {
+        "food": 2
+      },
+      "adjacency_bonus": {
+        "biome": "river",
+        "resource": "food",
+        "amount": 1
+      },
       "stackable": true,
       "lv3_perk": "+1 Food on turn end",
       "chain": "sustenance",
@@ -39,14 +50,27 @@
       "type": "STRUCTURE",
       "age": 1,
       "rarity": "common",
-      "shop_cost": {"food": 2},
+      "shop_cost": {
+        "food": 2
+      },
       "ap_cost": 1,
       "resource_cost": {},
-      "biomes": ["hills", "plains", "forest", "desert"],
+      "biomes": [
+        "hills",
+        "plains",
+        "forest",
+        "desert"
+      ],
       "slot_type": "normal",
       "slots": 1,
-      "yields": {"materials": 2},
-      "adjacency_bonus": {"biome": "hills", "resource": "materials", "amount": 1},
+      "yields": {
+        "materials": 2
+      },
+      "adjacency_bonus": {
+        "biome": "hills",
+        "resource": "materials",
+        "amount": 1
+      },
       "stackable": true,
       "lv3_perk": "+1 Materials per turn",
       "chain": "industry",
@@ -60,19 +84,35 @@
       "type": "STRUCTURE",
       "age": 1,
       "rarity": "common",
-      "shop_cost": {"materials": 2},
+      "shop_cost": {
+        "materials": 2
+      },
       "ap_cost": 1,
-      "resource_cost": {"materials": 1},
-      "keywords": ["exhaust"],
-      "biomes": ["plains", "forest", "hills", "coast", "desert"],
+      "resource_cost": {
+        "materials": 1
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "forest",
+        "hills",
+        "coast",
+        "desert"
+      ],
       "slot_type": "normal",
       "slots": 1,
-      "yields": {"warmth": 2},
+      "yields": {
+        "warmth": 2
+      },
       "stackable": true,
       "lv3_perk": "+15% Fertility growth",
       "chain": "energy",
       "mesh_type": "hearth",
-      "risk": {"eco": 1},
+      "risk": {
+        "eco": 1
+      },
       "description": "Burns on build. Staff with 1 Normal for +2 Warmth. Essential defense against Ice Age frost."
     },
     {
@@ -81,11 +121,23 @@
       "type": "STRUCTURE",
       "age": 1,
       "rarity": "common",
-      "shop_cost": {"materials": 2, "food": 1},
+      "shop_cost": {
+        "materials": 2,
+        "food": 1
+      },
       "ap_cost": 1,
-      "resource_cost": {"materials": 2},
-      "keywords": ["exhaust"],
-      "biomes": ["hills", "plains", "forest", "desert"],
+      "resource_cost": {
+        "materials": 2
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "hills",
+        "plains",
+        "forest",
+        "desert"
+      ],
       "slot_type": "none",
       "slots": 0,
       "yields": {},
@@ -105,11 +157,19 @@
       "type": "POLICY",
       "age": 1,
       "rarity": "common",
-      "shop_cost": {"materials": 2},
+      "shop_cost": {
+        "materials": 2
+      },
       "ap_cost": 1,
       "resource_cost": {},
-      "keywords": ["exhaust"],
-      "effect": {"food": 2, "materials": 2, "draw": 2},
+      "keywords": [
+        "exhaust"
+      ],
+      "effect": {
+        "food": 2,
+        "materials": 2,
+        "draw": 2
+      },
       "risk": {},
       "description": "Burns on play. Gain +2 Food, +2 Materials, and draw 2 cards."
     },
@@ -119,11 +179,19 @@
       "type": "POLICY",
       "age": 1,
       "rarity": "common",
-      "shop_cost": {"food": 2},
+      "shop_cost": {
+        "food": 2
+      },
       "ap_cost": 1,
       "resource_cost": {},
-      "keywords": ["exhaust"],
-      "effect": {"insight": 3, "genius_bonus_insight": 3, "draw": 1},
+      "keywords": [
+        "exhaust"
+      ],
+      "effect": {
+        "insight": 3,
+        "genius_bonus_insight": 3,
+        "draw": 1
+      },
       "risk": {},
       "description": "Burns on play. Gain +3 Insight (+3 with a Named Genius) and draw 1 card."
     },
@@ -133,16 +201,30 @@
       "type": "STRUCTURE",
       "age": 1,
       "rarity": "common",
-      "shop_cost": {"materials": 3},
+      "shop_cost": {
+        "materials": 3
+      },
       "ap_cost": 1,
-      "resource_cost": {"materials": 2},
+      "resource_cost": {
+        "materials": 2
+      },
       "unlock_tech": "stone_knapping",
-      "keywords": ["exhaust"],
-      "biomes": ["forest", "plains"],
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "forest",
+        "plains"
+      ],
       "slot_type": "normal",
       "slots": 1,
-      "yields": {"food": 4, "warmth": 1},
-      "threat_defense": {"predator_surge": 2},
+      "yields": {
+        "food": 4,
+        "warmth": 1
+      },
+      "threat_defense": {
+        "predator_surge": 2
+      },
       "stackable": true,
       "chain": "sustenance",
       "mesh_type": "camp",
@@ -155,14 +237,29 @@
       "type": "STRUCTURE",
       "age": 1,
       "rarity": "uncommon",
-      "shop_cost": {"materials": 3, "food": 1},
+      "shop_cost": {
+        "materials": 3,
+        "food": 1
+      },
       "ap_cost": 1,
-      "resource_cost": {"materials": 3},
-      "keywords": ["exhaust"],
-      "biomes": ["hills", "plains", "coast", "forest", "desert"],
+      "resource_cost": {
+        "materials": 3
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "hills",
+        "plains",
+        "coast",
+        "forest",
+        "desert"
+      ],
       "slot_type": "normal",
       "slots": 1,
-      "yields": {"insight": 2},
+      "yields": {
+        "insight": 2
+      },
       "horizon_clarity": 0.35,
       "stackable": true,
       "chain": "foresight",
@@ -176,15 +273,29 @@
       "type": "STRUCTURE",
       "age": 1,
       "rarity": "rare",
-      "shop_cost": {"food": 3},
+      "shop_cost": {
+        "food": 3
+      },
       "ap_cost": 1,
-      "resource_cost": {"materials": 2},
+      "resource_cost": {
+        "materials": 2
+      },
       "unlock_tech": "spoken_language",
-      "keywords": ["exhaust"],
-      "biomes": ["plains", "forest", "coast", "desert"],
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "forest",
+        "coast",
+        "desert"
+      ],
       "slot_type": "normal",
       "slots": 1,
-      "yields": {"insight": 4, "food": 1},
+      "yields": {
+        "insight": 4,
+        "food": 1
+      },
       "draw_per_turn": 1,
       "genius_chance_bonus": 0.15,
       "stackable": true,
@@ -199,16 +310,30 @@
       "type": "STRUCTURE",
       "age": 1,
       "rarity": "uncommon",
-      "shop_cost": {"food": 3, "materials": 2},
+      "shop_cost": {
+        "food": 3,
+        "materials": 2
+      },
       "ap_cost": 1,
-      "resource_cost": {"materials": 3},
+      "resource_cost": {
+        "materials": 3
+      },
       "unlock_tech": "controlled_fire",
-      "keywords": ["exhaust"],
+      "keywords": [
+        "exhaust"
+      ],
       "evolves_from": "stone_gatherer",
-      "biomes": ["hills", "plains", "forest", "desert"],
+      "biomes": [
+        "hills",
+        "plains",
+        "forest",
+        "desert"
+      ],
       "slot_type": "normal",
       "slots": 1,
-      "yields": {"materials": 5},
+      "yields": {
+        "materials": 5
+      },
       "stackable": true,
       "chain": "industry",
       "mesh_type": "workshop",
@@ -221,12 +346,22 @@
       "type": "COUNTERMEASURE",
       "age": 1,
       "rarity": "uncommon",
-      "shop_cost": {"materials": 3},
+      "shop_cost": {
+        "materials": 3
+      },
       "ap_cost": 1,
-      "resource_cost": {"materials": 2},
+      "resource_cost": {
+        "materials": 2
+      },
       "unlock_tech": "tracking_spears",
-      "keywords": ["retain", "exhaust"],
-      "counter_targets": ["predator_surge", "tribal_raids"],
+      "keywords": [
+        "retain",
+        "exhaust"
+      ],
+      "counter_targets": [
+        "predator_surge",
+        "tribal_raids"
+      ],
       "counter_mode": "neutralize",
       "risk": {},
       "description": "Retain. Burns on play. Neutralize Apex Predator Surge or Tribal Raids on the Horizon!"
@@ -237,11 +372,20 @@
       "type": "POLICY",
       "age": 1,
       "rarity": "common",
-      "shop_cost": {"materials": 2},
+      "shop_cost": {
+        "materials": 2
+      },
       "ap_cost": 0,
-      "resource_cost": {"materials": 2},
-      "keywords": ["retain", "exhaust"],
-      "effect": {"food": 6},
+      "resource_cost": {
+        "materials": 2
+      },
+      "keywords": [
+        "retain",
+        "exhaust"
+      ],
+      "effect": {
+        "food": 6
+      },
       "risk": {},
       "description": "0 AP. Retain. Burns on play. Convert 2 Materials into +6 Food immediately."
     },
@@ -251,23 +395,41 @@
       "type": "STRUCTURE",
       "age": 2,
       "rarity": "common",
-      "shop_cost": {"materials": 3, "food": 2},
+      "shop_cost": {
+        "materials": 3,
+        "food": 2
+      },
       "ap_cost": 1,
-      "resource_cost": {"materials": 4},
+      "resource_cost": {
+        "materials": 4
+      },
       "unlock_tech": "agriculture",
-      "keywords": ["exhaust"],
+      "keywords": [
+        "exhaust"
+      ],
       "evolves_from": "forager_camp",
-      "biomes": ["plains", "desert"],
+      "biomes": [
+        "plains",
+        "desert"
+      ],
       "requires_freshwater": true,
       "slot_type": "normal",
       "slots": 1,
-      "yields": {"food": 7},
-      "adjacency_bonus": {"biome": "river", "resource": "food", "amount": 2},
+      "yields": {
+        "food": 7
+      },
+      "adjacency_bonus": {
+        "biome": "river",
+        "resource": "food",
+        "amount": 2
+      },
       "stackable": true,
       "lv3_perk": "+2 Food from grain surplus",
       "chain": "sustenance",
       "mesh_type": "farm",
-      "risk": {"eco": 1},
+      "risk": {
+        "eco": 1
+      },
       "description": "Burns on build. Needs River/Lake edge. Evolves Forager Camp. +7 Food (+2 Fresh Water)."
     },
     {
@@ -276,18 +438,33 @@
       "type": "STRUCTURE",
       "age": 2,
       "rarity": "uncommon",
-      "shop_cost": {"materials": 4},
+      "shop_cost": {
+        "materials": 4
+      },
       "ap_cost": 1,
-      "resource_cost": {"materials": 4},
+      "resource_cost": {
+        "materials": 4
+      },
       "unlock_tech": "pottery_storage",
-      "keywords": ["exhaust"],
-      "biomes": ["plains", "hills", "desert"],
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills",
+        "desert"
+      ],
       "slot_type": "none",
       "slots": 0,
-      "yields": {"food": 2},
+      "yields": {
+        "food": 2
+      },
       "food_storage_cap": 12,
       "max_hand_size_bonus": 1,
-      "threat_defense": {"megadrought": 2, "supervolcano": 1},
+      "threat_defense": {
+        "megadrought": 2,
+        "supervolcano": 1
+      },
       "stackable": true,
       "chain": "shelter",
       "mesh_type": "granary",
@@ -300,22 +477,39 @@
       "type": "STRUCTURE",
       "age": 2,
       "rarity": "uncommon",
-      "shop_cost": {"materials": 4, "food": 2},
+      "shop_cost": {
+        "materials": 4,
+        "food": 2
+      },
       "ap_cost": 1,
-      "resource_cost": {"materials": 4},
+      "resource_cost": {
+        "materials": 4
+      },
       "unlock_tech": "irrigation",
-      "keywords": ["exhaust"],
-      "biomes": ["plains", "desert"],
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "desert"
+      ],
       "requires_freshwater": true,
       "irrigates_neighbors": true,
       "slot_type": "normal",
       "slots": 1,
-      "yields": {"food": 5, "materials": 2},
-      "threat_defense": {"megadrought": 3},
+      "yields": {
+        "food": 5,
+        "materials": 2
+      },
+      "threat_defense": {
+        "megadrought": 3
+      },
       "stackable": true,
       "chain": "sustenance",
       "mesh_type": "canal",
-      "risk": {"eco": -1},
+      "risk": {
+        "eco": -1
+      },
       "description": "Burns on build. Needs Fresh Water. Chains Fresh Water & Rich Soil (3/3) to ALL 6 neighbors! +5 Food, +2 Mat."
     },
     {
@@ -324,15 +518,30 @@
       "type": "STRUCTURE",
       "age": 2,
       "rarity": "common",
-      "shop_cost": {"food": 3, "materials": 1},
+      "shop_cost": {
+        "food": 3,
+        "materials": 1
+      },
       "ap_cost": 1,
-      "resource_cost": {"materials": 3},
+      "resource_cost": {
+        "materials": 3
+      },
       "unlock_tech": "pottery_storage",
-      "keywords": ["exhaust"],
-      "biomes": ["hills", "plains", "coast", "desert"],
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "hills",
+        "plains",
+        "coast",
+        "desert"
+      ],
       "slot_type": "normal",
       "slots": 1,
-      "yields": {"materials": 4, "food": 2},
+      "yields": {
+        "materials": 4,
+        "food": 2
+      },
       "food_storage_cap": 4,
       "stackable": true,
       "chain": "commerce",
@@ -346,22 +555,39 @@
       "type": "STRUCTURE",
       "age": 2,
       "rarity": "uncommon",
-      "shop_cost": {"food": 4, "materials": 2},
+      "shop_cost": {
+        "food": 4,
+        "materials": 2
+      },
       "ap_cost": 1,
-      "resource_cost": {"materials": 4},
+      "resource_cost": {
+        "materials": 4
+      },
       "unlock_tech": "village_governance",
-      "keywords": ["exhaust"],
+      "keywords": [
+        "exhaust"
+      ],
       "evolves_from": "storyteller_circle",
-      "biomes": ["plains", "hills", "coast", "desert"],
+      "biomes": [
+        "plains",
+        "hills",
+        "coast",
+        "desert"
+      ],
       "slot_type": "normal",
       "slots": 1,
-      "yields": {"insight": 5, "materials": 2},
+      "yields": {
+        "insight": 5,
+        "materials": 2
+      },
       "specialist_convert_per_turn": 1,
       "stackable": true,
       "chain": "knowledge",
       "mesh_type": "hall",
-      "risk": {"soc": -1},
-      "description": "Burns on build. Evolves Storyteller Circle. +5 Insight, +2 Mat, converts -1 idle Normal → +1 Specialist/t!"
+      "risk": {
+        "soc": -1
+      },
+      "description": "Burns on build. Evolves Storyteller Circle. +5 Insight, +2 Mat, converts -1 idle Normal \u2192 +1 Specialist/t!"
     },
     {
       "id": "herb_apothecary",
@@ -369,21 +595,38 @@
       "type": "STRUCTURE",
       "age": 2,
       "rarity": "rare",
-      "shop_cost": {"food": 4, "materials": 2},
+      "shop_cost": {
+        "food": 4,
+        "materials": 2
+      },
       "ap_cost": 1,
-      "resource_cost": {"materials": 4},
-      "keywords": ["exhaust"],
-      "biomes": ["forest", "plains"],
+      "resource_cost": {
+        "materials": 4
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "forest",
+        "plains"
+      ],
       "slot_type": "specialist",
       "slots": 1,
-      "yields": {"insight": 5, "food": 2},
+      "yields": {
+        "insight": 5,
+        "food": 2
+      },
       "dependent_reduction": 0.25,
-      "mortality_reduction": 0.30,
-      "threat_defense": {"zoonotic_plague": 3},
+      "mortality_reduction": 0.3,
+      "threat_defense": {
+        "zoonotic_plague": 3
+      },
       "stackable": true,
       "chain": "foresight",
       "mesh_type": "apothecary",
-      "risk": {"bio": -2},
+      "risk": {
+        "bio": -2
+      },
       "description": "Burns on build. 1 Specialist: +5 Insight, -0.30/t Mortality, lowers Bio-Risk, counters Plague."
     },
     {
@@ -392,20 +635,37 @@
       "type": "STRUCTURE",
       "age": 2,
       "rarity": "uncommon",
-      "shop_cost": {"materials": 4, "food": 2},
+      "shop_cost": {
+        "materials": 4,
+        "food": 2
+      },
       "ap_cost": 1,
-      "resource_cost": {"materials": 5},
+      "resource_cost": {
+        "materials": 5
+      },
       "unlock_tech": "masonry_shelter",
-      "keywords": ["exhaust"],
+      "keywords": [
+        "exhaust"
+      ],
       "evolves_from": "cave_shelter",
-      "biomes": ["hills", "plains", "coast", "forest", "desert"],
+      "biomes": [
+        "hills",
+        "plains",
+        "coast",
+        "forest",
+        "desert"
+      ],
       "slot_type": "none",
       "slots": 0,
       "yields": {},
       "housing": 8,
       "warmth_passive": 3,
       "mortality_reduction": 0.25,
-      "threat_defense": {"major_glaciation": 2, "supervolcano": 2, "glacial_snap": 2},
+      "threat_defense": {
+        "major_glaciation": 2,
+        "supervolcano": 2,
+        "glacial_snap": 2
+      },
       "stackable": true,
       "chain": "shelter",
       "mesh_type": "stone_house",
@@ -418,17 +678,31 @@
       "type": "STRUCTURE",
       "age": 2,
       "rarity": "rare",
-      "shop_cost": {"food": 4, "materials": 3},
+      "shop_cost": {
+        "food": 4,
+        "materials": 3
+      },
       "ap_cost": 1,
-      "resource_cost": {"materials": 5},
-      "keywords": ["exhaust"],
-      "biomes": ["plains", "hills", "coast", "desert"],
+      "resource_cost": {
+        "materials": 5
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills",
+        "coast",
+        "desert"
+      ],
       "slot_type": "specialist",
       "slots": 1,
-      "yields": {"insight": 10},
+      "yields": {
+        "insight": 10
+      },
       "draw_per_turn": 1,
       "max_hand_size_bonus": 1,
-      "genius_chance_bonus": 0.20,
+      "genius_chance_bonus": 0.2,
       "stackable": true,
       "chain": "knowledge",
       "mesh_type": "archive",
@@ -441,16 +715,31 @@
       "type": "COUNTERMEASURE",
       "age": 1,
       "rarity": "rare",
-      "shop_cost": {"materials": 4, "food": 2},
+      "shop_cost": {
+        "materials": 4,
+        "food": 2
+      },
       "ap_cost": 1,
-      "resource_cost": {"materials": 3},
+      "resource_cost": {
+        "materials": 3
+      },
       "unlock_tech": "controlled_fire",
-      "keywords": ["retain", "exhaust"],
-      "counter_targets": ["glacial_snap", "major_glaciation"],
+      "keywords": [
+        "retain",
+        "exhaust"
+      ],
+      "counter_targets": [
+        "glacial_snap",
+        "major_glaciation"
+      ],
       "counter_mode": "delay",
       "delay_turns": 3,
-      "effect": {"warmth": 5},
-      "risk": {"eco": 1},
+      "effect": {
+        "warmth": 5
+      },
+      "risk": {
+        "eco": 1
+      },
       "description": "Retain. Burns on play. +5 Warmth; delays Ice Age by 3t or shortens active Ice Age by 2t."
     },
     {
@@ -459,11 +748,23 @@
       "type": "COUNTERMEASURE",
       "age": 2,
       "rarity": "rare",
-      "shop_cost": {"materials": 4, "food": 2},
+      "shop_cost": {
+        "materials": 4,
+        "food": 2
+      },
       "ap_cost": 1,
-      "resource_cost": {"materials": 4},
-      "keywords": ["retain", "exhaust"],
-      "counter_targets": ["megadrought", "wildfire_sweep", "soil_salinization"],
+      "resource_cost": {
+        "materials": 4
+      },
+      "keywords": [
+        "retain",
+        "exhaust"
+      ],
+      "counter_targets": [
+        "megadrought",
+        "wildfire_sweep",
+        "soil_salinization"
+      ],
       "counter_mode": "neutralize",
       "risk": {},
       "description": "Retain. Burns on play. Neutralizes Megadrought, Wildfire Sweep, or Soil Salinization!"
@@ -474,11 +775,20 @@
       "type": "RELIC",
       "age": 2,
       "rarity": "relic",
-      "shop_cost": {"materials": 6},
+      "shop_cost": {
+        "materials": 6
+      },
       "ap_cost": 0,
       "resource_cost": {},
-      "keywords": ["innate", "exhaust"],
-      "effect": {"warmth": 4, "insight": 3, "draw": 2},
+      "keywords": [
+        "innate",
+        "exhaust"
+      ],
+      "effect": {
+        "warmth": 4,
+        "insight": 3,
+        "draw": 2
+      },
       "risk": {},
       "description": "Relic (Innate, 0 AP). Burns on play. Gain +4 Warmth, +3 Insight, and draw 2 cards."
     },
@@ -488,11 +798,20 @@
       "type": "RELIC",
       "age": 2,
       "rarity": "relic",
-      "shop_cost": {"food": 6},
+      "shop_cost": {
+        "food": 6
+      },
       "ap_cost": 1,
       "resource_cost": {},
-      "keywords": ["innate", "exhaust"],
-      "effect": {"food": 8, "materials": 4, "spawn_normal": 1},
+      "keywords": [
+        "innate",
+        "exhaust"
+      ],
+      "effect": {
+        "food": 8,
+        "materials": 4,
+        "spawn_normal": 1
+      },
       "risk": {},
       "description": "Relic (Innate). Burns on play. Gain +8 Food, +4 Materials, and immediately grow +1 Normal human!"
     },
@@ -502,11 +821,19 @@
       "type": "RELIC",
       "age": 2,
       "rarity": "relic",
-      "shop_cost": {"materials": 6},
+      "shop_cost": {
+        "materials": 6
+      },
       "ap_cost": 0,
       "resource_cost": {},
-      "keywords": ["innate", "exhaust"],
-      "effect": {"insight": 7, "clarity_boost": 0.25},
+      "keywords": [
+        "innate",
+        "exhaust"
+      ],
+      "effect": {
+        "insight": 7,
+        "clarity_boost": 0.25
+      },
       "risk": {},
       "description": "Relic (Innate, 0 AP). Burns on play. +7 Insight and permanently sharpens Extinction Horizon clarity."
     },
@@ -516,686 +843,3327 @@
       "type": "BURDEN",
       "age": 1,
       "rarity": "burden",
-      "shop_cost": {"food": 99},
+      "shop_cost": {
+        "food": 99
+      },
       "ap_cost": 1,
       "resource_cost": {},
-      "keywords": ["exhaust"],
-      "effect": {"food": -1},
-      "risk": {"soc": 1},
+      "keywords": [
+        "exhaust"
+      ],
+      "effect": {
+        "food": -1
+      },
+      "risk": {
+        "soc": 1
+      },
       "description": "Burden. Clogs your hand. Spend 1 AP & 1 Food to Burn, or Prune it in the Shop."
+    },
+    {
+      "id": "bronze_smelter",
+      "name": "Bronze Smelter",
+      "type": "STRUCTURE",
+      "age": 3,
+      "rarity": "common",
+      "shop_cost": {
+        "materials": 3,
+        "food": 2
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 4
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "hills",
+        "plains",
+        "desert"
+      ],
+      "slot_type": "normal",
+      "slots": 1,
+      "yields": {
+        "materials": 7,
+        "warmth": 1
+      },
+      "stackable": true,
+      "mesh_type": "foundry",
+      "risk": {},
+      "description": "Evolves Flint Workshop. 1 Normal: +7 Materials, +1 Warmth.",
+      "unlock_tech": "bronze_alloy",
+      "evolves_from": "flint_workshop"
+    },
+    {
+      "id": "royal_scribery",
+      "name": "Royal Scribery",
+      "type": "STRUCTURE",
+      "age": 3,
+      "rarity": "uncommon",
+      "shop_cost": {
+        "food": 4,
+        "materials": 3
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 5
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills",
+        "coast",
+        "desert"
+      ],
+      "slot_type": "specialist",
+      "slots": 1,
+      "yields": {
+        "insight": 9
+      },
+      "stackable": true,
+      "mesh_type": "archive",
+      "risk": {},
+      "description": "Evolves Clay Archive. 1 Specialist: +9 Insight, +1 Draw/t, +1 Max Hand/Lv.",
+      "unlock_tech": "cuneiform_writing",
+      "evolves_from": "clay_archive",
+      "draw_per_turn": 1,
+      "max_hand_size_bonus": 1,
+      "genius_chance_bonus": 0.16
+    },
+    {
+      "id": "ziggurat_temple",
+      "name": "Ziggurat Temple",
+      "type": "STRUCTURE",
+      "age": 3,
+      "rarity": "rare",
+      "shop_cost": {
+        "materials": 5,
+        "food": 3
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 6
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "desert",
+        "hills"
+      ],
+      "slot_type": "none",
+      "slots": 0,
+      "yields": {
+        "insight": 6,
+        "food": 4
+      },
+      "stackable": true,
+      "mesh_type": "ziggurat",
+      "risk": {},
+      "description": "Passive Monument! +6 Ins, +4 Food, +3 Housing, +16 Food Cap, & +2 Bronze Collapse Def.",
+      "unlock_tech": "monumental_masonry",
+      "housing_cap": 3,
+      "food_storage_cap": 16,
+      "defense_bonus": {
+        "bronze_collapse": 2,
+        "great_flood": 2
+      }
+    },
+    {
+      "id": "barge_wharf",
+      "name": "River Barge Wharf",
+      "type": "STRUCTURE",
+      "age": 3,
+      "rarity": "common",
+      "shop_cost": {
+        "materials": 3,
+        "food": 2
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 4
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "coast",
+        "desert"
+      ],
+      "slot_type": "normal",
+      "slots": 1,
+      "yields": {
+        "food": 5,
+        "materials": 4
+      },
+      "stackable": true,
+      "mesh_type": "port",
+      "risk": {},
+      "description": "Fresh Water required. Trade node (+Food/Mat per linked port/wharf)!",
+      "unlock_tech": "river_barges",
+      "requires_freshwater": true,
+      "trade_node": true
+    },
+    {
+      "id": "chariot_garrison",
+      "name": "Chariot Garrison",
+      "type": "STRUCTURE",
+      "age": 3,
+      "rarity": "uncommon",
+      "shop_cost": {
+        "materials": 4,
+        "food": 2
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 5
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills",
+        "desert"
+      ],
+      "slot_type": "normal",
+      "slots": 1,
+      "yields": {
+        "food": 3,
+        "materials": 4
+      },
+      "stackable": true,
+      "mesh_type": "tower",
+      "risk": {},
+      "description": "1 Normal: +3 Food, +4 Mat, +3 Sea Peoples & Raider Defense.",
+      "unlock_tech": "wheel_chariot",
+      "defense_bonus": {
+        "sea_peoples": 3,
+        "tribal_raids": 3,
+        "predator_surge": 3
+      }
+    },
+    {
+      "id": "bronze_ledger",
+      "name": "Bronze Trade Ledger",
+      "type": "POLICY",
+      "age": 3,
+      "rarity": "common",
+      "shop_cost": {
+        "food": 2,
+        "materials": 2
+      },
+      "ap_cost": 1,
+      "resource_cost": {},
+      "keywords": [
+        "exhaust"
+      ],
+      "effect": {
+        "materials": 6,
+        "insight": 6,
+        "draw": 1
+      },
+      "risk": {},
+      "description": "Burns on play. +6 Materials, +6 Insight, draw 1 card.",
+      "unlock_tech": "early_mathematics"
+    },
+    {
+      "id": "imperial_decree",
+      "name": "Imperial Garrison Edict",
+      "type": "COUNTERMEASURE",
+      "age": 3,
+      "rarity": "uncommon",
+      "shop_cost": {
+        "food": 3,
+        "materials": 2
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 3
+      },
+      "keywords": [
+        "retain",
+        "exhaust"
+      ],
+      "counter_targets": [
+        "sea_peoples",
+        "bronze_collapse",
+        "tribal_raids"
+      ],
+      "counter_mode": "neutralize",
+      "risk": {},
+      "description": "Retain. Neutralizes Sea Peoples Invasion or Bronze Age Collapse!",
+      "effect": {
+        "insight": 4
+      },
+      "unlock_tech": "codified_law"
+    },
+    {
+      "id": "tribute_convoy",
+      "name": "Tribute Grain Convoy",
+      "type": "POLICY",
+      "age": 3,
+      "rarity": "common",
+      "shop_cost": {
+        "materials": 3
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 2
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "effect": {
+        "food": 10,
+        "draw": 1
+      },
+      "risk": {},
+      "description": "Burns on play. Convert 2 Mat into +10 Food & draw 1 card.",
+      "unlock_tech": "fermentation_brewing"
+    },
+    {
+      "id": "relic_hammurabi",
+      "name": "Stele of Hammurabi",
+      "type": "RELIC",
+      "age": 3,
+      "rarity": "relic",
+      "shop_cost": {
+        "materials": 7
+      },
+      "ap_cost": 0,
+      "resource_cost": {},
+      "keywords": [
+        "innate",
+        "exhaust"
+      ],
+      "effect": {
+        "materials": 8,
+        "insight": 10,
+        "draw": 2
+      },
+      "risk": {},
+      "description": "Relic (Innate, 0 AP). +8 Materials, +10 Insight, draw 2 cards."
     },
     {
       "id": "iron_foundry",
       "name": "Iron Foundry",
       "type": "STRUCTURE",
-      "age": 3,
+      "age": 4,
       "rarity": "common",
-      "shop_cost": {"food": 4, "materials": 3},
+      "shop_cost": {
+        "materials": 5,
+        "food": 2
+      },
       "ap_cost": 1,
-      "resource_cost": {"materials": 5},
-      "unlock_tech": "iron_metallurgy",
-      "keywords": ["exhaust"],
-      "evolves_from": "flint_workshop",
-      "biomes": ["hills", "mountain", "plains"],
+      "resource_cost": {
+        "materials": 5
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "hills",
+        "mountain",
+        "plains"
+      ],
       "slot_type": "normal",
       "slots": 1,
-      "yields": {"materials": 9},
+      "yields": {
+        "materials": 10,
+        "warmth": 2
+      },
       "stackable": true,
-      "chain": "industry",
       "mesh_type": "foundry",
-      "risk": {"eco": 1},
-      "description": "Burns on build. Can build on Mountains! Evolves Flint Workshop. +9 Materials/t."
+      "risk": {},
+      "description": "Evolves Bronze Smelter. Builds on Mountains! 1 Normal: +10 Mat, +2 Warmth.",
+      "unlock_tech": "iron_metallurgy",
+      "evolves_from": "bronze_smelter"
     },
     {
       "id": "great_library",
       "name": "Great Library",
       "type": "STRUCTURE",
-      "age": 3,
+      "age": 4,
       "rarity": "uncommon",
-      "shop_cost": {"food": 5, "materials": 4},
+      "shop_cost": {
+        "food": 5,
+        "materials": 4
+      },
       "ap_cost": 1,
-      "resource_cost": {"materials": 6},
-      "unlock_tech": "writing_laws",
-      "keywords": ["exhaust"],
-      "evolves_from": "clay_archive",
-      "biomes": ["plains", "hills", "coast", "desert"],
+      "resource_cost": {
+        "materials": 6
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills",
+        "coast",
+        "desert"
+      ],
       "slot_type": "specialist",
       "slots": 1,
-      "yields": {"insight": 15},
-      "draw_per_turn": 1,
-      "max_hand_size_bonus": 1,
-      "genius_chance_bonus": 0.22,
+      "yields": {
+        "insight": 16
+      },
       "stackable": true,
-      "chain": "knowledge",
       "mesh_type": "library",
       "risk": {},
-      "description": "Burns on build. Evolves Clay Archive. 1 Specialist: +15 Insight, +1 Draw/t, +1 Max Hand/Lv, +22% Genius chance."
+      "description": "Evolves Royal Scribery. 1 Specialist: +16 Ins, +1 Draw/t, +1 Max Hand/Lv, +22% Genius.",
+      "unlock_tech": "writing_laws",
+      "evolves_from": "royal_scribery",
+      "draw_per_turn": 1,
+      "max_hand_size_bonus": 1,
+      "genius_chance_bonus": 0.22
     },
     {
       "id": "aqueduct",
       "name": "Grand Aqueduct",
       "type": "STRUCTURE",
-      "age": 3,
+      "age": 4,
       "rarity": "uncommon",
-      "shop_cost": {"materials": 5, "food": 2},
+      "shop_cost": {
+        "materials": 5,
+        "food": 2
+      },
       "ap_cost": 1,
-      "resource_cost": {"materials": 6},
-      "unlock_tech": "classical_geometry",
-      "keywords": ["exhaust"],
-      "evolves_from": "irrigation_canal",
-      "biomes": ["plains", "hills", "desert", "coast"],
+      "resource_cost": {
+        "materials": 6
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills",
+        "desert",
+        "coast"
+      ],
       "slot_type": "none",
       "slots": 0,
-      "yields": {"food": 8},
-      "housing_cap": 3,
-      "food_storage_cap": 16,
-      "chains_freshwater": true,
-      "defense_bonus": {"megadrought": 2, "bronze_collapse": 2},
+      "yields": {
+        "food": 9
+      },
       "stackable": true,
-      "chain": "water",
       "mesh_type": "aqueduct",
       "risk": {},
-      "description": "Passive. Chains Fresh Water! +8 Food, +3 Housing, +16 Storage Cap, & +2 Drought/Collapse Def."
+      "description": "Passive. Evolves Irrigation Canal & chains Fresh Water! +9 Food, +3 Housing, +18 Food Cap.",
+      "unlock_tech": "classical_geometry",
+      "evolves_from": "irrigation_canal",
+      "housing_cap": 3,
+      "food_storage_cap": 18,
+      "chains_freshwater": true,
+      "defense_bonus": {
+        "megadrought": 3,
+        "antonine_plague": 2
+      }
     },
     {
       "id": "trade_port",
       "name": "Maritime Trade Port",
       "type": "STRUCTURE",
-      "age": 3,
+      "age": 4,
       "rarity": "common",
-      "shop_cost": {"materials": 4, "food": 2},
+      "shop_cost": {
+        "materials": 4,
+        "food": 2
+      },
       "ap_cost": 1,
-      "resource_cost": {"materials": 5},
-      "unlock_tech": "sailing_compass",
-      "keywords": ["exhaust"],
-      "biomes": ["coast", "ocean"],
+      "resource_cost": {
+        "materials": 5
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "coast",
+        "ocean"
+      ],
       "slot_type": "normal",
       "slots": 1,
-      "yields": {"food": 5, "materials": 5, "insight": 4},
-      "trade_node": true,
+      "yields": {
+        "food": 6,
+        "materials": 6,
+        "insight": 4
+      },
       "stackable": true,
-      "chain": "trade",
       "mesh_type": "port",
-      "risk": {"bio": 1},
-      "description": "Coast/Ocean! Forms a Trade Network (+2 Food/Mat per linked Trade Port!). +5 Food, +5 Mat, +4 Insight."
+      "risk": {
+        "bio": 1
+      },
+      "description": "Coast/Ocean! Links Trade Network (+2 Food/Mat per linked port!).",
+      "unlock_tech": "sailing_compass",
+      "trade_node": true
     },
     {
-      "id": "observatory",
-      "name": "Grand Observatory",
+      "id": "philosophy_academy",
+      "name": "Classical Academy",
       "type": "STRUCTURE",
-      "age": 3,
+      "age": 4,
       "rarity": "rare",
-      "shop_cost": {"materials": 6, "food": 3},
+      "shop_cost": {
+        "food": 5,
+        "materials": 5
+      },
       "ap_cost": 1,
-      "resource_cost": {"materials": 6},
-      "unlock_tech": "astronomy",
-      "keywords": ["exhaust"],
-      "evolves_from": "watchtower",
-      "biomes": ["hills", "mountain", "desert"],
+      "resource_cost": {
+        "materials": 6
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills",
+        "coast"
+      ],
       "slot_type": "specialist",
       "slots": 1,
-      "yields": {"insight": 14},
-      "clarity_bonus": 0.45,
-      "defense_bonus": {"near_asteroid": 2, "chicxulub_impact": 1},
+      "yields": {
+        "insight": 14
+      },
       "stackable": true,
-      "chain": "knowledge",
-      "mesh_type": "observatory",
+      "mesh_type": "library",
       "risk": {},
-      "description": "Hills/Mountain/Desert. 1 Specialist: +14 Insight, +45% Horizon Clarity, unveils hidden Asteroids!"
+      "description": "1 Specialist: +14 Insight, converts -1 idle Normal \u2192 +1 Specialist/t, +20% Genius!",
+      "unlock_tech": "philosophy_logic",
+      "specialist_convert_per_turn": 1,
+      "genius_chance_bonus": 0.2
+    },
+    {
+      "id": "roman_road_hub",
+      "name": "Imperial Waystation",
+      "type": "STRUCTURE",
+      "age": 4,
+      "rarity": "common",
+      "shop_cost": {
+        "materials": 4
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 5
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills",
+        "desert",
+        "forest"
+      ],
+      "slot_type": "none",
+      "slots": 0,
+      "yields": {
+        "food": 5,
+        "materials": 6
+      },
+      "stackable": true,
+      "mesh_type": "hall",
+      "risk": {},
+      "description": "Passive logistics hub. +5 Food, +6 Mat, +2 Housing, +2 Imperial Overstretch Def.",
+      "unlock_tech": "paved_roads",
+      "housing_cap": 2,
+      "defense_bonus": {
+        "imperial_overstretch": 2
+      }
     },
     {
       "id": "quarantine_edict",
       "name": "Quarantine Edict",
       "type": "COUNTERMEASURE",
-      "age": 3,
+      "age": 4,
       "rarity": "uncommon",
-      "shop_cost": {"food": 3, "materials": 2},
+      "shop_cost": {
+        "food": 3,
+        "materials": 2
+      },
       "ap_cost": 1,
-      "resource_cost": {"food": 3},
-      "unlock_tech": "classical_medicine",
-      "keywords": ["retain", "exhaust"],
-      "counter_targets": ["black_death", "zoonotic_plague"],
+      "resource_cost": {
+        "food": 3
+      },
+      "keywords": [
+        "retain",
+        "exhaust"
+      ],
+      "counter_targets": [
+        "antonine_plague",
+        "black_death",
+        "zoonotic_plague"
+      ],
       "counter_mode": "delay",
-      "delay_turns": 3,
-      "effect": {"insight": 4},
       "risk": {},
-      "description": "Retain. Burns on play. Delays Black Death by 3t or shortens active Pandemic by 2t; +4 Insight."
+      "description": "Retain. Delays Plagues by 3t or shortens active Pandemic by 2t; +4 Insight.",
+      "delay_turns": 3,
+      "effect": {
+        "insight": 4
+      },
+      "unlock_tech": "classical_medicine"
     },
     {
       "id": "celestial_chart",
       "name": "Celestial Star Chart",
       "type": "POLICY",
-      "age": 3,
+      "age": 4,
       "rarity": "common",
-      "shop_cost": {"food": 2, "materials": 2},
+      "shop_cost": {
+        "food": 2,
+        "materials": 2
+      },
       "ap_cost": 1,
       "resource_cost": {},
-      "unlock_tech": "astronomy",
-      "keywords": ["exhaust"],
-      "effect": {"insight": 8, "draw": 2, "clarity_boost": 0.15},
+      "keywords": [
+        "exhaust"
+      ],
+      "effect": {
+        "insight": 10,
+        "draw": 2,
+        "clarity_boost": 0.2
+      },
       "risk": {},
-      "description": "Burns on play. Gain +8 Insight, +15% Horizon Clarity, and draw 2 cards."
+      "description": "Burns on play. +10 Insight, +20% Horizon Clarity, draw 2 cards.",
+      "unlock_tech": "astronomy"
     },
     {
       "id": "relic_alexandria",
       "name": "Scrolls of Alexandria",
       "type": "RELIC",
-      "age": 3,
+      "age": 4,
       "rarity": "relic",
-      "shop_cost": {"materials": 8},
+      "shop_cost": {
+        "materials": 8
+      },
       "ap_cost": 0,
       "resource_cost": {},
-      "keywords": ["innate", "exhaust"],
-      "effect": {"insight": 16, "draw": 2},
+      "keywords": [
+        "innate",
+        "exhaust"
+      ],
+      "effect": {
+        "insight": 18,
+        "draw": 2
+      },
       "risk": {},
-      "description": "Relic (Innate, 0 AP). Burns on play. +16 Insight and draw 2 cards."
+      "description": "Relic (Innate, 0 AP). +18 Insight and draw 2 cards."
+    },
+    {
+      "id": "feudal_manor",
+      "name": "Three-Field Manor",
+      "type": "STRUCTURE",
+      "age": 5,
+      "rarity": "common",
+      "shop_cost": {
+        "materials": 5,
+        "food": 2
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 5
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "forest"
+      ],
+      "slot_type": "normal",
+      "slots": 1,
+      "yields": {
+        "food": 13,
+        "materials": 3
+      },
+      "stackable": true,
+      "mesh_type": "farm",
+      "risk": {},
+      "description": "Evolves River Farmstead. 1 Normal: +13 Food, +3 Mat, +3 Housing.",
+      "unlock_tech": "three_field_plow",
+      "evolves_from": "river_farmstead",
+      "housing_cap": 3
+    },
+    {
+      "id": "windmill_mill",
+      "name": "Windmill & Watermill",
+      "type": "STRUCTURE",
+      "age": 5,
+      "rarity": "common",
+      "shop_cost": {
+        "materials": 5
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 5
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills",
+        "coast"
+      ],
+      "slot_type": "normal",
+      "slots": 1,
+      "yields": {
+        "food": 8,
+        "materials": 8
+      },
+      "stackable": true,
+      "mesh_type": "windmill",
+      "risk": {},
+      "description": "1 Normal: +8 Food, +8 Materials, +16 Food Storage Cap.",
+      "unlock_tech": "watermills_windmills",
+      "food_storage_cap": 16
+    },
+    {
+      "id": "guildhall",
+      "name": "Merchant Guildhall",
+      "type": "STRUCTURE",
+      "age": 5,
+      "rarity": "uncommon",
+      "shop_cost": {
+        "materials": 6,
+        "food": 3
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 6
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "coast",
+        "hills"
+      ],
+      "slot_type": "specialist",
+      "slots": 1,
+      "yields": {
+        "materials": 12,
+        "insight": 8
+      },
+      "stackable": true,
+      "mesh_type": "hall",
+      "risk": {},
+      "description": "1 Specialist: +12 Mat, +8 Ins, +1 Max Hand/Lv, trains +1 Specialist/t, Trade Node!",
+      "unlock_tech": "medieval_guilds",
+      "max_hand_size_bonus": 1,
+      "specialist_convert_per_turn": 1,
+      "trade_node": true
+    },
+    {
+      "id": "castle_keep",
+      "name": "Citadel Keep",
+      "type": "STRUCTURE",
+      "age": 5,
+      "rarity": "uncommon",
+      "shop_cost": {
+        "materials": 6,
+        "food": 2
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 7
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "hills",
+        "mountain",
+        "plains"
+      ],
+      "slot_type": "none",
+      "slots": 0,
+      "yields": {
+        "materials": 4,
+        "warmth": 4
+      },
+      "stackable": true,
+      "mesh_type": "castle",
+      "risk": {},
+      "description": "Passive Fortress! +4 Housing, +4 Warmth, +3 Steppe Horde & Collapse Def.",
+      "unlock_tech": "castle_fortification",
+      "housing_cap": 4,
+      "defense_bonus": {
+        "steppe_horde": 3,
+        "imperial_overstretch": 3
+      }
+    },
+    {
+      "id": "cathedral_university",
+      "name": "Cathedral University",
+      "type": "STRUCTURE",
+      "age": 5,
+      "rarity": "rare",
+      "shop_cost": {
+        "materials": 7,
+        "food": 4
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 7
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills",
+        "coast"
+      ],
+      "slot_type": "specialist",
+      "slots": 1,
+      "yields": {
+        "insight": 22
+      },
+      "stackable": true,
+      "mesh_type": "cathedral",
+      "risk": {},
+      "description": "Evolves Great Library. 1 Specialist: +22 Ins, +1 Draw/t, +25% Genius chance.",
+      "unlock_tech": "algebra_paper",
+      "evolves_from": "great_library",
+      "draw_per_turn": 1,
+      "max_hand_size_bonus": 1,
+      "genius_chance_bonus": 0.25
+    },
+    {
+      "id": "alchemical_lab",
+      "name": "Alchemical Workshop",
+      "type": "STRUCTURE",
+      "age": 5,
+      "rarity": "uncommon",
+      "shop_cost": {
+        "materials": 5,
+        "food": 3
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 6
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "hills",
+        "plains",
+        "mountain"
+      ],
+      "slot_type": "specialist",
+      "slots": 1,
+      "yields": {
+        "materials": 10,
+        "insight": 12
+      },
+      "stackable": true,
+      "mesh_type": "foundry",
+      "risk": {},
+      "description": "1 Specialist: +10 Materials, +12 Insight, +2 Steppe Horde Defense.",
+      "unlock_tech": "alchemy_gunpowder",
+      "defense_bonus": {
+        "steppe_horde": 2
+      }
+    },
+    {
+      "id": "plague_sanctuary",
+      "name": "Monastic Infirmary",
+      "type": "STRUCTURE",
+      "age": 5,
+      "rarity": "uncommon",
+      "shop_cost": {
+        "food": 4,
+        "materials": 4
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 5
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "forest",
+        "hills"
+      ],
+      "slot_type": "specialist",
+      "slots": 1,
+      "yields": {
+        "food": 5,
+        "insight": 6
+      },
+      "stackable": true,
+      "mesh_type": "apothecary",
+      "risk": {},
+      "description": "Evolves Herb Apothecary. -0.35 Mort, +3 Black Death & Plague Defense!",
+      "unlock_tech": "scholastic_hospitals",
+      "evolves_from": "herb_apothecary",
+      "mortality_reduction": 0.35,
+      "defense_bonus": {
+        "black_death": 3,
+        "antonine_plague": 3
+      }
+    },
+    {
+      "id": "bastion_volley",
+      "name": "Gunpowder Bastion Volley",
+      "type": "COUNTERMEASURE",
+      "age": 5,
+      "rarity": "uncommon",
+      "shop_cost": {
+        "materials": 5
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 4
+      },
+      "keywords": [
+        "retain",
+        "exhaust"
+      ],
+      "counter_targets": [
+        "steppe_horde",
+        "sea_peoples",
+        "imperial_overstretch"
+      ],
+      "counter_mode": "neutralize",
+      "risk": {},
+      "description": "Retain. Neutralizes Steppe Horde Invasion or Imperial Overstretch!",
+      "effect": {
+        "materials": 4
+      },
+      "unlock_tech": "alchemy_gunpowder"
+    },
+    {
+      "id": "guild_charter",
+      "name": "Royal Guild Charter",
+      "type": "POLICY",
+      "age": 5,
+      "rarity": "common",
+      "shop_cost": {
+        "food": 3,
+        "materials": 3
+      },
+      "ap_cost": 1,
+      "resource_cost": {},
+      "keywords": [
+        "exhaust"
+      ],
+      "effect": {
+        "materials": 10,
+        "food": 8,
+        "draw": 2
+      },
+      "risk": {},
+      "description": "Burns on play. +10 Mat, +8 Food, draw 2 cards.",
+      "unlock_tech": "magnetic_navigation"
+    },
+    {
+      "id": "relic_astrolabe",
+      "name": "Brass Astrolabe of Cordoba",
+      "type": "RELIC",
+      "age": 5,
+      "rarity": "relic",
+      "shop_cost": {
+        "materials": 9
+      },
+      "ap_cost": 0,
+      "resource_cost": {},
+      "keywords": [
+        "innate",
+        "exhaust"
+      ],
+      "effect": {
+        "insight": 22,
+        "materials": 10,
+        "draw": 2
+      },
+      "risk": {},
+      "description": "Relic (Innate, 0 AP). +22 Insight, +10 Mat, draw 2 cards."
+    },
+    {
+      "id": "printing_house",
+      "name": "Movable-Type Press",
+      "type": "STRUCTURE",
+      "age": 6,
+      "rarity": "common",
+      "shop_cost": {
+        "materials": 5,
+        "food": 3
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 6
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills",
+        "coast"
+      ],
+      "slot_type": "specialist",
+      "slots": 1,
+      "yields": {
+        "insight": 24
+      },
+      "stackable": true,
+      "mesh_type": "library",
+      "risk": {},
+      "description": "1 Specialist: +24 Insight, +1 Draw/t, +20% Genius chance!",
+      "unlock_tech": "printing_press",
+      "draw_per_turn": 1,
+      "genius_chance_bonus": 0.2
+    },
+    {
+      "id": "oceanic_exchange",
+      "name": "Oceanic Spice Exchange",
+      "type": "STRUCTURE",
+      "age": 6,
+      "rarity": "common",
+      "shop_cost": {
+        "materials": 6,
+        "food": 3
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 6
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "coast",
+        "ocean"
+      ],
+      "slot_type": "normal",
+      "slots": 1,
+      "yields": {
+        "food": 12,
+        "materials": 12,
+        "insight": 8
+      },
+      "stackable": true,
+      "mesh_type": "port",
+      "risk": {
+        "bio": 1
+      },
+      "description": "Evolves Maritime Trade Port. Coast/Ocean Trade Node (+Food/Mat per linked port!).",
+      "unlock_tech": "ocean_caravels",
+      "evolves_from": "trade_port",
+      "trade_node": true
+    },
+    {
+      "id": "observatory",
+      "name": "Grand Observatory",
+      "type": "STRUCTURE",
+      "age": 6,
+      "rarity": "rare",
+      "shop_cost": {
+        "materials": 6,
+        "food": 3
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 7
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "hills",
+        "mountain",
+        "desert"
+      ],
+      "slot_type": "specialist",
+      "slots": 1,
+      "yields": {
+        "insight": 20
+      },
+      "stackable": true,
+      "mesh_type": "observatory",
+      "risk": {},
+      "description": "Evolves Watchtower. 1 Specialist: +20 Insight, +45% Clarity, +2 Asteroid Defense!",
+      "unlock_tech": "heliocentrism_optics",
+      "evolves_from": "watchtower",
+      "clarity_bonus": 0.45,
+      "defense_bonus": {
+        "near_asteroid": 2,
+        "chicxulub_impact": 1
+      }
+    },
+    {
+      "id": "royal_academy",
+      "name": "Royal Science Academy",
+      "type": "STRUCTURE",
+      "age": 6,
+      "rarity": "rare",
+      "shop_cost": {
+        "materials": 7,
+        "food": 4
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 8
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills",
+        "coast"
+      ],
+      "slot_type": "specialist",
+      "slots": 1,
+      "yields": {
+        "insight": 30
+      },
+      "stackable": true,
+      "mesh_type": "university",
+      "risk": {},
+      "description": "Evolves Cathedral University. 1 Specialist: +30 Ins, +1 Draw, +1 Max Hand/Lv, +28% Genius.",
+      "unlock_tech": "scientific_method",
+      "evolves_from": "cathedral_university",
+      "draw_per_turn": 1,
+      "max_hand_size_bonus": 1,
+      "genius_chance_bonus": 0.28
+    },
+    {
+      "id": "central_bank",
+      "name": "Renaissance Bank",
+      "type": "STRUCTURE",
+      "age": 6,
+      "rarity": "uncommon",
+      "shop_cost": {
+        "materials": 6,
+        "food": 3
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 6
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "coast",
+        "hills"
+      ],
+      "slot_type": "specialist",
+      "slots": 1,
+      "yields": {
+        "food": 10,
+        "materials": 14,
+        "insight": 10
+      },
+      "stackable": true,
+      "mesh_type": "bank",
+      "risk": {},
+      "description": "1 Specialist: +10 Food, +14 Mat, +10 Ins, Trade Node, +2 Religious Wars Def.",
+      "unlock_tech": "modern_banking",
+      "trade_node": true,
+      "defense_bonus": {
+        "religious_wars": 2
+      }
+    },
+    {
+      "id": "coke_smelter",
+      "name": "Blast Furnace Works",
+      "type": "STRUCTURE",
+      "age": 6,
+      "rarity": "common",
+      "shop_cost": {
+        "materials": 6
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 6
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "hills",
+        "mountain",
+        "plains"
+      ],
+      "slot_type": "normal",
+      "slots": 1,
+      "yields": {
+        "materials": 16,
+        "warmth": 4
+      },
+      "stackable": true,
+      "mesh_type": "foundry",
+      "risk": {
+        "eco": 1
+      },
+      "description": "Evolves Iron Foundry. 1 Normal: +16 Materials, +4 Warmth (+1 ECO risk).",
+      "unlock_tech": "metallurgical_coke",
+      "evolves_from": "iron_foundry"
+    },
+    {
+      "id": "variolation_edict",
+      "name": "Variolation Campaign",
+      "type": "COUNTERMEASURE",
+      "age": 6,
+      "rarity": "uncommon",
+      "shop_cost": {
+        "food": 4,
+        "materials": 3
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "food": 4
+      },
+      "keywords": [
+        "retain",
+        "exhaust"
+      ],
+      "counter_targets": [
+        "columbian_plague",
+        "black_death",
+        "antonine_plague"
+      ],
+      "counter_mode": "neutralize",
+      "risk": {},
+      "description": "Retain. Neutralizes Columbian Pandemic or Black Death!",
+      "effect": {
+        "insight": 8
+      },
+      "unlock_tech": "anatomy_quarantine"
+    },
+    {
+      "id": "scientific_treatise",
+      "name": "Principia Treatise",
+      "type": "POLICY",
+      "age": 6,
+      "rarity": "uncommon",
+      "shop_cost": {
+        "materials": 4,
+        "food": 2
+      },
+      "ap_cost": 1,
+      "resource_cost": {},
+      "keywords": [
+        "exhaust"
+      ],
+      "effect": {
+        "insight": 22,
+        "draw": 2,
+        "clarity_boost": 0.2
+      },
+      "risk": {},
+      "description": "Burns on play. +22 Insight, +20% Clarity, draw 2 cards.",
+      "unlock_tech": "calculus_mechanics"
+    },
+    {
+      "id": "relic_gutenberg",
+      "name": "First Printed Folio",
+      "type": "RELIC",
+      "age": 6,
+      "rarity": "relic",
+      "shop_cost": {
+        "materials": 10
+      },
+      "ap_cost": 0,
+      "resource_cost": {},
+      "keywords": [
+        "innate",
+        "exhaust"
+      ],
+      "effect": {
+        "insight": 28,
+        "materials": 10,
+        "draw": 2
+      },
+      "risk": {},
+      "description": "Relic (Innate, 0 AP). +28 Insight, +10 Mat, draw 2 cards."
     },
     {
       "id": "coal_plant",
       "name": "Coal Power Plant",
       "type": "STRUCTURE",
-      "age": 4,
+      "age": 7,
       "rarity": "common",
-      "shop_cost": {"materials": 5},
+      "shop_cost": {
+        "materials": 6
+      },
       "ap_cost": 1,
-      "resource_cost": {"materials": 6},
-      "unlock_tech": "steam_industry",
-      "keywords": ["exhaust"],
-      "biomes": ["hills", "plains", "mountain"],
+      "resource_cost": {
+        "materials": 7
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "hills",
+        "plains",
+        "mountain"
+      ],
       "slot_type": "normal",
       "slots": 1,
-      "yields": {"materials": 4},
-      "power_output": 6,
-      "carbon_per_turn": 2,
+      "yields": {
+        "materials": 6
+      },
       "stackable": true,
-      "chain": "power",
       "mesh_type": "coal_plant",
-      "risk": {"eco": 2},
-      "description": "Generates +6 Power & +4 Mat/t, but adds +2 Carbon Heat/t (speeds up Climate Tipping!)."
+      "risk": {
+        "eco": 2
+      },
+      "description": "+8 Power & +6 Mat/t, but adds +2 Carbon Heat/t (watch Climate Tipping!).",
+      "unlock_tech": "steam_industry",
+      "power_output": 8,
+      "carbon_per_turn": 2
     },
     {
       "id": "steel_factory",
       "name": "Steel & Rail Factory",
       "type": "STRUCTURE",
-      "age": 4,
+      "age": 7,
       "rarity": "common",
-      "shop_cost": {"materials": 6, "food": 2},
+      "shop_cost": {
+        "materials": 7,
+        "food": 2
+      },
       "ap_cost": 1,
-      "resource_cost": {"materials": 7},
-      "unlock_tech": "steam_industry",
-      "keywords": ["exhaust"],
-      "evolves_from": "iron_foundry",
-      "biomes": ["plains", "hills", "coast"],
+      "resource_cost": {
+        "materials": 8
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills",
+        "coast"
+      ],
       "slot_type": "normal",
       "slots": 1,
-      "yields": {"materials": 16, "food": 4},
-      "power_demand": 3,
-      "carbon_per_turn": 1,
+      "yields": {
+        "materials": 22,
+        "food": 6
+      },
       "stackable": true,
-      "chain": "industry",
       "mesh_type": "factory",
-      "risk": {"eco": 1},
-      "description": "Uses 3 Power. Powered = 150% output! Evolves Iron Foundry. +16 Mat, +4 Food (+1 Carbon/t)."
+      "risk": {
+        "eco": 1
+      },
+      "description": "Uses 3 Power (Powered = 150%!). Evolves Blast Furnace. +22 Mat, +6 Food (+1 CO2/t).",
+      "unlock_tech": "steam_industry",
+      "evolves_from": "coke_smelter",
+      "power_demand": 3,
+      "carbon_per_turn": 1
     },
     {
-      "id": "nuclear_plant",
-      "name": "Nuclear Power Plant",
+      "id": "hydro_dam",
+      "name": "Hydroelectric Dam",
       "type": "STRUCTURE",
-      "age": 4,
-      "rarity": "rare",
-      "shop_cost": {"materials": 8, "food": 3},
+      "age": 7,
+      "rarity": "uncommon",
+      "shop_cost": {
+        "materials": 7,
+        "food": 2
+      },
       "ap_cost": 1,
-      "resource_cost": {"materials": 9},
-      "unlock_tech": "nuclear_fission",
-      "keywords": ["exhaust"],
-      "biomes": ["coast", "plains", "hills", "desert"],
-      "slot_type": "specialist",
+      "resource_cost": {
+        "materials": 8
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "hills",
+        "mountain",
+        "plains",
+        "coast"
+      ],
+      "slot_type": "normal",
       "slots": 1,
-      "yields": {"insight": 6},
-      "power_output": 14,
-      "carbon_per_turn": 0,
+      "yields": {
+        "food": 6,
+        "materials": 6
+      },
       "stackable": true,
-      "chain": "power",
-      "mesh_type": "nuclear_plant",
-      "risk": {"hub": 2},
-      "description": "1 Specialist: +14 ZERO-CARBON Power & +6 Insight! Adds +2 Hubris/Nuclear risk."
+      "mesh_type": "aqueduct",
+      "risk": {},
+      "description": "Fresh Water! +10 ZERO-CARBON Power & +6 Food/Mat (cools -1 CO2/t).",
+      "unlock_tech": "hydro_turbines",
+      "requires_freshwater": true,
+      "power_output": 10,
+      "carbon_per_turn": -1
     },
     {
       "id": "modern_hospital",
       "name": "Modern Hospital",
       "type": "STRUCTURE",
-      "age": 4,
+      "age": 7,
       "rarity": "uncommon",
-      "shop_cost": {"food": 5, "materials": 5},
+      "shop_cost": {
+        "food": 5,
+        "materials": 5
+      },
       "ap_cost": 1,
-      "resource_cost": {"materials": 7},
-      "unlock_tech": "germ_theory",
-      "keywords": ["exhaust"],
-      "evolves_from": "herb_apothecary",
-      "biomes": ["plains", "forest", "coast", "hills"],
+      "resource_cost": {
+        "materials": 7
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "forest",
+        "coast",
+        "hills"
+      ],
       "slot_type": "specialist",
       "slots": 1,
-      "yields": {"food": 6, "insight": 8},
-      "housing_cap": 3,
-      "mortality_reduction": 0.40,
-      "dependent_reduction": 0.30,
-      "defense_bonus": {"spanish_flu": 3, "black_death": 3, "bioweapon": 2},
+      "yields": {
+        "food": 8,
+        "insight": 12
+      },
       "stackable": true,
-      "chain": "medicine",
       "mesh_type": "hospital",
       "risk": {},
-      "description": "Evolves Apothecary. 1 Specialist: +6 Food, +8 Ins, -0.40 Mort, +3 Pandemic Def."
+      "description": "Evolves Infirmary. 1 Specialist: +8 Food, +12 Ins, -0.40 Mort, +3 Pandemic Def.",
+      "unlock_tech": "germ_theory",
+      "evolves_from": "plague_sanctuary",
+      "housing_cap": 4,
+      "mortality_reduction": 0.4,
+      "dependent_reduction": 0.3,
+      "defense_bonus": {
+        "spanish_flu": 3,
+        "columbian_plague": 3,
+        "bioweapon": 2
+      }
     },
     {
       "id": "research_university",
       "name": "Research University",
       "type": "STRUCTURE",
-      "age": 4,
+      "age": 7,
       "rarity": "uncommon",
-      "shop_cost": {"food": 6, "materials": 6},
+      "shop_cost": {
+        "food": 6,
+        "materials": 6
+      },
       "ap_cost": 1,
-      "resource_cost": {"materials": 8},
-      "unlock_tech": "electricity_grid",
-      "keywords": ["exhaust"],
-      "evolves_from": "great_library",
-      "biomes": ["plains", "hills", "coast"],
+      "resource_cost": {
+        "materials": 8
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills",
+        "coast"
+      ],
       "slot_type": "specialist",
       "slots": 1,
-      "yields": {"insight": 26},
+      "yields": {
+        "insight": 36
+      },
+      "stackable": true,
+      "mesh_type": "university",
+      "risk": {},
+      "description": "Uses 3 Power. Evolves Royal Academy. 1 Specialist: +36 Ins, +1 Draw, +1 Max Hand/Lv.",
+      "unlock_tech": "electricity_grid",
+      "evolves_from": "royal_academy",
       "power_demand": 3,
       "draw_per_turn": 1,
       "max_hand_size_bonus": 1,
-      "genius_chance_bonus": 0.28,
-      "stackable": true,
-      "chain": "knowledge",
-      "mesh_type": "university",
-      "risk": {},
-      "description": "Uses 3 Power. Evolves Great Library. 1 Specialist: +26 Ins, +1 Draw, +1 Max Hand/Lv, +28% Genius."
+      "genius_chance_bonus": 0.3
     },
     {
-      "id": "orbital_radar",
-      "name": "Orbital Launchpad",
+      "id": "rail_depot",
+      "name": "Rail Freight Hub",
       "type": "STRUCTURE",
-      "age": 4,
-      "rarity": "rare",
-      "shop_cost": {"materials": 8, "food": 3},
+      "age": 7,
+      "rarity": "common",
+      "shop_cost": {
+        "materials": 6
+      },
       "ap_cost": 1,
-      "resource_cost": {"materials": 9},
-      "unlock_tech": "rocketry_radar",
-      "keywords": ["exhaust"],
-      "evolves_from": "observatory",
-      "biomes": ["coast", "desert", "plains"],
-      "slot_type": "specialist",
+      "resource_cost": {
+        "materials": 6
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills",
+        "desert",
+        "coast"
+      ],
+      "slot_type": "normal",
       "slots": 1,
-      "yields": {"insight": 16, "materials": 6},
-      "power_demand": 4,
-      "clarity_bonus": 0.65,
-      "defense_bonus": {"near_asteroid": 4, "chicxulub_impact": 3, "nuclear_winter": 2},
+      "yields": {
+        "food": 10,
+        "materials": 14
+      },
       "stackable": true,
-      "chain": "space",
+      "mesh_type": "factory",
+      "risk": {},
+      "description": "Uses 2 Power. Trade Node! +10 Food, +14 Mat, +20 Food Storage Cap.",
+      "unlock_tech": "bessemer_rail",
+      "power_demand": 2,
+      "trade_node": true,
+      "food_storage_cap": 20
+    },
+    {
+      "id": "fertilizer_works",
+      "name": "Fertilizer Works",
+      "type": "STRUCTURE",
+      "age": 7,
+      "rarity": "common",
+      "shop_cost": {
+        "materials": 6
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 7
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "coast",
+        "desert"
+      ],
+      "slot_type": "normal",
+      "slots": 1,
+      "yields": {
+        "food": 24
+      },
+      "stackable": true,
+      "mesh_type": "factory",
+      "risk": {
+        "eco": 1
+      },
+      "description": "Uses 2 Power. +24 Food/t (+1 CO2/t). Ends Industrial famine!",
+      "unlock_tech": "haber_fertilizer",
+      "power_demand": 2,
+      "carbon_per_turn": 1
+    },
+    {
+      "id": "airfield_hub",
+      "name": "Continental Airfield",
+      "type": "STRUCTURE",
+      "age": 7,
+      "rarity": "uncommon",
+      "shop_cost": {
+        "materials": 7
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 7
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "desert",
+        "coast"
+      ],
+      "slot_type": "normal",
+      "slots": 1,
+      "yields": {
+        "materials": 12,
+        "insight": 14
+      },
+      "stackable": true,
       "mesh_type": "launchpad",
       "risk": {},
-      "description": "Uses 4 Power. 1 Specialist: +65% Horizon Clarity, +16 Ins, counters Asteroid Impacts!"
+      "description": "Uses 2 Power. +12 Mat, +14 Ins, +25% Clarity, Trade Node.",
+      "unlock_tech": "internal_combustion",
+      "power_demand": 2,
+      "clarity_bonus": 0.25,
+      "trade_node": true
     },
     {
       "id": "mass_vaccination",
       "name": "Mass Vaccination",
       "type": "COUNTERMEASURE",
-      "age": 4,
+      "age": 7,
       "rarity": "uncommon",
-      "shop_cost": {"food": 4, "materials": 3},
+      "shop_cost": {
+        "food": 4,
+        "materials": 3
+      },
       "ap_cost": 1,
-      "resource_cost": {"food": 4},
-      "unlock_tech": "germ_theory",
-      "keywords": ["retain", "exhaust"],
-      "counter_targets": ["spanish_flu", "black_death", "bioweapon"],
+      "resource_cost": {
+        "food": 4
+      },
+      "keywords": [
+        "retain",
+        "exhaust"
+      ],
+      "counter_targets": [
+        "spanish_flu",
+        "columbian_plague",
+        "bioweapon"
+      ],
       "counter_mode": "neutralize",
-      "effect": {"insight": 5},
       "risk": {},
-      "description": "Retain. Burns on play. Neutralizes Spanish Flu, Black Death, or Engineered Bioweapon!"
+      "description": "Retain. Neutralizes 1918 Superpandemic, Columbian Plague, or Bioweapon!",
+      "effect": {
+        "insight": 8
+      },
+      "unlock_tech": "germ_theory"
+    },
+    {
+      "id": "clean_air_act",
+      "name": "Clean Air & Safety Act",
+      "type": "COUNTERMEASURE",
+      "age": 7,
+      "rarity": "uncommon",
+      "shop_cost": {
+        "materials": 5
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 4
+      },
+      "keywords": [
+        "retain",
+        "exhaust"
+      ],
+      "counter_targets": [
+        "coal_smog",
+        "great_depression"
+      ],
+      "counter_mode": "neutralize",
+      "risk": {
+        "eco": -2
+      },
+      "description": "Retain. Neutralizes Industrial Smog Collapse or Depression Cascade (-2 ECO risk)!",
+      "effect": {
+        "insight": 8
+      },
+      "unlock_tech": "public_sanitation"
+    },
+    {
+      "id": "relic_dynamo",
+      "name": "Faraday Prime Dynamo",
+      "type": "RELIC",
+      "age": 7,
+      "rarity": "relic",
+      "shop_cost": {
+        "materials": 10
+      },
+      "ap_cost": 0,
+      "resource_cost": {},
+      "keywords": [
+        "innate",
+        "exhaust"
+      ],
+      "effect": {
+        "materials": 16,
+        "insight": 24,
+        "draw": 2
+      },
+      "risk": {},
+      "description": "Relic (Innate, 0 AP). +16 Materials, +24 Insight, draw 2 cards."
+    },
+    {
+      "id": "nuclear_plant",
+      "name": "Nuclear Power Plant",
+      "type": "STRUCTURE",
+      "age": 8,
+      "rarity": "rare",
+      "shop_cost": {
+        "materials": 8,
+        "food": 3
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 9
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "coast",
+        "plains",
+        "hills",
+        "desert"
+      ],
+      "slot_type": "specialist",
+      "slots": 1,
+      "yields": {
+        "insight": 10
+      },
+      "stackable": true,
+      "mesh_type": "nuclear_plant",
+      "risk": {
+        "hub": 2
+      },
+      "description": "1 Specialist: +18 ZERO-CARBON Power & +10 Insight! (+2 Hubris risk).",
+      "unlock_tech": "nuclear_fission",
+      "power_output": 18,
+      "carbon_per_turn": 0
+    },
+    {
+      "id": "orbital_radar",
+      "name": "Orbital Launchpad",
+      "type": "STRUCTURE",
+      "age": 8,
+      "rarity": "rare",
+      "shop_cost": {
+        "materials": 8,
+        "food": 3
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 9
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "coast",
+        "desert",
+        "plains"
+      ],
+      "slot_type": "specialist",
+      "slots": 1,
+      "yields": {
+        "insight": 24,
+        "materials": 10
+      },
+      "stackable": true,
+      "mesh_type": "launchpad",
+      "risk": {},
+      "description": "Uses 4 Power. Evolves Observatory. +65% Clarity & +3 Chicxulub Asteroid Def!",
+      "unlock_tech": "rocketry_radar",
+      "evolves_from": "observatory",
+      "power_demand": 4,
+      "clarity_bonus": 0.65,
+      "defense_bonus": {
+        "near_asteroid": 4,
+        "chicxulub_impact": 3,
+        "nuclear_winter": 2
+      }
+    },
+    {
+      "id": "cdc_biolab",
+      "name": "Global Bio-Defense Lab",
+      "type": "STRUCTURE",
+      "age": 8,
+      "rarity": "uncommon",
+      "shop_cost": {
+        "food": 6,
+        "materials": 6
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 8
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "coast",
+        "forest"
+      ],
+      "slot_type": "specialist",
+      "slots": 1,
+      "yields": {
+        "food": 10,
+        "insight": 22
+      },
+      "stackable": true,
+      "mesh_type": "hospital",
+      "risk": {},
+      "description": "Uses 3 Power. -0.45 Mort, +4 Plague & Bioweapon Defense!",
+      "unlock_tech": "antibiotics_era",
+      "power_demand": 3,
+      "mortality_reduction": 0.45,
+      "defense_bonus": {
+        "spanish_flu": 4,
+        "bioweapon": 4,
+        "mirror_plague": 2
+      }
+    },
+    {
+      "id": "rehab_institute",
+      "name": "Accessibility Institute",
+      "type": "STRUCTURE",
+      "age": 8,
+      "rarity": "uncommon",
+      "shop_cost": {
+        "food": 5,
+        "materials": 5
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 7
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills",
+        "coast"
+      ],
+      "slot_type": "specialist",
+      "slots": 1,
+      "yields": {
+        "materials": 12,
+        "insight": 20
+      },
+      "stackable": true,
+      "mesh_type": "hospital",
+      "risk": {},
+      "description": "Uses 2 Power. +12 Mat, +20 Ins, -0.35 Dependent rate, +4 Housing!",
+      "unlock_tech": "assistive_medicine",
+      "power_demand": 2,
+      "dependent_reduction": 0.35,
+      "housing_cap": 4
+    },
+    {
+      "id": "agribusiness_hub",
+      "name": "Green Rev. Agribusiness",
+      "type": "STRUCTURE",
+      "age": 8,
+      "rarity": "common",
+      "shop_cost": {
+        "materials": 7
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 8
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "desert"
+      ],
+      "slot_type": "normal",
+      "slots": 1,
+      "yields": {
+        "food": 36,
+        "materials": 6
+      },
+      "stackable": true,
+      "mesh_type": "farm",
+      "risk": {},
+      "description": "Uses 3 Power. Evolves Three-Field Manor. +36 Food, +35 Food Storage Cap!",
+      "unlock_tech": "green_revolution",
+      "evolves_from": "feudal_manor",
+      "power_demand": 3,
+      "food_storage_cap": 35
+    },
+    {
+      "id": "mainframe_center",
+      "name": "Mainframe Computer Lab",
+      "type": "STRUCTURE",
+      "age": 8,
+      "rarity": "common",
+      "shop_cost": {
+        "materials": 7
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 8
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills",
+        "coast"
+      ],
+      "slot_type": "specialist",
+      "slots": 1,
+      "yields": {
+        "insight": 32
+      },
+      "stackable": true,
+      "mesh_type": "datacenter",
+      "risk": {},
+      "description": "Uses 4 Power. +6 Compute & +32 Insight!",
+      "unlock_tech": "early_computers",
+      "power_demand": 4,
+      "compute_output": 6
+    },
+    {
+      "id": "satellite_uplink",
+      "name": "Satellite Telemetry Dish",
+      "type": "STRUCTURE",
+      "age": 8,
+      "rarity": "uncommon",
+      "shop_cost": {
+        "materials": 7
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 8
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "hills",
+        "mountain",
+        "desert",
+        "coast"
+      ],
+      "slot_type": "specialist",
+      "slots": 1,
+      "yields": {
+        "insight": 22
+      },
+      "stackable": true,
+      "mesh_type": "observatory",
+      "risk": {},
+      "description": "Uses 3 Power. +50% Horizon Clarity, +2 Asteroid & Nuclear Defense!",
+      "unlock_tech": "orbital_satellites",
+      "power_demand": 3,
+      "clarity_bonus": 0.5,
+      "defense_bonus": {
+        "chicxulub_impact": 2,
+        "nuclear_winter": 2,
+        "ozone_collapse": 2
+      }
     },
     {
       "id": "deescalation_treaty",
       "name": "De-Escalation Treaty",
       "type": "COUNTERMEASURE",
-      "age": 4,
+      "age": 8,
       "rarity": "rare",
-      "shop_cost": {"materials": 5, "food": 4},
+      "shop_cost": {
+        "materials": 5,
+        "food": 4
+      },
       "ap_cost": 1,
-      "resource_cost": {"materials": 3},
-      "unlock_tech": "arms_control",
-      "keywords": ["retain", "exhaust"],
-      "counter_targets": ["nuclear_winter", "bronze_collapse"],
+      "resource_cost": {
+        "materials": 4
+      },
+      "keywords": [
+        "retain",
+        "exhaust"
+      ],
+      "counter_targets": [
+        "nuclear_winter",
+        "ozone_collapse",
+        "great_depression"
+      ],
       "counter_mode": "neutralize",
-      "effect": {"insight": 6},
-      "risk": {"hub": -2},
-      "description": "Retain. Burns on play. Neutralizes Global Nuclear Winter and reduces Hubris risk!"
+      "risk": {
+        "hub": -2
+      },
+      "description": "Retain. Neutralizes Global Nuclear Winter or Ozone Depletion (-2 Hubris)!",
+      "effect": {
+        "insight": 10
+      },
+      "unlock_tech": "arms_control"
     },
     {
       "id": "relic_manhattan",
       "name": "Chain Reaction Core",
       "type": "RELIC",
-      "age": 4,
+      "age": 8,
       "rarity": "relic",
-      "shop_cost": {"materials": 10},
+      "shop_cost": {
+        "materials": 11
+      },
       "ap_cost": 0,
       "resource_cost": {},
-      "keywords": ["innate", "exhaust"],
-      "effect": {"materials": 14, "insight": 20, "draw": 2},
-      "risk": {"hub": 1},
-      "description": "Relic (Innate, 0 AP). Burns on play. +14 Materials, +20 Insight, and draw 2 cards."
+      "keywords": [
+        "innate",
+        "exhaust"
+      ],
+      "effect": {
+        "materials": 18,
+        "insight": 28,
+        "draw": 2
+      },
+      "risk": {
+        "hub": 1
+      },
+      "description": "Relic (Innate, 0 AP). +18 Materials, +28 Insight, draw 2 cards."
     },
     {
-      "id": "compute_cluster",
-      "name": "Hyper-Compute Cluster",
+      "id": "fiber_exchange",
+      "name": "Global Fiber Exchange",
       "type": "STRUCTURE",
-      "age": 5,
+      "age": 9,
       "rarity": "common",
-      "shop_cost": {"materials": 7, "food": 3},
+      "shop_cost": {
+        "materials": 7,
+        "food": 3
+      },
       "ap_cost": 1,
-      "resource_cost": {"materials": 9},
-      "unlock_tech": "transistors_internet",
-      "keywords": ["exhaust"],
-      "biomes": ["plains", "hills", "desert", "coast"],
+      "resource_cost": {
+        "materials": 8
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "coast",
+        "plains",
+        "hills"
+      ],
       "slot_type": "specialist",
       "slots": 1,
-      "yields": {"insight": 36},
-      "power_demand": 5,
-      "compute_output": 8,
+      "yields": {
+        "insight": 38,
+        "materials": 10
+      },
       "stackable": true,
-      "chain": "compute",
       "mesh_type": "datacenter",
-      "risk": {"ai": 3},
-      "description": "Uses 5 Power. +8 Compute & +36 Insight! Warning: Unaligned Compute accelerates Rogue AGI!"
-    },
-    {
-      "id": "ai_safety_core",
-      "name": "AI Safety Institute",
-      "type": "STRUCTURE",
-      "age": 5,
-      "rarity": "uncommon",
-      "shop_cost": {"materials": 7, "food": 4},
-      "ap_cost": 1,
-      "resource_cost": {"materials": 8},
-      "unlock_tech": "ai_alignment",
-      "keywords": ["exhaust"],
-      "biomes": ["plains", "hills", "coast", "forest"],
-      "slot_type": "specialist",
-      "slots": 1,
-      "yields": {"insight": 24},
-      "power_demand": 3,
-      "alignment_output": 10,
-      "defense_bonus": {"unaligned_agi": 3, "grey_goo": 2},
-      "stackable": true,
-      "chain": "alignment",
-      "mesh_type": "ai_safety",
-      "risk": {"ai": -2},
-      "description": "1 Specialist: +10 AI Alignment, +24 Insight, & +3 AGI Defense! Keeps Compute aligned!"
-    },
-    {
-      "id": "fusion_grid",
-      "name": "Fusion Tokamak Grid",
-      "type": "STRUCTURE",
-      "age": 5,
-      "rarity": "uncommon",
-      "shop_cost": {"materials": 9},
-      "ap_cost": 1,
-      "resource_cost": {"materials": 10},
-      "unlock_tech": "nuclear_fusion",
-      "keywords": ["exhaust"],
-      "evolves_from": "nuclear_plant",
-      "biomes": ["plains", "coast", "desert", "hills"],
-      "slot_type": "specialist",
-      "slots": 1,
-      "yields": {"materials": 12, "insight": 14},
-      "power_output": 24,
-      "carbon_per_turn": -2,
-      "stackable": true,
-      "chain": "power",
-      "mesh_type": "fusion",
       "risk": {},
-      "description": "Evolves Nuclear Plant. 1 Specialist: +24 Clean Power, -2 Carbon Heat/t, +12 Mat, +14 Ins!"
+      "description": "Uses 4 Power. +8 Compute, +4 AI Alignment, Trade Node, +1 Draw/t!",
+      "unlock_tech": "transistors_internet",
+      "power_demand": 4,
+      "compute_output": 8,
+      "alignment_output": 4,
+      "trade_node": true,
+      "draw_per_turn": 1
+    },
+    {
+      "id": "solar_farm",
+      "name": "Solar & Wind Megafarm",
+      "type": "STRUCTURE",
+      "age": 9,
+      "rarity": "common",
+      "shop_cost": {
+        "materials": 7
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 8
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "desert",
+        "plains",
+        "coast",
+        "hills"
+      ],
+      "slot_type": "none",
+      "slots": 0,
+      "yields": {
+        "materials": 8
+      },
+      "stackable": true,
+      "mesh_type": "solar_farm",
+      "risk": {},
+      "description": "Passive Clean Power! +16 ZERO-CARBON Power & cools -2 Climate Heat/t!",
+      "unlock_tech": "solar_wind_renewables",
+      "power_output": 16,
+      "carbon_per_turn": -2,
+      "defense_bonus": {
+        "climate_tipping": 2
+      }
     },
     {
       "id": "atmospheric_scrubber",
       "name": "Atmospheric Scrubber",
       "type": "STRUCTURE",
-      "age": 5,
+      "age": 9,
       "rarity": "common",
-      "shop_cost": {"materials": 6},
+      "shop_cost": {
+        "materials": 7
+      },
       "ap_cost": 1,
-      "resource_cost": {"materials": 7},
-      "unlock_tech": "carbon_capture",
-      "keywords": ["exhaust"],
-      "biomes": ["plains", "desert", "hills", "mountain", "coast"],
+      "resource_cost": {
+        "materials": 8
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "desert",
+        "hills",
+        "mountain",
+        "coast"
+      ],
       "slot_type": "none",
       "slots": 0,
-      "yields": {"food": 8},
+      "yields": {
+        "food": 10
+      },
+      "stackable": true,
+      "mesh_type": "scrubber",
+      "risk": {
+        "eco": -2
+      },
+      "description": "Passive (uses 3 Power). Cools Climate Heat by -5/t & +3 Climate Tipping Def!",
+      "unlock_tech": "carbon_capture",
       "power_demand": 3,
       "carbon_per_turn": -5,
-      "defense_bonus": {"climate_tipping": 3},
+      "defense_bonus": {
+        "climate_tipping": 3
+      }
+    },
+    {
+      "id": "gene_lab",
+      "name": "CRISPR Genomics Center",
+      "type": "STRUCTURE",
+      "age": 9,
+      "rarity": "uncommon",
+      "shop_cost": {
+        "food": 6,
+        "materials": 7
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 8
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "forest",
+        "coast"
+      ],
+      "slot_type": "specialist",
+      "slots": 1,
+      "yields": {
+        "food": 14,
+        "insight": 32
+      },
       "stackable": true,
-      "chain": "climate",
-      "mesh_type": "scrubber",
-      "risk": {"eco": -2},
-      "description": "Passive (uses 3 Power). Cools Climate Heat by -5/t & +3 Climate Tipping Defense!"
+      "mesh_type": "biotech",
+      "risk": {},
+      "description": "Uses 3 Power. -0.45 Mort, +4 Bioweapon & Pandemic Defense!",
+      "unlock_tech": "crispr_genomics",
+      "power_demand": 3,
+      "mortality_reduction": 0.45,
+      "defense_bonus": {
+        "bioweapon": 4,
+        "spanish_flu": 4,
+        "mirror_plague": 3
+      }
+    },
+    {
+      "id": "cyber_grid",
+      "name": "Zero-Trust Cyber Hub",
+      "type": "STRUCTURE",
+      "age": 9,
+      "rarity": "uncommon",
+      "shop_cost": {
+        "materials": 7
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 8
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills",
+        "coast"
+      ],
+      "slot_type": "specialist",
+      "slots": 1,
+      "yields": {
+        "insight": 28
+      },
+      "stackable": true,
+      "mesh_type": "ai_safety",
+      "risk": {},
+      "description": "Uses 3 Power. +8 AI Alignment & +3 Cyber Blackout / AGI Defense!",
+      "unlock_tech": "global_cybersecurity",
+      "power_demand": 3,
+      "alignment_output": 8,
+      "defense_bonus": {
+        "cyber_blackout": 4,
+        "unaligned_agi": 2
+      }
+    },
+    {
+      "id": "orbital_megaport",
+      "name": "Reusable Orbital Port",
+      "type": "STRUCTURE",
+      "age": 9,
+      "rarity": "rare",
+      "shop_cost": {
+        "materials": 9
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 10
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "coast",
+        "desert",
+        "plains"
+      ],
+      "slot_type": "specialist",
+      "slots": 1,
+      "yields": {
+        "materials": 22,
+        "insight": 24
+      },
+      "stackable": true,
+      "mesh_type": "launchpad",
+      "risk": {},
+      "description": "Uses 5 Power. Evolves Orbital Launchpad. +70% Clarity, +4 Asteroid Def!",
+      "unlock_tech": "reusable_rockets",
+      "evolves_from": "orbital_radar",
+      "power_demand": 5,
+      "clarity_bonus": 0.7,
+      "defense_bonus": {
+        "chicxulub_impact": 4,
+        "kessler_cascade": 2
+      }
+    },
+    {
+      "id": "cloud_datacenter",
+      "name": "Cloud AI Supercluster",
+      "type": "STRUCTURE",
+      "age": 9,
+      "rarity": "common",
+      "shop_cost": {
+        "materials": 8
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 9
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills",
+        "desert",
+        "coast"
+      ],
+      "slot_type": "specialist",
+      "slots": 1,
+      "yields": {
+        "insight": 44
+      },
+      "stackable": true,
+      "mesh_type": "datacenter",
+      "risk": {
+        "ai": 2
+      },
+      "description": "Uses 5 Power. Evolves Mainframe. +10 Compute, +44 Insight (+2 AI risk!).",
+      "unlock_tech": "deep_learning_chips",
+      "evolves_from": "mainframe_center",
+      "power_demand": 5,
+      "compute_output": 10
+    },
+    {
+      "id": "vertical_farm",
+      "name": "Vertical Hydroponic Tower",
+      "type": "STRUCTURE",
+      "age": 9,
+      "rarity": "common",
+      "shop_cost": {
+        "materials": 7
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 8
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "desert",
+        "hills",
+        "coast"
+      ],
+      "slot_type": "none",
+      "slots": 0,
+      "yields": {
+        "food": 42
+      },
+      "stackable": true,
+      "mesh_type": "arcology",
+      "risk": {},
+      "description": "Passive (uses 3 Power). +42 Food/t, +45 Food Storage Cap, zero soil depletion!",
+      "unlock_tech": "precision_agriculture",
+      "power_demand": 3,
+      "food_storage_cap": 45
+    },
+    {
+      "id": "mrna_shield",
+      "name": "mRNA Rapid Response",
+      "type": "COUNTERMEASURE",
+      "age": 9,
+      "rarity": "uncommon",
+      "shop_cost": {
+        "food": 5,
+        "materials": 4
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "food": 5
+      },
+      "keywords": [
+        "retain",
+        "exhaust"
+      ],
+      "counter_targets": [
+        "bioweapon",
+        "mirror_plague",
+        "spanish_flu"
+      ],
+      "counter_mode": "neutralize",
+      "risk": {},
+      "description": "Retain. Neutralizes Engineered Bioweapon or Mirror-Life Pandemic!",
+      "effect": {
+        "insight": 12
+      },
+      "unlock_tech": "crispr_genomics"
+    },
+    {
+      "id": "climate_accord",
+      "name": "Global Climate Accord",
+      "type": "COUNTERMEASURE",
+      "age": 9,
+      "rarity": "rare",
+      "shop_cost": {
+        "materials": 6,
+        "food": 4
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 5
+      },
+      "keywords": [
+        "retain",
+        "exhaust"
+      ],
+      "counter_targets": [
+        "climate_tipping",
+        "cyber_blackout"
+      ],
+      "counter_mode": "neutralize",
+      "risk": {
+        "eco": -3
+      },
+      "description": "Retain. Neutralizes Runaway Climate Tipping or Cyber Blackout (-3 ECO risk)!",
+      "effect": {
+        "insight": 10
+      },
+      "unlock_tech": "carbon_capture"
+    },
+    {
+      "id": "relic_silicon_wafer",
+      "name": "First Photonic Wafer",
+      "type": "RELIC",
+      "age": 9,
+      "rarity": "relic",
+      "shop_cost": {
+        "materials": 12
+      },
+      "ap_cost": 0,
+      "resource_cost": {},
+      "keywords": [
+        "innate",
+        "exhaust"
+      ],
+      "effect": {
+        "insight": 36,
+        "materials": 18,
+        "draw": 2
+      },
+      "risk": {},
+      "description": "Relic (Innate, 0 AP). +36 Insight, +18 Mat, draw 2 cards."
+    },
+    {
+      "id": "compute_cluster",
+      "name": "Hyper-Compute Cluster",
+      "type": "STRUCTURE",
+      "age": 10,
+      "rarity": "common",
+      "shop_cost": {
+        "materials": 8,
+        "food": 3
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 10
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills",
+        "desert",
+        "coast"
+      ],
+      "slot_type": "specialist",
+      "slots": 1,
+      "yields": {
+        "insight": 56
+      },
+      "stackable": true,
+      "mesh_type": "datacenter",
+      "risk": {
+        "ai": 3
+      },
+      "description": "Uses 6 Power. Evolves Cloud Cluster. +14 Compute & +56 Insight (keep AI Aligned!).",
+      "unlock_tech": "agi_compute",
+      "evolves_from": "cloud_datacenter",
+      "power_demand": 6,
+      "compute_output": 14
+    },
+    {
+      "id": "ai_safety_core",
+      "name": "AI Safety Institute",
+      "type": "STRUCTURE",
+      "age": 10,
+      "rarity": "uncommon",
+      "shop_cost": {
+        "materials": 8,
+        "food": 4
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 9
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills",
+        "coast",
+        "forest"
+      ],
+      "slot_type": "specialist",
+      "slots": 1,
+      "yields": {
+        "insight": 38
+      },
+      "stackable": true,
+      "mesh_type": "ai_safety",
+      "risk": {
+        "ai": -2
+      },
+      "description": "Uses 3 Power. +16 AI Alignment, +38 Insight, & +4 AGI/Grey Goo Def!",
+      "unlock_tech": "ai_alignment",
+      "power_demand": 3,
+      "alignment_output": 18,
+      "defense_bonus": {
+        "unaligned_agi": 4,
+        "grey_goo": 3
+      }
+    },
+    {
+      "id": "fusion_grid",
+      "name": "Fusion Tokamak Grid",
+      "type": "STRUCTURE",
+      "age": 10,
+      "rarity": "uncommon",
+      "shop_cost": {
+        "materials": 9
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 11
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "coast",
+        "desert",
+        "hills"
+      ],
+      "slot_type": "specialist",
+      "slots": 1,
+      "yields": {
+        "materials": 18,
+        "insight": 20
+      },
+      "stackable": true,
+      "mesh_type": "fusion",
+      "risk": {},
+      "description": "Evolves Nuclear Plant. 1 Specialist: +30 Clean Power, -3 CO2/t, +18 Mat, +20 Ins!",
+      "unlock_tech": "nuclear_fusion",
+      "evolves_from": "nuclear_plant",
+      "power_output": 30,
+      "carbon_per_turn": -3
     },
     {
       "id": "arcology_dome",
       "name": "Bio-Arcology Dome",
       "type": "STRUCTURE",
-      "age": 5,
+      "age": 10,
       "rarity": "rare",
-      "shop_cost": {"materials": 9, "food": 4},
+      "shop_cost": {
+        "materials": 10,
+        "food": 4
+      },
       "ap_cost": 1,
-      "resource_cost": {"materials": 10},
-      "unlock_tech": "carbon_capture",
-      "keywords": ["exhaust"],
-      "evolves_from": "stone_shelter",
-      "biomes": ["plains", "hills", "desert", "coast", "forest"],
+      "resource_cost": {
+        "materials": 11
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills",
+        "desert",
+        "coast",
+        "forest"
+      ],
       "slot_type": "none",
       "slots": 0,
-      "yields": {"food": 24, "warmth": 10},
-      "housing_cap": 8,
-      "food_storage_cap": 40,
-      "power_demand": 4,
-      "defense_bonus": {"climate_tipping": 2, "nuclear_winter": 3, "chicxulub_impact": 2},
+      "yields": {
+        "food": 48,
+        "warmth": 14
+      },
       "stackable": true,
-      "chain": "shelter",
       "mesh_type": "arcology",
       "risk": {},
-      "description": "Passive. Evolves Stone Shelter. +24 Food, +8 Housing, +40 Storage Cap, +10 Warmth & Disaster Shield!"
+      "description": "Passive. Evolves Stone Shelter. +48 Food, +10 Housing, +60 Storage, Disaster Shield!",
+      "unlock_tech": "sealed_arcologies",
+      "evolves_from": "stone_shelter",
+      "housing_cap": 10,
+      "food_storage_cap": 60,
+      "power_demand": 4,
+      "defense_bonus": {
+        "climate_tipping": 3,
+        "nuclear_winter": 3,
+        "chicxulub_impact": 2
+      }
     },
     {
       "id": "biotech_center",
       "name": "Biotech Longevity Lab",
       "type": "STRUCTURE",
-      "age": 5,
+      "age": 10,
       "rarity": "uncommon",
-      "shop_cost": {"food": 6, "materials": 6},
+      "shop_cost": {
+        "food": 6,
+        "materials": 7
+      },
       "ap_cost": 1,
-      "resource_cost": {"materials": 8},
-      "unlock_tech": "genomics_longevity",
-      "keywords": ["exhaust"],
-      "evolves_from": "modern_hospital",
-      "biomes": ["plains", "forest", "coast"],
+      "resource_cost": {
+        "materials": 9
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "forest",
+        "coast"
+      ],
       "slot_type": "specialist",
       "slots": 1,
-      "yields": {"food": 14, "insight": 22},
-      "mortality_reduction": 0.50,
-      "defense_bonus": {"bioweapon": 4, "spanish_flu": 4},
+      "yields": {
+        "food": 20,
+        "insight": 36
+      },
       "stackable": true,
-      "chain": "medicine",
       "mesh_type": "biotech",
       "risk": {},
-      "description": "Evolves Hospital. 1 Specialist: +14 Food, +22 Ins, -0.50 Mort, +4 Bioweapon Def!"
+      "description": "Evolves Modern Hospital. -0.55 Mort, +5 Bioweapon & Mirror-Life Def!",
+      "unlock_tech": "genomics_longevity",
+      "evolves_from": "modern_hospital",
+      "mortality_reduction": 0.55,
+      "defense_bonus": {
+        "bioweapon": 5,
+        "mirror_plague": 5,
+        "spanish_flu": 5
+      }
+    },
+    {
+      "id": "nanofab_forge",
+      "name": "Nanofabricator Forge",
+      "type": "STRUCTURE",
+      "age": 10,
+      "rarity": "common",
+      "shop_cost": {
+        "materials": 9
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 10
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "hills",
+        "mountain",
+        "plains",
+        "desert"
+      ],
+      "slot_type": "specialist",
+      "slots": 1,
+      "yields": {
+        "materials": 38
+      },
+      "stackable": true,
+      "mesh_type": "factory",
+      "risk": {
+        "hub": 1
+      },
+      "description": "Uses 5 Power. Evolves Steel Factory. +38 Mat/t, zero carbon!",
+      "unlock_tech": "nanotechnology",
+      "evolves_from": "steel_factory",
+      "power_demand": 5,
+      "defense_bonus": {
+        "grey_goo": 2
+      }
+    },
+    {
+      "id": "neural_commons",
+      "name": "Neural Interface Hub",
+      "type": "STRUCTURE",
+      "age": 10,
+      "rarity": "uncommon",
+      "shop_cost": {
+        "materials": 8,
+        "food": 4
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 9
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "coast",
+        "hills"
+      ],
+      "slot_type": "specialist",
+      "slots": 1,
+      "yields": {
+        "insight": 42,
+        "materials": 16
+      },
+      "stackable": true,
+      "mesh_type": "ai_safety",
+      "risk": {},
+      "description": "Uses 3 Power. +8 Alignment, +1 Max Hand/Lv, +30% Genius chance!",
+      "unlock_tech": "neural_accessibility",
+      "power_demand": 3,
+      "alignment_output": 8,
+      "max_hand_size_bonus": 1,
+      "genius_chance_bonus": 0.3
     },
     {
       "id": "value_lock_protocol",
       "name": "Value-Lock Protocol",
       "type": "COUNTERMEASURE",
-      "age": 5,
+      "age": 10,
       "rarity": "rare",
-      "shop_cost": {"materials": 7, "food": 4},
+      "shop_cost": {
+        "materials": 7,
+        "food": 4
+      },
       "ap_cost": 1,
-      "resource_cost": {"materials": 5},
-      "unlock_tech": "ai_alignment",
-      "keywords": ["retain", "exhaust"],
-      "counter_targets": ["unaligned_agi", "singularity_divergence"],
+      "resource_cost": {
+        "materials": 6
+      },
+      "keywords": [
+        "retain",
+        "exhaust"
+      ],
+      "counter_targets": [
+        "unaligned_agi",
+        "singularity_divergence"
+      ],
       "counter_mode": "neutralize",
-      "effect": {"insight": 14},
-      "risk": {"ai": -3},
-      "description": "Retain. Burns on play. Neutralizes Unaligned Superintelligent AI or Singularity Divergence!"
+      "risk": {
+        "ai": -3
+      },
+      "description": "Retain. Neutralizes Unaligned Superintelligent AI or Singularity Divergence!",
+      "effect": {
+        "insight": 18
+      },
+      "unlock_tech": "ai_alignment"
     },
     {
       "id": "kill_switch_mesh",
       "name": "EMP Kill-Switch Mesh",
       "type": "COUNTERMEASURE",
-      "age": 5,
+      "age": 10,
       "rarity": "uncommon",
-      "shop_cost": {"materials": 6},
+      "shop_cost": {
+        "materials": 6
+      },
       "ap_cost": 1,
-      "resource_cost": {"materials": 4},
-      "unlock_tech": "nanotechnology",
-      "keywords": ["retain", "exhaust"],
-      "counter_targets": ["grey_goo", "chicxulub_impact"],
+      "resource_cost": {
+        "materials": 5
+      },
+      "keywords": [
+        "retain",
+        "exhaust"
+      ],
+      "counter_targets": [
+        "grey_goo",
+        "chicxulub_impact"
+      ],
       "counter_mode": "neutralize",
-      "effect": {"materials": 6},
       "risk": {},
-      "description": "Retain. Burns on play. Neutralizes Grey Goo Nanite Swarm or deflects Chicxulub Impact!"
+      "description": "Retain. Neutralizes Grey Goo Nanite Swarm or deflects Chicxulub Asteroid!",
+      "effect": {
+        "materials": 10
+      },
+      "unlock_tech": "nanotechnology"
+    },
+    {
+      "id": "alignment_audit",
+      "name": "Formal Alignment Audit",
+      "type": "POLICY",
+      "age": 10,
+      "rarity": "common",
+      "shop_cost": {
+        "materials": 5
+      },
+      "ap_cost": 1,
+      "resource_cost": {},
+      "keywords": [
+        "exhaust"
+      ],
+      "effect": {
+        "insight": 26,
+        "draw": 2
+      },
+      "risk": {
+        "ai": -3
+      },
+      "description": "Burns on play. +26 Insight, draw 2 cards, -3 AI Risk.",
+      "unlock_tech": "quantum_encryption"
     },
     {
       "id": "relic_quantum_seed",
       "name": "Aligned Quantum Seed",
       "type": "RELIC",
-      "age": 5,
+      "age": 10,
       "rarity": "relic",
-      "shop_cost": {"materials": 12},
+      "shop_cost": {
+        "materials": 13
+      },
       "ap_cost": 0,
       "resource_cost": {},
-      "keywords": ["innate", "exhaust"],
-      "effect": {"insight": 35, "materials": 16, "draw": 2},
-      "risk": {"ai": -2},
-      "description": "Relic (Innate, 0 AP). Burns on play. +35 Insight, +16 Materials, draw 2 cards, -2 AI Risk."
+      "keywords": [
+        "innate",
+        "exhaust"
+      ],
+      "effect": {
+        "insight": 45,
+        "materials": 22,
+        "draw": 2
+      },
+      "risk": {
+        "ai": -2
+      },
+      "description": "Relic (Innate, 0 AP). +45 Insight, +22 Mat, draw 2 cards, -2 AI Risk."
+    },
+    {
+      "id": "space_elevator_anchor",
+      "name": "Space Elevator Anchor",
+      "type": "STRUCTURE",
+      "age": 11,
+      "rarity": "rare",
+      "shop_cost": {
+        "materials": 11
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 12
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "coast",
+        "plains",
+        "desert",
+        "mountain"
+      ],
+      "slot_type": "specialist",
+      "slots": 1,
+      "yields": {
+        "materials": 44,
+        "insight": 36
+      },
+      "stackable": true,
+      "mesh_type": "space_elevator",
+      "risk": {},
+      "description": "Uses 6 Power. Tethers Earth to orbit! +44 Mat, +36 Ins, Trade Node, +2 Kessler Def.",
+      "unlock_tech": "space_elevator",
+      "power_demand": 6,
+      "trade_node": true,
+      "defense_bonus": {
+        "kessler_cascade": 3
+      }
+    },
+    {
+      "id": "lunar_mass_driver",
+      "name": "Lunar Mass Driver",
+      "type": "STRUCTURE",
+      "age": 11,
+      "rarity": "common",
+      "shop_cost": {
+        "materials": 10
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 11
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "mountain",
+        "hills",
+        "desert",
+        "plains"
+      ],
+      "slot_type": "specialist",
+      "slots": 1,
+      "yields": {
+        "materials": 56
+      },
+      "stackable": true,
+      "mesh_type": "launchpad",
+      "risk": {},
+      "description": "Uses 5 Power. Catapults lunar metals & He-3 to Earth! +56 Mat/t, +16 Power!",
+      "unlock_tech": "lunar_he3_mining",
+      "power_output": 16,
+      "power_demand": 5
+    },
+    {
+      "id": "orbital_solar_relay",
+      "name": "Orbital Solar Receiver",
+      "type": "STRUCTURE",
+      "age": 11,
+      "rarity": "common",
+      "shop_cost": {
+        "materials": 10
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 11
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "desert",
+        "plains",
+        "coast",
+        "ocean"
+      ],
+      "slot_type": "none",
+      "slots": 0,
+      "yields": {
+        "materials": 18,
+        "insight": 18
+      },
+      "stackable": true,
+      "mesh_type": "solar_farm",
+      "risk": {},
+      "description": "Passive! +36 Clean Power, -4 CO2/t, builds on Ocean or Land!",
+      "unlock_tech": "orbital_solar_beaming",
+      "power_output": 36,
+      "carbon_per_turn": -4
+    },
+    {
+      "id": "planetary_laser",
+      "name": "Planetary Defense Laser",
+      "type": "STRUCTURE",
+      "age": 11,
+      "rarity": "rare",
+      "shop_cost": {
+        "materials": 11
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 12
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "mountain",
+        "hills",
+        "desert"
+      ],
+      "slot_type": "specialist",
+      "slots": 1,
+      "yields": {
+        "insight": 34
+      },
+      "stackable": true,
+      "mesh_type": "planetary_laser",
+      "risk": {},
+      "description": "Uses 8 Power. +80% Clarity, +5 Impactor & Dark Forest GRB Defense!",
+      "unlock_tech": "planetary_defense_grid",
+      "power_demand": 8,
+      "clarity_bonus": 0.8,
+      "defense_bonus": {
+        "relativistic_impactor": 5,
+        "chicxulub_impact": 6,
+        "dark_forest_grb": 4
+      }
+    },
+    {
+      "id": "antimatter_collider",
+      "name": "Antimatter Collider",
+      "type": "STRUCTURE",
+      "age": 11,
+      "rarity": "rare",
+      "shop_cost": {
+        "materials": 12
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 13
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills",
+        "desert"
+      ],
+      "slot_type": "specialist",
+      "slots": 1,
+      "yields": {
+        "insight": 54,
+        "materials": 24
+      },
+      "stackable": true,
+      "mesh_type": "fusion",
+      "risk": {
+        "cos": 2
+      },
+      "description": "+45 Clean Power, +54 Insight, +24 Mat! (+2 COS risk).",
+      "unlock_tech": "antimatter_containment",
+      "power_output": 45
+    },
+    {
+      "id": "orbital_sunshade",
+      "name": "Orbital Climate Sunshade",
+      "type": "STRUCTURE",
+      "age": 11,
+      "rarity": "uncommon",
+      "shop_cost": {
+        "materials": 9
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 10
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "coast",
+        "ocean",
+        "desert"
+      ],
+      "slot_type": "none",
+      "slots": 0,
+      "yields": {
+        "food": 54
+      },
+      "stackable": true,
+      "mesh_type": "arcology",
+      "risk": {},
+      "description": "Passive! +54 Food, -8 Climate Heat/t, +4 Climate & GRB Shield!",
+      "unlock_tech": "terraforming_ecosphere",
+      "carbon_per_turn": -8,
+      "defense_bonus": {
+        "climate_tipping": 5,
+        "dark_forest_grb": 2
+      }
+    },
+    {
+      "id": "orbital_mind_node",
+      "name": "Orbital Compute Ring Node",
+      "type": "STRUCTURE",
+      "age": 11,
+      "rarity": "uncommon",
+      "shop_cost": {
+        "materials": 10
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 11
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills",
+        "coast",
+        "mountain"
+      ],
+      "slot_type": "specialist",
+      "slots": 1,
+      "yields": {
+        "insight": 60
+      },
+      "stackable": true,
+      "mesh_type": "datacenter",
+      "risk": {},
+      "description": "Uses 6 Power. +18 Compute & +18 AI Alignment (fully self-aligned!), +1 Draw/t!",
+      "unlock_tech": "interplanetary_internet",
+      "power_demand": 6,
+      "compute_output": 18,
+      "alignment_output": 18,
+      "draw_per_turn": 1
+    },
+    {
+      "id": "kessler_sweeper",
+      "name": "Orbital Debris Sweeper",
+      "type": "COUNTERMEASURE",
+      "age": 11,
+      "rarity": "uncommon",
+      "shop_cost": {
+        "materials": 8
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 6
+      },
+      "keywords": [
+        "retain",
+        "exhaust"
+      ],
+      "counter_targets": [
+        "kessler_cascade",
+        "relativistic_impactor",
+        "chicxulub_impact"
+      ],
+      "counter_mode": "neutralize",
+      "risk": {},
+      "description": "Retain. Neutralizes Kessler Syndrome Cascade or Relativistic Impactor!",
+      "effect": {
+        "materials": 14
+      },
+      "unlock_tech": "planetary_defense_grid"
+    },
+    {
+      "id": "deep_space_beacon",
+      "name": "Deep-Space Interferometer",
+      "type": "POLICY",
+      "age": 11,
+      "rarity": "common",
+      "shop_cost": {
+        "materials": 7
+      },
+      "ap_cost": 1,
+      "resource_cost": {},
+      "keywords": [
+        "exhaust"
+      ],
+      "effect": {
+        "insight": 40,
+        "draw": 2,
+        "clarity_boost": 0.3
+      },
+      "risk": {},
+      "description": "Burns on play. +40 Insight, +30% Clarity, draw 2 cards.",
+      "unlock_tech": "relativistic_optics"
+    },
+    {
+      "id": "relic_voyager_plate",
+      "name": "Golden Voyager Disc",
+      "type": "RELIC",
+      "age": 11,
+      "rarity": "relic",
+      "shop_cost": {
+        "materials": 14
+      },
+      "ap_cost": 0,
+      "resource_cost": {},
+      "keywords": [
+        "innate",
+        "exhaust"
+      ],
+      "effect": {
+        "insight": 55,
+        "materials": 28,
+        "draw": 2
+      },
+      "risk": {},
+      "description": "Relic (Innate, 0 AP). +55 Insight, +28 Materials, draw 2 cards."
     },
     {
       "id": "dyson_collector",
       "name": "Dyson Swarm Collector",
       "type": "STRUCTURE",
-      "age": 6,
+      "age": 12,
       "rarity": "rare",
-      "shop_cost": {"materials": 12},
+      "shop_cost": {
+        "materials": 14
+      },
       "ap_cost": 1,
-      "resource_cost": {"materials": 14},
-      "unlock_tech": "dyson_engineering",
-      "keywords": ["retain", "exhaust"],
-      "biomes": ["plains", "hills", "desert", "coast", "mountain"],
+      "resource_cost": {
+        "materials": 16
+      },
+      "keywords": [
+        "retain",
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills",
+        "desert",
+        "coast",
+        "mountain"
+      ],
       "slot_type": "specialist",
       "slots": 1,
-      "yields": {"materials": 28, "insight": 30},
-      "power_output": 45,
-      "megaproject_id": "dyson_swarm",
+      "yields": {
+        "materials": 48,
+        "insight": 50
+      },
       "stackable": false,
-      "chain": "transcendence",
       "mesh_type": "dyson",
       "risk": {},
-      "description": "★ TRANSCENDENCE MEGAPROJECT 1/3! +45 Power, +28 Mat, +30 Insight. Required for Post-Human Victory!"
+      "description": "\u2605 TRANSCENDENCE MEGAPROJECT 1/3! +60 Power, +48 Mat, +50 Insight. Required for Post-Human Victory!",
+      "unlock_tech": "dyson_engineering",
+      "power_output": 60,
+      "megaproject_id": "dyson_swarm"
     },
     {
       "id": "matrioshka_brain",
       "name": "Matrioshka Orbital Brain",
       "type": "STRUCTURE",
-      "age": 6,
+      "age": 12,
       "rarity": "rare",
-      "shop_cost": {"materials": 12, "food": 4},
+      "shop_cost": {
+        "materials": 14,
+        "food": 4
+      },
       "ap_cost": 1,
-      "resource_cost": {"materials": 14},
-      "unlock_tech": "consciousness_uploading",
-      "keywords": ["retain", "exhaust"],
-      "biomes": ["plains", "hills", "desert", "coast", "mountain"],
+      "resource_cost": {
+        "materials": 16
+      },
+      "keywords": [
+        "retain",
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills",
+        "desert",
+        "coast",
+        "mountain"
+      ],
       "slot_type": "specialist",
       "slots": 1,
-      "yields": {"insight": 65},
-      "power_demand": 10,
-      "compute_output": 20,
-      "alignment_output": 20,
-      "megaproject_id": "matrioshka_brain",
+      "yields": {
+        "insight": 95
+      },
       "stackable": false,
-      "chain": "transcendence",
       "mesh_type": "matrioshka",
       "risk": {},
-      "description": "★ TRANSCENDENCE MEGAPROJECT 2/3! +65 Insight, +20 Aligned Compute. Required for Post-Human Victory!"
+      "description": "\u2605 TRANSCENDENCE MEGAPROJECT 2/3! +95 Insight, +28 Aligned Compute. Required for Post-Human Victory!",
+      "unlock_tech": "consciousness_uploading",
+      "power_demand": 12,
+      "compute_output": 28,
+      "alignment_output": 28,
+      "megaproject_id": "matrioshka_brain"
     },
     {
       "id": "transcendence_conduit",
       "name": "Transcendence Conduit",
       "type": "STRUCTURE",
-      "age": 6,
+      "age": 12,
       "rarity": "rare",
-      "shop_cost": {"materials": 14},
+      "shop_cost": {
+        "materials": 16
+      },
       "ap_cost": 1,
-      "resource_cost": {"materials": 16},
-      "unlock_tech": "dimensional_manifold",
-      "keywords": ["retain", "exhaust"],
-      "biomes": ["plains", "hills", "desert", "coast", "mountain", "forest"],
+      "resource_cost": {
+        "materials": 18
+      },
+      "keywords": [
+        "retain",
+        "exhaust"
+      ],
+      "biomes": [
+        "plains",
+        "hills",
+        "desert",
+        "coast",
+        "mountain",
+        "forest"
+      ],
       "slot_type": "specialist",
       "slots": 1,
-      "yields": {"insight": 50},
-      "power_demand": 15,
-      "megaproject_id": "transcendence_conduit",
+      "yields": {
+        "insight": 75
+      },
       "stackable": false,
-      "chain": "transcendence",
       "mesh_type": "conduit",
-      "risk": {"cos": 2},
-      "description": "★ FINAL MEGAPROJECT 3/3! Build alongside Dyson Swarm & Matrioshka Brain to TRANSCEND THIS DIMENSION & WIN!"
+      "risk": {
+        "cos": 2
+      },
+      "description": "\u2605 FINAL MEGAPROJECT 3/3! Build alongside Dyson Swarm & Matrioshka Brain to TRANSCEND THIS DIMENSION & WIN!",
+      "unlock_tech": "dimensional_manifold",
+      "power_demand": 18,
+      "megaproject_id": "transcendence_conduit"
+    },
+    {
+      "id": "stellar_forge",
+      "name": "Stellar Matter Tap",
+      "type": "STRUCTURE",
+      "age": 12,
+      "rarity": "uncommon",
+      "shop_cost": {
+        "materials": 12
+      },
+      "ap_cost": 1,
+      "resource_cost": {
+        "materials": 14
+      },
+      "keywords": [
+        "exhaust"
+      ],
+      "biomes": [
+        "mountain",
+        "desert",
+        "coast",
+        "plains"
+      ],
+      "slot_type": "specialist",
+      "slots": 1,
+      "yields": {
+        "materials": 80,
+        "insight": 40
+      },
+      "stackable": true,
+      "mesh_type": "dyson",
+      "risk": {},
+      "description": "+40 Power, +80 Mat, +40 Insight harvested directly from solar plasma!",
+      "unlock_tech": "star_lifting",
+      "power_output": 40
     },
     {
       "id": "higgs_anchor",
       "name": "Higgs Vacuum Anchor",
       "type": "COUNTERMEASURE",
-      "age": 6,
+      "age": 12,
       "rarity": "rare",
-      "shop_cost": {"materials": 10},
+      "shop_cost": {
+        "materials": 10
+      },
       "ap_cost": 1,
-      "resource_cost": {"materials": 6},
-      "unlock_tech": "vacuum_stabilization",
-      "keywords": ["retain", "exhaust"],
-      "counter_targets": ["false_vacuum", "singularity_divergence"],
+      "resource_cost": {
+        "materials": 8
+      },
+      "keywords": [
+        "retain",
+        "exhaust"
+      ],
+      "counter_targets": [
+        "false_vacuum",
+        "singularity_divergence"
+      ],
       "counter_mode": "neutralize",
-      "effect": {"insight": 20},
-      "risk": {"cos": -3},
-      "description": "Retain. Burns on play. Neutralizes False Vacuum Decay or Singularity Divergence!"
+      "risk": {
+        "cos": -3
+      },
+      "description": "Retain. Neutralizes False Vacuum Decay or Singularity Divergence!",
+      "effect": {
+        "insight": 30
+      },
+      "unlock_tech": "vacuum_stabilization"
     },
     {
       "id": "relativistic_shield",
       "name": "Relativistic Shield Array",
       "type": "COUNTERMEASURE",
-      "age": 6,
+      "age": 12,
       "rarity": "uncommon",
-      "shop_cost": {"materials": 8},
+      "shop_cost": {
+        "materials": 9
+      },
       "ap_cost": 1,
-      "resource_cost": {"materials": 5},
-      "unlock_tech": "quantum_gravity",
-      "keywords": ["retain", "exhaust"],
-      "counter_targets": ["dark_forest_grb", "chicxulub_impact"],
+      "resource_cost": {
+        "materials": 6
+      },
+      "keywords": [
+        "retain",
+        "exhaust"
+      ],
+      "counter_targets": [
+        "dark_forest_grb",
+        "relativistic_impactor",
+        "chicxulub_impact"
+      ],
       "counter_mode": "neutralize",
-      "effect": {"materials": 10},
       "risk": {},
-      "description": "Retain. Burns on play. Neutralizes Dark Forest Gamma-Ray Burst or Asteroid Impact!"
+      "description": "Retain. Neutralizes Dark Forest Gamma-Ray Burst or Relativistic Impactor!",
+      "effect": {
+        "materials": 18
+      },
+      "unlock_tech": "quantum_gravity"
     },
     {
       "id": "relic_omega_blueprint",
       "name": "The Omega Blueprint",
       "type": "RELIC",
-      "age": 6,
+      "age": 12,
       "rarity": "relic",
-      "shop_cost": {"materials": 14},
+      "shop_cost": {
+        "materials": 16
+      },
       "ap_cost": 0,
       "resource_cost": {},
-      "keywords": ["innate", "exhaust"],
-      "effect": {"materials": 24, "insight": 60, "draw": 3},
+      "keywords": [
+        "innate",
+        "exhaust"
+      ],
+      "effect": {
+        "materials": 34,
+        "insight": 80,
+        "draw": 3
+      },
       "risk": {},
-      "description": "Relic (Innate, 0 AP). Burns on play. +24 Materials, +60 Insight, and draw 3 cards!"
+      "description": "Relic (Innate, 0 AP). +34 Materials, +80 Insight, and draw 3 cards!"
     }
   ]
 }

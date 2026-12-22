@@ -7,11 +7,13 @@ extends Node3D
 
 signal hex_hovered(coord: Vector2i)
 signal hex_clicked(coord: Vector2i)
+signal globe_mode_changed(is_globe: bool)
 
 var state: GameState
 var camera: Camera3D
 var camera_pivot: Node3D
 var sun_light: DirectionalLight3D
+var globe_fill_light: DirectionalLight3D
 var world_env: WorldEnvironment
 
 var tiles_root: Node3D
@@ -19,8 +21,9 @@ var rivers_root: Node3D
 var features_root: Node3D
 var buildings_root: Node3D
 var humans_root: Node3D
+var globe_atmo_root: Node3D
 var orbital_ring_root: Node3D
-var _orbital_ring_age: int = -1
+var _orbital_ring_key: String = ""
 
 var tile_nodes: Dictionary = {}      # Vector2i -> {root: Node3D, mesh: MeshInstance3D, mat: ShaderMaterial, water: MeshInstance3D}
 var feature_nodes: Dictionary = {}   # Vector2i -> {node: Node3D, fid: String, built: bool}
@@ -70,6 +73,10 @@ func _ready() -> void:
 	humans_root.name = "HumansRoot"
 	add_child(humans_root)
 
+	globe_atmo_root = Node3D.new()
+	globe_atmo_root.name = "GlobeAtmoRoot"
+	add_child(globe_atmo_root)
+
 	orbital_ring_root = Node3D.new()
 	orbital_ring_root.name = "OrbitalRingRoot"
 	add_child(orbital_ring_root)
@@ -103,87 +110,158 @@ func rebuild_map(animate_pop: bool = true) -> void:
 		ch.queue_free()
 	for ch in buildings_root.get_children():
 		ch.queue_free()
+	for ch in globe_atmo_root.get_children():
+		ch.queue_free()
 	tile_nodes.clear()
 	feature_nodes.clear()
 	building_nodes.clear()
 	river_entries.clear()
 
-	var prism := HexMeshFactory.get_hex_prism_mesh()
-	var idx := 0
-	for coord in state.hex_map.tiles:
-		var t: Dictionary = state.hex_map.tiles[coord]
-		var world_pos := HexMap.axial_to_world(coord)
-		var elev := float(t["elevation"])
+	var is_globe := state.hex_map.is_globe
+	globe_mode_changed.emit(is_globe)
+	if globe_fill_light != null:
+		globe_fill_light.visible = is_globe and visible
 
-		var hex_root := Node3D.new()
-		hex_root.position = Vector3(world_pos.x, elev, world_pos.z)
-		tiles_root.add_child(hex_root)
+	if is_globe:
+		globe_atmo_root.add_child(HexMeshFactory.create_globe_atmosphere_and_stars(HexMap.GLOBE_RADIUS))
+		for coord in state.hex_map.tiles:
+			var t: Dictionary = state.hex_map.tiles[coord]
+			var n := state.hex_map.get_tile_surface_normal(coord)
+			var b := state.hex_map.get_tile_surface_basis(coord)
+			var outer_r := state.hex_map.get_tile_outer_radius(coord)
+			var corners: Array = state.hex_map.globe_corners_unit.get(coord, [])
 
-		var mi := MeshInstance3D.new()
-		mi.mesh = prism
-		var mat := HexMeshFactory.create_hex_material(String(t["biome"]))
-		mi.material_override = mat
-		hex_root.add_child(mi)
+			var hex_root := Node3D.new()
+			hex_root.position = n * outer_r
+			hex_root.basis = b
+			tiles_root.add_child(hex_root)
 
-		# Collision body for reliable mouse raycast hex picking
-		var body := StaticBody3D.new()
-		body.set_meta("hex_coord", coord)
-		var shape := CollisionShape3D.new()
-		var cyl := CylinderShape3D.new()
-		cyl.radius = 0.94
-		cyl.height = 0.35
-		shape.shape = cyl
-		shape.position = Vector3(0.0, -0.1, 0.0)
-		body.add_child(shape)
-		hex_root.add_child(body)
+			var mi := MeshInstance3D.new()
+			mi.mesh = HexMeshFactory.create_globe_tile_mesh(corners, n, b, outer_r, 0.95)
+			var biome := String(t["biome"])
+			var mat := HexMeshFactory.create_hex_material(biome)
+			if biome == "ocean":
+				mat.set_shader_parameter("top_color", Color(0.06, 0.28, 0.56))
+			mi.material_override = mat
+			hex_root.add_child(mi)
 
-		# Biome decorative props (trees, boulders, mountains, dunes, lakes, oceans)
-		var props := HexMeshFactory.create_biome_props(String(t["biome"]), coord.x * 73856093 ^ coord.y * 19349663 ^ state.current_age)
-		props.name = "Props"
-		hex_root.add_child(props)
+			# Tangential collision body for accurate 3D sphere raycast clicking!
+			var body := StaticBody3D.new()
+			body.set_meta("hex_coord", coord)
+			var shape := CollisionShape3D.new()
+			var cyl := CylinderShape3D.new()
+			cyl.radius = 1.06
+			cyl.height = 0.36
+			shape.shape = cyl
+			shape.position = Vector3(0.0, -0.14, 0.0)
+			body.add_child(shape)
+			hex_root.add_child(body)
 
-		var water_node: MeshInstance3D = props.get_node_or_null("WaterPlane")
-		tile_nodes[coord] = {
-			"root": hex_root,
-			"mesh": mi,
-			"mat": mat,
-			"water": water_node,
-			"props": props,
-		}
+			var props := HexMeshFactory.create_biome_props(biome, coord.x * 73856093 ^ 9127 ^ state.current_age)
+			props.name = "Props"
+			if biome == "ocean" or biome == "lake":
+				var wp_n: Node = props.get_node_or_null("WaterPlane")
+				if wp_n != null:
+					wp_n.visible = false
+			hex_root.add_child(props)
 
-		if animate_pop:
-			hex_root.scale = Vector3(0.01, 0.01, 0.01)
-			var tw := create_tween()
-			tw.tween_interval(float(HexMap.hex_distance(coord, Vector2i.ZERO)) * 0.055)
-			tw.tween_property(hex_root, "scale", Vector3.ONE, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		idx += 1
+			tile_nodes[coord] = {
+				"root": hex_root,
+				"mesh": mi,
+				"mat": mat,
+				"water": null,
+				"props": props,
+			}
 
-	# Build Civ-style 3D Rivers flowing right along the shared edges BETWEEN hexes!
-	for re in state.hex_map.river_edges:
-		var a: Vector2i = re[0]
-		var b: Vector2i = re[1]
-		if not state.hex_map.tiles.has(a) or not state.hex_map.tiles.has(b):
-			continue
-		var pts := HexMap.get_shared_edge_world_endpoints(a, b, 1.00)
-		var elev_a := float(state.hex_map.tiles[a]["elevation"])
-		var elev_b := float(state.hex_map.tiles[b]["elevation"])
-		var rinfo := HexMeshFactory.create_river_edge_mesh(pts[0], pts[1], elev_a, elev_b)
-		var rnode: Node3D = rinfo["node"]
-		rivers_root.add_child(rnode)
-		river_entries.append({"a": a, "b": b, "mat": rinfo["mat"]})
-
-	# Fit camera distance nicely above the bottom card hand across Ages 1-6 (r=2 -> r=5 full Earth!)
-	var r_now := state.hex_map.radius
-	if r_now <= 2:
-		target_cam_distance = 10.6
-	elif r_now == 3:
-		target_cam_distance = 14.0
-	elif r_now == 4:
-		target_cam_distance = 17.8
+		# Frame the full 3D rotating Planet Earth cleanly with cosmic breathing room above the card hand!
+		cam_focus = Vector3(0.0, -0.55, 0.0)
+		cam_yaw = 0.25
+		cam_pitch = 0.30
+		target_cam_distance = 22.4 if state.current_age < 11 else 25.0
+		cam_distance = target_cam_distance
 	else:
-		target_cam_distance = 22.8 if state.current_age >= 6 else 21.2
-	cam_focus = Vector3(0.0, -0.35, 0.55)
+		var prism := HexMeshFactory.get_hex_prism_mesh()
+		var idx := 0
+		for coord in state.hex_map.tiles:
+			var t: Dictionary = state.hex_map.tiles[coord]
+			var world_pos := HexMap.axial_to_world(coord)
+			var elev := float(t["elevation"])
+
+			var hex_root := Node3D.new()
+			hex_root.position = Vector3(world_pos.x, elev, world_pos.z)
+			tiles_root.add_child(hex_root)
+
+			var mi := MeshInstance3D.new()
+			mi.mesh = prism
+			var mat := HexMeshFactory.create_hex_material(String(t["biome"]))
+			mi.material_override = mat
+			hex_root.add_child(mi)
+
+			# Collision body for reliable mouse raycast hex picking
+			var body := StaticBody3D.new()
+			body.set_meta("hex_coord", coord)
+			var shape := CollisionShape3D.new()
+			var cyl := CylinderShape3D.new()
+			cyl.radius = 0.94
+			cyl.height = 0.35
+			shape.shape = cyl
+			shape.position = Vector3(0.0, -0.1, 0.0)
+			body.add_child(shape)
+			hex_root.add_child(body)
+
+			# Biome decorative props (trees, boulders, mountains, dunes, lakes, oceans)
+			var props := HexMeshFactory.create_biome_props(String(t["biome"]), coord.x * 73856093 ^ coord.y * 19349663 ^ state.current_age)
+			props.name = "Props"
+			hex_root.add_child(props)
+
+			var water_node: MeshInstance3D = props.get_node_or_null("WaterPlane")
+			tile_nodes[coord] = {
+				"root": hex_root,
+				"mesh": mi,
+				"mat": mat,
+				"water": water_node,
+				"props": props,
+			}
+
+			if animate_pop:
+				hex_root.scale = Vector3(0.01, 0.01, 0.01)
+				var tw := create_tween()
+				tw.tween_interval(float(HexMap.hex_distance(coord, Vector2i.ZERO)) * 0.055)
+				tw.tween_property(hex_root, "scale", Vector3.ONE, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			idx += 1
+
+		# Build Civ-style 3D Rivers flowing right along the shared edges BETWEEN hexes!
+		for re in state.hex_map.river_edges:
+			var a: Vector2i = re[0]
+			var b: Vector2i = re[1]
+			if not state.hex_map.tiles.has(a) or not state.hex_map.tiles.has(b):
+				continue
+			var pts := HexMap.get_shared_edge_world_endpoints(a, b, 1.00)
+			var elev_a := float(state.hex_map.tiles[a]["elevation"])
+			var elev_b := float(state.hex_map.tiles[b]["elevation"])
+			var rinfo := HexMeshFactory.create_river_edge_mesh(pts[0], pts[1], elev_a, elev_b)
+			var rnode: Node3D = rinfo["node"]
+			rivers_root.add_child(rnode)
+			river_entries.append({"a": a, "b": b, "mat": rinfo["mat"]})
+
+		# Fit camera distance nicely above the bottom card hand across Ages 1-8 (r=2 -> r=5!)
+		var r_now := state.hex_map.radius
+		if r_now <= 2:
+			target_cam_distance = 10.6
+		elif r_now == 3:
+			target_cam_distance = 14.0
+		elif r_now == 4:
+			target_cam_distance = 17.8
+		else:
+			target_cam_distance = 21.2
+		cam_pitch = clampf(cam_pitch, 0.42, 1.32)
+		if cam_pitch < 0.65:
+			cam_pitch = 0.78
+		cam_focus = Vector3(0.0, -0.35, 0.55)
+
+	_orbital_ring_key = ""
 	_sync_orbital_ring()
+	_update_camera_transform()
 	sync_visuals()
 
 
@@ -192,14 +270,18 @@ func _sync_orbital_ring() -> void:
 		return
 	var age_data := state.data.get_age(state.current_age)
 	var want_ring := bool(age_data.get("orbital_ring", false))
-	var target_key := state.hex_map.radius if want_ring else 0
-	if _orbital_ring_age == target_key:
+	var want_dyson := bool(age_data.get("dyson_halo", false))
+	var key := "%s_%s_%s" % [str(state.hex_map.is_globe), str(want_ring), str(want_dyson)]
+	if _orbital_ring_key == key:
 		return
-	_orbital_ring_age = target_key
+	_orbital_ring_key = key
 	for ch in orbital_ring_root.get_children():
 		ch.queue_free()
 	if want_ring:
-		orbital_ring_root.add_child(HexMeshFactory.create_orbital_dyson_ring(state.hex_map.radius))
+		if state.hex_map.is_globe:
+			orbital_ring_root.add_child(HexMeshFactory.create_globe_orbital_ring(HexMap.GLOBE_RADIUS, want_dyson))
+		else:
+			orbital_ring_root.add_child(HexMeshFactory.create_orbital_dyson_ring(state.hex_map.radius))
 
 
 func sync_visuals() -> void:
@@ -207,6 +289,7 @@ func sync_visuals() -> void:
 		return
 	_sync_orbital_ring()
 
+	var is_globe := state.hex_map.is_globe
 	var ash_lvl := state.horizon.get_ash_intensity()
 	var agrarian_on := state.is_agrarian_mechanics_active()
 	var irrigated_hexes: Dictionary = state.hex_map.get_irrigated_hexes() if agrarian_on else {}
@@ -214,22 +297,22 @@ func sync_visuals() -> void:
 
 	# Atmosphere sunlight mood across seasons & late-Era planetary conditions!
 	if sun_light != null:
-		if state.current_age >= 6:
-			sun_light.light_color = Color(0.94, 0.96, 1.0)
-		elif state.current_age >= 5 and not bool(era_sys.get("ai_aligned", true)):
-			sun_light.light_color = Color(1.0, 0.80, 0.86) # Tense crimson-violet warning tint!
-		elif state.current_age >= 4 and state.climate_heat > 6:
+		if state.current_age >= 11:
+			sun_light.light_color = Color(0.95, 0.97, 1.0)
+		elif state.current_age >= 9 and not bool(era_sys.get("ai_aligned", true)):
+			sun_light.light_color = Color(1.0, 0.82, 0.88) # Tense crimson-violet warning tint!
+		elif state.current_age >= 7 and state.climate_heat > 6:
 			sun_light.light_color = Color(1.0, 0.78, 0.54) # Warm industrial climate haze!
-		elif agrarian_on:
+		elif agrarian_on and not is_globe:
 			match state.season_index:
 				0: sun_light.light_color = Color(1.0, 0.97, 0.90)
 				1: sun_light.light_color = Color(1.0, 0.93, 0.78)
 				2: sun_light.light_color = Color(1.0, 0.84, 0.66)
 				_: sun_light.light_color = Color(0.84, 0.91, 1.0)
 		else:
-			sun_light.light_color = Color(1.0, 0.95, 0.86)
+			sun_light.light_color = Color(1.0, 0.96, 0.90)
 
-	# 1. Update frost/ash/soil/irrigation shaders, 3D tile features (wildlife/food/dangers) & buildings per hex
+	# 1. Update frost/ash/soil/irrigation shaders, 3D tile features (wildlife/food/dangers) & buildings per tile
 	for coord in state.hex_map.tiles:
 		if not tile_nodes.has(coord):
 			continue
@@ -254,7 +337,10 @@ func sync_visuals() -> void:
 			if wmat != null:
 				wmat.set_shader_parameter("frost_amount", frost)
 
-		# Sync 3D Bountiful Resource / Dangerous Fauna prop on this hex
+		var surf_pos := state.hex_map.get_tile_surface_pos(coord)
+		var surf_basis := state.hex_map.get_tile_surface_basis(coord)
+
+		# Sync 3D Bountiful Resource / Dangerous Fauna prop on this tile
 		var fid := String(t.get("feature", ""))
 		var bid := String(t["building_id"])
 		var has_bldg := not bid.is_empty()
@@ -266,17 +352,17 @@ func sync_visuals() -> void:
 				feature_nodes.erase(coord)
 		if not fid.is_empty() and not feature_nodes.has(coord):
 			var fnode := HexMeshFactory.create_feature_mesh(fid)
-			var fwp := HexMap.axial_to_world(coord)
 			if has_bldg:
-				# Keep preserved compatible resource clearly visible in front-right of hex beside the building!
-				fnode.position = Vector3(fwp.x + 0.38, float(t["elevation"]) + 0.01, fwp.z + 0.36)
+				fnode.position = surf_pos + surf_basis * Vector3(0.38, 0.01, 0.36)
+				fnode.basis = surf_basis
 				fnode.scale = Vector3.ONE * 0.78
 			else:
-				fnode.position = Vector3(fwp.x, float(t["elevation"]), fwp.z)
+				fnode.position = surf_pos
+				fnode.basis = surf_basis
 			features_root.add_child(fnode)
 			feature_nodes[coord] = {"node": fnode, "fid": fid, "built": has_bldg}
 
-		# Rebuild building mesh for this hex
+		# Rebuild building mesh for this tile
 		if building_nodes.has(coord) and is_instance_valid(building_nodes[coord]):
 			building_nodes[coord].queue_free()
 			building_nodes.erase(coord)
@@ -287,25 +373,26 @@ func sync_visuals() -> void:
 			var max_slots := state.population.get_max_slots_for_tile(t, card)
 			var staffed := (max_slots <= 0) or ((int(t["staffed_normals"]) + int(t["staffed_specialists"])) > 0)
 			var bnode := HexMeshFactory.create_building_mesh(String(card.get("mesh_type", "camp")), int(t["level"]), staffed)
-			var wp := HexMap.axial_to_world(coord)
+			var b_scale := 1.08 if is_globe else 1.0
 			if not fid.is_empty():
-				# Offset building slightly back-left so the preserved resource & building share the hex cleanly!
-				bnode.position = Vector3(wp.x - 0.16, float(t["elevation"]), wp.z - 0.14)
-				bnode.scale = Vector3.ONE * 0.90
+				bnode.position = surf_pos + surf_basis * Vector3(-0.16, 0.0, -0.14)
+				bnode.basis = surf_basis
+				bnode.scale = Vector3.ONE * (0.90 * b_scale)
 			else:
-				bnode.position = Vector3(wp.x, float(t["elevation"]), wp.z)
+				bnode.position = surf_pos
+				bnode.basis = surf_basis
+				bnode.scale = Vector3.ONE * b_scale
 			buildings_root.add_child(bnode)
 			building_nodes[coord] = bnode
 			if props != null and String(t["biome"]) != "lake" and String(t["biome"]) != "ocean":
 				props.visible = false
 		else:
 			if props != null:
-				# Keep hex center clear on featured tiles so wildlife/predators read unmistakably!
 				props.visible = fid.is_empty() or String(t["biome"]) == "forest" or String(t["biome"]) == "hills"
 			if bool(t.get("is_capital", false)) and state.current_age >= 2:
 				var cap := HexMeshFactory.create_capital_monument()
-				var wp := HexMap.axial_to_world(coord)
-				cap.position = Vector3(wp.x, float(t["elevation"]), wp.z)
+				cap.position = surf_pos
+				cap.basis = surf_basis
 				buildings_root.add_child(cap)
 				building_nodes[coord] = cap
 
@@ -322,47 +409,49 @@ func sync_visuals() -> void:
 
 
 func _sync_human_agents() -> void:
-	# Build desired list of animated tiny 3D humans on the diorama (capped for clean readability)
-	var desired: Array = [] # {cls: String, pos: Vector3, working: bool}
-	var origin_tile := state.hex_map.get_tile(Vector2i.ZERO)
-	var origin_elev := float(origin_tile.get("elevation", 0.18))
+	# Build desired list of animated tiny 3D humans on the diorama / 3D Planet Earth Globe
+	var is_globe := state.hex_map.is_globe
+	var desired: Array = [] # {cls: String, pos: Vector3, basis: Basis, working: bool}
+	var home_c := state.hex_map.globe_home_coord if is_globe else Vector2i.ZERO
+	var home_pos := state.hex_map.get_tile_surface_pos(home_c)
+	var home_basis := state.hex_map.get_tile_surface_basis(home_c)
 
-	# Assigned Normals & Specialists walk directly onto their staffed hexes!
+	# Assigned Normals & Specialists stand directly on their staffed tiles!
 	for coord in state.hex_map.tiles:
 		var t: Dictionary = state.hex_map.tiles[coord]
-		var wp := HexMap.axial_to_world(coord)
-		var elev := float(t["elevation"])
+		var sp := state.hex_map.get_tile_surface_pos(coord)
+		var sb := state.hex_map.get_tile_surface_basis(coord)
 		for i in range(int(t["staffed_normals"])):
 			var a := float(i) * 1.9 + 0.6
-			desired.append({"cls": "normal", "pos": Vector3(wp.x + cos(a) * 0.36, elev, wp.z + sin(a) * 0.36), "working": true})
+			desired.append({"cls": "normal", "pos": sp + sb * Vector3(cos(a) * 0.36, 0.0, sin(a) * 0.36), "basis": sb, "working": true})
 		for i in range(int(t["staffed_specialists"])):
 			var a := float(i) * 1.9 + 2.5
-			desired.append({"cls": "specialist", "pos": Vector3(wp.x + cos(a) * 0.36, elev, wp.z + sin(a) * 0.36), "working": true})
+			desired.append({"cls": "specialist", "pos": sp + sb * Vector3(cos(a) * 0.36, 0.0, sin(a) * 0.36), "basis": sb, "working": true})
 
-	# Idle Normals, Idle Specialists, Dependents, and Named Geniuses gather around the Origin Valley center
+	# Idle Normals, Specialists, Dependents, and Geniuses gather around the Origin Capital
 	var idle_ring := 0
 	for _i in range(min(8, state.population.get_idle_normals(state.hex_map))):
 		var a := float(idle_ring) * 0.95
-		desired.append({"cls": "normal", "pos": Vector3(cos(a) * 0.42, origin_elev, sin(a) * 0.42), "working": false})
+		desired.append({"cls": "normal", "pos": home_pos + home_basis * Vector3(cos(a) * 0.42, 0.0, sin(a) * 0.42), "basis": home_basis, "working": false})
 		idle_ring += 1
 	for _i in range(min(5, state.population.get_idle_specialists(state.hex_map))):
 		var a := float(idle_ring) * 0.95
-		desired.append({"cls": "specialist", "pos": Vector3(cos(a) * 0.55, origin_elev, sin(a) * 0.55), "working": false})
+		desired.append({"cls": "specialist", "pos": home_pos + home_basis * Vector3(cos(a) * 0.55, 0.0, sin(a) * 0.55), "basis": home_basis, "working": false})
 		idle_ring += 1
 	for _i in range(min(6, state.population.dependent_total)):
 		var a := float(idle_ring) * 0.95
-		desired.append({"cls": "dependent", "pos": Vector3(cos(a) * 0.64, origin_elev, sin(a) * 0.64), "working": false})
+		desired.append({"cls": "dependent", "pos": home_pos + home_basis * Vector3(cos(a) * 0.64, 0.0, sin(a) * 0.64), "basis": home_basis, "working": false})
 		idle_ring += 1
 	for g in state.population.geniuses:
 		var a := float(idle_ring) * 1.15
-		desired.append({"cls": "genius", "pos": Vector3(cos(a) * 0.72, origin_elev, sin(a) * 0.72), "working": false})
+		desired.append({"cls": "genius", "pos": home_pos + home_basis * Vector3(cos(a) * 0.72, 0.0, sin(a) * 0.72), "basis": home_basis, "working": false})
 		idle_ring += 1
 
 	# Rebuild/retarget agents smoothly
 	var needs_rebuild := desired.size() != human_agents.size()
 	if not needs_rebuild:
 		for i in range(desired.size()):
-			if human_agents[i].human_class != String(desired[i]["cls"]):
+			if human_agents[i].human_class != String(desired[i]["cls"]) or human_agents[i].on_globe != is_globe:
 				needs_rebuild = true
 				break
 
@@ -376,11 +465,12 @@ func _sync_human_agents() -> void:
 			var agent := HumanAgent3D.new()
 			humans_root.add_child(agent)
 			agent.setup(String(d["cls"]), d["pos"], float(i) * 0.7)
-			agent.is_working = bool(d["working"])
+			agent.move_to(d["pos"], bool(d["working"]), d["basis"], is_globe)
 			human_agents.append(agent)
 	else:
 		for i in range(desired.size()):
-			human_agents[i].move_to(desired[i]["pos"], bool(desired[i]["working"]))
+			var d: Dictionary = desired[i]
+			human_agents[i].move_to(d["pos"], bool(d["working"]), d["basis"], is_globe)
 
 
 func _refresh_tile_highlights() -> void:
@@ -460,30 +550,46 @@ func _refresh_tile_highlights() -> void:
 
 
 func _on_age_zoomed_out(_new_age: int, _bonuses: Dictionary) -> void:
-	selected_hex = Vector2i.ZERO
+	selected_hex = state.hex_map.globe_home_coord if (state != null and state.hex_map.is_globe) else Vector2i.ZERO
 	rebuild_map(true)
+
+
+func _is_globe_mode() -> bool:
+	return state != null and state.hex_map != null and state.hex_map.is_globe
 
 
 func _process(delta: float) -> void:
 	if not visible:
 		return
+	var globe := _is_globe_mode()
 	# Keyboard orbit / pan shortcuts
 	if Input.is_key_pressed(KEY_Q):
 		cam_yaw -= delta * 1.4
 	if Input.is_key_pressed(KEY_E):
 		cam_yaw += delta * 1.4
-	var pan_speed := delta * 6.5
-	var forward := Vector3(-sin(cam_yaw), 0.0, -cos(cam_yaw))
-	var right := Vector3(cos(cam_yaw), 0.0, -sin(cam_yaw))
-	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
-		cam_focus += forward * pan_speed
-	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
-		cam_focus -= forward * pan_speed
-	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
-		cam_focus -= right * pan_speed
-	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
-		cam_focus += right * pan_speed
-	_clamp_cam_focus()
+	if globe:
+		if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+			cam_yaw -= delta * 1.5
+		if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+			cam_yaw += delta * 1.5
+		if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+			cam_pitch = clampf(cam_pitch + delta * 1.2, -1.25, 1.25)
+		if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+			cam_pitch = clampf(cam_pitch - delta * 1.2, -1.25, 1.25)
+		cam_focus = Vector3(0.0, -0.55, 0.0)
+	else:
+		var pan_speed := delta * 6.5
+		var forward := Vector3(-sin(cam_yaw), 0.0, -cos(cam_yaw))
+		var right := Vector3(cos(cam_yaw), 0.0, -sin(cam_yaw))
+		if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+			cam_focus += forward * pan_speed
+		if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+			cam_focus -= forward * pan_speed
+		if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+			cam_focus -= right * pan_speed
+		if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+			cam_focus += right * pan_speed
+		_clamp_cam_focus()
 
 	cam_distance = lerpf(cam_distance, target_cam_distance, delta * 5.0)
 	if orbital_ring_root != null and orbital_ring_root.get_child_count() > 0:
@@ -494,6 +600,7 @@ func _process(delta: float) -> void:
 func _input(event: InputEvent) -> void:
 	if not visible or camera == null:
 		return
+	var globe := _is_globe_mode()
 	# Always clear drag states on mouse release even if released over a HUD control!
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
@@ -509,11 +616,14 @@ func _input(event: InputEvent) -> void:
 				_pan_grab_valid = false
 	elif event is InputEventMouseMotion:
 		var mm := event as InputEventMouseMotion
-		if _dragging_orbit:
+		if _dragging_orbit or (globe and (_dragging_pan or _left_dragged)):
 			var delta := mm.position - _last_mouse
 			_last_mouse = mm.position
-			cam_yaw -= delta.x * 0.007
-			cam_pitch = clampf(cam_pitch + delta.y * 0.006, 0.42, 1.32)
+			cam_yaw -= delta.x * 0.0075
+			if globe:
+				cam_pitch = clampf(cam_pitch + delta.y * 0.0065, -1.25, 1.25)
+			else:
+				cam_pitch = clampf(cam_pitch + delta.y * 0.006, 0.42, 1.32)
 		elif _dragging_pan or _left_dragged:
 			_apply_ground_pan(mm.position)
 
@@ -521,20 +631,23 @@ func _input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible or camera == null:
 		return
+	var globe := _is_globe_mode()
 
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
+		var min_d := 10.5 if globe else 4.5
+		var max_d := 31.0 if globe else 29.0
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
-			target_cam_distance = clampf(target_cam_distance - 1.2, 4.5, 29.0)
+			target_cam_distance = clampf(target_cam_distance - 1.3, min_d, max_d)
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
-			target_cam_distance = clampf(target_cam_distance + 1.2, 4.5, 29.0)
+			target_cam_distance = clampf(target_cam_distance + 1.3, min_d, max_d)
 		elif mb.button_index == MOUSE_BUTTON_RIGHT:
 			_dragging_orbit = mb.pressed
 			_last_mouse = mb.position
 		elif mb.button_index == MOUSE_BUTTON_MIDDLE:
 			_dragging_pan = mb.pressed
 			_last_mouse = mb.position
-			if mb.pressed:
+			if mb.pressed and not globe:
 				_begin_ground_pan(mb.position)
 			else:
 				_pan_grab_valid = false
@@ -563,8 +676,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _left_pressed:
 			if mm.position.distance_to(_left_press_pos) >= 6.0:
 				_left_dragged = true
-				_begin_ground_pan(_last_mouse)
-				_apply_ground_pan(mm.position)
+				if globe:
+					_last_mouse = mm.position
+				else:
+					_begin_ground_pan(_last_mouse)
+					_apply_ground_pan(mm.position)
 			else:
 				_last_mouse = mm.position
 		else:
@@ -577,7 +693,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey:
 		var ke := event as InputEventKey
 		if ke.pressed and not ke.echo and ke.keycode == KEY_HOME:
-			cam_focus = Vector3(0.0, -0.35, 0.55)
+			if globe:
+				cam_focus = Vector3(0.0, -0.75, 0.0)
+				cam_yaw = 0.25
+				cam_pitch = 0.32
+			else:
+				cam_focus = Vector3(0.0, -0.35, 0.55)
 			_update_camera_transform()
 
 
@@ -651,6 +772,8 @@ func set_active(active: bool) -> void:
 	visible = active
 	if sun_light != null:
 		sun_light.visible = active
+	if globe_fill_light != null:
+		globe_fill_light.visible = active and _is_globe_mode()
 	if camera != null and active:
 		camera.current = true
 
@@ -665,12 +788,20 @@ func _setup_environment() -> void:
 	sun_light.rotation_degrees = Vector3(-46.0, 38.0, 0.0)
 	add_child(sun_light)
 
+	# Cool space rim fill light (only enabled in 3D Planet Earth Globe mode!)
+	globe_fill_light = DirectionalLight3D.new()
+	globe_fill_light.light_color = Color(0.45, 0.72, 1.0)
+	globe_fill_light.light_energy = 0.42
+	globe_fill_light.shadow_enabled = false
+	globe_fill_light.visible = false
+	add_child(globe_fill_light)
+
 	camera_pivot = Node3D.new()
 	add_child(camera_pivot)
 	camera = Camera3D.new()
 	camera.fov = 40.0
 	camera.near = 0.1
-	camera.far = 150.0
+	camera.far = 160.0
 	camera_pivot.add_child(camera)
 	cam_distance = 10.2
 	target_cam_distance = 10.2
@@ -687,3 +818,23 @@ func _update_camera_transform() -> void:
 	) * cam_distance
 	camera.global_position = cam_focus + offset
 	camera.look_at(cam_focus, Vector3.UP)
+
+	if sun_light != null:
+		if _is_globe_mode():
+			# Keep the sunlit day hemisphere gently offset to the upper-right of the orbital camera
+			# so whichever continent the player spins to face is brightly lit with a dramatic limb!
+			var sun_yaw := cam_yaw + 0.48
+			var sun_pitch := clampf(cam_pitch + 0.34, -0.85, 1.05)
+			var sun_dir := Vector3(
+				sin(sun_yaw) * cos(sun_pitch),
+				sin(sun_pitch),
+				cos(sun_yaw) * cos(sun_pitch)
+			).normalized()
+			sun_light.look_at_from_position(sun_dir * 20.0, Vector3.ZERO, Vector3.UP)
+			sun_light.light_energy = 1.08
+			if globe_fill_light != null:
+				globe_fill_light.look_at_from_position(-sun_dir * 20.0 + Vector3(0.0, 6.0, 0.0), Vector3.ZERO, Vector3.UP)
+		else:
+			sun_light.position = Vector3.ZERO
+			sun_light.rotation_degrees = Vector3(-46.0, 38.0, 0.0)
+			sun_light.light_energy = 0.88

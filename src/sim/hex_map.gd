@@ -21,8 +21,21 @@ var _river_edge_keys: Dictionary = {} # String canonical key -> true
 var origin_capital_bonuses: Dictionary = {"food": 0, "materials": 0, "insight": 0, "warmth": 0}
 var origin_capital_name: String = "Cradle Hearth"
 
+# ── 3D Planet Earth Globe Mode (Ages 9-12: 92-tile G(3,0) Goldberg Polyhedron) ──
+var is_globe: bool = false
+const GLOBE_RADIUS: float = 5.4
+var globe_neighbors: Dictionary = {} # Vector2i -> Array[Vector2i]
+var globe_normals: Dictionary = {} # Vector2i -> Vector3 (unit outward surface normal)
+var globe_corners_unit: Dictionary = {} # Vector2i -> Array[Vector3] (5 or 6 CCW unit-sphere corners)
+var globe_home_coord: Vector2i = Vector2i.ZERO
+
 
 func generate(map_radius: int, region: Dictionary, rng: RandomNumberGenerator, preserve_capital: bool = false, target_age: int = 1) -> void:
+	is_globe = false
+	globe_neighbors.clear()
+	globe_normals.clear()
+	globe_corners_unit.clear()
+	globe_home_coord = Vector2i.ZERO
 	radius = map_radius
 	region_id = String(region.get("id", "east_african_rift"))
 	if not preserve_capital:
@@ -465,12 +478,59 @@ func has_tile(coord: Vector2i) -> bool:
 
 
 func get_neighbors(coord: Vector2i) -> Array[Vector2i]:
+	if is_globe:
+		var raw: Array = globe_neighbors.get(coord, [])
+		var gres: Array[Vector2i] = []
+		for n in raw:
+			if tiles.has(n):
+				gres.append(n)
+		return gres
 	var res: Array[Vector2i] = []
 	for d in AXIAL_DIRS:
 		var n := coord + d
 		if tiles.has(n):
 			res.append(n)
 	return res
+
+
+func get_tile_surface_normal(coord: Vector2i) -> Vector3:
+	if is_globe:
+		return globe_normals.get(coord, Vector3.UP)
+	return Vector3.UP
+
+
+func get_tile_outer_radius(coord: Vector2i) -> float:
+	if not tiles.has(coord):
+		return GLOBE_RADIUS
+	var biome := String(tiles[coord].get("biome", "plains"))
+	match biome:
+		"ocean": return GLOBE_RADIUS - 0.12
+		"lake": return GLOBE_RADIUS - 0.06
+		"coast": return GLOBE_RADIUS + 0.02
+		"plains": return GLOBE_RADIUS + 0.06
+		"desert": return GLOBE_RADIUS + 0.07
+		"forest": return GLOBE_RADIUS + 0.09
+		"hills": return GLOBE_RADIUS + 0.19
+		"mountain": return GLOBE_RADIUS + 0.30
+		_: return GLOBE_RADIUS + 0.06
+
+
+func get_tile_surface_pos(coord: Vector2i, hex_size: float = 1.00) -> Vector3:
+	if is_globe:
+		return get_tile_surface_normal(coord) * get_tile_outer_radius(coord)
+	var wp := axial_to_world(coord, hex_size)
+	var elev := float(tiles.get(coord, {}).get("elevation", 0.18))
+	return Vector3(wp.x, elev, wp.z)
+
+
+func get_tile_surface_basis(coord: Vector2i) -> Basis:
+	if not is_globe:
+		return Basis.IDENTITY
+	var n := get_tile_surface_normal(coord).normalized()
+	var ref := Vector3.UP if absf(n.y) < 0.94 else Vector3.RIGHT
+	var x_axis := ref.cross(n).normalized()
+	var z_axis := x_axis.cross(n).normalized()
+	return Basis(x_axis, n, z_axis).orthonormalized()
 
 
 static func hex_distance(a: Vector2i, b: Vector2i) -> int:
@@ -516,8 +576,8 @@ static func get_tile_unlock_info(biome: String, discovered_techs: Dictionary = {
 			return {
 				"usable": false,
 				"title": "Mountain — UNUSABLE",
-				"requirement": "Requires Iron Metallurgy (Age 3 Tech)",
-				"description": "Impassable alpine peaks. Too steep and rocky to build on until Age 3 Iron Metallurgy.",
+				"requirement": "Requires Iron Metallurgy (Age 4 Tech)",
+				"description": "Impassable alpine peaks. Too steep and rocky to build on until Age 4 Iron Metallurgy.",
 				"passive_note": "",
 			}
 		"desert":
@@ -549,15 +609,15 @@ static func get_tile_unlock_info(biome: String, discovered_techs: Dictionary = {
 				return {
 					"usable": true,
 					"title": "Ocean (Navigable)",
-					"requirement": "Unlocked by Compass & Seafaring",
-					"description": "Open sea lanes unlocked by Compass & Seafaring — ready for Maritime Trade Ports!",
+					"requirement": "Unlocked by Seafaring & Compass",
+					"description": "Open sea lanes unlocked by Seafaring & Compass — ready for Maritime Trade Ports & Oceanic Exchanges!",
 					"passive_note": "",
 				}
 			return {
 				"usable": false,
 				"title": "Ocean — UNUSABLE",
-				"requirement": "Requires Compass & Seafaring (Age 3 Tech)",
-				"description": "Deep saltwater sea. Impassable until Age 3 Compass & Seafaring enables Maritime Trade Ports.",
+				"requirement": "Requires Seafaring & Compass (Age 4 Tech)",
+				"description": "Deep saltwater sea. Impassable until Age 4 Seafaring & Compass enables Maritime Trade Ports.",
 				"passive_note": "",
 			}
 		_:
@@ -851,18 +911,20 @@ static func _evaluate_pair_synergy(bid: String, neighbor_bid: String) -> Diction
 		return {"food": 1, "predator_def": 1, "text": "+1 Food, +1 Pred Def"}
 	if bid == "herb_apothecary" and (neighbor_bid == "cave_shelter" or neighbor_bid == "stone_shelter" or neighbor_bid == "elder_hall"):
 		return {"insight": 1, "mortality_reduction": 0.10, "text": "+1 Insight, -0.10 Mort"}
-	# Age 3-6 Adjacency Synergies!
-	if (bid == "iron_foundry" or bid == "steel_factory") and (neighbor_bid == "coal_plant" or neighbor_bid == "trade_port" or neighbor_bid == "aqueduct"):
+	# Age 3-12 Adjacency Synergies!
+	if (bid == "bronze_smelter" or bid == "iron_foundry" or bid == "coke_smelter" or bid == "steel_factory" or bid == "nanofab_forge") and (neighbor_bid == "coal_plant" or neighbor_bid == "trade_port" or neighbor_bid == "barge_wharf" or neighbor_bid == "aqueduct" or neighbor_bid == "rail_depot" or neighbor_bid == "hydro_dam"):
 		return {"materials": 3, "text": "+3 Mat"}
-	if (bid == "great_library" or bid == "research_university") and (neighbor_bid == "observatory" or neighbor_bid == "aqueduct" or neighbor_bid == "orbital_radar"):
+	if (bid == "feudal_manor" or bid == "windmill_mill" or bid == "agribusiness_hub" or bid == "vertical_farm") and (neighbor_bid == "windmill_mill" or neighbor_bid == "granary" or neighbor_bid == "aqueduct" or neighbor_bid == "fertilizer_works" or neighbor_bid == "hydro_dam"):
+		return {"food": 4, "text": "+4 Food"}
+	if (bid == "ziggurat_temple" or bid == "royal_scribery" or bid == "great_library" or bid == "philosophy_academy" or bid == "cathedral_university" or bid == "printing_house" or bid == "royal_academy" or bid == "research_university") and (neighbor_bid == "observatory" or neighbor_bid == "aqueduct" or neighbor_bid == "orbital_radar" or neighbor_bid == "ziggurat_temple" or neighbor_bid == "printing_house"):
 		return {"insight": 4, "text": "+4 Insight"}
-	if bid == "trade_port" and (neighbor_bid == "trade_port" or neighbor_bid == "aqueduct" or neighbor_bid == "iron_foundry"):
-		return {"food": 2, "materials": 2, "text": "+2 Food, +2 Mat"}
-	if (bid == "modern_hospital" or bid == "biotech_center") and (neighbor_bid == "research_university" or neighbor_bid == "arcology_dome" or neighbor_bid == "aqueduct"):
+	if (bid == "trade_port" or bid == "barge_wharf" or bid == "oceanic_exchange" or bid == "central_bank" or bid == "guildhall" or bid == "roman_road_hub" or bid == "rail_depot") and (neighbor_bid == "trade_port" or neighbor_bid == "oceanic_exchange" or neighbor_bid == "central_bank" or neighbor_bid == "aqueduct" or neighbor_bid == "iron_foundry" or neighbor_bid == "castle_keep"):
+		return {"food": 2, "materials": 3, "text": "+2 Food, +3 Mat"}
+	if (bid == "plague_sanctuary" or bid == "modern_hospital" or bid == "cdc_biolab" or bid == "gene_lab" or bid == "biotech_center" or bid == "rehab_institute") and (neighbor_bid == "research_university" or neighbor_bid == "cathedral_university" or neighbor_bid == "arcology_dome" or neighbor_bid == "aqueduct"):
 		return {"insight": 3, "mortality_reduction": 0.12, "text": "+3 Ins, -0.12 Mort"}
-	if bid == "compute_cluster" and (neighbor_bid == "fusion_grid" or neighbor_bid == "nuclear_plant" or neighbor_bid == "ai_safety_core"):
+	if (bid == "mainframe_center" or bid == "fiber_exchange" or bid == "cloud_datacenter" or bid == "compute_cluster" or bid == "orbital_mind_node") and (neighbor_bid == "fusion_grid" or neighbor_bid == "nuclear_plant" or neighbor_bid == "solar_farm" or neighbor_bid == "ai_safety_core" or neighbor_bid == "cyber_grid"):
 		return {"insight": 8, "text": "+8 Insight"}
-	if (bid == "dyson_collector" or bid == "matrioshka_brain" or bid == "transcendence_conduit") and (neighbor_bid == "dyson_collector" or neighbor_bid == "matrioshka_brain" or neighbor_bid == "transcendence_conduit" or neighbor_bid == "fusion_grid"):
+	if (bid == "space_elevator_anchor" or bid == "lunar_mass_driver" or bid == "planetary_laser" or bid == "antimatter_collider" or bid == "dyson_collector" or bid == "matrioshka_brain" or bid == "transcendence_conduit" or bid == "stellar_forge") and (neighbor_bid == "space_elevator_anchor" or neighbor_bid == "dyson_collector" or neighbor_bid == "matrioshka_brain" or neighbor_bid == "transcendence_conduit" or neighbor_bid == "fusion_grid" or neighbor_bid == "antimatter_collider"):
 		return {"insight": 12, "materials": 6, "text": "+12 Ins, +6 Mat"}
 	return {}
 
@@ -917,11 +979,16 @@ func get_placement_synergy_preview(coord: Vector2i, card_id: String, data: DataL
 
 
 func update_frost_overlay(frost_level: float) -> void:
-	# Northernmost tiles (lower r) freeze first as Ice Age approaches!
+	# Northernmost tiles (or polar latitudes on the 3D Planet Earth Globe) freeze first!
 	for c in tiles:
 		var t: Dictionary = tiles[c]
-		var north_factor := clampf((float(-c.y) + float(radius)) / maxf(1.0, float(radius * 2)), 0.0, 1.0)
-		t["frost"] = clampf(frost_level * (0.45 + 0.85 * north_factor), 0.0, 1.0)
+		var polar_factor := 0.5
+		if is_globe:
+			var n: Vector3 = globe_normals.get(c, Vector3.UP)
+			polar_factor = absf(n.y)
+		else:
+			polar_factor = clampf((float(-c.y) + float(radius)) / maxf(1.0, float(radius * 2)), 0.0, 1.0)
+		t["frost"] = clampf(frost_level * (0.45 + 0.85 * polar_factor), 0.0, 1.0)
 
 
 func _carve_river_edges(rng: RandomNumberGenerator) -> void:
@@ -1283,7 +1350,7 @@ static func get_feature_info(feature_id: String) -> Dictionary:
 				"immediate_payout": {"food": 7, "materials": 5, "insight": 3},
 				"summary": "Uncontrolled raging river basin! Building risks Washout (Card BURNED with no build & population loss). Taming yields +7 Food, +5 Mat, +3 Insight!",
 			}
-		# ── Age 3 (Classical & Renaissance) Resources & Hazards ──────────────
+		# ── Age 3-5 (Bronze / Classical / Medieval) Resources & Hazards ──────
 		"iron_vein":
 			return {
 				"id": "iron_vein",
@@ -1296,9 +1363,9 @@ static func get_feature_info(feature_id: String) -> Dictionary:
 				"yields": {"materials": 4},
 				"immediate_payout": {"materials": 5},
 				"mortality_reduction": 0.0,
-				"compatible_buildings": ["iron_foundry", "steel_factory", "coal_plant", "trade_port", "stone_gatherer", "flint_workshop", "dyson_collector"],
-				"compatible_hint": "Foundry / Factory / Mining / Power buildings",
-				"summary": "Age 3 magnetite iron deposit. +4 Mat/t when worked by Foundry/Factory/Mining buildings (+5 Mat immediately).",
+				"compatible_buildings": ["bronze_smelter", "iron_foundry", "coke_smelter", "steel_factory", "coal_plant", "trade_port", "stone_gatherer", "flint_workshop", "rail_depot", "nanofab_forge", "dyson_collector", "stellar_forge"],
+				"compatible_hint": "Smelter / Foundry / Factory / Mining buildings",
+				"summary": "Magnetite iron deposit. +4 Mat/t when worked by Foundry/Factory/Mining buildings (+5 Mat immediately).",
 			}
 		"marble_quarry":
 			return {
@@ -1312,9 +1379,9 @@ static func get_feature_info(feature_id: String) -> Dictionary:
 				"yields": {"materials": 3, "insight": 2},
 				"immediate_payout": {"materials": 4, "insight": 3},
 				"mortality_reduction": 0.0,
-				"compatible_buildings": ["great_library", "aqueduct", "observatory", "iron_foundry", "research_university", "stone_shelter", "arcology_dome"],
-				"compatible_hint": "Library / Aqueduct / Observatory / Civic buildings",
-				"summary": "Age 3 gleaming marble beds. +3 Mat & +2 Insight/t when worked by Civic/Knowledge/Masonry buildings (+4 Mat, +3 Ins immediately).",
+				"compatible_buildings": ["ziggurat_temple", "great_library", "philosophy_academy", "aqueduct", "cathedral_university", "castle_keep", "observatory", "royal_academy", "central_bank", "iron_foundry", "research_university", "stone_shelter", "arcology_dome"],
+				"compatible_hint": "Library / Cathedral / Aqueduct / Civic buildings",
+				"summary": "Gleaming marble beds. +3 Mat & +2 Insight/t when worked by Civic/Knowledge/Masonry buildings (+4 Mat, +3 Ins immediately).",
 			}
 		"bandit_pass":
 			return {
@@ -1325,19 +1392,19 @@ static func get_feature_info(feature_id: String) -> Dictionary:
 				"short_tag": "⚠ BANDITS",
 				"base_fail_chance": 0.38,
 				"mitigate_tech": "writing_laws",
-				"mitigate_tech_name": "Writing & Law",
+				"mitigate_tech_name": "Alphabet & Senate",
 				"mitigate_chance": 0.14,
 				"hunter_chance": 0.10,
-				"mitigate_cards": ["iron_foundry", "trade_port", "watchtower"],
-				"mitigate_card_hint": "Iron Foundry / Trade Port",
+				"mitigate_cards": ["chariot_garrison", "castle_keep", "iron_foundry", "trade_port", "watchtower"],
+				"mitigate_card_hint": "Castle Keep / Chariot Garrison / Trade Port",
 				"immediate_payout": {"food": 8, "materials": 10, "insight": 6},
-				"summary": "Age 3 fortified highwaymen! Building risks Ambush (Card BURNED & population loss). Conquering claims +8 Food, +10 Mat, +6 Insight!",
+				"summary": "Fortified highwaymen! Building risks Ambush (Card BURNED & population loss). Conquering claims +8 Food, +10 Mat, +6 Insight!",
 			}
-		# ── Age 4 (Industrial & Atomic) Resources & Hazards ──────────────────
+		# ── Age 6-8 (Renaissance / Industrial / Atomic) Resources & Hazards ──
 		"coal_seam":
 			return {
 				"id": "coal_seam",
-				"age": 4,
+				"age": 7,
 				"name": "Deep Anthracite Coal",
 				"short_name": "Coal",
 				"icon_id": "materials",
@@ -1346,14 +1413,14 @@ static func get_feature_info(feature_id: String) -> Dictionary:
 				"yields": {"materials": 5},
 				"immediate_payout": {"materials": 6},
 				"mortality_reduction": 0.0,
-				"compatible_buildings": ["coal_plant", "steel_factory", "iron_foundry", "fusion_grid", "atmospheric_scrubber"],
-				"compatible_hint": "Power / Factory / Industrial buildings",
-				"summary": "Age 4 dense coal bed. +5 Mat/t when worked by Power/Factory/Industrial buildings (+6 Mat immediately).",
+				"compatible_buildings": ["coke_smelter", "coal_plant", "steel_factory", "rail_depot", "fertilizer_works", "iron_foundry", "fusion_grid", "atmospheric_scrubber", "nanofab_forge"],
+				"compatible_hint": "Power / Factory / Rail / Industrial buildings",
+				"summary": "Dense coal bed. +5 Mat/t when worked by Power/Factory/Industrial buildings (+6 Mat immediately).",
 			}
 		"uranium_deposit":
 			return {
 				"id": "uranium_deposit",
-				"age": 4,
+				"age": 8,
 				"name": "Uranium Pitchblende",
 				"short_name": "Uranium",
 				"icon_id": "insight",
@@ -1362,32 +1429,32 @@ static func get_feature_info(feature_id: String) -> Dictionary:
 				"yields": {"materials": 4, "insight": 4},
 				"immediate_payout": {"materials": 5, "insight": 5},
 				"mortality_reduction": 0.0,
-				"compatible_buildings": ["nuclear_plant", "fusion_grid", "research_university", "orbital_radar", "dyson_collector"],
+				"compatible_buildings": ["nuclear_plant", "fusion_grid", "antimatter_collider", "research_university", "orbital_radar", "lunar_mass_driver", "dyson_collector", "stellar_forge"],
 				"compatible_hint": "Nuclear / Fusion / Science / Orbital buildings",
-				"summary": "Age 4 fissile ore deposit. +4 Mat & +4 Insight/t when worked by Nuclear/Fusion/Science buildings (+5 Mat, +5 Ins immediately).",
+				"summary": "Fissile ore deposit. +4 Mat & +4 Insight/t when worked by Nuclear/Fusion/Science buildings (+5 Mat, +5 Ins immediately).",
 			}
 		"toxic_smog_basin":
 			return {
 				"id": "toxic_smog_basin",
-				"age": 4,
+				"age": 7,
 				"name": "Sulfur Smog Caldera",
 				"dangerous": true,
 				"short_tag": "⚠ TOXIC",
 				"base_fail_chance": 0.36,
 				"mitigate_tech": "germ_theory",
-				"mitigate_tech_name": "Germ Theory",
+				"mitigate_tech_name": "Germ Theory & Vaccines",
 				"mitigate_chance": 0.14,
 				"hunter_chance": 0.10,
-				"mitigate_cards": ["modern_hospital", "atmospheric_scrubber", "arcology_dome"],
-				"mitigate_card_hint": "Modern Hospital / Scrubber",
+				"mitigate_cards": ["modern_hospital", "cdc_biolab", "atmospheric_scrubber", "arcology_dome", "orbital_sunshade"],
+				"mitigate_card_hint": "Hospital / Scrubber / Arcology",
 				"immediate_payout": {"materials": 10, "insight": 12},
-				"summary": "Age 4 choking industrial caldera! Building risks Poisoning (Card BURNED & casualties). Reclaiming yields +10 Mat, +12 Insight!",
+				"summary": "Choking industrial caldera! Building risks Poisoning (Card BURNED & casualties). Reclaiming yields +10 Mat, +12 Insight!",
 			}
-		# ── Age 5-6 (Singularity & Post-Human) Resources & Hazards ───────────
+		# ── Age 9-12 (Global Earth / Singularity / Interplanetary / Post-Human) ─
 		"silicon_flats":
 			return {
 				"id": "silicon_flats",
-				"age": 5,
+				"age": 9,
 				"name": "Ultra-Pure Silicon Flats",
 				"short_name": "Silicon",
 				"icon_id": "insight",
@@ -1396,14 +1463,14 @@ static func get_feature_info(feature_id: String) -> Dictionary:
 				"yields": {"insight": 8},
 				"immediate_payout": {"insight": 10},
 				"mortality_reduction": 0.0,
-				"compatible_buildings": ["compute_cluster", "ai_safety_core", "research_university", "matrioshka_brain", "transcendence_conduit"],
-				"compatible_hint": "Compute / AI Safety / Orbital Brain buildings",
-				"summary": "Age 5 semiconductor quartz desert. +8 Insight/t when worked by Compute/AI/Orbital buildings (+10 Insight immediately).",
+				"compatible_buildings": ["mainframe_center", "fiber_exchange", "cloud_datacenter", "solar_farm", "compute_cluster", "ai_safety_core", "neural_commons", "orbital_mind_node", "research_university", "matrioshka_brain", "transcendence_conduit"],
+				"compatible_hint": "Compute / Solar / AI Safety / Orbital Brain buildings",
+				"summary": "Semiconductor quartz desert. +8 Insight/t when worked by Compute/Solar/AI/Orbital buildings (+10 Insight immediately).",
 			}
 		"geothermal_vent":
 			return {
 				"id": "geothermal_vent",
-				"age": 5,
+				"age": 9,
 				"name": "Deep Geothermal Rift",
 				"short_name": "Geotherm",
 				"icon_id": "materials",
@@ -1412,43 +1479,43 @@ static func get_feature_info(feature_id: String) -> Dictionary:
 				"yields": {"materials": 6, "insight": 4},
 				"immediate_payout": {"materials": 8, "insight": 6},
 				"mortality_reduction": 0.0,
-				"compatible_buildings": ["fusion_grid", "nuclear_plant", "arcology_dome", "atmospheric_scrubber", "dyson_collector", "transcendence_conduit"],
-				"compatible_hint": "Fusion / Arcology / Scrubber / Megaproject buildings",
-				"summary": "Age 5 planetary magma heat rift. +6 Mat & +4 Insight/t when worked by Fusion/Arcology/Megaprojects (+8 Mat, +6 Ins immediately).",
+				"compatible_buildings": ["solar_farm", "fusion_grid", "antimatter_collider", "nuclear_plant", "arcology_dome", "atmospheric_scrubber", "space_elevator_anchor", "planetary_laser", "dyson_collector", "transcendence_conduit", "stellar_forge"],
+				"compatible_hint": "Fusion / Space Elevator / Arcology / Megaproject buildings",
+				"summary": "Planetary magma heat rift. +6 Mat & +4 Insight/t when worked by Fusion/Orbital/Megaprojects (+8 Mat, +6 Ins immediately).",
 			}
 		"cyber_deadzone":
 			return {
 				"id": "cyber_deadzone",
-				"age": 5,
+				"age": 9,
 				"name": "Rogue Drone Deadzone",
 				"dangerous": true,
 				"short_tag": "⚠ ROGUE AI",
 				"base_fail_chance": 0.36,
 				"mitigate_tech": "ai_alignment",
-				"mitigate_tech_name": "AI Alignment",
+				"mitigate_tech_name": "AI Alignment Theory",
 				"mitigate_chance": 0.12,
 				"hunter_chance": 0.08,
-				"mitigate_cards": ["ai_safety_core", "biotech_center", "arcology_dome"],
-				"mitigate_card_hint": "AI Safety Core / Arcology",
+				"mitigate_cards": ["cyber_grid", "ai_safety_core", "biotech_center", "arcology_dome", "planetary_laser"],
+				"mitigate_card_hint": "Cyber Grid / AI Safety Core / Arcology",
 				"immediate_payout": {"materials": 14, "insight": 18},
-				"summary": "Age 5 autonomous drone exclusion zone! Building risks Swarm Ambush (Card BURNED & casualties). Clearing yields +14 Mat, +18 Insight!",
+				"summary": "Autonomous drone exclusion zone! Building risks Swarm Ambush (Card BURNED & casualties). Clearing yields +14 Mat, +18 Insight!",
 			}
 		_:
 			return {}
 
 
 static func get_age_feature_ids(age_id: int) -> Dictionary:
-	if age_id >= 5:
+	if age_id >= 9:
 		return {
-			"resources": ["silicon_flats", "geothermal_vent", "uranium_deposit", "silicon_flats"],
-			"hazards": ["cyber_deadzone", "toxic_smog_basin"],
+			"resources": ["silicon_flats", "geothermal_vent", "uranium_deposit", "silicon_flats", "geothermal_vent", "iron_vein"],
+			"hazards": ["cyber_deadzone", "toxic_smog_basin", "cyber_deadzone"],
 		}
-	if age_id == 4:
+	if age_id >= 6:
 		return {
 			"resources": ["coal_seam", "uranium_deposit", "iron_vein", "coal_seam"],
 			"hazards": ["toxic_smog_basin", "bandit_pass"],
 		}
-	if age_id == 3:
+	if age_id >= 3:
 		return {
 			"resources": ["iron_vein", "marble_quarry", "copper_ore", "fertile_silt"],
 			"hazards": ["bandit_pass", "raider_encampment"],
@@ -1464,97 +1531,479 @@ static func get_age_feature_ids(age_id: int) -> Dictionary:
 	}
 
 
-func sculpt_earth_globe_map(rng: RandomNumberGenerator) -> void:
-	# Transforms unoccupied tiles across the radius-5 (91-hex) map into a recognizable stylized
-	# Full Earth World Map (Americas west, Atlantic rift, Europe/Africa center, Eurasia/Asia east,
-	# Australia southeast, Pacific ocean rim, polar peaks) while preserving ALL built structures!
-	if tiles.is_empty():
-		return
-	var max_x := float(maxi(1, radius)) * sqrt(3.0)
-	var max_z := float(maxi(1, radius)) * 1.5
-	var sculpted_land: Array[Vector2i] = []
+func consolidate_tiles_for_new_age(new_age: int, data: DataLoader) -> Dictionary:
+	# Smart Tile Consolidation (Age 4 Classical, Age 6 Renaissance, etc.):
+	# Combines duplicate or obsolete earlier-Age buildings into upgraded Regional Districts
+	# and rolls freed tiles into permanent Origin Capital Legacy Yield Bonuses so the map stays
+	# chunky, clean, and playable as civilization scales up!
+	var merged_count := 0
+	var freed_tiles := 0
+	var bonuses_added := {"food": 0, "materials": 0, "insight": 0, "warmth": 0}
+	if data == null or tiles.is_empty():
+		return {"merged_count": 0, "freed_tiles": 0, "bonuses_added": bonuses_added}
 
+	var by_bid: Dictionary = {} # bid -> Array[Vector2i]
+	var all_built: Array[Vector2i] = []
 	for c in tiles:
-		var t: Dictionary = tiles[c]
-		# Never overwrite the Origin Capital or any hex with a built structure!
-		if bool(t.get("is_capital", false)) or not String(t.get("building_id", "")).is_empty():
+		var bid := String(tiles[c].get("building_id", ""))
+		if bid.is_empty():
 			continue
-		var wp := axial_to_world(c, 1.0)
-		var nx := clampf(wp.x / maxf(1.0, max_x), -1.0, 1.0) # -1 West .. +1 East
-		var nz := clampf(wp.z / maxf(1.0, max_z), -1.0, 1.0) # -1 North .. +1 South
+		all_built.append(c)
+		var card := data.get_card(bid)
+		var b_age := int(card.get("age", 1))
+		if b_age <= new_age - 2:
+			if not by_bid.has(bid):
+				by_bid[bid] = []
+			by_bid[bid].append(c)
 
-		var biome := "ocean"
-		# Polar mountain/ice caps at far north & south edges
-		if nz <= -0.84 or nz >= 0.84:
-			biome = "mountain" if absf(nx) < 0.48 else "ocean"
-		# ── AMERICAS (West hemisphere: nx in [-0.88, -0.26]) ─────────────────
-		elif nx >= -0.86 and nx <= -0.28 and nz >= -0.78 and nz <= -0.02:
-			# North America
-			if nx < -0.68:
-				biome = "mountain" if nz > -0.42 else "forest" # Rockies / Alaska
-			elif nz < -0.35:
-				biome = "forest" # Boreal / Canada
-			elif nx > -0.38:
-				biome = "coast" # Atlantic seaboard
-			else:
-				biome = "plains" # Great Plains
-		elif nx >= -0.58 and nx <= -0.36 and nz > -0.02 and nz <= 0.16:
-			# Central America Isthmus
-			biome = "coast"
-		elif nx >= -0.56 and nx <= -0.24 and nz > 0.16 and nz <= 0.78:
-			# South America
-			if nx < -0.45:
-				biome = "mountain" # Andes
-			elif nz < 0.48:
-				biome = "forest" # Amazon
-			else:
-				biome = "plains" # Pampas
-		# ── ATLANTIC OCEAN RIFT (nx in (-0.28, -0.08)) ───────────────────────
-		elif nx > -0.28 and nx < -0.08:
-			biome = "ocean"
-		# ── EUROPE & AFRICA (Center: nx in [-0.08, 0.28]) ────────────────────
-		elif nx >= -0.08 and nx <= 0.28 and nz >= -0.76 and nz <= -0.18:
-			# Europe
-			if nz > -0.34 and nx > 0.02 and nx < 0.18:
-				biome = "mountain" # Alps
-			elif nx < 0.02:
-				biome = "coast"
-			else:
-				biome = "plains" if rng.randf() < 0.55 else "forest"
-		elif nx >= -0.06 and nx <= 0.26 and nz > -0.18 and nz <= 0.72:
-			# Africa
-			if nz < 0.14:
-				biome = "desert" # Sahara
-			elif nz < 0.42:
-				biome = "forest" if nx < 0.12 else "plains" # Congo / Rift
-			else:
-				biome = "hills" # Southern Africa
-		# ── EURASIA / ASIA (East: nx in (0.28, 0.84]) ────────────────────────
-		elif nx > 0.28 and nx <= 0.84 and nz >= -0.74 and nz <= 0.22:
-			if nx > 0.36 and nx < 0.62 and nz > -0.18 and nz < 0.08:
-				biome = "mountain" # Himalayas / Tibetan Plateau
-			elif nx < 0.42 and nz >= 0.02:
-				biome = "desert" # Arabia / Gobi
-			elif nz < -0.36:
-				biome = "forest" # Siberia
-			elif nx > 0.70:
-				biome = "coast" # Pacific Rim / East Asia
-			else:
-				biome = "plains" if rng.randf() < 0.60 else "hills"
-		# ── AUSTRALIA (Southeast island: nx in [0.44, 0.78], nz in [0.34, 0.68]) ─
-		elif nx >= 0.44 and nx <= 0.78 and nz >= 0.34 and nz <= 0.68:
-			biome = "desert" if (nx > 0.52 and nx < 0.68) else "coast"
+	var origin_coord := globe_home_coord if is_globe else Vector2i.ZERO
+	# 1. Merge any duplicate cluster of 2+ outdated buildings of the same type into 1 higher-level District!
+	for bid in by_bid:
+		var coords: Array = by_bid[bid]
+		if coords.size() < 2:
+			continue
+		coords.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+			var la := int(tiles[a].get("level", 1))
+			var lb := int(tiles[b].get("level", 1))
+			if la != lb:
+				return la > lb
+			return hex_distance(a, origin_coord) < hex_distance(b, origin_coord)
+		)
+		var keeper: Vector2i = coords[0]
+		var card := data.get_card(String(bid))
+		var add_lv := mini(3 - int(tiles[keeper].get("level", 1)), coords.size() - 1)
+		if add_lv > 0:
+			tiles[keeper]["level"] = mini(3, int(tiles[keeper].get("level", 1)) + add_lv)
+		merged_count += 1
+		for idx in range(1, coords.size()):
+			var rem: Vector2i = coords[idx]
+			_absorb_tile_into_capital_legacy(rem, card, bonuses_added)
+			freed_tiles += 1
 
-		_set_tile_biome(c, biome, rng)
-		if biome != "ocean" and biome != "lake":
-			sculpted_land.append(c)
-		else:
-			t["feature"] = ""
-			t["has_river"] = false
+	# 2. If the map is heavily crowded (10+ built tiles), also fold up to 4 deeply obsolete
+	#    (3+ Ages old, Lv 1) outer tiles into permanent Capital Legacy Bonuses!
+	var remaining_built := get_built_tiles().size()
+	if remaining_built >= 10:
+		var obsolete_singletons: Array[Vector2i] = []
+		for c in tiles:
+			var t: Dictionary = tiles[c]
+			var bid := String(t.get("building_id", ""))
+			if bid.is_empty() or bool(t.get("is_capital", false)):
+				continue
+			var card := data.get_card(bid)
+			if int(card.get("age", 1)) <= new_age - 3 and int(t.get("level", 1)) <= 1:
+				obsolete_singletons.append(c)
+		obsolete_singletons.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+			return hex_distance(a, origin_coord) > hex_distance(b, origin_coord)
+		)
+		var fold_cap := mini(4, obsolete_singletons.size())
+		for i in range(fold_cap):
+			var rem: Vector2i = obsolete_singletons[i]
+			var card := data.get_card(String(tiles[rem].get("building_id", "")))
+			_absorb_tile_into_capital_legacy(rem, card, bonuses_added)
+			freed_tiles += 1
 
-	# Re-seed Age 5 high-tech resources & hazards on unoccupied sculpted continents!
-	_populate_frontier_features(sculpted_land, rng, 5)
 	sync_irrigation_soil()
+	return {"merged_count": merged_count, "freed_tiles": freed_tiles, "bonuses_added": bonuses_added}
+
+
+func _absorb_tile_into_capital_legacy(coord: Vector2i, card: Dictionary, bonuses_added: Dictionary) -> void:
+	var t: Dictionary = tiles[coord]
+	var lv := maxi(1, int(t.get("level", 1)))
+	var yields: Dictionary = card.get("yields", {})
+	var best_key := "food"
+	var best_val := -1
+	for k in ["food", "materials", "insight", "warmth"]:
+		var v := int(yields.get(k, 0))
+		if v > best_val:
+			best_val = v
+			best_key = k
+	var gain := maxi(1, lv)
+	origin_capital_bonuses[best_key] = int(origin_capital_bonuses.get(best_key, 0)) + gain
+	bonuses_added[best_key] = int(bonuses_added.get(best_key, 0)) + gain
+	t["building_id"] = ""
+	t["level"] = 0
+	t["staffed_normals"] = 0
+	t["staffed_specialists"] = 0
+	t["staffed_genius_id"] = ""
+	t["damaged"] = false
+
+
+func init_globe_geometry() -> void:
+	# Deterministic exact G(3,0) Goldberg Polyhedron (frequency-3 icosahedron dual):
+	# Exactly 92 watertight spherical tiles (12 pentagons + 80 hexagons) covering the entire 3D Planet Earth!
+	globe_neighbors.clear()
+	globe_normals.clear()
+	globe_corners_unit.clear()
+
+	var phi := (1.0 + sqrt(5.0)) * 0.5
+	var raw_ico: Array[Vector3] = [
+		Vector3(-1.0,  phi,  0.0).normalized(),
+		Vector3( 1.0,  phi,  0.0).normalized(),
+		Vector3(-1.0, -phi,  0.0).normalized(),
+		Vector3( 1.0, -phi,  0.0).normalized(),
+		Vector3( 0.0, -1.0,  phi).normalized(),
+		Vector3( 0.0,  1.0,  phi).normalized(),
+		Vector3( 0.0, -1.0, -phi).normalized(),
+		Vector3( 0.0,  1.0, -phi).normalized(),
+		Vector3( phi,  0.0, -1.0).normalized(),
+		Vector3( phi,  0.0,  1.0).normalized(),
+		Vector3(-phi,  0.0, -1.0).normalized(),
+		Vector3(-phi,  0.0,  1.0).normalized(),
+	]
+	var ico_faces: Array = [
+		[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11],
+		[1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
+		[3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9],
+		[4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1],
+	]
+
+	var verts: Array[Vector3] = []
+	var weld_map: Dictionary = {}
+	var adj_sets: Dictionary = {} # int -> Dictionary(int -> true)
+	var dual_corners_by_v: Dictionary = {} # int -> Array[Vector3]
+
+	var get_or_add_vert := func(p: Vector3) -> int:
+		var u := p.normalized()
+		var key := "%d_%d_%d" % [roundi(u.x * 1000.0), roundi(u.y * 1000.0), roundi(u.z * 1000.0)]
+		if weld_map.has(key):
+			return int(weld_map[key])
+		var idx := verts.size()
+		verts.append(u)
+		weld_map[key] = idx
+		adj_sets[idx] = {}
+		dual_corners_by_v[idx] = []
+		return idx
+
+	const FREQ := 3
+	for f in ico_faces:
+		var va: Vector3 = raw_ico[int(f[0])]
+		var vb: Vector3 = raw_ico[int(f[1])]
+		var vc: Vector3 = raw_ico[int(f[2])]
+		var grid: Dictionary = {} # Vector2i(u, v) -> int vert_idx
+		for u in range(FREQ + 1):
+			for v in range(FREQ + 1 - u):
+				var w := FREQ - u - v
+				var pt := (va * float(u) + vb * float(v) + vc * float(w)) / float(FREQ)
+				grid[Vector2i(u, v)] = get_or_add_vert.call(pt)
+		# Build all 9 sub-triangles per icosahedron face
+		var sub_tris: Array = []
+		for u in range(FREQ):
+			for v in range(FREQ - u):
+				var t0: int = grid[Vector2i(u, v)]
+				var t1: int = grid[Vector2i(u + 1, v)]
+				var t2: int = grid[Vector2i(u, v + 1)]
+				sub_tris.append([t0, t1, t2])
+				if u + v < FREQ - 1:
+					var d0: int = grid[Vector2i(u + 1, v)]
+					var d1: int = grid[Vector2i(u + 1, v + 1)]
+					var d2: int = grid[Vector2i(u, v + 1)]
+					sub_tris.append([d0, d1, d2])
+		for tri in sub_tris:
+			var a: int = int(tri[0])
+			var b: int = int(tri[1])
+			var c: int = int(tri[2])
+			adj_sets[a][b] = true
+			adj_sets[a][c] = true
+			adj_sets[b][a] = true
+			adj_sets[b][c] = true
+			adj_sets[c][a] = true
+			adj_sets[c][b] = true
+			var centroid := (verts[a] + verts[b] + verts[c]).normalized()
+			dual_corners_by_v[a].append(centroid)
+			dual_corners_by_v[b].append(centroid)
+			dual_corners_by_v[c].append(centroid)
+
+	for i in range(verts.size()):
+		var coord := Vector2i(i, 0)
+		var n: Vector3 = verts[i]
+		globe_normals[coord] = n
+
+		# Build outward CCW tangent frame around n to sort the 5 or 6 dual polygon corners cleanly
+		var ref := Vector3.UP if absf(n.y) < 0.94 else Vector3.RIGHT
+		var tx := ref.cross(n).normalized()
+		var tz := n.cross(tx).normalized()
+		var corners: Array = dual_corners_by_v[i]
+		var keyed: Array = []
+		for cp in corners:
+			var vcp: Vector3 = cp
+			var d := vcp - n
+			var ang := atan2(d.dot(tz), d.dot(tx))
+			keyed.append({"ang": ang, "pt": vcp})
+		keyed.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return float(x["ang"]) < float(y["ang"]))
+		var sorted_pts: Array[Vector3] = []
+		for item in keyed:
+			sorted_pts.append(item["pt"] as Vector3)
+		globe_corners_unit[coord] = sorted_pts
+
+		var nb_arr: Array[Vector2i] = []
+		var nb_keys: Array = adj_sets[i].keys()
+		nb_keys.sort()
+		for nidx in nb_keys:
+			nb_arr.append(Vector2i(int(nidx), 0))
+		globe_neighbors[coord] = nb_arr
+
+
+func generate_planet_globe(rng: RandomNumberGenerator, preserve_structures: Array = [], target_age: int = 9, data: DataLoader = null) -> Dictionary:
+	# Transforms the game board into the FULL 3D ROTATING PLANET EARTH GLOBE (92 geodesic tiles)!
+	# Real spherical continents (Americas, Europe, Africa, Eurasia, India, Australia, Greenland, Antarctica)
+	# surrounded by deep glistening oceans. Consolidates top earlier structures onto the home continent!
+	init_globe_geometry()
+	is_globe = true
+	radius = 5
+	tiles.clear()
+	river_edges.clear()
+	_river_edge_keys.clear()
+
+	var land_coords: Array[Vector2i] = []
+	for coord in globe_normals:
+		var n: Vector3 = globe_normals[coord]
+		var lat_deg := rad_to_deg(asin(clampf(n.y, -1.0, 1.0)))
+		var lon_deg := rad_to_deg(atan2(n.x, n.z)) # +Z = Prime Meridian (Europe/Africa front-center!)
+		var biome := _earth_biome_for_lat_lon(lat_deg, lon_deg, rng)
+		var has_river := _earth_has_major_river(lat_deg, lon_deg, biome)
+		tiles[coord] = {
+			"coord": coord,
+			"biome": biome,
+			"elevation": _biome_elevation(biome, rng),
+			"has_river": has_river,
+			"feature": "",
+			"feature_claimed": false,
+			"building_id": "",
+			"level": 0,
+			"staffed_normals": 0,
+			"staffed_specialists": 0,
+			"staffed_genius_id": "",
+			"is_capital": false,
+			"frost": 0.0,
+			"soil": 1 if biome == "desert" else 3,
+			"damaged": false,
+		}
+		if biome != "ocean" and biome != "lake":
+			land_coords.append(coord)
+
+	# Pick the Home Capital tile on the globe matching the player's origin cradle region!
+	var target_lat := 28.0
+	var target_lon := 28.0
+	match region_id:
+		"east_african_rift":
+			target_lat = 2.0
+			target_lon = 34.0
+		"fertile_crescent":
+			target_lat = 32.0
+			target_lon = 42.0
+		"indus_valley":
+			target_lat = 26.0
+			target_lon = 74.0
+		"yellow_river":
+			target_lat = 34.0
+			target_lon = 112.0
+		_:
+			target_lat = 42.0
+			target_lon = 18.0
+	var target_dir := Vector3(
+		cos(deg_to_rad(target_lat)) * sin(deg_to_rad(target_lon)),
+		sin(deg_to_rad(target_lat)),
+		cos(deg_to_rad(target_lat)) * cos(deg_to_rad(target_lon))
+	).normalized()
+
+	var best_home := Vector2i(0, 0)
+	var best_dot := -2.0
+	for c in land_coords:
+		var d := (globe_normals[c] as Vector3).dot(target_dir)
+		if d > best_dot:
+			best_dot = d
+			best_home = c
+	globe_home_coord = best_home
+	if tiles.has(globe_home_coord):
+		tiles[globe_home_coord]["is_capital"] = true
+		tiles[globe_home_coord]["has_river"] = true
+		var hb := String(tiles[globe_home_coord]["biome"])
+		if hb == "mountain" or hb == "desert" or hb == "ocean" or hb == "lake":
+			tiles[globe_home_coord]["biome"] = "plains"
+			tiles[globe_home_coord]["soil"] = 3
+
+	# Consolidate preserved earlier structures onto the home continent (top 6 stay as regional hubs;
+	# any surplus become permanent Origin Capital Legacy Yield Bonuses!).
+	var bonuses_added := {"food": 0, "materials": 0, "insight": 0, "warmth": 0}
+	var placed_preserved := 0
+	var absorbed_preserved := 0
+	if not preserve_structures.is_empty():
+		var sorted_structs := preserve_structures.duplicate(true)
+		sorted_structs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			var sa := int(a.get("age", 1)) * 10 + int(a.get("level", 1))
+			var sb := int(b.get("age", 1)) * 10 + int(b.get("level", 1))
+			return sa > sb
+		)
+		# BFS outward from globe_home_coord across buildable land tiles
+		var bfs_land: Array[Vector2i] = []
+		var seen: Dictionary = {globe_home_coord: true}
+		var q: Array[Vector2i] = [globe_home_coord]
+		while not q.is_empty() and bfs_land.size() < 12:
+			var cur: Vector2i = q.pop_front()
+			var b := String(tiles[cur]["biome"])
+			if b != "ocean" and b != "lake":
+				bfs_land.append(cur)
+			for n in get_neighbors(cur):
+				if not seen.has(n):
+					seen[n] = true
+					q.append(n)
+		var slot_idx := 0
+		for st in sorted_structs:
+			var bid := String(st.get("building_id", ""))
+			if bid.is_empty():
+				continue
+			var lv := clampi(int(st.get("level", 1)), 1, 3)
+			if placed_preserved < 6 and slot_idx < bfs_land.size():
+				var dest: Vector2i = bfs_land[slot_idx]
+				slot_idx += 1
+				tiles[dest]["building_id"] = bid
+				tiles[dest]["level"] = lv
+				placed_preserved += 1
+			else:
+				absorbed_preserved += 1
+				var card := data.get_card(bid) if data != null else {}
+				var yields: Dictionary = card.get("yields", {})
+				var best_k := "materials"
+				var best_v := -1
+				for k in ["food", "materials", "insight", "warmth"]:
+					if int(yields.get(k, 0)) > best_v:
+						best_v = int(yields.get(k, 0))
+						best_k = k
+				origin_capital_bonuses[best_k] = int(origin_capital_bonuses.get(best_k, 0)) + maxi(1, lv)
+				bonuses_added[best_k] = int(bonuses_added.get(best_k, 0)) + maxi(1, lv)
+
+	# Populate rich planetary resources & global hazards across all continents of Earth!
+	_populate_frontier_features(land_coords, rng, target_age)
+	sync_irrigation_soil()
+	return {
+		"globe_tiles": tiles.size(),
+		"land_tiles": land_coords.size(),
+		"placed_preserved": placed_preserved,
+		"absorbed_preserved": absorbed_preserved,
+		"bonuses_added": bonuses_added,
+	}
+
+
+static func _earth_biome_for_lat_lon(lat: float, lon: float, rng: RandomNumberGenerator) -> String:
+	# Authentic stylized Planet Earth continents on a 92-tile Goldberg sphere!
+	# +Z (lon=0) = Europe & Africa; -X (lon=-90) = Americas; +X (lon=+90) = Asia/Australia; -Z = Pacific.
+	# Antarctica polar ice cap
+	if lat <= -63.0:
+		return "mountain"
+	# Greenland icy plateau
+	if lat >= 60.0 and lat <= 82.0 and lon >= -56.0 and lon <= -18.0:
+		return "mountain"
+	# High Arctic Ocean
+	if lat >= 74.0:
+		return "ocean"
+	# ── NORTH AMERICA (lat 16..72, lon -160..-54) ──────────────────────────
+	if lat >= 16.0 and lat <= 72.0 and lon >= -160.0 and lon <= -54.0:
+		# Exclude Gulf of Mexico / Caribbean water notch
+		if lat < 28.0 and lon > -92.0 and lon < -70.0:
+			return "ocean"
+		# Exclude Hudson / Labrador sea corner
+		if lat > 56.0 and lon > -78.0 and lon < -56.0:
+			return "ocean"
+		if lon < -114.0:
+			return "mountain" if lat < 56.0 else "forest" # Rockies / Alaska
+		if lat > 48.0:
+			return "forest" # Boreal Canada
+		if lon > -84.0:
+			return "coast" # Atlantic Seaboard
+		return "plains" # Great Plains / Heartland
+	# Central America Isthmus
+	if lat >= 7.0 and lat < 16.0 and lon >= -96.0 and lon <= -76.0:
+		return "forest"
+	# ── SOUTH AMERICA (lat -55..12, lon -82..-34) ──────────────────────────
+	if lat >= -55.0 and lat <= 12.0 and lon >= -82.0 and lon <= -34.0:
+		if lat < -22.0 and lon > -54.0:
+			return "ocean" # South Atlantic taper
+		if lon < -68.0:
+			return "mountain" # Andes Spine
+		if lat > -14.0:
+			return "forest" # Amazon Basin
+		return "plains" # Pampas / Patagonia
+	# ── EUROPE (lat 36..70, lon -10..42) ───────────────────────────────────
+	if lat >= 36.0 and lat <= 70.0 and lon >= -10.0 and lon <= 42.0:
+		if lat >= 44.0 and lat <= 51.0 and lon >= 6.0 and lon <= 20.0:
+			return "mountain" # Alps
+		if lon < 4.0:
+			return "coast" # Western Europe / Britain
+		if lat > 57.0:
+			return "forest" # Scandinavia / Taiga
+		return "plains" if rng.randf() < 0.6 else "forest"
+	# ── AFRICA (lat -35..35, lon -18..52) ──────────────────────────────────
+	if lat >= -35.0 and lat <= 35.0 and lon >= -18.0 and lon <= 52.0:
+		# Gulf of Guinea & South Atlantic cutout
+		if lat < 4.0 and lon < 8.0:
+			return "ocean"
+		if lat < -16.0 and lon > 38.0:
+			return "ocean" # Indian Ocean east of Southern Africa
+		if lat >= 14.0 and lat <= 33.0:
+			return "desert" # Sahara
+		if lat >= -8.0 and lat < 14.0 and lon < 28.0:
+			return "forest" # Congo Rainforest
+		if lat < -12.0:
+			return "hills" # Southern African Highlands
+		return "plains" # East African Rift / Savanna
+	# ── MIDDLE EAST & EURASIA / ASIA (lat 8..72, lon 38..148) ──────────────
+	if lat >= 8.0 and lat <= 72.0 and lon >= 38.0 and lon <= 148.0:
+		# Arabian Sea & Bay of Bengal cutouts
+		if lat < 22.0 and lon >= 54.0 and lon <= 70.0:
+			return "ocean"
+		if lat < 18.0 and lon >= 84.0 and lon <= 96.0:
+			return "ocean"
+		if lat >= 12.0 and lat <= 30.0 and lon >= 38.0 and lon <= 58.0:
+			return "desert" # Arabian Peninsula
+		if lat >= 26.0 and lat <= 41.0 and lon >= 70.0 and lon <= 104.0:
+			return "mountain" # Himalayas & Tibetan Plateau
+		if lat >= 40.0 and lat <= 50.0 and lon >= 86.0 and lon <= 112.0:
+			return "desert" # Gobi Steppe
+		if lat >= 54.0:
+			return "forest" # Siberian Taiga
+		if lon >= 118.0:
+			return "coast" # East Asia / Pacific Rim
+		if lat < 28.0 and lon >= 68.0 and lon <= 90.0:
+			return "plains" # Indian Subcontinent
+		return "hills" if rng.randf() < 0.45 else "plains"
+	# ── JAPAN / PACIFIC RIM ISLANDS ────────────────────────────────────────
+	if lat >= 30.0 and lat <= 46.0 and lon >= 134.0 and lon <= 152.0:
+		return "coast"
+	# ── MARITIME SOUTHEAST ASIA ────────────────────────────────────────────
+	if lat >= -8.0 and lat < 8.0 and lon >= 98.0 and lon <= 136.0:
+		return "forest"
+	# ── AUSTRALIA (lat -41..-11, lon 112..155) ─────────────────────────────
+	if lat >= -41.0 and lat <= -11.0 and lon >= 112.0 and lon <= 155.0:
+		if lon >= 122.0 and lon <= 142.0 and lat >= -31.0 and lat <= -19.0:
+			return "desert" # Outback
+		return "coast"
+	# Everything else is deep Pacific / Atlantic / Indian Ocean!
+	return "ocean"
+
+
+static func _earth_has_major_river(lat: float, lon: float, biome: String) -> bool:
+	if biome == "ocean" or biome == "lake":
+		return false
+	# Nile, Amazon, Mississippi, Danube/Rhine, Ganges, Yangtze
+	if lat >= 4.0 and lat <= 31.0 and lon >= 26.0 and lon <= 38.0:
+		return true
+	if lat >= -14.0 and lat <= 4.0 and lon >= -72.0 and lon <= -46.0:
+		return true
+	if lat >= 28.0 and lat <= 46.0 and lon >= -100.0 and lon <= -84.0:
+		return true
+	if lat >= 44.0 and lat <= 54.0 and lon >= 4.0 and lon <= 26.0:
+		return true
+	if lat >= 20.0 and lat <= 32.0 and lon >= 72.0 and lon <= 90.0:
+		return true
+	if lat >= 26.0 and lat <= 38.0 and lon >= 102.0 and lon <= 122.0:
+		return true
+	return false
+
+
+func sculpt_earth_globe_map(rng: RandomNumberGenerator) -> void:
+	# Legacy wrapper retained for test compatibility — now builds the real 3D Planet Earth Globe!
+	generate_planet_globe(rng, [], 9, null)
 
 
 static func is_dangerous_feature(feature_id: String) -> bool:

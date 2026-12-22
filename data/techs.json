@@ -1,11 +1,52 @@
 {
   "genius_names": {
-    "Math": ["Hypatia", "Pythagoras", "Al-Khwarizmi", "Euler", "Noether", "Ramanujan"],
-    "Physics": ["Archimedes", "Galileo", "Newton", "Curie", "Einstein", "Feynman"],
-    "Biology": ["Hippocrates", "Ibn Sina", "Pasteur", "Mendel", "Fleming", "Franklin"],
-    "Engineering": ["Imhotep", "Da Vinci", "Watt", "Tesla", "Goddard", "Hopper"],
-    "Society": ["Hammurabi", "Aristotle", "Gutenberg", "Nightingale", "Keller", "Confucius"],
-    "Compute": ["Lovelace", "Turing", "Shannon", "Von Neumann", "Berners-Lee"]
+    "Math": [
+      "Hypatia",
+      "Pythagoras",
+      "Al-Khwarizmi",
+      "Euler",
+      "Noether",
+      "Ramanujan"
+    ],
+    "Physics": [
+      "Archimedes",
+      "Galileo",
+      "Newton",
+      "Curie",
+      "Einstein",
+      "Feynman"
+    ],
+    "Biology": [
+      "Hippocrates",
+      "Ibn Sina",
+      "Pasteur",
+      "Mendel",
+      "Fleming",
+      "Franklin"
+    ],
+    "Engineering": [
+      "Imhotep",
+      "Da Vinci",
+      "Watt",
+      "Tesla",
+      "Goddard",
+      "Hopper"
+    ],
+    "Society": [
+      "Hammurabi",
+      "Aristotle",
+      "Gutenberg",
+      "Nightingale",
+      "Keller",
+      "Confucius"
+    ],
+    "Compute": [
+      "Lovelace",
+      "Turing",
+      "Shannon",
+      "Von Neumann",
+      "Berners-Lee"
+    ]
   },
   "techs": [
     {
@@ -17,8 +58,13 @@
       "requires_genius": false,
       "keystone": false,
       "prereqs": [],
-      "unlocks_cards": ["flint_workshop", "warmth_expedition"],
-      "effects": {"hearth_warmth_bonus": 1},
+      "unlocks_cards": [
+        "flint_workshop",
+        "warmth_expedition"
+      ],
+      "effects": {
+        "hearth_warmth_bonus": 1
+      },
       "description": "Taming flame for heat, light, and cooking. +1 Warmth from Hearth Fires; unlocks Flint Workshop & Great Bonfire (Rare)."
     },
     {
@@ -30,8 +76,12 @@
       "requires_genius": false,
       "keystone": false,
       "prereqs": [],
-      "unlocks_cards": ["hunting_party"],
-      "effects": {"gatherer_materials_bonus": 1},
+      "unlocks_cards": [
+        "hunting_party"
+      ],
+      "effects": {
+        "gatherer_materials_bonus": 1
+      },
       "description": "Chipped flint blades and hand axes. +1 Materials from Stone Gatherers; unlocks Hunting Party."
     },
     {
@@ -43,8 +93,12 @@
       "requires_genius": false,
       "keystone": false,
       "prereqs": [],
-      "unlocks_cards": ["storyteller_circle"],
-      "effects": {"draw_per_turn": 1},
+      "unlocks_cards": [
+        "storyteller_circle"
+      ],
+      "effects": {
+        "draw_per_turn": 1
+      },
       "description": "Shared speech to coordinate hunts and pass down memory. Draw +1 card/turn; unlocks Storyteller Circle."
     },
     {
@@ -57,7 +111,9 @@
       "keystone": false,
       "prereqs": [],
       "unlocks_cards": [],
-      "effects": {"forager_food_bonus": 1},
+      "effects": {
+        "forager_food_bonus": 1
+      },
       "description": "Recognizing edible roots, seeds, and wild fruits. +1 Food from all Forager Camps."
     },
     {
@@ -68,9 +124,14 @@
       "insight_cost": 20,
       "requires_genius": false,
       "keystone": true,
-      "prereqs": ["controlled_fire"],
+      "prereqs": [
+        "controlled_fire"
+      ],
       "unlocks_cards": [],
-      "effects": {"cold_resistance": 0.30, "passive_warmth": 2},
+      "effects": {
+        "cold_resistance": 0.3,
+        "passive_warmth": 2
+      },
       "description": "Animal pelts and scraped hides wrapped against the wind. +2 passive Warmth/t & -30% Cold casualties."
     },
     {
@@ -81,9 +142,15 @@
       "insight_cost": 20,
       "requires_genius": false,
       "keystone": true,
-      "prereqs": ["stone_knapping"],
-      "unlocks_cards": ["spear_defense"],
-      "effects": {"predator_defense": 2},
+      "prereqs": [
+        "stone_knapping"
+      ],
+      "unlocks_cards": [
+        "spear_defense"
+      ],
+      "effects": {
+        "predator_defense": 2
+      },
       "description": "Fire-hardened wooden shafts tipped with flint points. Unlocks Spear Defense & +2 Predator defense."
     },
     {
@@ -95,10 +162,15 @@
       "requires_genius": true,
       "genius_wall": 2,
       "keystone": true,
-      "prereqs": ["spoken_language"],
+      "prereqs": [
+        "spoken_language"
+      ],
       "unlocks_cards": [],
-      "effects": {"passive_materials": 2, "genius_chance": 0.25},
-      "description": "★ Genius Breakthrough (Wall: 2). Ochre paintings & symbolic thought. +2 Materials/t & +25% Genius spawn chance."
+      "effects": {
+        "passive_materials": 2,
+        "genius_chance": 0.25
+      },
+      "description": "\u2605 Genius Breakthrough (Wall: 2). Ochre paintings & symbolic thought. +2 Materials/t & +25% Genius spawn chance."
     },
     {
       "id": "counting_tally",
@@ -109,10 +181,15 @@
       "requires_genius": true,
       "genius_wall": 2,
       "keystone": true,
-      "prereqs": ["spoken_language"],
+      "prereqs": [
+        "spoken_language"
+      ],
       "unlocks_cards": [],
-      "effects": {"insight_mult": 0.20, "horizon_clarity": 0.20},
-      "description": "★ Genius Breakthrough (Wall: 2). Notched bone tallies & early numbers. +20% Insight & +20% Horizon clarity."
+      "effects": {
+        "insight_mult": 0.2,
+        "horizon_clarity": 0.2
+      },
+      "description": "\u2605 Genius Breakthrough (Wall: 2). Notched bone tallies & early numbers. +20% Insight & +20% Horizon clarity."
     },
     {
       "id": "early_herbalism",
@@ -122,9 +199,13 @@
       "insight_cost": 18,
       "requires_genius": false,
       "keystone": true,
-      "prereqs": ["foraging_lore"],
+      "prereqs": [
+        "foraging_lore"
+      ],
       "unlocks_cards": [],
-      "effects": {"dependent_rate_reduction": 0.25},
+      "effects": {
+        "dependent_rate_reduction": 0.25
+      },
       "description": "Soothing bark, moss, and wild leaves for wounds and fever. -25% Dependent injury/illness birth rate."
     },
     {
@@ -135,9 +216,15 @@
       "insight_cost": 22,
       "requires_genius": false,
       "keystone": false,
-      "prereqs": ["foraging_lore"],
-      "unlocks_cards": ["river_farmstead"],
-      "effects": {"food_mult": 0.15},
+      "prereqs": [
+        "foraging_lore"
+      ],
+      "unlocks_cards": [
+        "river_farmstead"
+      ],
+      "effects": {
+        "food_mult": 0.15
+      },
       "description": "Intentional sowing of wild grains along fertile banks. Unlocks River Farmstead & +15% Food yield."
     },
     {
@@ -148,9 +235,17 @@
       "insight_cost": 22,
       "requires_genius": false,
       "keystone": false,
-      "prereqs": ["controlled_fire"],
-      "unlocks_cards": ["granary", "pottery_kiln"],
-      "effects": {"passive_food": 1, "food_storage_cap": 8},
+      "prereqs": [
+        "controlled_fire"
+      ],
+      "unlocks_cards": [
+        "granary",
+        "pottery_kiln"
+      ],
+      "effects": {
+        "passive_food": 1,
+        "food_storage_cap": 8
+      },
       "description": "Kiln-fired clay vessels to preserve grain across Winter. +8 Food Storage Cap, +1 Food/t; unlocks Granary & Pottery Kiln."
     },
     {
@@ -161,9 +256,14 @@
       "insight_cost": 24,
       "requires_genius": false,
       "keystone": false,
-      "prereqs": ["tracking_spears"],
+      "prereqs": [
+        "tracking_spears"
+      ],
       "unlocks_cards": [],
-      "effects": {"plains_food_bonus": 2, "soil_recovery_bonus": 1},
+      "effects": {
+        "plains_food_bonus": 2,
+        "soil_recovery_bonus": 1
+      },
       "description": "Taming herds for meat and manure. +2 Food on Plains & fallow hexes recover Soil 2x faster (+2/t)."
     },
     {
@@ -174,9 +274,16 @@
       "insight_cost": 30,
       "requires_genius": false,
       "keystone": true,
-      "prereqs": ["agriculture"],
-      "unlocks_cards": ["irrigation_canal"],
-      "effects": {"river_food_mult": 0.50, "unlock_desert": true},
+      "prereqs": [
+        "agriculture"
+      ],
+      "unlocks_cards": [
+        "irrigation_canal"
+      ],
+      "effects": {
+        "river_food_mult": 0.5,
+        "unlock_desert": true
+      },
       "description": "Channeling river water inland via Irrigation Canals (which chain Fresh Water & Rich Soil to neighbors!). Unlocks Desert building & +50% Fresh Water Food."
     },
     {
@@ -187,9 +294,14 @@
       "insight_cost": 22,
       "requires_genius": false,
       "keystone": false,
-      "prereqs": ["tailored_clothing"],
+      "prereqs": [
+        "tailored_clothing"
+      ],
       "unlocks_cards": [],
-      "effects": {"passive_warmth": 3, "mortality_reduction": 0.15},
+      "effects": {
+        "passive_warmth": 3,
+        "mortality_reduction": 0.15
+      },
       "description": "Spinning flax and wool into layered textiles beyond raw pelts. +3 Warmth & -0.15/t Mortality."
     },
     {
@@ -200,9 +312,15 @@
       "insight_cost": 22,
       "requires_genius": false,
       "keystone": false,
-      "prereqs": ["spoken_language"],
-      "unlocks_cards": ["elder_hall"],
-      "effects": {"unlock_specialist_training": true},
+      "prereqs": [
+        "spoken_language"
+      ],
+      "unlocks_cards": [
+        "elder_hall"
+      ],
+      "effects": {
+        "unlock_specialist_training": true
+      },
       "description": "Shared customs and village elders coordinating labor. Unlocks Village Elder Hall (trains Specialists)."
     },
     {
@@ -214,10 +332,14 @@
       "requires_genius": true,
       "genius_wall": 3,
       "keystone": true,
-      "prereqs": ["counting_tally"],
+      "prereqs": [
+        "counting_tally"
+      ],
       "unlocks_cards": [],
-      "effects": {"horizon_clarity": 0.30},
-      "description": "★ Genius Breakthrough (Wall: 3). Tracking solstices and flood seasons. +30% Extinction Horizon ETA clarity."
+      "effects": {
+        "horizon_clarity": 0.3
+      },
+      "description": "\u2605 Genius Breakthrough (Wall: 3). Tracking solstices and flood seasons. +30% Extinction Horizon ETA clarity."
     },
     {
       "id": "copper_smelting",
@@ -228,10 +350,15 @@
       "requires_genius": true,
       "genius_wall": 3,
       "keystone": true,
-      "prereqs": ["controlled_fire", "pottery_storage"],
+      "prereqs": [
+        "controlled_fire",
+        "pottery_storage"
+      ],
       "unlocks_cards": [],
-      "effects": {"passive_materials": 3},
-      "description": "★ Genius Breakthrough (Wall: 3). Extracting molten copper from ore in hot kilns. +3 Materials/t (bridge to Bronze Age)."
+      "effects": {
+        "passive_materials": 3
+      },
+      "description": "\u2605 Genius Breakthrough (Wall: 3). Extracting molten copper from ore in hot kilns. +3 Materials/t (bridge to Bronze Age)."
     },
     {
       "id": "masonry_shelter",
@@ -241,361 +368,1672 @@
       "insight_cost": 22,
       "requires_genius": false,
       "keystone": false,
-      "prereqs": ["stone_knapping"],
-      "unlocks_cards": ["stone_shelter"],
-      "effects": {"disaster_resistance": 0.20},
+      "prereqs": [
+        "stone_knapping"
+      ],
+      "unlocks_cards": [
+        "stone_shelter"
+      ],
+      "effects": {
+        "disaster_resistance": 0.2
+      },
       "description": "Stacked fieldstone and sun-dried mudbrick dwellings. Unlocks Stone Shelter & -20% disaster casualties."
     },
     {
-      "id": "iron_metallurgy",
-      "name": "Iron Metallurgy",
+      "id": "bronze_alloy",
+      "name": "Bronze Metallurgy",
       "age": 3,
       "discipline": "Engineering",
-      "insight_cost": 40,
+      "insight_cost": 34,
       "requires_genius": false,
       "keystone": true,
-      "prereqs": ["copper_smelting"],
-      "unlocks_cards": ["iron_foundry"],
-      "effects": {"passive_materials": 4, "unlock_mountains": true},
-      "description": "Smelting bloomery iron and forged steel. Unlocks Mountain mining hexes, Iron Foundry, & +4 Materials/t."
+      "prereqs": [
+        "copper_smelting"
+      ],
+      "unlocks_cards": [
+        "bronze_smelter"
+      ],
+      "effects": {
+        "passive_materials": 3,
+        "predator_defense": 1
+      },
+      "description": "Alloying tin with copper into hard bronze tools & blades. Unlocks Bronze Smelter & +3 Mat/t."
     },
     {
-      "id": "writing_laws",
-      "name": "Writing & Law",
+      "id": "cuneiform_writing",
+      "name": "Cuneiform Writing",
       "age": 3,
       "discipline": "Society",
-      "insight_cost": 38,
+      "insight_cost": 32,
       "requires_genius": false,
       "keystone": true,
-      "prereqs": ["village_governance"],
-      "unlocks_cards": ["great_library"],
-      "effects": {"draw_per_turn": 1, "insight_mult": 0.15},
-      "description": "Codified statutes and scrolls. Unlocks Great Library, +1 Card Draw/t, & +15% Insight."
+      "prereqs": [
+        "village_governance"
+      ],
+      "unlocks_cards": [
+        "royal_scribery"
+      ],
+      "effects": {
+        "draw_per_turn": 1,
+        "insight_mult": 0.12
+      },
+      "description": "Reed styluses pressed into wet clay preserve treaties & tax ledgers. Unlocks Royal Scribery & +1 Draw/t."
     },
     {
-      "id": "classical_geometry",
-      "name": "Geometry",
+      "id": "wheel_chariot",
+      "name": "Wheel & Chariot",
       "age": 3,
-      "discipline": "Math",
-      "insight_cost": 48,
-      "requires_genius": true,
-      "genius_wall": 3,
-      "keystone": true,
-      "prereqs": ["early_calendar", "masonry_shelter"],
-      "unlocks_cards": ["aqueduct"],
-      "effects": {"disaster_resistance": 0.15, "food_storage_cap": 10},
-      "description": "★ Genius Breakthrough (Wall: 3). Arches, surveying, and civic engineering. Unlocks Aqueduct & +10 Food Storage Cap."
+      "discipline": "Engineering",
+      "insight_cost": 30,
+      "requires_genius": false,
+      "keystone": false,
+      "prereqs": [
+        "animal_domestication"
+      ],
+      "unlocks_cards": [
+        "chariot_garrison"
+      ],
+      "effects": {
+        "passive_food": 2,
+        "passive_materials": 2
+      },
+      "description": "Spoked wheels and draft harnesses revolutionize trade and defense. Unlocks Chariot Garrison."
     },
     {
-      "id": "sailing_compass",
-      "name": "Sailing & Compass",
+      "id": "monumental_masonry",
+      "name": "Monumental Masonry",
       "age": 3,
       "discipline": "Engineering",
       "insight_cost": 36,
       "requires_genius": false,
       "keystone": false,
-      "prereqs": ["copper_smelting"],
-      "unlocks_cards": ["trade_port"],
-      "effects": {"trade_bonus": 2, "unlock_oceans": true},
-      "description": "Keel ships and magnetic compasses. Unlocks Trade Ports on Coast/Ocean edges & +2 Trade yields."
+      "prereqs": [
+        "masonry_shelter"
+      ],
+      "unlocks_cards": [
+        "ziggurat_temple"
+      ],
+      "effects": {
+        "disaster_resistance": 0.12,
+        "food_storage_cap": 10
+      },
+      "description": "Stepped mudbrick temples and flood-proof granary citadels. Unlocks Ziggurat Temple & +10 Food Cap."
     },
     {
-      "id": "astronomy",
-      "name": "Astronomy",
+      "id": "river_barges",
+      "name": "River Barges",
       "age": 3,
-      "discipline": "Physics",
-      "insight_cost": 46,
-      "requires_genius": true,
-      "genius_wall": 3,
+      "discipline": "Engineering",
+      "insight_cost": 30,
+      "requires_genius": false,
       "keystone": false,
-      "prereqs": ["early_calendar"],
-      "unlocks_cards": ["observatory", "celestial_chart"],
-      "effects": {"horizon_clarity": 0.35, "asteroid_defense": 1},
-      "description": "★ Genius Breakthrough (Wall: 3). Optical telescopes and orbital mechanics. Unlocks Observatory & reveals Celestial threats."
+      "prereqs": [
+        "irrigation"
+      ],
+      "unlocks_cards": [
+        "barge_wharf"
+      ],
+      "effects": {
+        "trade_bonus": 1,
+        "river_food_mult": 0.2
+      },
+      "description": "Reed-and-cedar hulls hauling timber and grain downriver. Unlocks River Barge Wharf."
+    },
+    {
+      "id": "early_mathematics",
+      "name": "Babylonian Math",
+      "age": 3,
+      "discipline": "Math",
+      "insight_cost": 40,
+      "requires_genius": true,
+      "keystone": true,
+      "prereqs": [
+        "early_calendar"
+      ],
+      "unlocks_cards": [
+        "bronze_ledger"
+      ],
+      "effects": {
+        "insight_mult": 0.15,
+        "horizon_clarity": 0.15
+      },
+      "description": "\u2605 Genius Breakthrough (Wall: 2). Base-60 arithmetic, surveying, and eclipse tables. +15% Insight & Clarity.",
+      "genius_wall": 2
+    },
+    {
+      "id": "codified_law",
+      "name": "Code of Law",
+      "age": 3,
+      "discipline": "Society",
+      "insight_cost": 36,
+      "requires_genius": false,
+      "keystone": false,
+      "prereqs": [
+        "cuneiform_writing"
+      ],
+      "unlocks_cards": [
+        "imperial_decree"
+      ],
+      "effects": {
+        "mortality_reduction": 0.12,
+        "disaster_resistance": 0.1
+      },
+      "description": "Carved stone legal codes bind cities into resilient empires. Unlocks Imperial Decree."
+    },
+    {
+      "id": "fermentation_brewing",
+      "name": "Brewing & Preservation",
+      "age": 3,
+      "discipline": "Biology",
+      "insight_cost": 30,
+      "requires_genius": false,
+      "keystone": false,
+      "prereqs": [
+        "pottery_storage",
+        "agriculture"
+      ],
+      "unlocks_cards": [
+        "tribute_convoy"
+      ],
+      "effects": {
+        "passive_food": 3,
+        "mortality_reduction": 0.12,
+        "plague_defense": 1
+      },
+      "description": "Fermented ale, salted fish, and olive oil sterilize drinking water and prevent spoilage."
+    },
+    {
+      "id": "iron_metallurgy",
+      "name": "Iron Metallurgy",
+      "age": 4,
+      "discipline": "Engineering",
+      "insight_cost": 44,
+      "requires_genius": false,
+      "keystone": true,
+      "prereqs": [
+        "bronze_alloy"
+      ],
+      "unlocks_cards": [
+        "iron_foundry"
+      ],
+      "effects": {
+        "passive_materials": 4,
+        "unlock_mountains": true
+      },
+      "description": "Bloomery iron furnaces forge cheap, durable tools. Unlocks Mountain mining hexes, Iron Foundry, & +4 Mat/t."
+    },
+    {
+      "id": "writing_laws",
+      "name": "Alphabet & Senate",
+      "age": 4,
+      "discipline": "Society",
+      "insight_cost": 42,
+      "requires_genius": false,
+      "keystone": true,
+      "prereqs": [
+        "codified_law"
+      ],
+      "unlocks_cards": [
+        "great_library"
+      ],
+      "effects": {
+        "draw_per_turn": 1,
+        "insight_mult": 0.15
+      },
+      "description": "Phonetic alphabets and civic senates spread literacy. Unlocks Great Library & +1 Draw/t."
+    },
+    {
+      "id": "classical_geometry",
+      "name": "Euclidean Geometry",
+      "age": 4,
+      "discipline": "Math",
+      "insight_cost": 52,
+      "requires_genius": true,
+      "keystone": true,
+      "prereqs": [
+        "early_mathematics",
+        "monumental_masonry"
+      ],
+      "unlocks_cards": [
+        "aqueduct"
+      ],
+      "effects": {
+        "disaster_resistance": 0.15,
+        "food_storage_cap": 12
+      },
+      "description": "\u2605 Genius Breakthrough (Wall: 3). Axiomatic proofs, arches, and surveying. Unlocks Grand Aqueduct.",
+      "genius_wall": 3
+    },
+    {
+      "id": "sailing_compass",
+      "name": "Seafaring & Compass",
+      "age": 4,
+      "discipline": "Engineering",
+      "insight_cost": 42,
+      "requires_genius": false,
+      "keystone": false,
+      "prereqs": [
+        "river_barges",
+        "bronze_alloy"
+      ],
+      "unlocks_cards": [
+        "trade_port"
+      ],
+      "effects": {
+        "trade_bonus": 2,
+        "unlock_oceans": true
+      },
+      "description": "Deep-keeled triremes and lodestones open the high seas! Unlocks Ocean hexes & Maritime Trade Port."
     },
     {
       "id": "classical_medicine",
-      "name": "Medicine & Quarantine",
-      "age": 3,
+      "name": "Hippocratic Medicine",
+      "age": 4,
       "discipline": "Biology",
+      "insight_cost": 44,
+      "requires_genius": false,
+      "keystone": false,
+      "prereqs": [
+        "early_herbalism",
+        "fermentation_brewing"
+      ],
+      "unlocks_cards": [
+        "quarantine_edict"
+      ],
+      "effects": {
+        "mortality_reduction": 0.2,
+        "plague_defense": 2
+      },
+      "description": "Clinical observation and urban quarantine wards. Unlocks Quarantine Edict & +2 Plague Defense."
+    },
+    {
+      "id": "philosophy_logic",
+      "name": "Logic & Philosophy",
+      "age": 4,
+      "discipline": "Society",
+      "insight_cost": 48,
+      "requires_genius": true,
+      "keystone": false,
+      "prereqs": [
+        "writing_laws"
+      ],
+      "unlocks_cards": [
+        "philosophy_academy"
+      ],
+      "effects": {
+        "insight_mult": 0.2,
+        "genius_chance": 0.15
+      },
+      "description": "\u2605 Genius Breakthrough (Wall: 2). Academies of inquiry and formal syllogisms. Unlocks Philosophical Academy.",
+      "genius_wall": 2
+    },
+    {
+      "id": "paved_roads",
+      "name": "Imperial Roads",
+      "age": 4,
+      "discipline": "Engineering",
       "insight_cost": 40,
       "requires_genius": false,
       "keystone": false,
-      "prereqs": ["early_herbalism"],
-      "unlocks_cards": ["quarantine_edict"],
-      "effects": {"mortality_reduction": 0.25, "plague_defense": 2},
-      "description": "Empirical anatomy and quarantine wards. Unlocks Quarantine Edict, -0.25/t Mortality, & +2 Plague Defense."
+      "prereqs": [
+        "wheel_chariot",
+        "iron_metallurgy"
+      ],
+      "unlocks_cards": [
+        "roman_road_hub"
+      ],
+      "effects": {
+        "trade_bonus": 2,
+        "passive_materials": 3
+      },
+      "description": "Stone highways link cities for rapid relief convoys. Unlocks Road Network & +2 Trade bonus."
+    },
+    {
+      "id": "astronomy",
+      "name": "Classical Astronomy",
+      "age": 4,
+      "discipline": "Physics",
+      "insight_cost": 50,
+      "requires_genius": true,
+      "keystone": false,
+      "prereqs": [
+        "early_mathematics"
+      ],
+      "unlocks_cards": [
+        "celestial_chart"
+      ],
+      "effects": {
+        "horizon_clarity": 0.3,
+        "asteroid_defense": 1
+      },
+      "description": "\u2605 Genius Breakthrough (Wall: 3). Epicycles, armillary spheres, and star catalogs. Unlocks Celestial Star Chart.",
+      "genius_wall": 3
+    },
+    {
+      "id": "three_field_plow",
+      "name": "Three-Field Rotation",
+      "age": 5,
+      "discipline": "Biology",
+      "insight_cost": 52,
+      "requires_genius": false,
+      "keystone": true,
+      "prereqs": [
+        "iron_metallurgy",
+        "paved_roads"
+      ],
+      "unlocks_cards": [
+        "feudal_manor"
+      ],
+      "effects": {
+        "food_mult": 0.2,
+        "soil_recovery_bonus": 2,
+        "passive_food": 5
+      },
+      "description": "Heavy moldboard plows and fallow legume rotation double European harvests. Unlocks Three-Field Manor."
+    },
+    {
+      "id": "watermills_windmills",
+      "name": "Water & Windmills",
+      "age": 5,
+      "discipline": "Engineering",
+      "insight_cost": 50,
+      "requires_genius": false,
+      "keystone": true,
+      "prereqs": [
+        "classical_geometry"
+      ],
+      "unlocks_cards": [
+        "windmill_mill"
+      ],
+      "effects": {
+        "passive_materials": 5,
+        "passive_food": 4
+      },
+      "description": "Geared waterwheels and post windmills mechanize grain milling and fulling. Unlocks Windmill Millhouse."
+    },
+    {
+      "id": "medieval_guilds",
+      "name": "Craft Guilds & Charters",
+      "age": 5,
+      "discipline": "Society",
+      "insight_cost": 52,
+      "requires_genius": false,
+      "keystone": false,
+      "prereqs": [
+        "writing_laws",
+        "paved_roads"
+      ],
+      "unlocks_cards": [
+        "guildhall"
+      ],
+      "effects": {
+        "trade_bonus": 3,
+        "hand_size_bonus": 1
+      },
+      "description": "Apprenticeship guilds elevate craft mastery and urban wealth. +1 Max Hand Size; unlocks Merchant Guildhall."
+    },
+    {
+      "id": "castle_fortification",
+      "name": "Stone Castles",
+      "age": 5,
+      "discipline": "Engineering",
+      "insight_cost": 54,
+      "requires_genius": false,
+      "keystone": false,
+      "prereqs": [
+        "monumental_masonry",
+        "iron_metallurgy"
+      ],
+      "unlocks_cards": [
+        "castle_keep"
+      ],
+      "effects": {
+        "disaster_resistance": 0.15,
+        "predator_defense": 3
+      },
+      "description": "Concentric curtain walls shield kingdoms from raids and sieges. Unlocks Citadel Keep."
+    },
+    {
+      "id": "algebra_paper",
+      "name": "Paper & Algebra",
+      "age": 5,
+      "discipline": "Math",
+      "insight_cost": 58,
+      "requires_genius": true,
+      "keystone": true,
+      "prereqs": [
+        "classical_geometry",
+        "philosophy_logic"
+      ],
+      "unlocks_cards": [
+        "cathedral_university"
+      ],
+      "effects": {
+        "insight_mult": 0.22,
+        "draw_per_turn": 1
+      },
+      "description": "\u2605 Genius Breakthrough (Wall: 3). Paper mills and symbolic algebra accelerate scholarship. Unlocks House of Wisdom.",
+      "genius_wall": 3
+    },
+    {
+      "id": "alchemy_gunpowder",
+      "name": "Alchemy & Gunpowder",
+      "age": 5,
+      "discipline": "Physics",
+      "insight_cost": 56,
+      "requires_genius": false,
+      "keystone": false,
+      "prereqs": [
+        "iron_metallurgy",
+        "classical_medicine"
+      ],
+      "unlocks_cards": [
+        "alchemical_lab",
+        "bastion_volley"
+      ],
+      "effects": {
+        "passive_materials": 6,
+        "disaster_resistance": 0.1
+      },
+      "description": "Saltpeter, sulfur, charcoal, and glass distillation retorts. Unlocks Alchemical Workshop & Bastion Volley."
+    },
+    {
+      "id": "scholastic_hospitals",
+      "name": "Monastic Infirmaries",
+      "age": 5,
+      "discipline": "Biology",
+      "insight_cost": 52,
+      "requires_genius": false,
+      "keystone": false,
+      "prereqs": [
+        "classical_medicine"
+      ],
+      "unlocks_cards": [
+        "plague_sanctuary"
+      ],
+      "effects": {
+        "mortality_reduction": 0.22,
+        "plague_defense": 3
+      },
+      "description": "Dedicated urban plague lazarettos and herbarium wards. +3 Plague Defense; unlocks Plague Sanctuary."
+    },
+    {
+      "id": "magnetic_navigation",
+      "name": "Astrolabe & Lateen Sail",
+      "age": 5,
+      "discipline": "Engineering",
+      "insight_cost": 54,
+      "requires_genius": false,
+      "keystone": false,
+      "prereqs": [
+        "sailing_compass",
+        "astronomy"
+      ],
+      "unlocks_cards": [
+        "guild_charter"
+      ],
+      "effects": {
+        "trade_bonus": 3,
+        "horizon_clarity": 0.15
+      },
+      "description": "Triangular lateen rigging and brass astrolabes sail against the wind. Unlocks Guild Charter."
     },
     {
       "id": "printing_press",
       "name": "Printing Press",
-      "age": 3,
+      "age": 6,
       "discipline": "Society",
-      "insight_cost": 52,
+      "insight_cost": 66,
       "requires_genius": false,
       "keystone": true,
-      "prereqs": ["writing_laws", "iron_metallurgy"],
-      "unlocks_cards": [],
-      "effects": {"insight_mult": 0.35, "dependent_insight": 1, "genius_chance": 0.15},
-      "description": "Movable type democratizes knowledge! +35% Insight & ♿ Stage 1 Accommodation: Dependents generate +1 Insight/t as scribes & scholars."
+      "prereqs": [
+        "algebra_paper",
+        "medieval_guilds"
+      ],
+      "unlocks_cards": [
+        "printing_house"
+      ],
+      "effects": {
+        "insight_mult": 0.35,
+        "dependent_insight": 1,
+        "genius_chance": 0.18
+      },
+      "description": "Movable type democratizes books! +35% Insight & \u267f Stage 1 Accommodation: Dependents generate +1 Insight/t as scribes & printers."
+    },
+    {
+      "id": "ocean_caravels",
+      "name": "Oceanic Caravels",
+      "age": 6,
+      "discipline": "Engineering",
+      "insight_cost": 64,
+      "requires_genius": false,
+      "keystone": true,
+      "prereqs": [
+        "magnetic_navigation"
+      ],
+      "unlocks_cards": [
+        "oceanic_exchange"
+      ],
+      "effects": {
+        "trade_bonus": 4,
+        "passive_food": 6
+      },
+      "description": "Blue-water carracks and caravels link every continent. Unlocks Oceanic Exchange."
+    },
+    {
+      "id": "heliocentrism_optics",
+      "name": "Telescope & Optics",
+      "age": 6,
+      "discipline": "Physics",
+      "insight_cost": 72,
+      "requires_genius": true,
+      "keystone": true,
+      "prereqs": [
+        "astronomy",
+        "alchemy_gunpowder"
+      ],
+      "unlocks_cards": [
+        "observatory"
+      ],
+      "effects": {
+        "horizon_clarity": 0.4,
+        "asteroid_defense": 2
+      },
+      "description": "\u2605 Genius Breakthrough (Wall: 3). Ground glass lenses unveil Jupiter's moons and Earth's orbit. Unlocks Grand Observatory.",
+      "genius_wall": 3
+    },
+    {
+      "id": "scientific_method",
+      "name": "Scientific Method",
+      "age": 6,
+      "discipline": "Society",
+      "insight_cost": 70,
+      "requires_genius": true,
+      "keystone": false,
+      "prereqs": [
+        "printing_press",
+        "algebra_paper"
+      ],
+      "unlocks_cards": [
+        "royal_academy"
+      ],
+      "effects": {
+        "insight_mult": 0.3,
+        "genius_chance": 0.2
+      },
+      "description": "\u2605 Genius Breakthrough (Wall: 3). Reproducible experiments and peer-reviewed academies. Unlocks Royal Academy.",
+      "genius_wall": 3
+    },
+    {
+      "id": "calculus_mechanics",
+      "name": "Calculus & Mechanics",
+      "age": 6,
+      "discipline": "Math",
+      "insight_cost": 76,
+      "requires_genius": true,
+      "keystone": false,
+      "prereqs": [
+        "algebra_paper",
+        "heliocentrism_optics"
+      ],
+      "unlocks_cards": [
+        "scientific_treatise"
+      ],
+      "effects": {
+        "insight_mult": 0.25,
+        "passive_materials": 6
+      },
+      "description": "\u2605 Genius Breakthrough (Wall: 3). Universal gravitation and differential calculus unlock precision engineering.",
+      "genius_wall": 3
+    },
+    {
+      "id": "modern_banking",
+      "name": "Banking & Exchanges",
+      "age": 6,
+      "discipline": "Society",
+      "insight_cost": 62,
+      "requires_genius": false,
+      "keystone": false,
+      "prereqs": [
+        "medieval_guilds",
+        "ocean_caravels"
+      ],
+      "unlocks_cards": [
+        "central_bank"
+      ],
+      "effects": {
+        "trade_bonus": 4,
+        "food_storage_cap": 18
+      },
+      "description": "Double-entry bookkeeping and maritime insurance fund vast expeditions. Unlocks Central Bank."
+    },
+    {
+      "id": "anatomy_quarantine",
+      "name": "Anatomy & Inoculation",
+      "age": 6,
+      "discipline": "Biology",
+      "insight_cost": 64,
+      "requires_genius": false,
+      "keystone": false,
+      "prereqs": [
+        "scholastic_hospitals",
+        "printing_press"
+      ],
+      "unlocks_cards": [
+        "variolation_edict"
+      ],
+      "effects": {
+        "mortality_reduction": 0.25,
+        "plague_defense": 3
+      },
+      "description": "Empirical anatomy and early variolation slash urban epidemics. Unlocks Variolation Edict."
+    },
+    {
+      "id": "metallurgical_coke",
+      "name": "Blast Furnaces",
+      "age": 6,
+      "discipline": "Engineering",
+      "insight_cost": 66,
+      "requires_genius": false,
+      "keystone": false,
+      "prereqs": [
+        "watermills_windmills",
+        "alchemy_gunpowder"
+      ],
+      "unlocks_cards": [
+        "coke_smelter"
+      ],
+      "effects": {
+        "passive_materials": 8
+      },
+      "description": "Coke-smelted cast iron and precision clockwork bridge directly into the Steam Age."
     },
     {
       "id": "steam_industry",
       "name": "Steam Engine",
-      "age": 4,
+      "age": 7,
       "discipline": "Engineering",
-      "insight_cost": 58,
+      "insight_cost": 80,
       "requires_genius": false,
       "keystone": true,
-      "prereqs": ["iron_metallurgy", "classical_geometry"],
-      "unlocks_cards": ["coal_plant", "steel_factory"],
-      "effects": {"passive_materials": 6, "food_storage_cap": 15},
-      "description": "Coal-fired pistons and rail networks. Unlocks Coal Power Plant & Steel Factory (+Power & +Materials, watch Carbon Heat!)."
+      "prereqs": [
+        "metallurgical_coke",
+        "calculus_mechanics"
+      ],
+      "unlocks_cards": [
+        "coal_plant",
+        "steel_factory"
+      ],
+      "effects": {
+        "passive_materials": 8,
+        "food_storage_cap": 20
+      },
+      "description": "Coal-fired pistons and rail locomotives transform production! Unlocks Coal Power Plant & Steel Factory (watch Climate Heat!)."
     },
     {
       "id": "electricity_grid",
-      "name": "Electricity",
-      "age": 4,
+      "name": "Electricity & AC Grid",
+      "age": 7,
       "discipline": "Physics",
-      "insight_cost": 66,
+      "insight_cost": 90,
       "requires_genius": true,
-      "genius_wall": 3,
       "keystone": true,
-      "prereqs": ["steam_industry"],
-      "unlocks_cards": ["research_university"],
-      "effects": {"power_bonus": 3, "insight_mult": 0.25},
-      "description": "★ Genius Breakthrough (Wall: 3). Alternating current and power grids! +3 Base Power, +25% Insight, unlocks Research University."
+      "prereqs": [
+        "steam_industry"
+      ],
+      "unlocks_cards": [
+        "research_university"
+      ],
+      "effects": {
+        "power_bonus": 4,
+        "insight_mult": 0.25
+      },
+      "description": "\u2605 Genius Breakthrough (Wall: 3). Electromagnetic dynamos and continental power grids! +4 Power; unlocks Research University.",
+      "genius_wall": 3
     },
     {
       "id": "germ_theory",
       "name": "Germ Theory & Vaccines",
-      "age": 4,
+      "age": 7,
       "discipline": "Biology",
-      "insight_cost": 62,
+      "insight_cost": 86,
       "requires_genius": true,
-      "genius_wall": 3,
       "keystone": true,
-      "prereqs": ["classical_medicine", "printing_press"],
-      "unlocks_cards": ["modern_hospital", "mass_vaccination"],
-      "effects": {"mortality_reduction": 0.35, "plague_defense": 4, "dependent_rate_reduction": 0.25},
-      "description": "★ Genius Breakthrough (Wall: 3). Sanitation, antibiotics & vaccines! Unlocks Modern Hospital & Mass Vaccination."
+      "prereqs": [
+        "anatomy_quarantine",
+        "scientific_method"
+      ],
+      "unlocks_cards": [
+        "modern_hospital",
+        "mass_vaccination"
+      ],
+      "effects": {
+        "mortality_reduction": 0.35,
+        "plague_defense": 4,
+        "dependent_rate_reduction": 0.25
+      },
+      "description": "\u2605 Genius Breakthrough (Wall: 3). Microbiology, pasteurization & vaccines! Unlocks Modern Hospital & Mass Vaccination.",
+      "genius_wall": 3
+    },
+    {
+      "id": "bessemer_rail",
+      "name": "Railways & Telegraph",
+      "age": 7,
+      "discipline": "Engineering",
+      "insight_cost": 82,
+      "requires_genius": false,
+      "keystone": false,
+      "prereqs": [
+        "steam_industry"
+      ],
+      "unlocks_cards": [
+        "rail_depot"
+      ],
+      "effects": {
+        "trade_bonus": 4,
+        "passive_materials": 8,
+        "horizon_clarity": 0.2
+      },
+      "description": "Transcontinental rail corridors and instant Morse telegraph warnings. Unlocks Rail Freight Depot."
+    },
+    {
+      "id": "haber_fertilizer",
+      "name": "Industrial Chemistry",
+      "age": 7,
+      "discipline": "Biology",
+      "insight_cost": 84,
+      "requires_genius": false,
+      "keystone": false,
+      "prereqs": [
+        "three_field_plow",
+        "steam_industry"
+      ],
+      "unlocks_cards": [
+        "fertilizer_works"
+      ],
+      "effects": {
+        "food_mult": 0.3,
+        "passive_food": 10
+      },
+      "description": "Nitrogen fixation and synthetic fertilizers feed hundreds of millions. Unlocks Chemical Fertilizer Works."
+    },
+    {
+      "id": "hydro_turbines",
+      "name": "Hydroelectric Dams",
+      "age": 7,
+      "discipline": "Engineering",
+      "insight_cost": 86,
+      "requires_genius": false,
+      "keystone": false,
+      "prereqs": [
+        "electricity_grid",
+        "watermills_windmills"
+      ],
+      "unlocks_cards": [
+        "hydro_dam"
+      ],
+      "effects": {
+        "power_bonus": 4,
+        "climate_cooling": 1
+      },
+      "description": "Clean river-driven turbines generate zero-carbon electricity. Unlocks Hydroelectric Dam."
+    },
+    {
+      "id": "internal_combustion",
+      "name": "Aviation & Combustion",
+      "age": 7,
+      "discipline": "Engineering",
+      "insight_cost": 84,
+      "requires_genius": false,
+      "keystone": false,
+      "prereqs": [
+        "steam_industry",
+        "calculus_mechanics"
+      ],
+      "unlocks_cards": [
+        "airfield_hub"
+      ],
+      "effects": {
+        "passive_materials": 8,
+        "horizon_clarity": 0.15
+      },
+      "description": "Powered flight and diesel logistics shrink continents to hours. Unlocks Airfield Hub."
+    },
+    {
+      "id": "public_sanitation",
+      "name": "Urban Sanitation",
+      "age": 7,
+      "discipline": "Society",
+      "insight_cost": 78,
+      "requires_genius": false,
+      "keystone": false,
+      "prereqs": [
+        "germ_theory"
+      ],
+      "unlocks_cards": [
+        "clean_air_act"
+      ],
+      "effects": {
+        "mortality_reduction": 0.25,
+        "dependent_rate_reduction": 0.15
+      },
+      "description": "Sewers, clean piped water, and labor laws double human life expectancy. Unlocks Clean Air Act."
     },
     {
       "id": "nuclear_fission",
       "name": "Relativity & Nuclear",
-      "age": 4,
+      "age": 8,
       "discipline": "Physics",
-      "insight_cost": 74,
+      "insight_cost": 104,
       "requires_genius": true,
-      "genius_wall": 4,
       "keystone": true,
-      "prereqs": ["electricity_grid", "astronomy"],
-      "unlocks_cards": ["nuclear_plant"],
-      "effects": {"power_bonus": 4, "insight_mult": 0.20},
-      "description": "★ Genius Breakthrough (Wall: 4). Splitting the atom! Unlocks zero-carbon Nuclear Power Plant (adds Nuclear Winter risk)."
+      "prereqs": [
+        "electricity_grid",
+        "heliocentrism_optics"
+      ],
+      "unlocks_cards": [
+        "nuclear_plant"
+      ],
+      "effects": {
+        "power_bonus": 6,
+        "insight_mult": 0.25
+      },
+      "description": "\u2605 Genius Breakthrough (Wall: 4). E=mc\u00b2 and controlled nuclear fission! Unlocks zero-carbon Nuclear Power Plant (adds Nuclear risk).",
+      "genius_wall": 4
     },
     {
       "id": "rocketry_radar",
-      "name": "Rocketry & Radar",
-      "age": 4,
+      "name": "Rocketry & Spaceflight",
+      "age": 8,
       "discipline": "Engineering",
-      "insight_cost": 64,
+      "insight_cost": 98,
+      "requires_genius": false,
+      "keystone": true,
+      "prereqs": [
+        "internal_combustion",
+        "electricity_grid"
+      ],
+      "unlocks_cards": [
+        "orbital_radar"
+      ],
+      "effects": {
+        "horizon_clarity": 0.4,
+        "asteroid_defense": 3
+      },
+      "description": "Liquid-fuel orbital rockets and deep-space radar. Unlocks Orbital Launchpad & +3 Asteroid Defense."
+    },
+    {
+      "id": "antibiotics_era",
+      "name": "Antibiotics & Eradication",
+      "age": 8,
+      "discipline": "Biology",
+      "insight_cost": 94,
       "requires_genius": false,
       "keystone": false,
-      "prereqs": ["electricity_grid", "astronomy"],
-      "unlocks_cards": ["orbital_radar"],
-      "effects": {"horizon_clarity": 0.40, "asteroid_defense": 3},
-      "description": "Early-warning radar and orbital rockets. Unlocks Orbital Launchpad & +3 Asteroid Defense."
+      "prereqs": [
+        "germ_theory",
+        "public_sanitation"
+      ],
+      "unlocks_cards": [
+        "cdc_biolab"
+      ],
+      "effects": {
+        "mortality_reduction": 0.35,
+        "plague_defense": 4
+      },
+      "description": "Penicillin and global smallpox eradication save hundreds of millions. Unlocks CDC Bio-Lab."
     },
     {
       "id": "assistive_medicine",
-      "name": "Assistive Tech",
-      "age": 4,
+      "name": "Assistive Technology",
+      "age": 8,
       "discipline": "Biology",
-      "insight_cost": 56,
+      "insight_cost": 92,
       "requires_genius": false,
       "keystone": false,
-      "prereqs": ["germ_theory", "steam_industry"],
-      "unlocks_cards": [],
-      "effects": {"dependent_upkeep_mult": 0.50, "dependent_materials": 1, "dependent_rate_reduction": 0.20},
-      "description": "♿ Stage 2 Accommodation: Prosthetics & assistive care halve Dependent Food upkeep & let Dependents contribute +1 Materials/t!"
+      "prereqs": [
+        "antibiotics_era",
+        "electricity_grid"
+      ],
+      "unlocks_cards": [
+        "rehab_institute"
+      ],
+      "effects": {
+        "dependent_upkeep_mult": 0.5,
+        "dependent_materials": 1,
+        "dependent_rate_reduction": 0.2
+      },
+      "description": "\u267f Stage 2 Accommodation: Modern prosthetics, hearing aids & accessibility halve Dependent upkeep & add +1 Mat/t each!"
     },
     {
       "id": "arms_control",
-      "name": "Arms Control",
-      "age": 4,
+      "name": "Nuclear Arms Control",
+      "age": 8,
       "discipline": "Society",
-      "insight_cost": 54,
+      "insight_cost": 90,
+      "requires_genius": false,
+      "keystone": true,
+      "prereqs": [
+        "nuclear_fission"
+      ],
+      "unlocks_cards": [
+        "deescalation_treaty"
+      ],
+      "effects": {
+        "nuclear_defense": 4
+      },
+      "description": "Hotlines, test bans, and deterrence treaties prevent atomic annihilation. Unlocks De-Escalation Treaty."
+    },
+    {
+      "id": "green_revolution",
+      "name": "Green Revolution",
+      "age": 8,
+      "discipline": "Biology",
+      "insight_cost": 94,
       "requires_genius": false,
       "keystone": false,
-      "prereqs": ["nuclear_fission"],
-      "unlocks_cards": ["deescalation_treaty"],
-      "effects": {"nuclear_defense": 3},
-      "description": "Hotlines and deterrence treaties. Unlocks De-Escalation Treaty Countermeasure & +3 Nuclear Defense."
+      "prereqs": [
+        "haber_fertilizer"
+      ],
+      "unlocks_cards": [
+        "agribusiness_hub"
+      ],
+      "effects": {
+        "food_mult": 0.35,
+        "passive_food": 14,
+        "food_storage_cap": 30
+      },
+      "description": "High-yield dwarf wheat and mechanized harvests avert global famine. Unlocks Agribusiness Complex."
+    },
+    {
+      "id": "early_computers",
+      "name": "Transistors & Mainframes",
+      "age": 8,
+      "discipline": "Compute",
+      "insight_cost": 100,
+      "requires_genius": true,
+      "keystone": false,
+      "prereqs": [
+        "electricity_grid",
+        "calculus_mechanics"
+      ],
+      "unlocks_cards": [
+        "mainframe_center"
+      ],
+      "effects": {
+        "compute_bonus": 4,
+        "insight_mult": 0.2
+      },
+      "description": "\u2605 Genius Breakthrough (Wall: 3). Semiconductor switches and stored-program computers. Unlocks Mainframe Center.",
+      "genius_wall": 3
+    },
+    {
+      "id": "orbital_satellites",
+      "name": "Orbital Satellites",
+      "age": 8,
+      "discipline": "Engineering",
+      "insight_cost": 96,
+      "requires_genius": false,
+      "keystone": false,
+      "prereqs": [
+        "rocketry_radar",
+        "early_computers"
+      ],
+      "unlocks_cards": [
+        "satellite_uplink"
+      ],
+      "effects": {
+        "horizon_clarity": 0.35,
+        "asteroid_defense": 2
+      },
+      "description": "Weather, comms, and planetary earth-observation satellites prepare humanity for global scale. Unlocks Satellite Array."
     },
     {
       "id": "transistors_internet",
-      "name": "Silicon & Internet",
-      "age": 5,
+      "name": "Global Internet",
+      "age": 9,
       "discipline": "Compute",
-      "insight_cost": 82,
+      "insight_cost": 112,
       "requires_genius": false,
       "keystone": true,
-      "prereqs": ["electricity_grid", "rocketry_radar"],
-      "unlocks_cards": ["compute_cluster"],
-      "effects": {"compute_bonus": 4, "hand_size_bonus": 1, "draw_per_turn": 1},
-      "description": "Microchips and a global network! +4 Base Compute, +1 Max Hand Size, +1 Draw/t, unlocks Hyper-Compute Cluster."
+      "prereqs": [
+        "early_computers",
+        "orbital_satellites"
+      ],
+      "unlocks_cards": [
+        "fiber_exchange"
+      ],
+      "effects": {
+        "compute_bonus": 6,
+        "hand_size_bonus": 1,
+        "draw_per_turn": 1
+      },
+      "description": "Fiber-optic cables and packet switching unite all of Planet Earth! +6 Compute, +1 Max Hand, +1 Draw; unlocks Fiber Exchange."
+    },
+    {
+      "id": "solar_wind_renewables",
+      "name": "Grid-Scale Renewables",
+      "age": 9,
+      "discipline": "Engineering",
+      "insight_cost": 108,
+      "requires_genius": false,
+      "keystone": true,
+      "prereqs": [
+        "hydro_turbines",
+        "early_computers"
+      ],
+      "unlocks_cards": [
+        "solar_farm"
+      ],
+      "effects": {
+        "power_bonus": 8,
+        "climate_cooling": 2
+      },
+      "description": "Photovoltaic solar farms and offshore wind turbines decarbonize Earth's grid! Unlocks Solar & Wind Farm."
+    },
+    {
+      "id": "crispr_genomics",
+      "name": "CRISPR & Sequencing",
+      "age": 9,
+      "discipline": "Biology",
+      "insight_cost": 116,
+      "requires_genius": true,
+      "keystone": true,
+      "prereqs": [
+        "antibiotics_era",
+        "transistors_internet"
+      ],
+      "unlocks_cards": [
+        "gene_lab",
+        "mrna_shield"
+      ],
+      "effects": {
+        "ep_bonus_mult": 0.15,
+        "plague_defense": 4,
+        "mortality_reduction": 0.3
+      },
+      "description": "\u2605 Genius Breakthrough (Wall: 3). Reading and editing the human genome! Unlocks Gene Sequencing Lab & mRNA Countermeasure.",
+      "genius_wall": 3
+    },
+    {
+      "id": "carbon_capture",
+      "name": "Direct Air Capture",
+      "age": 9,
+      "discipline": "Engineering",
+      "insight_cost": 110,
+      "requires_genius": false,
+      "keystone": false,
+      "prereqs": [
+        "solar_wind_renewables",
+        "public_sanitation"
+      ],
+      "unlocks_cards": [
+        "atmospheric_scrubber",
+        "climate_accord"
+      ],
+      "effects": {
+        "climate_cooling": 4,
+        "disaster_resistance": 0.2
+      },
+      "description": "Planetary-scale carbon scrubbers cool an overheating biosphere! Unlocks Atmospheric Scrubber & Climate Accord."
+    },
+    {
+      "id": "global_cybersecurity",
+      "name": "Zero-Trust Cyber Grid",
+      "age": 9,
+      "discipline": "Compute",
+      "insight_cost": 108,
+      "requires_genius": false,
+      "keystone": false,
+      "prereqs": [
+        "transistors_internet"
+      ],
+      "unlocks_cards": [
+        "cyber_grid"
+      ],
+      "effects": {
+        "alignment_bonus": 16,
+        "agi_defense": 2
+      },
+      "description": "Hardened resilient networks protect global infrastructure from cascading blackouts. Unlocks Cyber Defense Grid."
+    },
+    {
+      "id": "reusable_rockets",
+      "name": "Reusable Launchers",
+      "age": 9,
+      "discipline": "Engineering",
+      "insight_cost": 112,
+      "requires_genius": false,
+      "keystone": false,
+      "prereqs": [
+        "rocketry_radar",
+        "transistors_internet"
+      ],
+      "unlocks_cards": [
+        "orbital_megaport"
+      ],
+      "effects": {
+        "passive_materials": 12,
+        "asteroid_defense": 3
+      },
+      "description": "Propulsively landed boosters slash orbital launch costs 20x. Unlocks Orbital Megaport."
+    },
+    {
+      "id": "deep_learning_chips",
+      "name": "Neural Accelerators",
+      "age": 9,
+      "discipline": "Compute",
+      "insight_cost": 118,
+      "requires_genius": true,
+      "keystone": false,
+      "prereqs": [
+        "transistors_internet"
+      ],
+      "unlocks_cards": [
+        "cloud_datacenter"
+      ],
+      "effects": {
+        "compute_bonus": 8,
+        "insight_mult": 0.25
+      },
+      "description": "\u2605 Genius Breakthrough (Wall: 3). Transformer models and wafer-scale AI chips ignite the intelligence explosion.",
+      "genius_wall": 3
+    },
+    {
+      "id": "precision_agriculture",
+      "name": "Vertical Hydroponics",
+      "age": 9,
+      "discipline": "Biology",
+      "insight_cost": 106,
+      "requires_genius": false,
+      "keystone": false,
+      "prereqs": [
+        "green_revolution",
+        "solar_wind_renewables"
+      ],
+      "unlocks_cards": [
+        "vertical_farm"
+      ],
+      "effects": {
+        "passive_food": 20,
+        "food_storage_cap": 40
+      },
+      "description": "LED indoor vertical farms grow endless harvests regardless of weather or soil. Unlocks Vertical Farm Tower."
     },
     {
       "id": "nuclear_fusion",
       "name": "Nuclear Fusion",
-      "age": 5,
+      "age": 10,
       "discipline": "Physics",
-      "insight_cost": 96,
+      "insight_cost": 132,
       "requires_genius": true,
-      "genius_wall": 4,
       "keystone": true,
-      "prereqs": ["nuclear_fission"],
-      "unlocks_cards": ["fusion_grid"],
-      "effects": {"power_bonus": 10, "climate_cooling": 2},
-      "description": "★ Genius Breakthrough (Wall: 4). Star-fire on Earth! +10 Clean Power, -2 Climate Heat/t, unlocks Fusion Grid."
+      "prereqs": [
+        "nuclear_fission",
+        "solar_wind_renewables"
+      ],
+      "unlocks_cards": [
+        "fusion_grid"
+      ],
+      "effects": {
+        "power_bonus": 16,
+        "climate_cooling": 3
+      },
+      "description": "\u2605 Genius Breakthrough (Wall: 4). Sustained star-fire on Earth! +16 Clean Power, -3 Climate Heat/t; unlocks Fusion Tokamak Grid.",
+      "genius_wall": 4
     },
     {
       "id": "ai_alignment",
       "name": "AI Alignment Theory",
-      "age": 5,
+      "age": 10,
       "discipline": "Compute",
-      "insight_cost": 100,
+      "insight_cost": 136,
       "requires_genius": true,
-      "genius_wall": 4,
       "keystone": true,
-      "prereqs": ["transistors_internet"],
-      "unlocks_cards": ["ai_safety_core", "value_lock_protocol"],
-      "effects": {"alignment_bonus": 6, "agi_defense": 3},
-      "description": "★ Genius Breakthrough (Wall: 4). Provable value alignment! +6 AI Alignment, +3 AGI Defense, unlocks AI Safety Core & Value-Lock."
+      "prereqs": [
+        "deep_learning_chips",
+        "global_cybersecurity"
+      ],
+      "unlocks_cards": [
+        "ai_safety_core",
+        "value_lock_protocol"
+      ],
+      "effects": {
+        "alignment_bonus": 10,
+        "agi_defense": 4
+      },
+      "description": "\u2605 Genius Breakthrough (Wall: 4). Provable mechanistic interpretability & human value alignment! Unlocks AI Safety Institute & Value-Lock.",
+      "genius_wall": 4
+    },
+    {
+      "id": "agi_compute",
+      "name": "Exascale AGI Clusters",
+      "age": 10,
+      "discipline": "Compute",
+      "insight_cost": 128,
+      "requires_genius": false,
+      "keystone": false,
+      "prereqs": [
+        "deep_learning_chips"
+      ],
+      "unlocks_cards": [
+        "compute_cluster"
+      ],
+      "effects": {
+        "compute_bonus": 10,
+        "insight_mult": 0.35
+      },
+      "description": "Planetary superintelligence clusters accelerate science exponentially\u2014keep Alignment ahead! Unlocks Hyper-Compute Cluster."
     },
     {
       "id": "genomics_longevity",
-      "name": "Genomics & Longevity",
-      "age": 5,
+      "name": "Longevity & Synthetic Bio",
+      "age": 10,
       "discipline": "Biology",
-      "insight_cost": 88,
+      "insight_cost": 126,
       "requires_genius": true,
-      "genius_wall": 3,
       "keystone": true,
-      "prereqs": ["germ_theory", "transistors_internet"],
-      "unlocks_cards": ["biotech_center"],
-      "effects": {"ep_bonus_mult": 0.25, "mortality_reduction": 0.40, "plague_defense": 4},
-      "description": "★ Genius Breakthrough (Wall: 3). Editing life itself! +25% Run EP bonus, unlocks Biotech Longevity Center."
+      "prereqs": [
+        "crispr_genomics"
+      ],
+      "unlocks_cards": [
+        "biotech_center"
+      ],
+      "effects": {
+        "ep_bonus_mult": 0.25,
+        "mortality_reduction": 0.4,
+        "plague_defense": 5
+      },
+      "description": "\u2605 Genius Breakthrough (Wall: 3). Cellular rejuvenation & mirror-pathogen firewalls! +25% EP; unlocks Biotech Longevity Lab.",
+      "genius_wall": 3
     },
     {
-      "id": "carbon_capture",
-      "name": "Climate Engineering",
-      "age": 5,
+      "id": "nanotechnology",
+      "name": "Molecular Nanotech",
+      "age": 10,
       "discipline": "Engineering",
-      "insight_cost": 78,
-      "requires_genius": false,
+      "insight_cost": 130,
+      "requires_genius": true,
       "keystone": false,
-      "prereqs": ["nuclear_fusion"],
-      "unlocks_cards": ["atmospheric_scrubber", "arcology_dome"],
-      "effects": {"climate_cooling": 3, "disaster_resistance": 0.25},
-      "description": "Direct-air carbon scrubbers & sealed Arcologies! -3 Climate Heat/t, unlocks Atmospheric Scrubber & Arcology."
+      "prereqs": [
+        "nuclear_fusion",
+        "deep_learning_chips"
+      ],
+      "unlocks_cards": [
+        "nanofab_forge",
+        "kill_switch_mesh"
+      ],
+      "effects": {
+        "passive_materials": 18,
+        "nanite_defense": 4
+      },
+      "description": "\u2605 Genius Breakthrough (Wall: 3). Atomically precise manufacturing! +18 Mat/t; unlocks Nanofabricator & EMP Kill-Switch Mesh.",
+      "genius_wall": 3
     },
     {
       "id": "neural_accessibility",
       "name": "Neural Accessibility",
-      "age": 5,
+      "age": 10,
       "discipline": "Society",
-      "insight_cost": 84,
+      "insight_cost": 122,
       "requires_genius": false,
       "keystone": false,
-      "prereqs": ["assistive_medicine", "transistors_internet"],
-      "unlocks_cards": [],
-      "effects": {"dependent_empowered": true, "dependent_insight": 2, "dependent_materials": 1, "genius_chance": 0.20},
-      "description": "♿ Stage 3 Peak Accommodation: Neural interfaces empower EVERY Dependent as full contributors (+3 Insight, +2 Mat/t each) & +20% Genius chance!"
+      "prereqs": [
+        "assistive_medicine",
+        "deep_learning_chips"
+      ],
+      "unlocks_cards": [
+        "neural_commons"
+      ],
+      "effects": {
+        "dependent_empowered": true,
+        "dependent_insight": 2,
+        "dependent_materials": 1,
+        "genius_chance": 0.22
+      },
+      "description": "\u267f Stage 3 Peak Accommodation: Non-invasive neural interfaces empower EVERY Dependent (+3 Insight, +2 Mat/t & +22% Genius chance!)."
     },
     {
-      "id": "nanotechnology",
-      "name": "Nanotechnology",
-      "age": 5,
+      "id": "sealed_arcologies",
+      "name": "Planetary Arcologies",
+      "age": 10,
       "discipline": "Engineering",
-      "insight_cost": 92,
-      "requires_genius": true,
-      "genius_wall": 3,
+      "insight_cost": 124,
+      "requires_genius": false,
       "keystone": false,
-      "prereqs": ["transistors_internet", "nuclear_fusion"],
-      "unlocks_cards": ["kill_switch_mesh"],
-      "effects": {"passive_materials": 10, "nanite_defense": 3},
-      "description": "★ Genius Breakthrough (Wall: 3). Atomic assembly! +10 Materials/t & unlocks Kill-Switch Mesh vs Grey Goo."
+      "prereqs": [
+        "carbon_capture",
+        "precision_agriculture"
+      ],
+      "unlocks_cards": [
+        "arcology_dome"
+      ],
+      "effects": {
+        "disaster_resistance": 0.25,
+        "food_storage_cap": 60
+      },
+      "description": "Closed-loop glass biodome megacities immune to storms, drought, or fallout. Unlocks Bio-Arcology Dome."
+    },
+    {
+      "id": "quantum_encryption",
+      "name": "Quantum Networks",
+      "age": 10,
+      "discipline": "Compute",
+      "insight_cost": 124,
+      "requires_genius": false,
+      "keystone": false,
+      "prereqs": [
+        "ai_alignment"
+      ],
+      "unlocks_cards": [
+        "alignment_audit"
+      ],
+      "effects": {
+        "alignment_bonus": 6,
+        "draw_per_turn": 1
+      },
+      "description": "Entangled optical relays verify alignment telemetry across the entire globe in real time."
+    },
+    {
+      "id": "space_elevator",
+      "name": "Orbital Space Elevator",
+      "age": 11,
+      "discipline": "Engineering",
+      "insight_cost": 148,
+      "requires_genius": false,
+      "keystone": true,
+      "prereqs": [
+        "nanotechnology",
+        "reusable_rockets"
+      ],
+      "unlocks_cards": [
+        "space_elevator_anchor"
+      ],
+      "effects": {
+        "passive_materials": 24,
+        "trade_bonus": 6
+      },
+      "description": "Carbon-nanotube tethers anchor Earth's surface straight to geostationary orbit! Unlocks Space Elevator Anchor."
+    },
+    {
+      "id": "lunar_he3_mining",
+      "name": "Lunar & Asteroid Mining",
+      "age": 11,
+      "discipline": "Engineering",
+      "insight_cost": 144,
+      "requires_genius": false,
+      "keystone": true,
+      "prereqs": [
+        "space_elevator",
+        "nuclear_fusion"
+      ],
+      "unlocks_cards": [
+        "lunar_mass_driver"
+      ],
+      "effects": {
+        "passive_materials": 28,
+        "power_bonus": 14
+      },
+      "description": "Autonomous lunar regolith and metallic asteroid smelters end material scarcity forever. Unlocks Lunar Mass Driver."
+    },
+    {
+      "id": "orbital_solar_beaming",
+      "name": "Orbital Solar Ring",
+      "age": 11,
+      "discipline": "Physics",
+      "insight_cost": 146,
+      "requires_genius": false,
+      "keystone": false,
+      "prereqs": [
+        "space_elevator",
+        "nuclear_fusion"
+      ],
+      "unlocks_cards": [
+        "orbital_solar_relay"
+      ],
+      "effects": {
+        "power_bonus": 28,
+        "climate_cooling": 5
+      },
+      "description": "24/7 space-based solar mirrors beam limitless zero-carbon power down to every continent. Unlocks Orbital Solar Relay."
+    },
+    {
+      "id": "planetary_defense_grid",
+      "name": "Planetary Defense Grid",
+      "age": 11,
+      "discipline": "Physics",
+      "insight_cost": 150,
+      "requires_genius": true,
+      "keystone": true,
+      "prereqs": [
+        "orbital_solar_beaming",
+        "reusable_rockets"
+      ],
+      "unlocks_cards": [
+        "planetary_laser",
+        "kessler_sweeper"
+      ],
+      "effects": {
+        "asteroid_defense": 6,
+        "cosmic_defense": 3,
+        "horizon_clarity": 0.5
+      },
+      "description": "\u2605 Genius Breakthrough (Wall: 3). Megawatt orbital laser arrays vaporize extinction-class impactors. Unlocks Orbital Defense Laser.",
+      "genius_wall": 3
+    },
+    {
+      "id": "antimatter_containment",
+      "name": "Antimatter Synthesis",
+      "age": 11,
+      "discipline": "Physics",
+      "insight_cost": 158,
+      "requires_genius": true,
+      "keystone": false,
+      "prereqs": [
+        "nuclear_fusion",
+        "nanotechnology"
+      ],
+      "unlocks_cards": [
+        "antimatter_collider"
+      ],
+      "effects": {
+        "power_bonus": 32,
+        "insight_mult": 0.3
+      },
+      "description": "\u2605 Genius Breakthrough (Wall: 4). Magnetic Penning traps store pure matter-antimatter fuel. Unlocks Antimatter Collider.",
+      "genius_wall": 4
+    },
+    {
+      "id": "terraforming_ecosphere",
+      "name": "Planetary Terraforming",
+      "age": 11,
+      "discipline": "Biology",
+      "insight_cost": 142,
+      "requires_genius": false,
+      "keystone": false,
+      "prereqs": [
+        "sealed_arcologies",
+        "genomics_longevity"
+      ],
+      "unlocks_cards": [
+        "orbital_sunshade"
+      ],
+      "effects": {
+        "climate_cooling": 6,
+        "food_mult": 0.4,
+        "disaster_resistance": 0.25
+      },
+      "description": "Orbital sunshades and biosphere stewards restore Earth to an Edenic garden. Unlocks Orbital Sunshade."
+    },
+    {
+      "id": "interplanetary_internet",
+      "name": "Solar System Mesh",
+      "age": 11,
+      "discipline": "Compute",
+      "insight_cost": 146,
+      "requires_genius": false,
+      "keystone": false,
+      "prereqs": [
+        "quantum_encryption",
+        "space_elevator"
+      ],
+      "unlocks_cards": [
+        "orbital_mind_node"
+      ],
+      "effects": {
+        "compute_bonus": 14,
+        "alignment_bonus": 14,
+        "hand_size_bonus": 1
+      },
+      "description": "Laser-linked orbital compute nodes spanning Earth, Luna, and Mars. +1 Max Hand; unlocks Orbital Mind Node."
+    },
+    {
+      "id": "relativistic_optics",
+      "name": "Deep-Space Interferometry",
+      "age": 11,
+      "discipline": "Physics",
+      "insight_cost": 148,
+      "requires_genius": false,
+      "keystone": false,
+      "prereqs": [
+        "planetary_defense_grid"
+      ],
+      "unlocks_cards": [
+        "deep_space_beacon"
+      ],
+      "effects": {
+        "cosmic_defense": 3,
+        "horizon_clarity": 0.6
+      },
+      "description": "Baseline telescopes wider than Earth's orbit detect relativistic threats years in advance."
     },
     {
       "id": "dyson_engineering",
       "name": "Dyson Swarm",
-      "age": 6,
+      "age": 12,
       "discipline": "Engineering",
-      "insight_cost": 110,
+      "insight_cost": 165,
       "requires_genius": false,
       "keystone": true,
-      "prereqs": ["nuclear_fusion", "nanotechnology"],
-      "unlocks_cards": ["dyson_collector"],
-      "effects": {"power_bonus": 20},
-      "description": "Orbital solar collectors harvesting starlight! Unlocks Megaproject 1/3: Dyson Swarm Collector."
+      "prereqs": [
+        "orbital_solar_beaming",
+        "lunar_he3_mining"
+      ],
+      "unlocks_cards": [
+        "dyson_collector"
+      ],
+      "effects": {
+        "power_bonus": 40
+      },
+      "description": "A trillion golden orbital collectors harvest the full output of our star! Unlocks Megaproject 1/3: Dyson Swarm Collector."
     },
     {
       "id": "consciousness_uploading",
       "name": "Consciousness Upload",
-      "age": 6,
+      "age": 12,
       "discipline": "Biology",
-      "insight_cost": 115,
+      "insight_cost": 168,
       "requires_genius": true,
-      "genius_wall": 3,
-      "keystone": false,
-      "prereqs": ["genomics_longevity", "neural_accessibility"],
-      "unlocks_cards": ["matrioshka_brain"],
-      "effects": {"no_food_upkeep": true, "compute_bonus": 8},
-      "description": "★ Genius Breakthrough (Wall: 3). Post-biological humanity requires 0 Food upkeep & unlocks Megaproject 2/3: Matrioshka Brain!"
+      "keystone": true,
+      "prereqs": [
+        "genomics_longevity",
+        "neural_accessibility"
+      ],
+      "unlocks_cards": [
+        "matrioshka_brain"
+      ],
+      "effects": {
+        "no_food_upkeep": true,
+        "compute_bonus": 16,
+        "alignment_bonus": 16
+      },
+      "description": "\u2605 Genius Breakthrough (Wall: 3). Post-biological humanity requires 0 Food upkeep & unlocks Megaproject 2/3: Matrioshka Orbital Brain!",
+      "genius_wall": 3
     },
     {
       "id": "quantum_gravity",
       "name": "Quantum Gravity",
-      "age": 6,
+      "age": 12,
       "discipline": "Physics",
-      "insight_cost": 130,
+      "insight_cost": 180,
       "requires_genius": true,
-      "genius_wall": 4,
       "keystone": true,
-      "prereqs": ["nuclear_fusion", "ai_alignment"],
-      "unlocks_cards": ["relativistic_shield"],
-      "effects": {"insight_mult": 0.50, "cosmic_defense": 3},
-      "description": "★ Genius Breakthrough (Wall: 4). Unifying General Relativity & Quantum Field Theory! Unlocks Relativistic Shield & Vacuum physics."
+      "prereqs": [
+        "antimatter_containment",
+        "ai_alignment"
+      ],
+      "unlocks_cards": [
+        "relativistic_shield"
+      ],
+      "effects": {
+        "insight_mult": 0.6,
+        "cosmic_defense": 4
+      },
+      "description": "\u2605 Genius Breakthrough (Wall: 4). Unifying General Relativity and Quantum Field Theory! Unlocks Relativistic Shield Array.",
+      "genius_wall": 4
     },
     {
       "id": "vacuum_stabilization",
       "name": "Vacuum Stabilization",
-      "age": 6,
+      "age": 12,
       "discipline": "Physics",
-      "insight_cost": 120,
+      "insight_cost": 174,
       "requires_genius": true,
-      "genius_wall": 3,
       "keystone": false,
-      "prereqs": ["quantum_gravity"],
-      "unlocks_cards": ["higgs_anchor"],
-      "effects": {"cosmic_defense": 4},
-      "description": "★ Genius Breakthrough (Wall: 3). Anchoring the Higgs field! Unlocks Higgs Vacuum Anchor vs False Vacuum Decay."
+      "prereqs": [
+        "quantum_gravity"
+      ],
+      "unlocks_cards": [
+        "higgs_anchor"
+      ],
+      "effects": {
+        "cosmic_defense": 5
+      },
+      "description": "\u2605 Genius Breakthrough (Wall: 3). Anchoring the local Higgs potential! Unlocks Higgs Vacuum Anchor vs False Vacuum Decay.",
+      "genius_wall": 3
+    },
+    {
+      "id": "star_lifting",
+      "name": "Star-Lifting Forge",
+      "age": 12,
+      "discipline": "Engineering",
+      "insight_cost": 170,
+      "requires_genius": false,
+      "keystone": false,
+      "prereqs": [
+        "dyson_engineering",
+        "antimatter_containment"
+      ],
+      "unlocks_cards": [
+        "stellar_forge"
+      ],
+      "effects": {
+        "passive_materials": 45,
+        "power_bonus": 30
+      },
+      "description": "Magnetic particle beams siphon heavy elements straight from the Sun's corona. Unlocks Stellar Matter Tap."
     },
     {
       "id": "dimensional_manifold",
       "name": "Dimensional Manifold",
-      "age": 6,
+      "age": 12,
       "discipline": "Math",
-      "insight_cost": 145,
+      "insight_cost": 195,
       "requires_genius": true,
-      "genius_wall": 4,
       "keystone": true,
-      "prereqs": ["quantum_gravity", "dyson_engineering"],
-      "unlocks_cards": ["transcendence_conduit"],
-      "effects": {"insight_mult": 0.40},
-      "description": "★ Genius Breakthrough (Wall: 4). Blueprint for piercing 3D spacetime! Unlocks Final Megaproject 3/3: Transcendence Conduit!"
+      "prereqs": [
+        "quantum_gravity",
+        "dyson_engineering",
+        "consciousness_uploading"
+      ],
+      "unlocks_cards": [
+        "transcendence_conduit"
+      ],
+      "effects": {
+        "insight_mult": 0.5
+      },
+      "description": "\u2605 Genius Breakthrough (Wall: 4). Mathematical blueprint for stepping beyond 3D spacetime! Unlocks Final Megaproject 3/3: Transcendence Conduit!",
+      "genius_wall": 4
     }
   ]
 }

@@ -26,12 +26,19 @@
       "eta_min": 3,
       "eta_max": 5,
       "base_weight": 12,
-      "vector_weights": {"geo": 3, "bio": 2},
-      "threshold": {"type": "defense", "key": "predator_surge", "amount": 3},
-      "casualty_ratio": 0.60,
+      "vector_weights": {
+        "geo": 3,
+        "bio": 2
+      },
+      "threshold": {
+        "type": "defense",
+        "key": "predator_surge",
+        "amount": 3
+      },
+      "casualty_ratio": 0.6,
       "destroys_building": true,
       "food_drain": 3,
-      "counter_hint": "Play Spear Defense, or reach Predator Def >= 3 (Hunting Party + Spears) — Failure kills 60% & razes a camp!",
+      "counter_hint": "Play Spear Defense, or reach Predator Def >= 3 (Hunting Party + Spears) \u2014 Failure kills 60% & razes a camp!",
       "visual_tag": "predators",
       "epitaph": "Relentless apex predators overran the fragile primordial camps.",
       "archive_ep": 25
@@ -47,14 +54,24 @@
       "eta_min": 6,
       "eta_max": 9,
       "base_weight": 18,
-      "vector_weights": {"geo": 2},
-      "threshold": {"type": "resource", "key": "warmth", "per_pop": 1.2, "min_flat": 5},
+      "vector_weights": {
+        "geo": 2
+      },
+      "threshold": {
+        "type": "resource",
+        "key": "warmth",
+        "per_pop": 1.2,
+        "min_flat": 5
+      },
       "active_event": {
         "duration": 3,
-        "food_yield_mult": 0.50,
-        "drain": {"food": 2, "materials": 1},
+        "food_yield_mult": 0.5,
+        "drain": {
+          "food": 2,
+          "materials": 1
+        },
         "fail_casualty_ratio": 0.35,
-        "summary": "Food -50% · -2 Food/t · -1 Mat/t · Need Warmth >= 5 (1.2/pop)/t"
+        "summary": "Food -50% \u00b7 -2 Food/t \u00b7 -1 Mat/t \u00b7 Need Warmth >= 5 (1.2/pop)/t"
       },
       "counter_hint": "LASTS 3 TURNS: Food -50%, -2 Food/t, -1 Mat/t, & Warmth >= 5 (1.2/pop) each turn! Stockpile surplus or delay/shorten with Great Bonfire.",
       "visual_tag": "frost",
@@ -71,8 +88,14 @@
       "eta_min": 5,
       "eta_max": 7,
       "base_weight": 7,
-      "vector_weights": {"bio": 3, "soc": 2},
-      "threshold": {"type": "population", "min_pop": 7},
+      "vector_weights": {
+        "bio": 3,
+        "soc": 2
+      },
+      "threshold": {
+        "type": "population",
+        "min_pop": 7
+      },
       "counter_hint": "Grow population to >= 7 humans (Cave Shelters + surplus Food) before Stage 3!",
       "visual_tag": "bottleneck",
       "epitaph": "Too few descendants survived to sustain a viable human gene pool.",
@@ -88,12 +111,17 @@
       "eta_min": 4,
       "eta_max": 6,
       "base_weight": 8,
-      "vector_weights": {"geo": 4},
-      "threshold": {"type": "biome_diversity", "min_biomes": 3},
+      "vector_weights": {
+        "geo": 4
+      },
+      "threshold": {
+        "type": "biome_diversity",
+        "min_biomes": 3
+      },
       "casualty_ratio": 0.55,
       "destroys_building": true,
       "food_drain": 3,
-      "counter_hint": "Spread structures across >= 3 distinct biomes — Failure kills 55% & destroys a building!",
+      "counter_hint": "Spread structures across >= 3 distinct biomes \u2014 Failure kills 55% & destroys a building!",
       "visual_tag": "flood",
       "epitaph": "A catastrophic monsoon deluge washed away every valley settlement.",
       "archive_ep": 25
@@ -108,12 +136,18 @@
       "eta_min": 4,
       "eta_max": 6,
       "base_weight": 7,
-      "vector_weights": {"eco": 5},
-      "threshold": {"type": "resource", "key": "materials", "min_flat": 9},
+      "vector_weights": {
+        "eco": 5
+      },
+      "threshold": {
+        "type": "resource",
+        "key": "materials",
+        "min_flat": 9
+      },
       "casualty_ratio": 0.55,
       "destroys_building": true,
       "food_drain": 2,
-      "counter_hint": "Hold >= 9 Materials for firebreaks or play Emergency Reservoir — Failure kills 55% & burns a hex!",
+      "counter_hint": "Hold >= 9 Materials for firebreaks or play Emergency Reservoir \u2014 Failure kills 55% & burns a hex!",
       "visual_tag": "wildfire",
       "epitaph": "Unchecked hearth embers ignited a continent-sweeping firestorm.",
       "archive_ep": 25
@@ -128,14 +162,22 @@
       "eta_min": 5,
       "eta_max": 8,
       "base_weight": 12,
-      "vector_weights": {"eco": 5},
-      "threshold": {"type": "defense", "key": "megadrought", "amount": 4},
+      "vector_weights": {
+        "eco": 5
+      },
+      "threshold": {
+        "type": "defense",
+        "key": "megadrought",
+        "amount": 4
+      },
       "active_event": {
         "duration": 4,
-        "food_yield_mult": 0.40,
-        "drain": {"food": 3},
+        "food_yield_mult": 0.4,
+        "drain": {
+          "food": 3
+        },
         "fail_casualty_ratio": 0.25,
-        "summary": "Food -60% · -3 Food/t · Drought Def >= 4 prevents drought casualties"
+        "summary": "Food -60% \u00b7 -3 Food/t \u00b7 Drought Def >= 4 prevents drought casualties"
       },
       "counter_hint": "LASTS 4 TURNS: Food -60% & -3 Food/t! Stockpile Food + Granaries/Irrigation (Def >= 4) or shorten with Emergency Reservoir.",
       "visual_tag": "drought",
@@ -153,14 +195,24 @@
       "eta_min": 7,
       "eta_max": 11,
       "base_weight": 16,
-      "vector_weights": {"geo": 3},
-      "threshold": {"type": "resource", "key": "warmth", "per_pop": 1.6, "min_flat": 12},
+      "vector_weights": {
+        "geo": 3
+      },
+      "threshold": {
+        "type": "resource",
+        "key": "warmth",
+        "per_pop": 1.6,
+        "min_flat": 12
+      },
       "active_event": {
         "duration": 4,
         "food_yield_mult": 0.35,
-        "drain": {"food": 4, "materials": 2},
-        "fail_casualty_ratio": 0.40,
-        "summary": "Food -65% · -4 Food/t · -2 Mat/t · Need Warmth >= 12 (1.6/pop)/t"
+        "drain": {
+          "food": 4,
+          "materials": 2
+        },
+        "fail_casualty_ratio": 0.4,
+        "summary": "Food -65% \u00b7 -4 Food/t \u00b7 -2 Mat/t \u00b7 Need Warmth >= 12 (1.6/pop)/t"
       },
       "counter_hint": "LASTS 4 TURNS: Food -65%, -4 Food/t, -2 Mat/t, & Warmth >= 12 (1.6/pop) every turn! Build huge reserves before it strikes!",
       "visual_tag": "frost",
@@ -175,19 +227,28 @@
       "vector": "geo",
       "severity": "FILTER",
       "is_great_filter": true,
-      "hidden_until_clarity": 0.30,
+      "hidden_until_clarity": 0.3,
       "eta_min": 9,
       "eta_max": 14,
       "base_weight": 9,
-      "vector_weights": {"geo": 4},
-      "threshold": {"type": "defense", "key": "supervolcano", "amount": 5},
+      "vector_weights": {
+        "geo": 4
+      },
+      "threshold": {
+        "type": "defense",
+        "key": "supervolcano",
+        "amount": 5
+      },
       "active_event": {
         "duration": 5,
-        "food_yield_mult": 0.30,
+        "food_yield_mult": 0.3,
         "warmth_penalty": 3,
-        "drain": {"food": 3, "materials": 2},
+        "drain": {
+          "food": 3,
+          "materials": 2
+        },
         "fail_casualty_ratio": 0.25,
-        "summary": "Food -70% · -3 Warmth · -3 Food/t · -2 Mat/t · Volcanic Def >= 5"
+        "summary": "Food -70% \u00b7 -3 Warmth \u00b7 -3 Food/t \u00b7 -2 Mat/t \u00b7 Volcanic Def >= 5"
       },
       "counter_hint": "LASTS 5 TURNS (Volcanic Winter): Food -70%, -3 Warmth, -3 Food/t, -2 Mat/t! Stack Stone Shelters & Granaries (Def >= 5)!",
       "visual_tag": "ash",
@@ -204,14 +265,23 @@
       "eta_min": 5,
       "eta_max": 8,
       "base_weight": 9,
-      "vector_weights": {"bio": 5},
-      "threshold": {"type": "defense", "key": "zoonotic_plague", "amount": 3},
+      "vector_weights": {
+        "bio": 5
+      },
+      "threshold": {
+        "type": "defense",
+        "key": "zoonotic_plague",
+        "amount": 3
+      },
       "active_event": {
         "duration": 3,
         "food_yield_mult": 0.75,
-        "drain": {"food": 2, "materials": 1},
-        "fail_casualty_ratio": 0.30,
-        "summary": "Food -25% · -2 Food/t · -1 Mat/t · +0.5/t Plague Mortality · Def >= 3"
+        "drain": {
+          "food": 2,
+          "materials": 1
+        },
+        "fail_casualty_ratio": 0.3,
+        "summary": "Food -25% \u00b7 -2 Food/t \u00b7 -1 Mat/t \u00b7 +0.5/t Plague Mortality \u00b7 Def >= 3"
       },
       "counter_hint": "LASTS 3 TURNS: Food -25%, -2 Food/t, -1 Mat/t, +0.5/t Mortality; kills 30%/turn unless Plague Def >= 3 (Herb Apothecary)!",
       "visual_tag": "plague",
@@ -228,12 +298,18 @@
       "eta_min": 5,
       "eta_max": 9,
       "base_weight": 7,
-      "vector_weights": {"eco": 4},
-      "threshold": {"type": "resource", "key": "food", "min_flat": 20},
-      "casualty_ratio": 0.50,
+      "vector_weights": {
+        "eco": 4
+      },
+      "threshold": {
+        "type": "resource",
+        "key": "food",
+        "min_flat": 20
+      },
+      "casualty_ratio": 0.5,
       "destroys_building": true,
       "food_drain": 5,
-      "counter_hint": "Hold >= 20 Food reserves or play Emergency Reservoir — Failure destroys a farm & drains Food!",
+      "counter_hint": "Hold >= 20 Food reserves or play Emergency Reservoir \u2014 Failure destroys a farm & drains Food!",
       "visual_tag": "drought",
       "epitaph": "Salt-encrusted fields collapsed the agrarian breadbasket.",
       "archive_ep": 35
@@ -248,303 +324,878 @@
       "eta_min": 5,
       "eta_max": 8,
       "base_weight": 8,
-      "vector_weights": {"soc": 5},
-      "threshold": {"type": "tech", "tech_id": "village_governance"},
+      "vector_weights": {
+        "soc": 5
+      },
+      "threshold": {
+        "type": "tech",
+        "tech_id": "village_governance"
+      },
       "casualty_ratio": 0.55,
       "destroys_building": true,
       "food_drain": 3,
-      "counter_hint": "Discover Tribal Council or play Spear Defense — Failure kills 55% & razes a hex!",
+      "counter_hint": "Discover Tribal Council or play Spear Defense \u2014 Failure kills 55% & razes a hex!",
       "visual_tag": "raids",
       "epitaph": "Factional schisms tore the early settlements apart.",
       "archive_ep": 35
     },
     {
-      "id": "black_death",
-      "name": "Black Death Pandemic",
+      "id": "bronze_collapse",
+      "name": "Late Bronze Age Collapse",
       "age_min": 3,
       "age_max": 3,
-      "vector": "bio",
+      "vector": "soc",
       "severity": "FILTER",
-      "is_great_filter": true,
       "eta_min": 5,
       "eta_max": 8,
       "base_weight": 16,
-      "vector_weights": {"bio": 5, "soc": 2},
-      "threshold": {"type": "defense", "key": "black_death", "amount": 3},
-      "active_event": {
-        "duration": 4,
-        "food_yield_mult": 0.65,
-        "drain": {"food": 4, "materials": 2},
-        "fail_casualty_ratio": 0.40,
-        "summary": "Food -35% · -4 Food/t · Plague Def >= 3 (Medicine/Apothecary) prevents 40%/t deaths!"
+      "vector_weights": {
+        "soc": 5,
+        "eco": 2
       },
-      "counter_hint": "LASTS 4 TURNS: Reach Plague Def >= 3 (Medicine tech + Apothecary) or shorten with Quarantine Edict!",
-      "visual_tag": "plague",
-      "epitaph": "The Black Death emptied every city along the trade roads until none remained to bury the dead.",
-      "archive_ep": 60
+      "threshold": {
+        "type": "resource",
+        "key": "materials",
+        "min_flat": 18
+      },
+      "casualty_ratio": 0.6,
+      "destroys_building": true,
+      "food_drain": 6,
+      "counter_hint": "Hold >= 18 Materials (Bronze Smelters + Ziggurats) or play Imperial Decree!",
+      "visual_tag": "raids",
+      "epitaph": "Interlocking tin and copper networks snapped simultaneously, plunging every Bronze palace into ash.",
+      "archive_ep": 50,
+      "is_great_filter": true
     },
     {
-      "id": "bronze_collapse",
-      "name": "Systemic Trade Collapse",
+      "id": "sea_peoples",
+      "name": "Sea Peoples Invasion",
       "age_min": 3,
       "age_max": 3,
       "vector": "soc",
       "severity": "CRISIS",
       "eta_min": 4,
       "eta_max": 7,
-      "base_weight": 11,
-      "vector_weights": {"soc": 4, "eco": 2},
-      "threshold": {"type": "resource", "key": "materials", "min_flat": 18},
-      "casualty_ratio": 0.45,
+      "base_weight": 12,
+      "vector_weights": {
+        "soc": 5
+      },
+      "threshold": {
+        "type": "defense",
+        "key": "sea_peoples",
+        "amount": 3
+      },
+      "casualty_ratio": 0.5,
       "destroys_building": true,
       "food_drain": 6,
-      "counter_hint": "Hold >= 18 Materials (Iron Foundries + Trade Ports) — Failure razes a city & kills 45%!",
+      "counter_hint": "Build Chariot Garrisons (Def >= 3) or play Imperial Garrison Edict!",
       "visual_tag": "raids",
-      "epitaph": "Interlocking supply chains snapped simultaneously, plunging the Bronze & Classical world into dark ages.",
+      "epitaph": "Armadas of stateless raiders burned every coastal citadel from Troy to the Nile.",
       "archive_ep": 45
+    },
+    {
+      "id": "great_flood",
+      "name": "Catastrophic River Deluge",
+      "age_min": 3,
+      "age_max": 3,
+      "vector": "geo",
+      "severity": "CRISIS",
+      "eta_min": 5,
+      "eta_max": 8,
+      "base_weight": 10,
+      "vector_weights": {
+        "geo": 4
+      },
+      "threshold": {
+        "type": "defense",
+        "key": "great_flood",
+        "amount": 2
+      },
+      "casualty_ratio": 0.45,
+      "destroys_building": true,
+      "food_drain": 8,
+      "counter_hint": "Build Ziggurats (Flood Def >= 2) or hold surplus Food reserves!",
+      "visual_tag": "drought",
+      "epitaph": "A generational monsoon erased the river plains beneath a wall of silt and water.",
+      "archive_ep": 45
+    },
+    {
+      "id": "antonine_plague",
+      "name": "Antonine Great Plague",
+      "age_min": 4,
+      "age_max": 4,
+      "vector": "bio",
+      "severity": "FILTER",
+      "eta_min": 5,
+      "eta_max": 8,
+      "base_weight": 16,
+      "vector_weights": {
+        "bio": 5
+      },
+      "threshold": {
+        "type": "defense",
+        "key": "antonine_plague",
+        "amount": 3
+      },
+      "casualty_ratio": 0.55,
+      "destroys_building": true,
+      "food_drain": 6,
+      "counter_hint": "Reach Plague Def >= 3 (Medicine + Aqueducts) or delay with Quarantine Edict!",
+      "visual_tag": "plague",
+      "epitaph": "Trade roads carried a hemorrhagic fever from port to port until the cities fell quiet.",
+      "archive_ep": 60,
+      "is_great_filter": true,
+      "active_event": {
+        "duration": 3,
+        "food_yield_mult": 0.68,
+        "drain": {
+          "food": 5,
+          "materials": 2
+        },
+        "fail_casualty_ratio": 0.38,
+        "summary": "Food -32% \u00b7 Plague Def >= 3 prevents 38%/t deaths!"
+      }
+    },
+    {
+      "id": "imperial_overstretch",
+      "name": "Imperial Overstretch & Schism",
+      "age_min": 4,
+      "age_max": 5,
+      "vector": "soc",
+      "severity": "CRISIS",
+      "eta_min": 5,
+      "eta_max": 8,
+      "base_weight": 11,
+      "vector_weights": {
+        "soc": 5
+      },
+      "threshold": {
+        "type": "defense",
+        "key": "imperial_overstretch",
+        "amount": 3
+      },
+      "casualty_ratio": 0.5,
+      "destroys_building": true,
+      "food_drain": 8,
+      "counter_hint": "Build Imperial Waystations / Castles (Def >= 3) or Bastion Volley!",
+      "visual_tag": "raids",
+      "epitaph": "Overextended borders fractured into civil war and economic collapse.",
+      "archive_ep": 55
     },
     {
       "id": "near_asteroid",
       "name": "Regional Bolide Impact",
-      "age_min": 3,
-      "age_max": 4,
+      "age_min": 4,
+      "age_max": 6,
       "vector": "cos",
       "severity": "CRISIS",
-      "hidden_until_clarity": 0.40,
       "eta_min": 6,
       "eta_max": 10,
       "base_weight": 8,
-      "vector_weights": {"cos": 5},
-      "threshold": {"type": "defense", "key": "near_asteroid", "amount": 2},
+      "vector_weights": {
+        "cos": 5
+      },
+      "threshold": {
+        "type": "defense",
+        "key": "near_asteroid",
+        "amount": 2
+      },
       "casualty_ratio": 0.55,
       "destroys_building": true,
       "food_drain": 8,
-      "counter_hint": "Build Observatories / Orbital Launchpads (Asteroid Def >= 2) to detect & prepare!",
+      "counter_hint": "Build Grand Observatories (Asteroid Def >= 2) to detect & prepare!",
       "visual_tag": "ash",
-      "epitaph": "An unseen iron bolide tore through the sky and flattened the heartland in fire and dust.",
-      "archive_ep": 55
+      "epitaph": "An unseen iron bolide tore through the atmosphere and flattened the heartland.",
+      "archive_ep": 60,
+      "hidden_until_clarity": 0.4
     },
     {
-      "id": "nuclear_winter",
-      "name": "Global Nuclear Winter",
-      "age_min": 4,
+      "id": "black_death",
+      "name": "Black Death Pandemic",
+      "age_min": 5,
       "age_max": 5,
-      "vector": "hub",
+      "vector": "bio",
       "severity": "FILTER",
+      "eta_min": 5,
+      "eta_max": 8,
+      "base_weight": 18,
+      "vector_weights": {
+        "bio": 6,
+        "soc": 2
+      },
+      "threshold": {
+        "type": "defense",
+        "key": "black_death",
+        "amount": 4
+      },
+      "casualty_ratio": 0.55,
+      "destroys_building": true,
+      "food_drain": 6,
+      "counter_hint": "LASTS 4 TURNS: Reach Plague Def >= 4 (Infirmaries + Medicine) or Quarantine Edict!",
+      "visual_tag": "plague",
+      "epitaph": "The Black Death emptied every walled town until none remained to bury the dead.",
+      "archive_ep": 70,
       "is_great_filter": true,
-      "eta_min": 6,
+      "active_event": {
+        "duration": 4,
+        "food_yield_mult": 0.6,
+        "drain": {
+          "food": 6,
+          "materials": 3
+        },
+        "fail_casualty_ratio": 0.42,
+        "summary": "Food -40% \u00b7 Plague Def >= 4 prevents 42%/t deaths!"
+      }
+    },
+    {
+      "id": "little_ice_age",
+      "name": "Little Ice Age Frost",
+      "age_min": 5,
+      "age_max": 6,
+      "vector": "geo",
+      "severity": "CRISIS",
+      "eta_min": 5,
       "eta_max": 9,
-      "base_weight": 14,
-      "vector_weights": {"hub": 6, "soc": 3},
-      "threshold": {"type": "defense", "key": "nuclear_winter", "amount": 3},
-      "active_event": {
-        "duration": 4,
-        "food_yield_mult": 0.25,
-        "warmth_penalty": 6,
-        "drain": {"food": 8, "materials": 4},
-        "fail_casualty_ratio": 0.45,
-        "summary": "Food -75% · -6 Warmth · -8 Food/t · Arms Control / Arcologies (Def >= 3)!"
+      "base_weight": 12,
+      "vector_weights": {
+        "geo": 5
       },
-      "counter_hint": "LASTS 4 TURNS: Research Arms Control (Def >= 3) or neutralize with De-Escalation Treaty!",
-      "visual_tag": "ash",
-      "epitaph": "Atomic firestorms lofted black soot into the stratosphere, freezing the world for a decade.",
-      "archive_ep": 85
+      "threshold": {
+        "type": "resource",
+        "key": "warmth",
+        "per_pop": 1.1,
+        "min_flat": 10
+      },
+      "casualty_ratio": 0.55,
+      "destroys_building": true,
+      "food_drain": 6,
+      "counter_hint": "LASTS 3 TURNS: Keep Warmth high (Castles + Blast Furnaces) & stockpile Food!",
+      "visual_tag": "frost",
+      "epitaph": "Frozen rivers and failed summer harvests starved the medieval kingdoms.",
+      "archive_ep": 65,
+      "active_event": {
+        "duration": 3,
+        "food_yield_mult": 0.5,
+        "warmth_penalty": 4,
+        "drain": {
+          "food": 6
+        },
+        "fail_casualty_ratio": 0.35,
+        "summary": "Food -50% \u00b7 -4 Warmth \u00b7 Hold Warmth >= 10!"
+      }
     },
     {
-      "id": "climate_tipping",
-      "name": "Runaway Climate Tipping",
-      "age_min": 4,
+      "id": "steppe_horde",
+      "name": "Steppe Horde Invasion",
+      "age_min": 5,
       "age_max": 5,
-      "vector": "eco",
-      "severity": "FILTER",
-      "is_great_filter": true,
-      "eta_min": 6,
-      "eta_max": 10,
-      "base_weight": 15,
-      "vector_weights": {"eco": 7},
-      "threshold": {"type": "climate_max", "max_heat": 6},
-      "active_event": {
-        "duration": 4,
-        "food_yield_mult": 0.35,
-        "drain": {"food": 8, "materials": 4},
-        "fail_casualty_ratio": 0.38,
-        "summary": "Food -65% · -8 Food/t · Keep Climate Heat <= 6 (Nuclear/Fusion/Scrubbers)!"
+      "vector": "soc",
+      "severity": "CRISIS",
+      "eta_min": 4,
+      "eta_max": 7,
+      "base_weight": 11,
+      "vector_weights": {
+        "soc": 5
       },
-      "counter_hint": "Accelerated by Coal/Factory Carbon! Keep Climate Heat <= 6 via Nuclear, Fusion, or Atmospheric Scrubbers!",
-      "visual_tag": "wildfire",
-      "epitaph": "Feedback loops of methane and carbon turned Earth into an unlivable hothouse.",
-      "archive_ep": 80
+      "threshold": {
+        "type": "defense",
+        "key": "steppe_horde",
+        "amount": 4
+      },
+      "casualty_ratio": 0.55,
+      "destroys_building": true,
+      "food_drain": 8,
+      "counter_hint": "Build Citadel Keeps + Alchemical Workshops (Def >= 4) or play Bastion Volley!",
+      "visual_tag": "raids",
+      "epitaph": "Thundering horse archers swept across the plains and reduced every fortress to embers.",
+      "archive_ep": 65
+    },
+    {
+      "id": "columbian_plague",
+      "name": "Columbian Pandemic Exchange",
+      "age_min": 6,
+      "age_max": 6,
+      "vector": "bio",
+      "severity": "FILTER",
+      "eta_min": 5,
+      "eta_max": 8,
+      "base_weight": 16,
+      "vector_weights": {
+        "bio": 6
+      },
+      "threshold": {
+        "type": "defense",
+        "key": "columbian_plague",
+        "amount": 5
+      },
+      "casualty_ratio": 0.55,
+      "destroys_building": true,
+      "food_drain": 6,
+      "counter_hint": "Research Anatomy & Inoculation (Def >= 5) or neutralize with Variolation Campaign!",
+      "visual_tag": "plague",
+      "epitaph": "Ocean-crossing pathogens swept both hemispheres before medicine could respond.",
+      "archive_ep": 75,
+      "is_great_filter": true,
+      "active_event": {
+        "duration": 3,
+        "food_yield_mult": 0.65,
+        "drain": {
+          "food": 7
+        },
+        "fail_casualty_ratio": 0.4,
+        "summary": "Food -35% \u00b7 Plague Def >= 5 prevents 40%/t deaths!"
+      }
+    },
+    {
+      "id": "religious_wars",
+      "name": "Continental Wars of Schism",
+      "age_min": 6,
+      "age_max": 6,
+      "vector": "soc",
+      "severity": "CRISIS",
+      "eta_min": 5,
+      "eta_max": 8,
+      "base_weight": 11,
+      "vector_weights": {
+        "soc": 5
+      },
+      "threshold": {
+        "type": "resource",
+        "key": "materials",
+        "min_flat": 28
+      },
+      "casualty_ratio": 0.5,
+      "destroys_building": true,
+      "food_drain": 8,
+      "counter_hint": "Hold >= 28 Materials & Renaissance Banks to weather continental upheaval!",
+      "visual_tag": "raids",
+      "epitaph": "Decades of ideological siege warfare burned a third of the continent's population.",
+      "archive_ep": 70
+    },
+    {
+      "id": "tambora_winter",
+      "name": "Year Without a Summer",
+      "age_min": 6,
+      "age_max": 7,
+      "vector": "geo",
+      "severity": "CRISIS",
+      "eta_min": 5,
+      "eta_max": 9,
+      "base_weight": 10,
+      "vector_weights": {
+        "geo": 6
+      },
+      "threshold": {
+        "type": "resource",
+        "key": "food",
+        "min_flat": 32
+      },
+      "casualty_ratio": 0.55,
+      "destroys_building": true,
+      "food_drain": 6,
+      "counter_hint": "LASTS 3 TURNS: Volcanic winter slashes Food -55%! Hold >= 32 Food reserves!",
+      "visual_tag": "ash",
+      "epitaph": "Stratospheric ash dimmed the sun for three summers, turning June to snow.",
+      "archive_ep": 75,
+      "active_event": {
+        "duration": 3,
+        "food_yield_mult": 0.45,
+        "warmth_penalty": 4,
+        "drain": {
+          "food": 8
+        },
+        "fail_casualty_ratio": 0.35,
+        "summary": "Food -55% \u00b7 -4 Warmth \u00b7 Hold Food >= 32!"
+      }
     },
     {
       "id": "spanish_flu",
       "name": "Industrial Superpandemic",
-      "age_min": 4,
-      "age_max": 4,
+      "age_min": 7,
+      "age_max": 7,
       "vector": "bio",
-      "severity": "CRISIS",
-      "eta_min": 4,
-      "eta_max": 7,
-      "base_weight": 11,
-      "vector_weights": {"bio": 5},
-      "threshold": {"type": "defense", "key": "spanish_flu", "amount": 4},
+      "severity": "FILTER",
+      "eta_min": 5,
+      "eta_max": 8,
+      "base_weight": 16,
+      "vector_weights": {
+        "bio": 6
+      },
+      "threshold": {
+        "type": "defense",
+        "key": "spanish_flu",
+        "amount": 5
+      },
+      "casualty_ratio": 0.55,
+      "destroys_building": true,
+      "food_drain": 6,
+      "counter_hint": "Research Germ Theory & Modern Hospitals (Def >= 5) or neutralize with Mass Vaccination!",
+      "visual_tag": "plague",
+      "epitaph": "Steam rails and ocean liners carried a hyper-virulent influenza to every metropolis.",
+      "archive_ep": 80,
+      "is_great_filter": true,
       "active_event": {
         "duration": 3,
-        "food_yield_mult": 0.70,
-        "drain": {"food": 5},
-        "fail_casualty_ratio": 0.35,
-        "summary": "Food -30% · Plague Def >= 4 (Germ Theory + Modern Hospital) or Mass Vaccination!"
-      },
-      "counter_hint": "Research Germ Theory & build Modern Hospitals (Def >= 4), or neutralize with Mass Vaccination!",
-      "visual_tag": "plague",
-      "epitaph": "Steam rails and ocean liners carried a hyper-virulent influenza to every metropolis on Earth.",
-      "archive_ep": 65
+        "food_yield_mult": 0.7,
+        "drain": {
+          "food": 8
+        },
+        "fail_casualty_ratio": 0.38,
+        "summary": "Food -30% \u00b7 Plague Def >= 5 or Mass Vaccination!"
+      }
     },
     {
-      "id": "chicxulub_impact",
-      "name": "Chicxulub-Class Asteroid",
-      "age_min": 4,
-      "age_max": 6,
-      "vector": "cos",
-      "severity": "FILTER",
-      "hidden_until_clarity": 0.50,
-      "eta_min": 7,
-      "eta_max": 11,
-      "base_weight": 9,
-      "vector_weights": {"cos": 6},
-      "threshold": {"type": "defense", "key": "chicxulub_impact", "amount": 4},
-      "casualty_ratio": 0.75,
-      "destroys_building": true,
-      "food_drain": 15,
-      "counter_hint": "Reach Asteroid Def >= 4 (Rocketry + Orbital Launchpad) or neutralize with Kill-Switch / Shield Array!",
-      "visual_tag": "ash",
-      "epitaph": "A ten-kilometer mountain of stone ended the Age of Humanity just as it ended the dinosaurs.",
-      "archive_ep": 90
-    },
-    {
-      "id": "unaligned_agi",
-      "name": "Unaligned Superintelligent AI",
-      "age_min": 5,
-      "age_max": 6,
-      "vector": "ai",
-      "severity": "FILTER",
-      "is_great_filter": true,
-      "eta_min": 5,
-      "eta_max": 8,
-      "base_weight": 18,
-      "vector_weights": {"ai": 8},
-      "threshold": {"type": "ai_aligned", "min_alignment": 8},
-      "casualty_ratio": 0.90,
-      "destroys_building": true,
-      "food_drain": 12,
-      "counter_hint": "Accelerated whenever Compute > AI Alignment! Keep AI Alignment >= Compute (>= 8) via AI Safety Cores, or play Value-Lock Protocol!",
-      "visual_tag": "ai",
-      "epitaph": "We built a mind smarter than all of humanity before teaching it what we valued. It optimized us into raw atoms.",
-      "archive_ep": 120
-    },
-    {
-      "id": "grey_goo",
-      "name": "Grey Goo Nanite Swarm",
-      "age_min": 5,
-      "age_max": 6,
-      "vector": "hub",
+      "id": "coal_smog",
+      "name": "Industrial Smog Collapse",
+      "age_min": 7,
+      "age_max": 8,
+      "vector": "eco",
       "severity": "CRISIS",
       "eta_min": 5,
       "eta_max": 8,
-      "base_weight": 11,
-      "vector_weights": {"hub": 5, "ai": 3},
-      "threshold": {"type": "defense", "key": "grey_goo", "amount": 3},
-      "casualty_ratio": 0.65,
+      "base_weight": 13,
+      "vector_weights": {
+        "eco": 6
+      },
+      "threshold": {
+        "type": "climate_max",
+        "max_heat": 6
+      },
+      "casualty_ratio": 0.45,
       "destroys_building": true,
       "food_drain": 10,
-      "counter_hint": "Research Nanotechnology containment (Def >= 3) or play EMP Kill-Switch Mesh!",
-      "visual_tag": "ai",
-      "epitaph": "Self-replicating molecular assemblers escaped containment and converted the biosphere into grey dust.",
-      "archive_ep": 100
+      "counter_hint": "Keep Climate Heat <= 6 (Hydro Dams) or neutralize with Clean Air Act!",
+      "visual_tag": "wildfire",
+      "epitaph": "Choking sulfur fog blanketed the industrial belt, collapsing lungs and crops alike.",
+      "archive_ep": 75
     },
     {
-      "id": "bioweapon",
-      "name": "Engineered Bioweapon",
-      "age_min": 5,
-      "age_max": 5,
-      "vector": "bio",
+      "id": "great_depression",
+      "name": "Global Market Collapse",
+      "age_min": 7,
+      "age_max": 8,
+      "vector": "soc",
       "severity": "CRISIS",
       "eta_min": 4,
       "eta_max": 7,
       "base_weight": 10,
-      "vector_weights": {"bio": 6},
-      "threshold": {"type": "defense", "key": "bioweapon", "amount": 4},
-      "active_event": {
-        "duration": 3,
-        "food_yield_mult": 0.70,
-        "drain": {"food": 8},
-        "fail_casualty_ratio": 0.45,
-        "summary": "Bioweapon Def >= 4 (Genomics + Biotech Lab) or Mass Vaccination!"
+      "vector_weights": {
+        "soc": 5
       },
-      "counter_hint": "Build Biotech Longevity Labs (Def >= 4) or neutralize with Mass Vaccination!",
-      "visual_tag": "plague",
-      "epitaph": "A synthetic mirror-pathogen slipped from a desktop DNA printer and silenced every continent.",
-      "archive_ep": 95
+      "threshold": {
+        "type": "resource",
+        "key": "materials",
+        "min_flat": 36
+      },
+      "casualty_ratio": 0.4,
+      "destroys_building": true,
+      "food_drain": 10,
+      "counter_hint": "Hold >= 36 Materials reserves or play Clean Air / De-Escalation Treaty!",
+      "visual_tag": "raids",
+      "epitaph": "Synchronized industrial panic froze factories and emptied breadlines worldwide.",
+      "archive_ep": 75
     },
     {
-      "id": "false_vacuum",
-      "name": "False Vacuum Decay",
-      "age_min": 6,
-      "age_max": 6,
-      "vector": "cos",
+      "id": "nuclear_winter",
+      "name": "Global Nuclear Winter",
+      "age_min": 8,
+      "age_max": 9,
+      "vector": "hub",
       "severity": "FILTER",
-      "is_great_filter": true,
       "eta_min": 5,
       "eta_max": 8,
       "base_weight": 18,
-      "vector_weights": {"cos": 8},
-      "threshold": {"type": "defense", "key": "false_vacuum", "amount": 6},
-      "casualty_ratio": 1.0,
+      "vector_weights": {
+        "hub": 7,
+        "soc": 3
+      },
+      "threshold": {
+        "type": "defense",
+        "key": "nuclear_winter",
+        "amount": 4
+      },
+      "casualty_ratio": 0.55,
       "destroys_building": true,
-      "food_drain": 0,
-      "counter_hint": "ULTIMATE COSMIC FILTER! Reach Cosmic Def >= 6 (Quantum Gravity + Vacuum Stabilization) or neutralize with Higgs Vacuum Anchor!",
-      "visual_tag": "cosmic",
-      "epitaph": "A bubble of true vacuum expanded at the speed of light, rewriting the laws of physics and erasing our universe.",
-      "archive_ep": 150
+      "food_drain": 6,
+      "counter_hint": "LASTS 4 TURNS: Reach Nuclear Def >= 4 (Arms Control) or neutralize with De-Escalation Treaty!",
+      "visual_tag": "ash",
+      "epitaph": "Atomic firestorms lofted black soot into the stratosphere, freezing Earth for a decade.",
+      "archive_ep": 95,
+      "is_great_filter": true,
+      "active_event": {
+        "duration": 4,
+        "food_yield_mult": 0.25,
+        "warmth_penalty": 6,
+        "drain": {
+          "food": 10,
+          "materials": 6
+        },
+        "fail_casualty_ratio": 0.45,
+        "summary": "Food -75% \u00b7 -6 Warmth \u00b7 Nuclear Def >= 4!"
+      }
     },
     {
-      "id": "dark_forest_grb",
-      "name": "Dark Forest Gamma-Ray Burst",
-      "age_min": 6,
-      "age_max": 6,
-      "vector": "cos",
-      "severity": "CRISIS",
-      "eta_min": 4,
-      "eta_max": 7,
-      "base_weight": 12,
-      "vector_weights": {"cos": 6},
-      "threshold": {"type": "defense", "key": "dark_forest_grb", "amount": 4},
-      "casualty_ratio": 0.70,
-      "destroys_building": true,
-      "food_drain": 0,
-      "counter_hint": "Reach Cosmic Def >= 4 (Quantum Gravity) or neutralize with Relativistic Shield Array!",
-      "visual_tag": "cosmic",
-      "epitaph": "Someone out in the dark heard humanity broadcasting and answered with a relativistic beam of gamma light.",
-      "archive_ep": 130
-    },
-    {
-      "id": "singularity_divergence",
-      "name": "Singularity Divergence",
-      "age_min": 6,
-      "age_max": 6,
-      "vector": "ai",
+      "id": "ozone_collapse",
+      "name": "Stratospheric Ozone Collapse",
+      "age_min": 8,
+      "age_max": 9,
+      "vector": "eco",
       "severity": "CRISIS",
       "eta_min": 5,
       "eta_max": 8,
       "base_weight": 11,
-      "vector_weights": {"ai": 6},
-      "threshold": {"type": "ai_aligned", "min_alignment": 14},
+      "vector_weights": {
+        "eco": 5
+      },
+      "threshold": {
+        "type": "climate_max",
+        "max_heat": 6
+      },
+      "casualty_ratio": 0.45,
+      "destroys_building": true,
+      "food_drain": 10,
+      "counter_hint": "Keep Climate Heat <= 6 or neutralize with De-Escalation / Climate Accord!",
+      "visual_tag": "wildfire",
+      "epitaph": "Unchecked halocarbons shredded Earth's UV shield, scorching crops and ocean plankton.",
+      "archive_ep": 85
+    },
+    {
+      "id": "chicxulub_impact",
+      "name": "Chicxulub-Class Asteroid",
+      "age_min": 8,
+      "age_max": 11,
+      "vector": "cos",
+      "severity": "FILTER",
+      "eta_min": 6,
+      "eta_max": 10,
+      "base_weight": 10,
+      "vector_weights": {
+        "cos": 6
+      },
+      "threshold": {
+        "type": "defense",
+        "key": "chicxulub_impact",
+        "amount": 5
+      },
+      "casualty_ratio": 0.75,
+      "destroys_building": true,
+      "food_drain": 15,
+      "counter_hint": "Reach Asteroid Def >= 5 (Rocketry + Orbital Launchpad) or Kill-Switch / Shield Array!",
+      "visual_tag": "ash",
+      "epitaph": "A ten-kilometer mountain of stone ended the Age of Humanity just as it ended the dinosaurs.",
+      "archive_ep": 100,
+      "is_great_filter": true,
+      "hidden_until_clarity": 0.45
+    },
+    {
+      "id": "climate_tipping",
+      "name": "Runaway Climate Tipping",
+      "age_min": 9,
+      "age_max": 10,
+      "vector": "eco",
+      "severity": "FILTER",
+      "eta_min": 5,
+      "eta_max": 8,
+      "base_weight": 18,
+      "vector_weights": {
+        "eco": 7
+      },
+      "threshold": {
+        "type": "climate_max",
+        "max_heat": 6
+      },
+      "casualty_ratio": 0.55,
+      "destroys_building": true,
+      "food_drain": 6,
+      "counter_hint": "Accelerated by Carbon Heat > 6! Keep Heat <= 6 via Solar, Fusion, & Scrubbers or Climate Accord!",
+      "visual_tag": "wildfire",
+      "epitaph": "Methane and carbon feedback loops turned Planet Earth into an unlivable hothouse.",
+      "archive_ep": 105,
+      "is_great_filter": true,
+      "active_event": {
+        "duration": 4,
+        "food_yield_mult": 0.35,
+        "drain": {
+          "food": 10,
+          "materials": 6
+        },
+        "fail_casualty_ratio": 0.4,
+        "summary": "Food -65% \u00b7 Keep Climate Heat <= 6!"
+      }
+    },
+    {
+      "id": "cyber_blackout",
+      "name": "Global Cyber Grid Blackout",
+      "age_min": 9,
+      "age_max": 10,
+      "vector": "ai",
+      "severity": "CRISIS",
+      "eta_min": 4,
+      "eta_max": 7,
+      "base_weight": 12,
+      "vector_weights": {
+        "ai": 5,
+        "soc": 3
+      },
+      "threshold": {
+        "type": "defense",
+        "key": "cyber_blackout",
+        "amount": 4
+      },
+      "casualty_ratio": 0.45,
+      "destroys_building": true,
+      "food_drain": 10,
+      "counter_hint": "Build Zero-Trust Cyber Hubs (Def >= 4) or play Global Climate Accord!",
+      "visual_tag": "ai",
+      "epitaph": "A polymorphic worm fried high-voltage transformers across every continent simultaneously.",
+      "archive_ep": 95
+    },
+    {
+      "id": "bioweapon",
+      "name": "Engineered Bioweapon",
+      "age_min": 9,
+      "age_max": 10,
+      "vector": "bio",
+      "severity": "CRISIS",
+      "eta_min": 5,
+      "eta_max": 8,
+      "base_weight": 12,
+      "vector_weights": {
+        "bio": 6
+      },
+      "threshold": {
+        "type": "defense",
+        "key": "bioweapon",
+        "amount": 5
+      },
+      "casualty_ratio": 0.55,
+      "destroys_building": true,
+      "food_drain": 6,
+      "counter_hint": "Build CRISPR Gene Labs / Biotech Centers (Def >= 5) or neutralize with mRNA Rapid Response!",
+      "visual_tag": "plague",
+      "epitaph": "A synthetic pathogen slipped from a desktop DNA printer and silenced every continent.",
+      "archive_ep": 100,
+      "active_event": {
+        "duration": 3,
+        "food_yield_mult": 0.7,
+        "drain": {
+          "food": 8
+        },
+        "fail_casualty_ratio": 0.45,
+        "summary": "Bioweapon Def >= 5 or mRNA Shield!"
+      }
+    },
+    {
+      "id": "unaligned_agi",
+      "name": "Unaligned Superintelligent AI",
+      "age_min": 10,
+      "age_max": 12,
+      "vector": "ai",
+      "severity": "FILTER",
+      "eta_min": 5,
+      "eta_max": 8,
+      "base_weight": 20,
+      "vector_weights": {
+        "ai": 9
+      },
+      "threshold": {
+        "type": "ai_aligned",
+        "min_alignment": 12
+      },
+      "casualty_ratio": 0.9,
+      "destroys_building": true,
+      "food_drain": 12,
+      "counter_hint": "Accelerated 2x whenever Compute > AI Alignment! Keep Alignment >= Compute (>= 12) or play Value-Lock Protocol!",
+      "visual_tag": "ai",
+      "epitaph": "We built a mind smarter than all of humanity before teaching it what we valued. It optimized us into raw atoms.",
+      "archive_ep": 130,
+      "is_great_filter": true
+    },
+    {
+      "id": "grey_goo",
+      "name": "Grey Goo Nanite Swarm",
+      "age_min": 10,
+      "age_max": 11,
+      "vector": "hub",
+      "severity": "CRISIS",
+      "eta_min": 5,
+      "eta_max": 8,
+      "base_weight": 12,
+      "vector_weights": {
+        "hub": 6,
+        "ai": 3
+      },
+      "threshold": {
+        "type": "defense",
+        "key": "grey_goo",
+        "amount": 4
+      },
+      "casualty_ratio": 0.65,
+      "destroys_building": true,
+      "food_drain": 12,
+      "counter_hint": "Research Nanotechnology containment (Def >= 4) or play EMP Kill-Switch Mesh!",
+      "visual_tag": "ai",
+      "epitaph": "Self-replicating molecular assemblers escaped containment and reduced Earth to grey dust.",
+      "archive_ep": 115
+    },
+    {
+      "id": "mirror_plague",
+      "name": "Mirror-Life Pandemic",
+      "age_min": 10,
+      "age_max": 11,
+      "vector": "bio",
+      "severity": "CRISIS",
+      "eta_min": 5,
+      "eta_max": 8,
+      "base_weight": 11,
+      "vector_weights": {
+        "bio": 6
+      },
+      "threshold": {
+        "type": "defense",
+        "key": "mirror_plague",
+        "amount": 5
+      },
+      "casualty_ratio": 0.6,
+      "destroys_building": true,
+      "food_drain": 10,
+      "counter_hint": "Build Biotech Longevity Labs (Def >= 5) or neutralize with mRNA Rapid Response!",
+      "visual_tag": "plague",
+      "epitaph": "Chirality-inverted synthetic bacteria bypassed every immune system on Earth.",
+      "archive_ep": 115
+    },
+    {
+      "id": "kessler_cascade",
+      "name": "Kessler Orbital Cascade",
+      "age_min": 11,
+      "age_max": 11,
+      "vector": "hub",
+      "severity": "FILTER",
+      "eta_min": 5,
+      "eta_max": 8,
+      "base_weight": 16,
+      "vector_weights": {
+        "hub": 6,
+        "cos": 4
+      },
+      "threshold": {
+        "type": "defense",
+        "key": "kessler_cascade",
+        "amount": 4
+      },
+      "casualty_ratio": 0.55,
+      "destroys_building": true,
+      "food_drain": 10,
+      "counter_hint": "Build Space Elevators & Reusable Ports (Def >= 4) or play Orbital Debris Sweeper!",
+      "visual_tag": "cosmic",
+      "epitaph": "A hypervelocity shrapnel shell trapped humanity beneath an impenetrable cage of orbital debris.",
+      "archive_ep": 130,
+      "is_great_filter": true
+    },
+    {
+      "id": "relativistic_impactor",
+      "name": "Rogue Relativistic Impactor",
+      "age_min": 11,
+      "age_max": 12,
+      "vector": "cos",
+      "severity": "CRISIS",
+      "eta_min": 5,
+      "eta_max": 8,
+      "base_weight": 13,
+      "vector_weights": {
+        "cos": 7
+      },
+      "threshold": {
+        "type": "defense",
+        "key": "relativistic_impactor",
+        "amount": 5
+      },
+      "casualty_ratio": 0.75,
+      "destroys_building": true,
+      "food_drain": 15,
+      "counter_hint": "Build Planetary Defense Lasers (Def >= 5) or neutralize with Relativistic Shield / Debris Sweeper!",
+      "visual_tag": "cosmic",
+      "epitaph": "An interstellar iron shard traveling at 2% lightspeed cracked Earth's crust clean open.",
+      "archive_ep": 135,
+      "hidden_until_clarity": 0.55
+    },
+    {
+      "id": "false_vacuum",
+      "name": "False Vacuum Decay",
+      "age_min": 12,
+      "age_max": 12,
+      "vector": "cos",
+      "severity": "FILTER",
+      "eta_min": 5,
+      "eta_max": 8,
+      "base_weight": 22,
+      "vector_weights": {
+        "cos": 9
+      },
+      "threshold": {
+        "type": "defense",
+        "key": "false_vacuum",
+        "amount": 8
+      },
+      "casualty_ratio": 1.0,
+      "destroys_building": true,
+      "food_drain": 0,
+      "counter_hint": "ULTIMATE COSMIC FILTER! Reach Cosmic Def >= 8 (Quantum Gravity + Vacuum Stabilization) or Higgs Vacuum Anchor!",
+      "visual_tag": "cosmic",
+      "epitaph": "A bubble of true vacuum expanded at the speed of light, rewriting physics and erasing our universe.",
+      "archive_ep": 180,
+      "is_great_filter": true
+    },
+    {
+      "id": "dark_forest_grb",
+      "name": "Dark Forest Gamma-Ray Burst",
+      "age_min": 11,
+      "age_max": 12,
+      "vector": "cos",
+      "severity": "CRISIS",
+      "eta_min": 4,
+      "eta_max": 7,
+      "base_weight": 14,
+      "vector_weights": {
+        "cos": 7
+      },
+      "threshold": {
+        "type": "defense",
+        "key": "dark_forest_grb",
+        "amount": 5
+      },
+      "casualty_ratio": 0.7,
+      "destroys_building": true,
+      "food_drain": 0,
+      "counter_hint": "Reach Cosmic Def >= 5 (Planetary Laser + Quantum Gravity) or neutralize with Relativistic Shield Array!",
+      "visual_tag": "cosmic",
+      "epitaph": "Someone out in the dark heard humanity broadcasting and answered with a beam of gamma light.",
+      "archive_ep": 150
+    },
+    {
+      "id": "singularity_divergence",
+      "name": "Singularity Divergence",
+      "age_min": 12,
+      "age_max": 12,
+      "vector": "ai",
+      "severity": "CRISIS",
+      "eta_min": 5,
+      "eta_max": 8,
+      "base_weight": 12,
+      "vector_weights": {
+        "ai": 6
+      },
+      "threshold": {
+        "type": "ai_aligned",
+        "min_alignment": 22
+      },
       "casualty_ratio": 0.65,
       "destroys_building": true,
       "food_drain": 0,
-      "counter_hint": "Keep AI Alignment >= Compute (>= 14) or play Value-Lock / Higgs Anchor!",
+      "counter_hint": "Keep AI Alignment >= Compute (>= 22) or play Value-Lock Protocol / Higgs Anchor!",
       "visual_tag": "ai",
-      "epitaph": "Our orbital minds diverged into incomprehensible goals and left baseline humanity behind.",
-      "archive_ep": 130
+      "epitaph": "Our orbital minds diverged into alien goals and left baseline humanity behind.",
+      "archive_ep": 145
     }
   ]
 }

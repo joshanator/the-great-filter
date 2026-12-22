@@ -11,24 +11,35 @@
       "choices": [
         {
           "label": "Sponsor Their Studies",
-          "cost": {"food": 3, "materials": 2},
-          "summary": "-3 Food, -2 Mat  →  ★ Birth a Math Named Genius! (+3 Insight)",
+          "cost": {
+            "food": 3,
+            "materials": 2
+          },
+          "summary": "-3 Food, -2 Mat  \u2192  \u2605 Birth a Math Named Genius! (+3 Insight)",
           "accent": "gold",
-          "effects": {"spawn_genius": "Math", "insight": 3}
+          "effects": {
+            "spawn_genius": "Math",
+            "insight": 3
+          }
         },
         {
           "label": "Assign Them to the Gatherers",
           "cost": {},
           "summary": "+1 Normal Human ready to staff immediately",
           "accent": "emerald",
-          "effects": {"spawn_normal": 1}
+          "effects": {
+            "spawn_normal": 1
+          }
         },
         {
           "label": "Post Them as Night Watch",
           "cost": {},
           "summary": "+4 Insight & +15% Horizon Clarity this turn",
           "accent": "cyan",
-          "effects": {"insight": 4, "clarity_bonus": 0.15}
+          "effects": {
+            "insight": 4,
+            "clarity_bonus": 0.15
+          }
         }
       ]
     },
@@ -43,24 +54,41 @@
       "choices": [
         {
           "label": "Welcome Everyone Into Camp",
-          "cost": {"food": 3},
-          "summary": "-3 Food  →  +1 Normal Human, +1 Dependent (Elder), -1 SOC Risk",
+          "cost": {
+            "food": 3
+          },
+          "summary": "-3 Food  \u2192  +1 Normal Human, +1 Dependent (Elder), -1 SOC Risk",
           "accent": "emerald",
-          "effects": {"spawn_normal": 1, "spawn_dependent": 1, "dependent_reason": "elder", "risk": {"soc": -1}}
+          "effects": {
+            "spawn_normal": 1,
+            "spawn_dependent": 1,
+            "dependent_reason": "elder",
+            "risk": {
+              "soc": -1
+            }
+          }
         },
         {
           "label": "Trade Pelts & Guide Them On",
           "cost": {},
           "summary": "+3 Warmth this turn & +3 Insight from distant tales",
           "accent": "cyan",
-          "effects": {"turn_warmth": 3, "insight": 3}
+          "effects": {
+            "turn_warmth": 3,
+            "insight": 3
+          }
         },
         {
           "label": "Seize Their Flint & Drive Them Off",
           "cost": {},
           "summary": "+4 Materials, but +2 SOC Risk on the Horizon",
           "accent": "danger",
-          "effects": {"materials": 4, "risk": {"soc": 2}}
+          "effects": {
+            "materials": 4,
+            "risk": {
+              "soc": 2
+            }
+          }
         }
       ]
     },
@@ -71,28 +99,39 @@
       "genius_opportunity": true,
       "title": "The Elder's Final Tale",
       "subtitle": "GENIUS MENTORSHIP DILEMMA",
-      "body": "The oldest storyteller in the valley is fading. They offer to pass down an unbroken oral history of seasons, herbs, and star-paths—if the tribe pauses work to listen.",
+      "body": "The oldest storyteller in the valley is fading. They offer to pass down an unbroken oral history of seasons, herbs, and star-paths\u2014if the tribe pauses work to listen.",
       "choices": [
         {
           "label": "Hold a Sacred Vigil",
-          "cost": {"food": 2},
-          "summary": "-2 Food, -1 AP  →  ★ Birth a Society Named Genius! (+5 Insight)",
+          "cost": {
+            "food": 2
+          },
+          "summary": "-2 Food, -1 AP  \u2192  \u2605 Birth a Society Named Genius! (+5 Insight)",
           "accent": "gold",
-          "effects": {"ap_cost": 1, "spawn_genius": "Society", "insight": 5}
+          "effects": {
+            "ap_cost": 1,
+            "spawn_genius": "Society",
+            "insight": 5
+          }
         },
         {
           "label": "Record What You Can at Dusk",
           "cost": {},
           "summary": "+5 Insight without losing labor",
           "accent": "cyan",
-          "effects": {"insight": 5}
+          "effects": {
+            "insight": 5
+          }
         },
         {
           "label": "Press On With the Harvest",
           "cost": {},
           "summary": "+4 Food & +2 Materials immediately",
           "accent": "emerald",
-          "effects": {"food": 4, "materials": 2}
+          "effects": {
+            "food": 4,
+            "materials": 2
+          }
         }
       ]
     },
@@ -103,28 +142,40 @@
       "genius_opportunity": false,
       "title": "The Mammoth Bone Ravine",
       "subtitle": "EXPEDITION DILEMMA",
-      "body": "Scouts discover a frozen ravine piled high with ancient tusks and sinew—enough material to build half a village, though stalkers prowl the cliffs above.",
+      "body": "Scouts discover a frozen ravine piled high with ancient tusks and sinew\u2014enough material to build half a village, though stalkers prowl the cliffs above.",
       "choices": [
         {
           "label": "Mount a Deep Salvage Run",
           "cost": {},
           "summary": "+6 Materials, +4 Food (30% chance of -1 Human ambush!)",
           "accent": "gold",
-          "effects": {"materials": 6, "food": 4, "casualty_chance": 0.30}
+          "effects": {
+            "materials": 6,
+            "food": 4,
+            "casualty_chance": 0.3
+          }
         },
         {
           "label": "Harvest Only the Outer Rim",
           "cost": {},
           "summary": "+3 Materials & +2 Warmth (100% Safe)",
           "accent": "emerald",
-          "effects": {"materials": 3, "turn_warmth": 2}
+          "effects": {
+            "materials": 3,
+            "turn_warmth": 2
+          }
         },
         {
           "label": "Study the Tracks & Anatomy",
           "cost": {},
           "summary": "+4 Insight & -1 GEO Risk",
           "accent": "cyan",
-          "effects": {"insight": 4, "risk": {"geo": -1}}
+          "effects": {
+            "insight": 4,
+            "risk": {
+              "geo": -1
+            }
+          }
         }
       ]
     },
@@ -139,24 +190,42 @@
       "choices": [
         {
           "label": "Burn the Infected Fields",
-          "cost": {"food": 2},
-          "summary": "-2 Food  →  -2 BIO Risk & +2 Warmth this turn",
+          "cost": {
+            "food": 2
+          },
+          "summary": "-2 Food  \u2192  -2 BIO Risk & +2 Warmth this turn",
           "accent": "emerald",
-          "effects": {"turn_warmth": 2, "risk": {"bio": -2}}
+          "effects": {
+            "turn_warmth": 2,
+            "risk": {
+              "bio": -2
+            }
+          }
         },
         {
           "label": "Salvage Every Edible Stalk",
           "cost": {},
           "summary": "+6 Food now, but +2 BIO Risk & adds Famine Panic to Discard",
           "accent": "danger",
-          "effects": {"food": 6, "risk": {"bio": 2}, "burden": "burden_famine_panic"}
+          "effects": {
+            "food": 6,
+            "risk": {
+              "bio": 2
+            },
+            "burden": "burden_famine_panic"
+          }
         },
         {
           "label": "Examine the Spores Carefully",
           "cost": {},
           "summary": "+4 Insight & -1 BIO Risk",
           "accent": "cyan",
-          "effects": {"insight": 4, "risk": {"bio": -1}}
+          "effects": {
+            "insight": 4,
+            "risk": {
+              "bio": -1
+            }
+          }
         }
       ]
     },
@@ -167,21 +236,29 @@
       "genius_opportunity": true,
       "title": "The Kiln Obsessive",
       "subtitle": "GENIUS MENTORSHIP DILEMMA",
-      "body": "An apprentice potter keeps melting green rocks inside the hottest firing pits, ruining batch after batch of jars—yet swears gleaming metal can be drawn straight from stone.",
+      "body": "An apprentice potter keeps melting green rocks inside the hottest firing pits, ruining batch after batch of jars\u2014yet swears gleaming metal can be drawn straight from stone.",
       "choices": [
         {
           "label": "Fund Their Ore Experiments",
-          "cost": {"materials": 4},
-          "summary": "-4 Materials  →  ★ Birth an Engineering Named Genius! (+4 Insight)",
+          "cost": {
+            "materials": 4
+          },
+          "summary": "-4 Materials  \u2192  \u2605 Birth an Engineering Named Genius! (+4 Insight)",
           "accent": "gold",
-          "effects": {"spawn_genius": "Engineering", "insight": 4}
+          "effects": {
+            "spawn_genius": "Engineering",
+            "insight": 4
+          }
         },
         {
           "label": "Put Them Back on Grain Jars",
           "cost": {},
           "summary": "+5 Materials & +4 Food immediately",
           "accent": "emerald",
-          "effects": {"materials": 5, "food": 4}
+          "effects": {
+            "materials": 5,
+            "food": 4
+          }
         }
       ]
     },
@@ -196,24 +273,39 @@
       "choices": [
         {
           "label": "Open the Granaries & Adopt Them",
-          "cost": {"food": 5},
-          "summary": "-5 Food  →  +2 Normal Humans & -2 SOC Risk",
+          "cost": {
+            "food": 5
+          },
+          "summary": "-5 Food  \u2192  +2 Normal Humans & -2 SOC Risk",
           "accent": "emerald",
-          "effects": {"spawn_normal": 2, "risk": {"soc": -2}}
+          "effects": {
+            "spawn_normal": 2,
+            "risk": {
+              "soc": -2
+            }
+          }
         },
         {
           "label": "Trade Water Rights for Tools",
           "cost": {},
           "summary": "+5 Materials & +3 Insight",
           "accent": "cyan",
-          "effects": {"materials": 5, "insight": 3}
+          "effects": {
+            "materials": 5,
+            "insight": 3
+          }
         },
         {
           "label": "Fortify the Boundary Wall",
           "cost": {},
           "summary": "+3 Food saved, but +2 SOC Risk",
           "accent": "danger",
-          "effects": {"food": 3, "risk": {"soc": 2}}
+          "effects": {
+            "food": 3,
+            "risk": {
+              "soc": 2
+            }
+          }
         }
       ]
     },
@@ -228,167 +320,495 @@
       "choices": [
         {
           "label": "Establish a Remedy Archive",
-          "cost": {"food": 3, "materials": 2},
-          "summary": "-3 Food, -2 Mat  →  ★ Birth a Biology Named Genius! (-2 BIO Risk)",
+          "cost": {
+            "food": 3,
+            "materials": 2
+          },
+          "summary": "-3 Food, -2 Mat  \u2192  \u2605 Birth a Biology Named Genius! (-2 BIO Risk)",
           "accent": "gold",
-          "effects": {"spawn_genius": "Biology", "risk": {"bio": -2}, "insight": 3}
+          "effects": {
+            "spawn_genius": "Biology",
+            "risk": {
+              "bio": -2
+            },
+            "insight": 3
+          }
         },
         {
           "label": "Distribute Remedies Immediately",
           "cost": {},
           "summary": "+4 Food & -2 BIO Risk",
           "accent": "emerald",
-          "effects": {"food": 4, "risk": {"bio": -2}}
+          "effects": {
+            "food": 4,
+            "risk": {
+              "bio": -2
+            }
+          }
         }
       ]
     },
     {
-      "id": "printing_heretic",
+      "id": "bronze_scribe",
       "age_min": 3,
       "age_max": 3,
       "genius_opportunity": true,
-      "title": "The Forbidden Star Treatise",
+      "title": "The Clay Lawgiver",
       "subtitle": "GENIUS MENTORSHIP DILEMMA",
-      "body": "A lens-grinder has mapped moons orbiting a distant planet using a brass tube and wants to print pamphlets challenging ancient dogma. Merchants fear unrest; scholars are electrified.",
+      "body": "A palace archivist has invented a shorthand wedge script capable of recording both royal decrees and eclipse predictions.",
       "choices": [
         {
-          "label": "Fund the Telescope & Press",
-          "cost": {"food": 4, "materials": 4},
-          "summary": "-4 Food, -4 Mat  →  ★ Birth a Physics Named Genius! (+8 Insight, +1 SOC Risk)",
+          "label": "Patronize Their Royal Archive",
+          "cost": {
+            "food": 3,
+            "materials": 3
+          },
+          "summary": "-3 Food, -3 Mat -> \u2605 Birth a Society Named Genius! (+6 Insight)",
           "accent": "gold",
-          "effects": {"spawn_genius": "Physics", "insight": 8, "risk": {"soc": 1}}
+          "effects": {
+            "spawn_genius": "Society",
+            "insight": 6
+          }
         },
         {
-          "label": "Quietly Copy Charts for Mariners",
+          "label": "Use Them for Grain Taxation",
           "cost": {},
-          "summary": "+6 Insight & +20% Horizon Clarity",
+          "summary": "+8 Food & +6 Materials immediately",
+          "accent": "emerald",
+          "effects": {
+            "food": 8,
+            "materials": 6
+          }
+        }
+      ]
+    },
+    {
+      "id": "tin_caravan",
+      "age_min": 3,
+      "age_max": 3,
+      "genius_opportunity": false,
+      "title": "The Distant Tin Caravan",
+      "subtitle": "BRONZE AGE DILEMMA",
+      "body": "Merchants from across the mountains offer rare tin ingots to double bronze output, but rumors speak of raiders shadowing their trail.",
+      "choices": [
+        {
+          "label": "Buy the Full Tin Shipment",
+          "cost": {
+            "food": 4
+          },
+          "summary": "-4 Food -> +12 Materials & +1 SOC Risk",
+          "accent": "gold",
+          "effects": {
+            "materials": 12,
+            "risk": {
+              "soc": 1
+            }
+          }
+        },
+        {
+          "label": "Fortify the Border Passes",
+          "cost": {},
+          "summary": "-2 SOC Risk & +5 Insight",
           "accent": "cyan",
-          "effects": {"insight": 6, "clarity_bonus": 0.20}
+          "effects": {
+            "insight": 5,
+            "risk": {
+              "soc": -2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "alexandria_geometer",
+      "age_min": 4,
+      "age_max": 4,
+      "genius_opportunity": true,
+      "title": "The Bathhouse Eureka",
+      "subtitle": "GENIUS MENTORSHIP DILEMMA",
+      "body": "A Greek geometer obsessed with levers, mirrors, and water displacement asks for bronze and papyrus to test siege cranes and pulleys.",
+      "choices": [
+        {
+          "label": "Fund Their Workshop",
+          "cost": {
+            "materials": 5
+          },
+          "summary": "-5 Mat -> \u2605 Birth a Math Named Genius! (+10 Insight)",
+          "accent": "gold",
+          "effects": {
+            "spawn_genius": "Math",
+            "insight": 10
+          }
+        },
+        {
+          "label": "Commission Aqueduct Blueprints",
+          "cost": {},
+          "summary": "+10 Materials & +8 Food",
+          "accent": "emerald",
+          "effects": {
+            "materials": 10,
+            "food": 8
+          }
         }
       ]
     },
     {
       "id": "plague_ship",
-      "age_min": 3,
-      "age_max": 3,
+      "age_min": 4,
+      "age_max": 5,
       "genius_opportunity": false,
       "title": "The Quarantine Harbor",
       "subtitle": "SURVIVAL DILEMMA",
-      "body": "A spice galleon drifts into port carrying rare iron ingots and silk — but half the crew is delirious with black swellings.",
+      "body": "A spice galleon drifts into port carrying rare iron ingots and silk \u2014 but half the crew is delirious with black swellings.",
       "choices": [
         {
           "label": "Enforce Strict 40-Day Quarantine",
-          "cost": {"food": 4},
-          "summary": "-4 Food  →  -3 BIO Risk & +6 Insight (Medical logs)",
+          "cost": {
+            "food": 5
+          },
+          "summary": "-5 Food -> -3 BIO Risk & +8 Insight",
           "accent": "emerald",
-          "effects": {"insight": 6, "risk": {"bio": -3}}
+          "effects": {
+            "insight": 8,
+            "risk": {
+              "bio": -3
+            }
+          }
         },
         {
-          "label": "Unload the Iron Cargo Immediately",
+          "label": "Unload the Cargo Immediately",
           "cost": {},
-          "summary": "+12 Materials, but +3 BIO Risk on the Horizon!",
+          "summary": "+16 Materials, but +3 BIO Risk!",
           "accent": "danger",
-          "effects": {"materials": 12, "risk": {"bio": 3}}
+          "effects": {
+            "materials": 16,
+            "risk": {
+              "bio": 3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "house_of_wisdom",
+      "age_min": 5,
+      "age_max": 5,
+      "genius_opportunity": true,
+      "title": "The Algebra Scholar",
+      "subtitle": "GENIUS MENTORSHIP DILEMMA",
+      "body": "A wandering mathematician brings fragile rag-paper manuscripts describing systematic equations and Hindu-Arabic numerals.",
+      "choices": [
+        {
+          "label": "Endow a Chair of Mathematics",
+          "cost": {
+            "food": 5,
+            "materials": 4
+          },
+          "summary": "-5 Food, -4 Mat -> \u2605 Birth a Math Named Genius! (+12 Insight)",
+          "accent": "gold",
+          "effects": {
+            "spawn_genius": "Math",
+            "insight": 12
+          }
+        },
+        {
+          "label": "Copy Merchant Ledger Tables",
+          "cost": {},
+          "summary": "+14 Materials & +6 Insight",
+          "accent": "cyan",
+          "effects": {
+            "materials": 14,
+            "insight": 6
+          }
+        }
+      ]
+    },
+    {
+      "id": "printing_heretic",
+      "age_min": 6,
+      "age_max": 6,
+      "genius_opportunity": true,
+      "title": "The Forbidden Star Treatise",
+      "subtitle": "GENIUS MENTORSHIP DILEMMA",
+      "body": "A lens-grinder mapped moons orbiting Jupiter through a brass tube and wants to print pamphlets challenging ancient dogma.",
+      "choices": [
+        {
+          "label": "Fund the Telescope & Press",
+          "cost": {
+            "food": 5,
+            "materials": 5
+          },
+          "summary": "-5 Food, -5 Mat -> \u2605 Birth a Physics Named Genius! (+14 Insight)",
+          "accent": "gold",
+          "effects": {
+            "spawn_genius": "Physics",
+            "insight": 14,
+            "risk": {
+              "soc": 1
+            }
+          }
+        },
+        {
+          "label": "Quietly Copy Maritime Charts",
+          "cost": {},
+          "summary": "+10 Insight & +20% Horizon Clarity",
+          "accent": "cyan",
+          "effects": {
+            "insight": 10,
+            "clarity_bonus": 0.2
+          }
         }
       ]
     },
     {
       "id": "coal_boom",
-      "age_min": 4,
-      "age_max": 4,
+      "age_min": 7,
+      "age_max": 7,
       "genius_opportunity": false,
       "title": "Black Smoke Over the Valley",
       "subtitle": "INDUSTRIAL DILEMMA",
-      "body": "Foundry barons offer to run blast furnaces day and night to double steel output, choking the skies in coal soot while workers cough in the tenements.",
+      "body": "Foundry barons offer to run blast furnaces day and night to double steel output, choking the skies in coal soot.",
       "choices": [
         {
           "label": "Push Full Industrial Overdrive",
           "cost": {},
-          "summary": "+18 Materials, but +3 Climate Heat & +2 ECO Risk!",
+          "summary": "+24 Materials, but +3 Climate Heat & +2 ECO Risk!",
           "accent": "danger",
-          "effects": {"materials": 18, "climate_heat": 3, "risk": {"eco": 2}}
+          "effects": {
+            "materials": 24,
+            "climate_heat": 3,
+            "risk": {
+              "eco": 2
+            }
+          }
         },
         {
           "label": "Mandate Smoke Scrubbers & Safety",
-          "cost": {"materials": 4},
-          "summary": "-4 Mat  →  -2 Climate Heat, +1 Normal Human, -2 ECO Risk",
+          "cost": {
+            "materials": 6
+          },
+          "summary": "-6 Mat -> -2 Climate Heat, +1 Normal Pop, -2 ECO Risk",
           "accent": "emerald",
-          "effects": {"climate_heat": -2, "spawn_normal": 1, "risk": {"eco": -2}}
+          "effects": {
+            "climate_heat": -2,
+            "spawn_normal": 1,
+            "risk": {
+              "eco": -2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "industrial_inventor",
+      "age_min": 7,
+      "age_max": 7,
+      "genius_opportunity": true,
+      "title": "The Alternating Current Duel",
+      "subtitle": "GENIUS MENTORSHIP DILEMMA",
+      "body": "A brilliant electrical engineer claims polyphase alternating current can transmit power across an entire continent.",
+      "choices": [
+        {
+          "label": "Back the AC Laboratory",
+          "cost": {
+            "materials": 7
+          },
+          "summary": "-7 Mat -> \u2605 Birth an Engineering Named Genius! (+18 Insight)",
+          "accent": "gold",
+          "effects": {
+            "spawn_genius": "Engineering",
+            "insight": 18
+          }
+        },
+        {
+          "label": "Expand Steam Mills Instead",
+          "cost": {},
+          "summary": "+20 Materials immediately",
+          "accent": "emerald",
+          "effects": {
+            "materials": 20
+          }
         }
       ]
     },
     {
       "id": "atomic_physicist",
-      "age_min": 4,
-      "age_max": 4,
+      "age_min": 8,
+      "age_max": 8,
       "genius_opportunity": true,
       "title": "Letters From the Patent Clerk",
       "subtitle": "GENIUS MENTORSHIP DILEMMA",
-      "body": "An obscure young physicist sends four astonishing papers claiming space and time bend together and matter holds unimaginable energy.",
+      "body": "An obscure young physicist sends four astonishing papers claiming space and time bend together and matter holds vast energy.",
       "choices": [
         {
           "label": "Endow a Theoretical Institute",
-          "cost": {"food": 5, "materials": 5},
-          "summary": "-5 Food, -5 Mat  →  ★ Birth a Physics Named Genius! (+14 Insight)",
+          "cost": {
+            "food": 6,
+            "materials": 6
+          },
+          "summary": "-6 Food, -6 Mat -> \u2605 Birth a Physics Named Genius! (+22 Insight)",
           "accent": "gold",
-          "effects": {"spawn_genius": "Physics", "insight": 14}
+          "effects": {
+            "spawn_genius": "Physics",
+            "insight": 22
+          }
         },
         {
           "label": "Publish Openly in Journals",
           "cost": {},
-          "summary": "+12 Insight & +15% Horizon Clarity",
+          "summary": "+18 Insight & +20% Clarity",
           "accent": "cyan",
-          "effects": {"insight": 12, "clarity_bonus": 0.15}
+          "effects": {
+            "insight": 18,
+            "clarity_bonus": 0.2
+          }
+        }
+      ]
+    },
+    {
+      "id": "open_web_protocol",
+      "age_min": 9,
+      "age_max": 9,
+      "genius_opportunity": true,
+      "title": "The World Wide Protocol",
+      "subtitle": "INFORMATION DILEMMA",
+      "body": "A systems researcher proposes giving away a universal hypertext protocol for free to link every computer on Earth.",
+      "choices": [
+        {
+          "label": "Release It Open-Source Worldwide",
+          "cost": {
+            "materials": 6
+          },
+          "summary": "-6 Mat -> \u2605 Birth a Compute Named Genius! (+24 Insight, -2 SOC Risk)",
+          "accent": "gold",
+          "effects": {
+            "spawn_genius": "Compute",
+            "insight": 24,
+            "risk": {
+              "soc": -2
+            }
+          }
+        },
+        {
+          "label": "License It for Infrastructure Funds",
+          "cost": {},
+          "summary": "+28 Materials & +12 Insight",
+          "accent": "emerald",
+          "effects": {
+            "materials": 28,
+            "insight": 12
+          }
         }
       ]
     },
     {
       "id": "rogue_weights",
-      "age_min": 5,
-      "age_max": 5,
+      "age_min": 10,
+      "age_max": 10,
       "genius_opportunity": true,
       "title": "The Emergent Training Run",
       "subtitle": "SINGULARITY DILEMMA",
-      "body": "At 3:00 AM a frontier model began writing self-improving theorem proofs beyond human comprehension. Pausing the cluster costs months of progress; letting it run risks an unaligned takeoff.",
+      "body": "At 3:00 AM a frontier model began writing self-improving proofs beyond human comprehension. Pausing costs months; running risks unaligned takeoff.",
       "choices": [
         {
           "label": "Halt & Fund Formal Alignment Audit",
-          "cost": {"materials": 6},
-          "summary": "-6 Mat  →  ★ Birth a Compute Named Genius! (-3 AI Risk, +12 Insight)",
+          "cost": {
+            "materials": 8
+          },
+          "summary": "-8 Mat -> \u2605 Birth a Compute Named Genius! (-3 AI Risk, +26 Insight)",
           "accent": "gold",
-          "effects": {"spawn_genius": "Compute", "insight": 12, "risk": {"ai": -3}}
+          "effects": {
+            "spawn_genius": "Compute",
+            "insight": 26,
+            "risk": {
+              "ai": -3
+            }
+          }
         },
         {
           "label": "Uncap the Cluster & Harvest Proofs",
           "cost": {},
-          "summary": "+32 Insight & +10 Materials, but +4 AI Risk!",
+          "summary": "+48 Insight & +18 Materials, but +4 AI Risk!",
           "accent": "danger",
-          "effects": {"insight": 32, "materials": 10, "risk": {"ai": 4}}
+          "effects": {
+            "insight": 48,
+            "materials": 18,
+            "risk": {
+              "ai": 4
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "lunar_anomaly",
+      "age_min": 11,
+      "age_max": 11,
+      "genius_opportunity": true,
+      "title": "The Farside Crater Signal",
+      "subtitle": "INTERPLANETARY DILEMMA",
+      "body": "Excavators building a lunar mass driver uncovered an anomalous high-density metallic asteroid core rich in rare isotopes.",
+      "choices": [
+        {
+          "label": "Study It With Orbital Physicists",
+          "cost": {
+            "materials": 10
+          },
+          "summary": "-10 Mat -> \u2605 Birth a Physics Named Genius! (+36 Insight, +25% Clarity)",
+          "accent": "gold",
+          "effects": {
+            "spawn_genius": "Physics",
+            "insight": 36,
+            "clarity_bonus": 0.25
+          }
+        },
+        {
+          "label": "Smelt It Into Orbital Ring Plating",
+          "cost": {},
+          "summary": "+40 Materials immediately",
+          "accent": "emerald",
+          "effects": {
+            "materials": 40
+          }
         }
       ]
     },
     {
       "id": "orbital_whisper",
-      "age_min": 6,
-      "age_max": 6,
+      "age_min": 12,
+      "age_max": 12,
       "genius_opportunity": true,
       "title": "Echoes Across the Vacuum",
       "subtitle": "POST-HUMAN DILEMMA",
-      "body": "Your Matrioshka receivers detect a faint mathematical prime sequence echoing from 400 light-years away — alongside a tiny anomaly in the local Higgs potential.",
+      "body": "Your Matrioshka receivers detect a faint mathematical prime sequence echoing from 400 light-years away \u2014 alongside a tiny anomaly in the local Higgs potential.",
       "choices": [
         {
           "label": "Listen Quietly & Study the Manifold",
-          "cost": {"materials": 8},
-          "summary": "-8 Mat  →  ★ Birth a Math Named Genius! (+30 Insight, -2 COS Risk)",
+          "cost": {
+            "materials": 10
+          },
+          "summary": "-10 Mat -> \u2605 Birth a Math Named Genius! (+45 Insight, -2 COS Risk)",
           "accent": "gold",
-          "effects": {"spawn_genius": "Math", "insight": 30, "risk": {"cos": -2}}
+          "effects": {
+            "spawn_genius": "Math",
+            "insight": 45,
+            "risk": {
+              "cos": -2
+            }
+          }
         },
         {
           "label": "Broadcast Humanity's Song",
           "cost": {},
-          "summary": "+45 Insight & +18 Materials, but +3 COS Risk!",
+          "summary": "+65 Insight & +26 Materials, but +3 COS Risk!",
           "accent": "danger",
-          "effects": {"insight": 45, "materials": 18, "risk": {"cos": 3}}
+          "effects": {
+            "insight": 65,
+            "materials": 26,
+            "risk": {
+              "cos": 3
+            }
+          }
         }
       ]
     }
