@@ -84,6 +84,15 @@ static func score_and_commit_run(
 	save.highest_age_reached = max(save.highest_age_reached, state.current_age)
 	save.save_to_disk()
 
+	var region_name := String(state.current_region.get("name", "Earth"))
+	var fatal_name := "DIMENSIONAL TRANSCENDENCE" if is_victory else String(fatal_threat.get("name", "Extinction"))
+	var civ_title := state.soul.get_civilization_title(state.current_age, region_name) if state.soul != null else "Humanity"
+	var soul_epitaph := state.soul.build_soul_epitaph(is_victory, state.current_age, region_name, fatal_name) if state.soul != null else String(fatal_threat.get("epitaph", "Humanity faded into silence."))
+	var doc_names: Array[String] = []
+	if state.soul != null:
+		for d in state.soul.get_active_doctrines():
+			doc_names.append(String(d["name"]))
+
 	return {
 		"victory": is_victory,
 		"total_score": total_score,
@@ -103,8 +112,10 @@ static func score_and_commit_run(
 		"milestone_count": state.claimed_milestones.size(),
 		"newly_unlocked_achs": newly_unlocked_achs,
 		"total_ep_earned": total_ep_earned,
-		"fatal_threat_name": "DIMENSIONAL TRANSCENDENCE" if is_victory else String(fatal_threat.get("name", "Extinction")),
-		"epitaph": "Humanity conquered every Great Filter, harmonized its minds, and stepped beyond 3D spacetime into eternity." if is_victory else String(fatal_threat.get("epitaph", "Humanity faded into silence.")),
+		"civ_title": civ_title,
+		"active_doctrines": doc_names,
+		"fatal_threat_name": fatal_name,
+		"epitaph": soul_epitaph,
 		"turns_survived": state.turn_number,
 		"age_reached": state.current_age,
 		"peak_pop": peak_pop,

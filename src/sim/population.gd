@@ -479,6 +479,54 @@ func consume_genius(genius_id: String, keep_chance: float = 0.0) -> Dictionary:
 	return {"found": false, "genius": {}, "kept": false}
 
 
+static func get_genius_aura_text(discipline: String) -> String:
+	match discipline:
+		"Engineering": return "Living Aura: +20% Mat & -10% Build Cost"
+		"Biology": return "Living Aura: +20% Food & -0.15 Mortality"
+		"Physics": return "Living Aura: +20% Insight & +15% Clarity"
+		"Math": return "Living Aura: +20% Insight & +15% Golden Age"
+		"Society": return "Living Aura: +2 Civic Cohesion & +20% Golden Age"
+		"Compute": return "Living Aura: +4 AI Align, +4 Compute & +15% Insight"
+	return "Living Aura: +10% Insight"
+
+
+func get_living_genius_auras() -> Dictionary:
+	var auras := {
+		"food_mult": 0.0,
+		"materials_mult": 0.0,
+		"insight_mult": 0.0,
+		"build_cost_discount": 0.0,
+		"mortality_reduction": 0.0,
+		"horizon_clarity": 0.0,
+		"golden_age_rate": 0.0,
+		"cohesion_bonus": 0,
+		"compute_bonus": 0,
+		"alignment_bonus": 0,
+	}
+	for g in geniuses:
+		match String(g.get("discipline", "")):
+			"Engineering":
+				auras["materials_mult"] += 0.20
+				auras["build_cost_discount"] += 0.10
+			"Biology":
+				auras["food_mult"] += 0.20
+				auras["mortality_reduction"] += 0.15
+			"Physics":
+				auras["insight_mult"] += 0.20
+				auras["horizon_clarity"] += 0.15
+			"Math":
+				auras["insight_mult"] += 0.20
+				auras["golden_age_rate"] += 0.15
+			"Society":
+				auras["cohesion_bonus"] += 2
+				auras["golden_age_rate"] += 0.20
+			"Compute":
+				auras["alignment_bonus"] += 4
+				auras["compute_bonus"] += 4
+				auras["insight_mult"] += 0.15
+	return auras
+
+
 func project_demographics(
 	projected_food_after_upkeep: int,
 	hex_map: HexMap,

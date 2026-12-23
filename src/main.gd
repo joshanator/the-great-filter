@@ -98,6 +98,7 @@ func _ready() -> void:
 	main_hud.open_home_requested.connect(_show_home_screen)
 	main_hud.card_selected_for_preview.connect(diorama_world.set_preview_card)
 	diorama_world.globe_mode_changed.connect(_on_globe_mode_changed)
+	state.state_changed.connect(_update_era_atmosphere)
 
 	genome_ui.next_run_requested.connect(_start_run_from_genome)
 	genome_ui.return_to_game_requested.connect(_show_diorama_screen)
@@ -115,10 +116,71 @@ func _on_globe_mode_changed(_is_globe: bool) -> void:
 func _apply_diorama_environment() -> void:
 	if shared_world_env == null:
 		return
+	_update_era_atmosphere()
 	if state != null and state.hex_map != null and state.hex_map.is_globe:
 		shared_world_env.environment = cosmic_env
 	else:
 		shared_world_env.environment = diorama_env
+
+
+func _update_era_atmosphere() -> void:
+	if state == null or diorama_env == null or cosmic_env == null:
+		return
+	var age := state.current_age
+	var is_ga := state.golden_age_turns > 0
+	var frost := state.get_effective_frost_intensity()
+	var heat_t := clampf(float(state.climate_heat) / 10.0, 0.0, 1.0)
+
+	# 1. Evolving Diorama Sky & Mood (Ages 1-8)
+	var sky_mat := diorama_env.sky.sky_material as ProceduralSkyMaterial if diorama_env.sky != null else null
+	if sky_mat != null:
+		var top_col := Color(0.18, 0.28, 0.42)
+		var hor_col := Color(0.64, 0.56, 0.48)
+		var amb_col := Color(0.40, 0.43, 0.48)
+		if age >= 2 and age <= 4:
+			top_col = Color(0.12, 0.30, 0.52)
+			hor_col = Color(0.55, 0.66, 0.72)
+			amb_col = Color(0.38, 0.46, 0.54)
+		elif age >= 5 and age <= 6:
+			top_col = Color(0.14, 0.22, 0.40)
+			hor_col = Color(0.64, 0.55, 0.46)
+			amb_col = Color(0.40, 0.42, 0.48)
+		elif age == 7:
+			top_col = Color(0.15, 0.22, 0.34).lerp(Color(0.30, 0.22, 0.18), heat_t * 0.65)
+			hor_col = Color(0.56, 0.56, 0.58).lerp(Color(0.70, 0.48, 0.32), heat_t * 0.75)
+			amb_col = Color(0.38, 0.42, 0.46).lerp(Color(0.50, 0.38, 0.30), heat_t * 0.55)
+		elif age >= 8:
+			top_col = Color(0.07, 0.17, 0.36)
+			hor_col = Color(0.44, 0.54, 0.68).lerp(Color(0.64, 0.46, 0.34), heat_t * 0.45)
+			amb_col = Color(0.34, 0.42, 0.54)
+
+		if frost >= 0.45:
+			var ft := clampf((frost - 0.35) * 0.9, 0.0, 0.72)
+			top_col = top_col.lerp(Color(0.16, 0.28, 0.42), ft)
+			hor_col = hor_col.lerp(Color(0.66, 0.78, 0.88), ft)
+			amb_col = amb_col.lerp(Color(0.44, 0.56, 0.68), ft)
+
+		if is_ga:
+			hor_col = hor_col.lerp(Color(0.88, 0.74, 0.42), 0.42)
+			amb_col = amb_col.lerp(Color(0.56, 0.50, 0.36), 0.32)
+
+		sky_mat.sky_top_color = top_col
+		sky_mat.sky_horizon_color = hor_col
+		sky_mat.ground_horizon_color = hor_col.darkened(0.10)
+		diorama_env.ambient_light_color = amb_col
+		diorama_env.glow_bloom = 0.14 if is_ga else 0.08
+		diorama_env.tonemap_exposure = 0.96 if is_ga else 0.92
+
+	# 2. Evolving Cosmic Backdrop (Ages 9-12 3D Planet Earth)
+	var cos_bg := Color(0.016, 0.028, 0.064)
+	if age == 11:
+		cos_bg = Color(0.022, 0.020, 0.072)
+	elif age >= 12:
+		cos_bg = Color(0.028, 0.020, 0.086)
+	if is_ga:
+		cos_bg = cos_bg.lerp(Color(0.060, 0.046, 0.032), 0.38)
+	cosmic_env.background_color = cos_bg
+	cosmic_env.glow_bloom = 0.18 if (is_ga or age >= 12) else 0.12
 
 
 func _build_environments() -> void:

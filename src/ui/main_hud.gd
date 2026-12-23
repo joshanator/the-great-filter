@@ -57,6 +57,7 @@ var auto_staff_btn: Button
 var end_turn_btn: Button
 var tech_open_btn: Button
 var advance_age_btn: Button
+var soul_btn: Button
 var menu_btn: Button
 var menu_popover: PanelContainer
 var horizon_toggle_btn: Button
@@ -142,6 +143,23 @@ var deck_subtitle_lbl: Label
 var deck_cards_grid: GridContainer
 var _deck_modal_tab: String = "full"
 
+var soul_modal: PanelContainer
+var soul_title_lbl: Label
+var soul_sub_lbl: Label
+var soul_ethos_box: VBoxContainer
+var soul_doctrines_box: HFlowContainer
+var soul_geniuses_box: VBoxContainer
+var soul_chronicle_box: VBoxContainer
+
+var vignette_modal: PanelContainer
+var vignette_epoch_lbl: Label
+var vignette_headline_lbl: Label
+var vignette_prose_lbl: Label
+var vignette_retired_pill: PanelContainer
+var vignette_retired_lbl: Label
+var vignette_awakened_pill: PanelContainer
+var vignette_awakened_lbl: Label
+
 var reform_modal: PanelContainer
 var reform_relic_box: HBoxContainer
 var reform_purge_box: HBoxContainer
@@ -187,6 +205,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				if dev_panel.visible:
 					_refresh_dev_panel()
 				return
+			if vignette_modal != null and vignette_modal.visible and (ke.keycode == KEY_ESCAPE or ke.keycode == KEY_ENTER or ke.keycode == KEY_KP_ENTER or ke.keycode == KEY_SPACE):
+				vignette_modal.visible = false
+				return
 			if dependent_modal != null and dependent_modal.visible and (ke.keycode == KEY_ESCAPE or ke.keycode == KEY_ENTER or ke.keycode == KEY_KP_ENTER):
 				dependent_modal.visible = false
 				refresh()
@@ -194,6 +215,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			if ke.keycode == KEY_ESCAPE:
 				if card_inspect_backdrop != null and card_inspect_backdrop.visible:
 					_close_card_inspector()
+				elif soul_modal != null and soul_modal.visible:
+					soul_modal.visible = false
 				elif menu_popover != null and menu_popover.visible:
 					menu_popover.visible = false
 				elif deck_modal != null and deck_modal.visible:
@@ -218,6 +241,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			# Quick HUD toggle hotkeys when no modal blocks input
 			var any_modal := (
 				(card_inspect_backdrop != null and card_inspect_backdrop.visible)
+				or (vignette_modal != null and vignette_modal.visible)
+				or (soul_modal != null and soul_modal.visible)
 				or (dependent_modal != null and dependent_modal.visible)
 				or (deck_modal != null and deck_modal.visible)
 				or (dev_panel != null and dev_panel.visible)
@@ -246,6 +271,8 @@ func _unhandled_input(event: InputEvent) -> void:
 					KEY_C:
 						hand_visible = not hand_visible
 						_apply_panel_toggles()
+					KEY_S:
+						open_soul_chronicle()
 
 
 func _sync_viewport_size() -> void:
@@ -266,6 +293,7 @@ func bind(game_state: GameState, world: DioramaWorld) -> void:
 	state.tile_event_triggered.connect(_on_tile_event_triggered)
 	state.harvest_popup.connect(_on_harvest_popup)
 	state.milestone_unlocked.connect(_on_milestone_unlocked)
+	state.era_vignette_ready.connect(open_era_vignette)
 	state.run_ended.connect(_on_run_ended)
 	diorama.hex_clicked.connect(_on_hex_clicked)
 	diorama.hex_hovered.connect(_on_hex_hovered)
@@ -285,7 +313,9 @@ func _process(delta: float) -> void:
 	var deck_open := deck_modal != null and deck_modal.visible
 	var dev_open := dev_panel != null and dev_panel.visible
 	var dil_open := dilemma_modal != null and dilemma_modal.visible
-	var modal_open := dep_open or deck_open or dev_open or dil_open or shop_modal.visible or tech_modal.visible or reform_modal.visible or summary_modal.visible
+	var soul_open := soul_modal != null and soul_modal.visible
+	var vig_open := vignette_modal != null and vignette_modal.visible
+	var modal_open := dep_open or deck_open or dev_open or dil_open or soul_open or vig_open or shop_modal.visible or tech_modal.visible or reform_modal.visible or summary_modal.visible
 	hex_overlays_layer.visible = labels_visible and (not modal_open)
 	if modal_open:
 		if hover_tooltip_panel != null:
@@ -376,7 +406,7 @@ func refresh() -> void:
 			season_pill.add_theme_stylebox_override("panel", ThemeFactory.pill_box(sinfo["bg"] as Color, sinfo["border"] as Color, 7, 7, 2))
 			season_lbl.text = String(sinfo["short"])
 			season_lbl.add_theme_color_override("font_color", sinfo["color"] as Color)
-			season_pill.tooltip_text = "AGE 2 SEASON: %s (%s)\n%s" % [String(sinfo["name"]), String(sinfo["effect_short"]), String(sinfo["summary"])]
+			season_pill.tooltip_text = "REGIONAL SEASON (Ages 2–8): %s (%s)\n%s\n(Retired on Full 3D Planet Earth in Age 9+)" % [String(sinfo["name"]), String(sinfo["effect_short"]), String(sinfo["summary"])]
 	if golden_age_pill != null and golden_age_lbl != null:
 		if state.golden_age_turns > 0:
 			golden_age_pill.add_theme_stylebox_override("panel", ThemeFactory.pill_box(Color(0.32, 0.22, 0.04, 0.96), Color(1.0, 0.86, 0.28, 0.95), 7, 8, 2))
@@ -406,6 +436,7 @@ func refresh() -> void:
 		orbs += "●" if i < state.ap else "○"
 	ap_label.text = "%d/%d %s" % [state.ap, state.max_ap, orbs]
 
+	var prof := state.get_era_resource_profile()
 	var proj := state.get_projected_yields()
 	var demo := state.get_projected_demographics(proj)
 	var net_food := int(proj["food"]) - int(proj["food_upkeep"]) - int(proj.get("cataclysm_food_drain", 0))
@@ -427,36 +458,57 @@ func refresh() -> void:
 	var net_pop := float(demo["net"])
 	var births_pt := float(demo["births"])
 	var mort_pt := float(demo["mortality"])
-	var pop_sign := "+" if net_pop >= 0.0 else ""
 
-	# Rebuild unified Top Bar Resource & Workforce Strip (quiet obsidian cells + crisp icons; tinted ONLY on alerts!)
+	# Update Civilization Soul & Living Chronicle Top-Bar Button
+	if soul_btn != null and state.soul != null:
+		var act_docs := state.soul.get_active_doctrines()
+		var civ_title := state.get_civilization_title()
+		soul_btn.text = "Soul %d" % act_docs.size() if not act_docs.is_empty() else "Soul"
+		ThemeFactory.apply_button_style(soul_btn, "gold" if not act_docs.is_empty() else "ghost")
+		var doc_tip := "No Ethos Doctrine awakened yet (reach ±3 on Stewardship, Solidarity, or Tradition)."
+		if not act_docs.is_empty():
+			var dt_lines: Array[String] = []
+			for d in act_docs:
+				dt_lines.append("• %s — %s" % [String(d["name"]), String(d["effect_short"])])
+			doc_tip = "ACTIVE DOCTRINES:\n" + "\n".join(dt_lines)
+		soul_btn.tooltip_text = "%s\nClick or press S to open Civilization Soul & Living Chronicle (%d chapters)\n\n%s" % [
+			civ_title.to_upper(), state.soul.chronicle.size(), doc_tip
+		]
+
+	# Rebuild unified Top Bar Resource & Workforce Strip (strictly era-authentic: retired resources disappear!)
 	if top_stats_row != null:
 		for ch in top_stats_row.get_children():
 			ch.queue_free()
 
-		var food_danger := net_food < 0 and int(state.resources["food"]) + net_food <= 0
-		var food_spoiling := (not food_danger) and proj_spoil > 0
-		var food_txt := "%d (%s%d)" % [int(state.resources["food"]), food_sign, net_food]
-		if food_cap >= 0:
-			food_txt = "%d/%d (%s%d%s)" % [
-				int(state.resources["food"]), food_cap, food_sign, net_food,
-				" -%ds" % proj_spoil if proj_spoil > 0 else ""
+		if bool(prof["food_retired"]):
+			var up_chip := ThemeFactory.make_chip("∞ UPLOADED", Color(0.06, 0.22, 0.28, 0.90), Color(0.40, 0.94, 1.0, 0.82), Color(0.78, 0.98, 1.0), 11, 8, 2)
+			up_chip.tooltip_text = "CONSCIOUSNESS UPLOADED (Age 12)\nBiological Food upkeep is retired forever! Your uploaded post-human civilization runs on stellar energy & Matrioshka compute."
+			top_stats_row.add_child(up_chip)
+		else:
+			var food_danger := net_food < 0 and int(state.resources["food"]) + net_food <= 0
+			var food_spoiling := (not food_danger) and proj_spoil > 0
+			var food_txt := "%d (%s%d)" % [int(state.resources["food"]), food_sign, net_food]
+			if food_cap >= 0:
+				food_txt = "%d/%d (%s%d%s)" % [
+					int(state.resources["food"]), food_cap, food_sign, net_food,
+					" -%ds" % proj_spoil if proj_spoil > 0 else ""
+				]
+			var food_bg := Color(0.32, 0.09, 0.10, 0.72) if food_danger else (Color(0.28, 0.17, 0.06, 0.65) if food_spoiling else Color(0, 0, 0, 0))
+			var food_bd := Color(0.96, 0.36, 0.32, 0.78) if food_danger else (Color(0.94, 0.64, 0.24, 0.72) if food_spoiling else Color(0, 0, 0, 0))
+			var food_fg := Color(1.0, 0.70, 0.66) if food_danger else (Color(1.0, 0.86, 0.56) if food_spoiling else Color(0.86, 0.96, 0.88))
+			var food_chip := ThemeFactory.make_stat_cell("food", food_txt, food_fg, food_bg, food_bd, 12, 16)
+			var cap_tip := ""
+			if food_cap >= 0:
+				cap_tip = "\nGranary Storage Cap: %d / %d (build Granaries +12/Lv or research Pottery +8)" % [int(state.resources["food"]), food_cap]
+				if proj_spoil > 0:
+					cap_tip += "\n⚠ Projected Spoilage: -%d %s above cap at end of turn!" % [proj_spoil, String(prof["food_name"])]
+			food_chip.tooltip_text = "%s Stockpile: %d  |  Harvest: +%d/t  |  Upkeep: -%d/t%s%s" % [
+				String(prof["food_name"]).to_upper(),
+				int(state.resources["food"]), int(proj["food"]), int(proj["food_upkeep"]),
+				("  |  Cataclysm Drain: -%d/t" % int(proj.get("cataclysm_food_drain", 0))) if int(proj.get("cataclysm_food_drain", 0)) > 0 else "",
+				cap_tip,
 			]
-		var food_bg := Color(0.32, 0.09, 0.10, 0.72) if food_danger else (Color(0.28, 0.17, 0.06, 0.65) if food_spoiling else Color(0, 0, 0, 0))
-		var food_bd := Color(0.96, 0.36, 0.32, 0.78) if food_danger else (Color(0.94, 0.64, 0.24, 0.72) if food_spoiling else Color(0, 0, 0, 0))
-		var food_fg := Color(1.0, 0.70, 0.66) if food_danger else (Color(1.0, 0.86, 0.56) if food_spoiling else Color(0.86, 0.96, 0.88))
-		var food_chip := ThemeFactory.make_stat_cell("food", food_txt, food_fg, food_bg, food_bd, 12, 16)
-		var cap_tip := ""
-		if food_cap >= 0:
-			cap_tip = "\nGranary Storage Cap: %d / %d (build Granaries +12/Lv or research Pottery +8)" % [int(state.resources["food"]), food_cap]
-			if proj_spoil > 0:
-				cap_tip += "\n⚠ Projected Spoilage: -%d Food above cap at end of turn!" % proj_spoil
-		food_chip.tooltip_text = "FOOD Stockpile: %d  |  Harvest: +%d/t  |  Upkeep: -%d/t%s%s" % [
-			int(state.resources["food"]), int(proj["food"]), int(proj["food_upkeep"]),
-			("  |  Cataclysm Drain: -%d/t" % int(proj.get("cataclysm_food_drain", 0))) if int(proj.get("cataclysm_food_drain", 0)) > 0 else "",
-			cap_tip,
-		]
-		top_stats_row.add_child(food_chip)
+			top_stats_row.add_child(food_chip)
 
 		var mat_danger := net_mat < 0
 		var mat_chip := ThemeFactory.make_stat_cell(
@@ -467,15 +519,17 @@ func refresh() -> void:
 			Color(0.92, 0.40, 0.34, 0.70) if mat_danger else Color(0, 0, 0, 0),
 			12, 16
 		)
-		mat_chip.tooltip_text = "MATERIALS Stockpile: %d  |  Harvest: +%d/t" % [int(state.resources["materials"]), int(proj["materials"])]
+		mat_chip.tooltip_text = "%s Stockpile: %d  |  Output: +%d/t" % [String(prof["mat_name"]).to_upper(), int(state.resources["materials"]), int(proj["materials"])]
 		top_stats_row.add_child(mat_chip)
 
-		var warm_chip := ThemeFactory.make_stat_cell("warmth", "%d" % proj_warmth, Color(0.98, 0.84, 0.64), Color(0, 0, 0, 0), Color(0, 0, 0, 0), 12, 16)
-		warm_chip.tooltip_text = "WARMTH: %d/turn (defends against Ice Age frost & cold mortality)." % proj_warmth
-		top_stats_row.add_child(warm_chip)
+		# Paleolithic Hearth Warmth: ONLY rendered when relevant (Ages 1-2, or Ages 3-6 during Cold/Ash threats — RETIRED in Ages 7-12!)
+		if bool(prof["warmth_active"]):
+			var warm_chip := ThemeFactory.make_stat_cell("warmth", "%d" % proj_warmth, Color(0.98, 0.84, 0.64), Color(0, 0, 0, 0), Color(0, 0, 0, 0), 12, 16)
+			warm_chip.tooltip_text = "HEARTH WARMTH: %d/turn (defends against Ice Age frost & cold mortality; retired in Age 7+ Industrial Era)." % proj_warmth
+			top_stats_row.add_child(warm_chip)
 
 		var ins_chip := ThemeFactory.make_stat_cell("insight", "+%d/t" % int(proj["insight"]), Color(0.76, 0.93, 1.0), Color(0, 0, 0, 0), Color(0, 0, 0, 0), 12, 16)
-		ins_chip.tooltip_text = "INSIGHT (+%d/turn) fills your Active Tech Tree research automatically every turn." % int(proj["insight"])
+		ins_chip.tooltip_text = "%s (+%d/turn) fills your Active Tech Tree research automatically every turn." % [String(prof["ins_name"]).to_upper(), int(proj["insight"])]
 		top_stats_row.add_child(ins_chip)
 
 		top_stats_row.add_child(ThemeFactory.make_hairline_vsep(16))
@@ -568,7 +622,26 @@ func refresh() -> void:
 			]
 			top_stats_row.add_child(dep_chip)
 
-		# ── Live Era Mechanic Chips (ONLY visible in the Age where active — zero early-game clutter!) ──
+		# ── Live Era Mechanic Chips (strictly matched to each Age's active systems!) ──
+		if bool(prof["cohesion_active"]):
+			var coh := int(era_sys.get("cohesion", 3))
+			var strain := int(era_sys.get("cohesion_strain", 3))
+			var harmony := bool(era_sys.get("cohesion_harmony", true))
+			var coh_chip := ThemeFactory.make_chip(
+				"◆ COH %d/%d" % [coh, strain],
+				Color(0.08, 0.22, 0.16, 0.88) if harmony else Color(0.34, 0.10, 0.11, 0.92),
+				Color(0.42, 0.92, 0.66, 0.68) if harmony else Color(1.0, 0.38, 0.32, 0.88),
+				Color(0.78, 1.0, 0.86) if harmony else Color(1.0, 0.74, 0.70),
+				11, 7, 2
+			)
+			coh_chip.tooltip_text = "AGES 3–6 CIVIC COHESION: %d / %d Strain (%s)\n• Harmony (Cohesion >= Strain): +12%% %s & +15%% %s!\n• Unrest (Cohesion < Strain): -15%% %s & %s!\nRaise Cohesion with Temples, Libraries, Bathhouses, Guildhalls, Universities, Society Geniuses, Solidarity Doctrine, or Golden Ages." % [
+				coh, strain,
+				"CIVIC HARMONY ✓" if harmony else "⚠ CIVIC UNREST",
+				String(prof["mat_name"]), String(prof["ins_name"]),
+				String(prof["mat_name"]), String(prof["ins_name"]),
+			]
+			top_stats_row.add_child(coh_chip)
+
 		var t_ports := int(era_sys.get("trade_ports", 0))
 		if state.current_age >= 3 and t_ports > 0:
 			var t_bon := int(era_sys.get("trade_bonus_each", 0))
@@ -576,7 +649,7 @@ func refresh() -> void:
 			tr_chip.tooltip_text = "AGE 3+ MARITIME TRADE NETWORK\nActive Trade Ports: %d  |  Bonus per Port: +%d Food & +%d Mat/t\nLink multiple Coast/Ocean Trade Ports to multiply yields!" % [t_ports, t_bon, t_bon]
 			top_stats_row.add_child(tr_chip)
 
-		if state.current_age >= 7:
+		if bool(prof["power_active"]):
 			var p_gen := int(era_sys.get("power_gen", 0))
 			var p_dem := int(era_sys.get("power_demand", 0))
 			var powered := bool(era_sys.get("grid_powered", true))
@@ -593,19 +666,20 @@ func refresh() -> void:
 			top_stats_row.add_child(p_chip)
 
 			var heat := int(era_sys.get("climate_heat", 0))
-			var net_c := int(era_sys.get("net_carbon", 0))
-			var heat_bad := heat > 6
-			var c_chip := ThemeFactory.make_chip(
-				"CO2 %d/6" % heat,
-				Color(0.36, 0.12, 0.08, 0.92) if heat_bad else Color(0.14, 0.13, 0.12, 0.78),
-				Color(1.0, 0.44, 0.24, 0.90) if heat_bad else Color(0.64, 0.56, 0.44, 0.46),
-				Color(1.0, 0.70, 0.48) if heat_bad else Color(0.86, 0.82, 0.74),
-				11, 7, 2
-			)
-			c_chip.tooltip_text = "AGE 7+ PLANETARY CLIMATE HEAT: %d / 6 Safe Threshold (%+d/turn)\n• Above 6 Heat accelerates Runaway Climate Tipping!\n• Cool Earth with Solar, Nuclear, Fusion Grids, & Atmospheric Scrubbers." % [heat, net_c]
-			top_stats_row.add_child(c_chip)
+			if bool(prof["climate_active"]) or heat > 0:
+				var net_c := int(era_sys.get("net_carbon", 0))
+				var heat_bad := heat > 6
+				var c_chip := ThemeFactory.make_chip(
+					"CO2 %d/6" % heat,
+					Color(0.36, 0.12, 0.08, 0.92) if heat_bad else Color(0.14, 0.13, 0.12, 0.78),
+					Color(1.0, 0.44, 0.24, 0.90) if heat_bad else Color(0.64, 0.56, 0.44, 0.46),
+					Color(1.0, 0.70, 0.48) if heat_bad else Color(0.86, 0.82, 0.74),
+					11, 7, 2
+				)
+				c_chip.tooltip_text = "AGES 7–10 PLANETARY CLIMATE HEAT: %d / 6 Safe Threshold (%+d/turn)\n• Above 6 Heat accelerates Runaway Climate Tipping!\n• Cool Earth with Solar, Nuclear, Fusion Grids, & Atmospheric Scrubbers." % [heat, net_c]
+				top_stats_row.add_child(c_chip)
 
-		if state.current_age >= 9:
+		if bool(prof["compute_active"]):
 			var comp := int(era_sys.get("compute", 0))
 			var align := int(era_sys.get("ai_alignment", 0))
 			var aligned := bool(era_sys.get("ai_aligned", true))
@@ -616,8 +690,8 @@ func refresh() -> void:
 				Color(0.72, 0.98, 1.0) if aligned else Color(1.0, 0.68, 0.76),
 				11, 7, 2
 			)
-			ai_chip.tooltip_text = "AGE 9+ GLOBAL COMPUTE vs AI ALIGNMENT (3D PLANET EARTH)\nAI Alignment: %d  |  Global Compute: %d (+%d%% Insight)\n• %s" % [
-				align, comp, comp * 4,
+			ai_chip.tooltip_text = "AGE 9+ GLOBAL COMPUTE vs AI ALIGNMENT (3D PLANET EARTH)\nAI Alignment: %d  |  Global Compute: %d (+%d%% %s)\n• %s" % [
+				align, comp, comp * 4, String(prof["ins_name"]),
 				"ALIGNED ✓ — Superintelligence remains safely bounded." if aligned else "⚠ UNALIGNED! Compute exceeds Alignment — Rogue AGI accelerates 2x!"
 			]
 			top_stats_row.add_child(ai_chip)
@@ -681,19 +755,32 @@ func refresh() -> void:
 	end_turn_btn.text = "END TURN ▶ (%d AP)" % state.ap if (state.ap > 0 and not locked_by_shop) else "END TURN  ▶"
 	tech_open_btn.disabled = locked_by_shop
 
+	var era_step := maxi(0, state.current_age - 1)
 	var tribal_locked := locked_by_shop or state.ap < 1 or not state.run_active or state.awaiting_reformation
 	if tribal_forage_btn != null:
 		tribal_forage_btn.disabled = tribal_locked
-		var fg := 3 if state.tech_tree.is_discovered("foraging_lore") else 2
-		tribal_forage_btn.tooltip_text = "Tribal Forage (1 AP): Immediately scavenge +%d Food & +1 Mat." % fg
+		var fg := (3 if state.tech_tree.is_discovered("foraging_lore") else 2) + era_step * 2
+		var mg := 1 + era_step
+		var flbl := String(prof["forage_name"])
+		if bool(prof["food_retired"]):
+			tribal_forage_btn.text = "%s (1 AP) · +%d %s" % [flbl, fg + mg, String(prof["mat_short"])]
+			tribal_forage_btn.tooltip_text = "%s (1 AP): Immediately synthesize +%d %s." % [flbl, fg + mg, String(prof["mat_name"])]
+		else:
+			tribal_forage_btn.text = "%s (1 AP) · +%d/%d" % [flbl, fg, mg]
+			tribal_forage_btn.tooltip_text = "%s (1 AP): Immediately gather +%d %s & +%d %s." % [flbl, fg, String(prof["food_name"]), mg, String(prof["mat_name"])]
 	if tribal_scout_btn != null:
 		tribal_scout_btn.disabled = tribal_locked
 		var hand_full_s := state.deck.hand.size() >= state.get_max_hand_size()
-		tribal_scout_btn.tooltip_text = "Tribal Scout (1 AP): %s & +15%% Horizon Clarity this turn!" % ("Hand full → +2 Mat" if hand_full_s else "Draw +1 Card")
+		var slbl := String(prof["scout_name"])
+		var salv := 2 + era_step * 2
+		tribal_scout_btn.text = "%s (1 AP) · %s" % [slbl, "+%d %s" % [salv, String(prof["mat_short"])] if hand_full_s else "+1 Card"]
+		tribal_scout_btn.tooltip_text = "%s (1 AP): %s & +15%% Horizon Clarity this turn!" % [slbl, ("Hand full → +%d %s" % [salv, String(prof["mat_name"])]) if hand_full_s else "Draw +1 Card"]
 	if tribal_observe_btn != null:
 		tribal_observe_btn.disabled = tribal_locked
-		var ig := 3 if not state.population.geniuses.is_empty() else 2
-		tribal_observe_btn.tooltip_text = "Tribal Observe (1 AP): Immediately gain +%d Insight toward Active Research!" % ig
+		var ig := (3 if not state.population.geniuses.is_empty() else 2) + era_step * 2
+		var olbl := String(prof["observe_name"])
+		tribal_observe_btn.text = "%s (1 AP) · +%d %s" % [olbl, ig, String(prof["ins_short"])]
+		tribal_observe_btn.tooltip_text = "%s (1 AP): Immediately gain +%d %s toward Active Research!" % [olbl, ig, String(prof["ins_name"])]
 
 	var can_win := state.can_transcend_victory()
 	var can_adv := state.can_advance_current_age()
@@ -721,6 +808,8 @@ func refresh() -> void:
 			_refresh_dilemma_modal()
 	if tech_modal.visible:
 		_refresh_tech_modal()
+	if soul_modal != null and soul_modal.visible:
+		_refresh_soul_modal()
 	if state.awaiting_reformation:
 		reform_modal.visible = true
 		_refresh_reformation_modal()
@@ -769,13 +858,16 @@ func _apply_panel_toggles() -> void:
 			ThemeFactory.apply_button_style(horizon_toggle_btn, "active_tab" if horizon_visible else "ghost")
 		horizon_toggle_btn.tooltip_text = "Extinction Horizon (%d threats, %d at risk) — Click or press H to toggle" % [t_cnt, at_risk]
 
+	var act_group := String(state.get_era_resource_profile()["action_group"]) if state != null else "Tribal Actions"
 	if tribal_toggle_btn != null:
 		var empty_ap := state != null and state.deck.hand.is_empty() and state.ap > 0 and not state.in_shop_phase
 		tribal_toggle_btn.text = "▾" if tribal_visible else "▸"
+		tribal_toggle_btn.tooltip_text = "Show/Hide 1 AP %s drawer (Hotkey: A)" % act_group
 		ThemeFactory.apply_button_style(tribal_toggle_btn, "active_tab" if (tribal_visible or empty_ap) else "ghost")
 	if tribal_corner_toggle_btn != null:
 		var empty_ap2 := state != null and state.deck.hand.is_empty() and state.ap > 0 and not state.in_shop_phase
-		tribal_corner_toggle_btn.text = "Tribal Actions %s" % ("▾" if tribal_visible else "▴")
+		tribal_corner_toggle_btn.text = "%s %s" % [act_group, "▾" if tribal_visible else "▴"]
+		tribal_corner_toggle_btn.tooltip_text = "Toggle 1 AP %s (Hotkey: A)" % act_group
 		ThemeFactory.apply_button_style(tribal_corner_toggle_btn, "active_tab" if (tribal_visible or empty_ap2) else "stone")
 
 	if log_toggle_btn != null and state != null:
@@ -841,7 +933,13 @@ func _refresh_research_strip(insight_per_turn: int) -> void:
 		genius_ready_pill.visible = g_cnt > 0
 		if g_cnt > 0:
 			(genius_ready_pill.get_node("Row/Label") as Label).text = "%d" % g_cnt
-			genius_ready_pill.tooltip_text = "%d Named Genius ready! Open Tech Tree to spend them on a Genius Breakthrough Wall." % g_cnt
+			var g_lines: Array[String] = ["LIVING NAMED GENIUSES (%d active — radiating passive Auras while alive!):" % g_cnt]
+			for g in state.population.geniuses:
+				var gn := String(g["name"])
+				var gd := String(g["discipline"])
+				g_lines.append("★ %s [%s] — %s" % [gn, gd, PopulationManager.get_genius_aura_text(gd)])
+			g_lines.append("\nKeep them alive for passive Auras, or spend them in Tech Tree to shatter Breakthrough Walls!")
+			genius_ready_pill.tooltip_text = "\n".join(g_lines)
 
 	if tid.is_empty():
 		research_lbl.text = "All Age %d techs complete!" % state.current_age
@@ -865,15 +963,16 @@ func _format_tile_output_line(coord: Vector2i, proj: Dictionary) -> String:
 	var bd: Array = per_bd.get(coord, [])
 	if pt.is_empty():
 		return ""
+	var prof := state.get_era_resource_profile()
 	var totals: Array[String] = []
-	if int(pt.get("food", 0)) > 0:
-		totals.append("+%d Food" % int(pt["food"]))
+	if int(pt.get("food", 0)) > 0 and not bool(prof["food_retired"]):
+		totals.append("+%d %s" % [int(pt["food"]), String(prof["food_short"])])
 	if int(pt.get("materials", 0)) > 0:
-		totals.append("+%d Mat" % int(pt["materials"]))
-	if int(pt.get("warmth", 0)) > 0:
+		totals.append("+%d %s" % [int(pt["materials"]), String(prof["mat_short"])])
+	if bool(prof["warmth_active"]) and int(pt.get("warmth", 0)) > 0:
 		totals.append("+%d Warm" % int(pt["warmth"]))
 	if int(pt.get("insight", 0)) > 0:
-		totals.append("+%d Ins" % int(pt["insight"]))
+		totals.append("+%d %s" % [int(pt["insight"]), String(prof["ins_short"])])
 	if not bool(pt.get("worked", false)) and totals.is_empty():
 		return "Output: 0/t (Unstaffed — assign a worker!)"
 	var total_str := ", ".join(totals) if not totals.is_empty() else "Passive"
@@ -1038,6 +1137,7 @@ func _rebuild_hex_staffing_overlays() -> void:
 		var is_worked := bool(pt.get("worked", false)) or (max_slots <= 0)
 
 		if is_worked:
+			var tile_prof := state.get_era_resource_profile()
 			var yield_defs := [
 				["food", "food", Color(0.54, 0.98, 0.66)],
 				["materials", "materials", Color(0.98, 0.88, 0.58)],
@@ -1045,7 +1145,12 @@ func _rebuild_hex_staffing_overlays() -> void:
 				["insight", "insight", Color(0.58, 0.92, 1.0)],
 			]
 			for yd in yield_defs:
-				var yval := int(pt.get(String(yd[0]), 0))
+				var yk := String(yd[0])
+				if yk == "warmth" and not bool(tile_prof["warmth_active"]):
+					continue
+				if yk == "food" and bool(tile_prof["food_retired"]):
+					continue
+				var yval := int(pt.get(yk, 0))
 				if yval > 0:
 					var yh := HBoxContainer.new()
 					yh.add_theme_constant_override("separation", 2)
@@ -1317,6 +1422,8 @@ func _refresh_hand() -> void:
 		mh_parts.append("+%d DNA" % int(mh_bd["dna"]))
 	if int(mh_bd["tech"]) > 0:
 		mh_parts.append("+%d Tech" % int(mh_bd["tech"]))
+	if int(mh_bd.get("soul", 0)) > 0:
+		mh_parts.append("+%d Soul" % int(mh_bd["soul"]))
 	if int(mh_bd["buildings"]) > 0:
 		mh_parts.append("+%d Storage" % int(mh_bd["buildings"]))
 	deck_counts_lbl.text = "%d/%d%s · +%d/t" % [state.deck.hand.size(), max_h, " FULL" if hand_full else "", turn_draw]
@@ -1906,16 +2013,20 @@ func _refresh_shop_modal() -> void:
 			dlbl.add_theme_font_size_override("font_size", 11)
 			dlbl.add_theme_color_override("font_color", Color(0.96, 0.88, 0.64))
 			shop_dawn_row.add_child(dlbl)
+			var dprof := state.get_era_resource_profile()
 			var fg := int(ds.get("food_gain", 0))
 			var upk := int(ds.get("upkeep", 0))
 			var mg := int(ds.get("mat_gain", 0))
 			var ig := int(ds.get("ins_gain", 0))
 			var sp := int(ds.get("spoiled", 0))
-			shop_dawn_row.add_child(ThemeFactory.make_chip("+%d Food (-%d Upk)" % [fg, upk], Color(0.08, 0.20, 0.13, 0.92), Color(0.36, 0.84, 0.54, 0.78), Color(0.76, 1.0, 0.84), 10, 7, 2))
+			if bool(dprof["food_retired"]):
+				shop_dawn_row.add_child(ThemeFactory.make_chip("∞ Uploaded (0 Food Upkeep)", Color(0.06, 0.22, 0.28, 0.92), Color(0.40, 0.94, 1.0, 0.80), Color(0.78, 0.98, 1.0), 10, 7, 2))
+			else:
+				shop_dawn_row.add_child(ThemeFactory.make_chip("+%d %s (-%d Upk)" % [fg, String(dprof["food_short"]), upk], Color(0.08, 0.20, 0.13, 0.92), Color(0.36, 0.84, 0.54, 0.78), Color(0.76, 1.0, 0.84), 10, 7, 2))
 			if mg > 0:
-				shop_dawn_row.add_child(ThemeFactory.make_chip("+%d Mat" % mg, Color(0.20, 0.16, 0.10, 0.92), Color(0.84, 0.68, 0.38, 0.78), Color(0.98, 0.90, 0.68), 10, 7, 2))
+				shop_dawn_row.add_child(ThemeFactory.make_chip("+%d %s" % [mg, String(dprof["mat_short"])], Color(0.20, 0.16, 0.10, 0.92), Color(0.84, 0.68, 0.38, 0.78), Color(0.98, 0.90, 0.68), 10, 7, 2))
 			if ig > 0:
-				shop_dawn_row.add_child(ThemeFactory.make_chip("+%d Insight" % ig, Color(0.08, 0.16, 0.26, 0.92), Color(0.36, 0.80, 1.0, 0.78), Color(0.72, 0.95, 1.0), 10, 7, 2))
+				shop_dawn_row.add_child(ThemeFactory.make_chip("+%d %s" % [ig, String(dprof["ins_name"])], Color(0.08, 0.16, 0.26, 0.92), Color(0.36, 0.80, 1.0, 0.78), Color(0.72, 0.95, 1.0), 10, 7, 2))
 			if sp > 0:
 				shop_dawn_row.add_child(ThemeFactory.make_chip("-%d Spoiled" % sp, Color(0.28, 0.15, 0.08, 0.94), Color(1.0, 0.62, 0.26, 0.88), Color(1.0, 0.84, 0.54), 10, 7, 2))
 			if bool(ds.get("starved", false)):
@@ -2073,29 +2184,39 @@ func _refresh_tech_modal() -> void:
 
 	if state.population.geniuses.is_empty():
 		var nl := Label.new()
-		nl.text = "Living Geniuses: 0 — Build Storyteller Circles / Archives or Spark of Genius DNA. Spend Geniuses on ★ Breakthrough Walls until Inspiration hits!"
+		nl.text = "Living Geniuses: 0 — Living Geniuses radiate passive empire Auras while alive, or can be spent on ★ Breakthrough Walls until Inspiration hits!"
 		nl.add_theme_font_size_override("font_size", 12)
 		nl.add_theme_color_override("font_color", Color(0.92, 0.78, 0.98))
 		genius_strip.add_child(nl)
 	else:
 		var lbl := Label.new()
-		lbl.text = ("Spend Genius on %s Wall:" % String(insp_t.get("name", ""))) if can_spend_here else "Living Geniuses (select an unlocked ★ Breakthrough tech to spend):"
+		lbl.text = ("Spend Genius on %s Wall (sacrifices Living Aura):" % String(insp_t.get("name", ""))) if can_spend_here else "Living Geniuses (radiating passive Auras — select a ★ Breakthrough tech to spend):"
 		lbl.add_theme_font_size_override("font_size", 12)
 		lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.48) if can_spend_here else Color(0.90, 0.84, 0.74))
 		genius_strip.add_child(lbl)
 
+		var doc_mods := state.soul.get_doctrine_modifiers()
+		var eur_ticks := 2 + int(doc_mods["eureka_extra_tick"])
 		for g in state.population.geniuses:
 			var gid := String(g["id"])
-			var is_match := can_spend_here and (not insp_disc.is_empty()) and (String(g["discipline"]) == insp_disc)
+			var gname := String(g["name"])
+			var gdisc := String(g["discipline"])
+			var is_match := can_spend_here and (not insp_disc.is_empty()) and (gdisc == insp_disc)
+			var aura_txt := PopulationManager.get_genius_aura_text(gdisc)
+			var quote_txt := CivilizationSoul.get_genius_quote(gname, gdisc)
 			var gb := Button.new()
 			if can_spend_here:
 				gb.text = "Spend ★ %s [%s] (%s)" % [
-					String(g["name"]),
-					String(g["discipline"]),
-					"⚡+2 Wall EUREKA!" if is_match else "+1 Wall",
+					gname,
+					gdisc,
+					("⚡+%d Wall EUREKA!" % eur_ticks) if is_match else "+1 Wall",
 				]
 			else:
-				gb.text = "★ %s [%s]" % [String(g["name"]), String(g["discipline"])]
+				gb.text = "★ %s [%s]" % [gname, gdisc]
+			gb.tooltip_text = "%s (%s)\n%s\n\n%s\n\n%s" % [
+				gname, gdisc, quote_txt, aura_txt,
+				"Spending this Genius sacrifices their active Living Aura to strike %s's Breakthrough Wall!" % String(insp_t.get("name", "")) if can_spend_here else "Currently radiating their passive Aura across your civilization."
+			]
 			gb.disabled = not can_spend_here
 			ThemeFactory.apply_button_style(gb, "gold" if is_match else ("emerald" if can_spend_here else "stone"))
 			gb.pressed.connect(func():
@@ -2346,10 +2467,19 @@ func _on_milestone_unlocked(title: String, ep: int) -> void:
 func _on_run_ended(summary: Dictionary) -> void:
 	summary_modal.visible = true
 	var is_win := bool(summary.get("victory", false))
+	var civ_t := String(summary.get("civ_title", "Humanity"))
+	var doc_arr: Array = summary.get("active_doctrines", [])
+	var doc_line := ""
+	if not doc_arr.is_empty():
+		var ds_list: Array[String] = []
+		for dn in doc_arr:
+			ds_list.append(String(dn))
+		doc_line = "[color=#93c5fd]Ethos Doctrines: %s[/color]\n" % "  ·  ".join(ds_list)
 	var txt := ""
 	if is_win:
 		txt = "[center][font_size=26][color=#5ce1ff]★★★ POST-HUMAN TRANSCENDENCE VICTORY! ★★★[/color][/font_size]\n"
-		txt += "[font_size=18][color=#fde047]HUMANITY ASCENDED BEYOND 3D SPACETIME[/color][/font_size]\n"
+		txt += "[font_size=18][color=#fde047]%s[/color][/font_size]\n" % civ_t.to_upper()
+		txt += doc_line
 		txt += "[i]%s[/i]\n\n" % String(summary["epitaph"])
 		txt += "Ascended in [b]%d Turns[/b]  ·  Reached [b]Age %d[/b]  ·  Peak Pop: [b]%s[/b]  ·  Techs: [b]%d[/b]\n\n" % [
 			int(summary["turns_survived"]), int(summary["age_reached"]), PopulationManager.format_pop(int(summary["peak_pop"])), int(summary["techs_discovered"])
@@ -2361,7 +2491,8 @@ func _on_run_ended(summary: Dictionary) -> void:
 	else:
 		var new_ext := "  [color=#fde047]NEW EXTINCTION ARCHIVED! (+%d EP)[/color]" % int(summary["new_archive_ep"]) if bool(summary["is_new_extinction"]) else ""
 		txt = "[center][font_size=26][color=#ff6b57]HUMANITY EXTINCT[/color][/font_size]\n"
-		txt += "[font_size=18][color=#ffe5a3]%s[/color][/font_size]\n" % String(summary["fatal_threat_name"])
+		txt += "[font_size=18][color=#ffe5a3]%s  —  %s[/color][/font_size]\n" % [civ_t, String(summary["fatal_threat_name"])]
+		txt += doc_line
 		txt += "[i]%s[/i]\n\n" % String(summary["epitaph"])
 		txt += "Survived [b]%d Turns[/b]  ·  Reached [b]Age %d[/b]  ·  Peak Pop: [b]%s[/b]  ·  Achievements: [b]%d[/b]\n\n" % [
 			int(summary["turns_survived"]), int(summary["age_reached"]), PopulationManager.format_pop(int(summary["peak_pop"])), int(summary["techs_discovered"])
@@ -2401,7 +2532,7 @@ func _build_ui() -> void:
 	hover_tooltip_lbl.add_theme_font_size_override("font_size", 12)
 	hover_tooltip_panel.add_child(hover_tooltip_lbl)
 
-	# 1. Flush 44px Obsidian Glass Top Ribbon (Era · Unified Resources · Workforce · EP · AP · DNA · Menu)
+	# 1. Flush 44px Obsidian Glass Top Ribbon (Era · Unified Resources · Workforce · EP · AP · Soul · DNA · Menu)
 	top_panel = PanelContainer.new()
 	top_panel.name = "TopBar"
 	top_panel.anchor_left = 0.0
@@ -2462,9 +2593,24 @@ func _build_ui() -> void:
 	row1.add_child(ThemeFactory.make_hairline_vsep(16))
 
 	var ap_pill := ThemeFactory.make_icon_chip("ap", "3/3 ●●●", Color(0.07, 0.14, 0.20, 0.88), Color(0.38, 0.78, 0.94, 0.52), Color(0.76, 0.95, 1.0), 12, 15, 8, 2)
-	ap_pill.tooltip_text = "Action Points (AP): Spend AP to play cards or perform Tribal Actions each turn."
+	ap_pill.tooltip_text = "Action Points (AP): Spend AP to play cards or perform Era Actions each turn."
 	ap_label = ap_pill.get_node("Row/Label") as Label
 	row1.add_child(ap_pill)
+
+	soul_btn = Button.new()
+	soul_btn.name = "SoulChronicleBtn"
+	soul_btn.text = "Soul"
+	soul_btn.tooltip_text = "Open Civilization Soul, Ethos Doctrines, Living Genius Auras & Living Chronicle (Hotkey: S)"
+	soul_btn.custom_minimum_size = Vector2(72, 28)
+	soul_btn.add_theme_font_size_override("font_size", 11)
+	ThemeFactory.apply_button_style(soul_btn, "ghost")
+	ThemeFactory.apply_icon_to_button(soul_btn, "log", 15)
+	soul_btn.pressed.connect(func():
+		if menu_popover != null:
+			menu_popover.visible = false
+		open_soul_chronicle()
+	)
+	row1.add_child(soul_btn)
 
 	var genome_btn := Button.new()
 	genome_btn.name = "GenomeBtn"
@@ -2743,7 +2889,7 @@ func _build_ui() -> void:
 	mv.add_child(ff_ext_btn)
 
 	var hotkey_lbl := Label.new()
-	hotkey_lbl.text = "Hotkeys: H Threats · A Actions · L Log · M Labels · C Cards"
+	hotkey_lbl.text = "Hotkeys: H Threats · A Actions · S Soul · L Log · M Labels · C Cards"
 	hotkey_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hotkey_lbl.add_theme_font_size_override("font_size", 9)
 	hotkey_lbl.add_theme_color_override("font_color", Color(0.70, 0.66, 0.60))
@@ -3736,6 +3882,187 @@ func _build_modals() -> void:
 	deck_cards_grid.add_theme_constant_override("v_separation", 14)
 	dcenter.add_child(deck_cards_grid)
 
+	# ── Civilization Soul, Ethos Doctrines & Living Chronicle Modal (Hotkey: S) ──
+	soul_modal = _make_modal("CIVILIZATION SOUL  //  ETHOS & LIVING CHRONICLE", 940, 628, true)
+	soul_modal.name = "SoulChronicleModal"
+	soul_modal.z_index = 78
+	var smv: VBoxContainer = soul_modal.get_node("Body")
+	smv.add_theme_constant_override("separation", 10)
+
+	# Dynamic Cultural Title Banner + Read Era Prologue button
+	var sm_hdr_panel := PanelContainer.new()
+	sm_hdr_panel.add_theme_stylebox_override("panel", ThemeFactory.accent_card(Color(0.08, 0.08, 0.11, 0.94), Color(0.92, 0.76, 0.34, 0.78), true, 8, 14, 10))
+	smv.add_child(sm_hdr_panel)
+
+	var sm_hdr_row := HBoxContainer.new()
+	sm_hdr_row.add_theme_constant_override("separation", 12)
+	sm_hdr_panel.add_child(sm_hdr_row)
+
+	var sm_title_col := VBoxContainer.new()
+	sm_title_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sm_title_col.add_theme_constant_override("separation", 2)
+	sm_hdr_row.add_child(sm_title_col)
+
+	soul_title_lbl = Label.new()
+	ThemeFactory.apply_display_font(soul_title_lbl, 22, Color(1.0, 0.92, 0.62))
+	sm_title_col.add_child(soul_title_lbl)
+
+	soul_sub_lbl = Label.new()
+	soul_sub_lbl.add_theme_font_size_override("font_size", 12)
+	soul_sub_lbl.add_theme_color_override("font_color", Color(0.80, 0.78, 0.72))
+	sm_title_col.add_child(soul_sub_lbl)
+
+	var prologue_btn := Button.new()
+	prologue_btn.name = "ReadEraVignetteBtn"
+	prologue_btn.text = "✦ Read Era Prologue"
+	prologue_btn.custom_minimum_size = Vector2(168, 34)
+	prologue_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	prologue_btn.add_theme_font_size_override("font_size", 12)
+	ThemeFactory.apply_button_style(prologue_btn, "gold")
+	prologue_btn.pressed.connect(func():
+		if state != null:
+			open_era_vignette(state.get_current_era_vignette())
+	)
+	sm_hdr_row.add_child(prologue_btn)
+
+	# Upper split: Ethos & Doctrines (left) | Living Named Geniuses & Auras (right)
+	var sm_top := HBoxContainer.new()
+	sm_top.add_theme_constant_override("separation", 12)
+	smv.add_child(sm_top)
+
+	var ethos_card := PanelContainer.new()
+	ethos_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ethos_card.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(Color(0.06, 0.07, 0.09, 0.94), Color(0.60, 0.50, 0.30, 0.52), 8, 12, 10))
+	sm_top.add_child(ethos_card)
+
+	var ev := VBoxContainer.new()
+	ev.add_theme_constant_override("separation", 7)
+	ethos_card.add_child(ev)
+
+	var ehdr := Label.new()
+	ehdr.text = "ETHOS AXES & ACTIVE DOCTRINES"
+	ThemeFactory.apply_bold_font(ehdr, 11, Color(0.96, 0.84, 0.50))
+	ev.add_child(ehdr)
+
+	soul_ethos_box = VBoxContainer.new()
+	soul_ethos_box.add_theme_constant_override("separation", 7)
+	ev.add_child(soul_ethos_box)
+
+	ev.add_child(ThemeFactory.make_hairline_hsep())
+
+	soul_doctrines_box = HFlowContainer.new()
+	soul_doctrines_box.add_theme_constant_override("h_separation", 6)
+	soul_doctrines_box.add_theme_constant_override("v_separation", 5)
+	ev.add_child(soul_doctrines_box)
+
+	var gen_card := PanelContainer.new()
+	gen_card.custom_minimum_size = Vector2(360, 0)
+	gen_card.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(Color(0.07, 0.06, 0.10, 0.94), Color(0.68, 0.50, 0.92, 0.55), 8, 12, 10))
+	sm_top.add_child(gen_card)
+
+	var gv := VBoxContainer.new()
+	gv.add_theme_constant_override("separation", 6)
+	gen_card.add_child(gv)
+
+	var ghdr := Label.new()
+	ghdr.text = "LIVING NAMED GENIUSES  (ACTIVE AURAS)"
+	ThemeFactory.apply_bold_font(ghdr, 11, Color(0.86, 0.72, 1.0))
+	gv.add_child(ghdr)
+
+	var gscroll := ScrollContainer.new()
+	gscroll.custom_minimum_size = Vector2(0, 150)
+	gscroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	gscroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	gv.add_child(gscroll)
+
+	soul_geniuses_box = VBoxContainer.new()
+	soul_geniuses_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	soul_geniuses_box.add_theme_constant_override("separation", 6)
+	gscroll.add_child(soul_geniuses_box)
+
+	# Lower full-width Living Chronicle Scrollable Book
+	var chron_panel := PanelContainer.new()
+	chron_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	chron_panel.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(Color(0.055, 0.058, 0.074, 0.95), Color(0.56, 0.48, 0.34, 0.48), 8, 12, 10))
+	smv.add_child(chron_panel)
+
+	var cv := VBoxContainer.new()
+	cv.add_theme_constant_override("separation", 6)
+	chron_panel.add_child(cv)
+
+	var chdr := Label.new()
+	chdr.text = "THE LIVING CHRONICLE  —  HISTORY WRITTEN BY YOUR CHOICES"
+	ThemeFactory.apply_bold_font(chdr, 11, Color(0.96, 0.86, 0.56))
+	cv.add_child(chdr)
+
+	var cscroll := ScrollContainer.new()
+	cscroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	cscroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	cv.add_child(cscroll)
+
+	soul_chronicle_box = VBoxContainer.new()
+	soul_chronicle_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	soul_chronicle_box.add_theme_constant_override("separation", 7)
+	cscroll.add_child(soul_chronicle_box)
+
+	# ── Poetic Era Awakening Vignette Modal (fires on Age Zoom-Outs!) ──
+	vignette_modal = _make_modal("A NEW EPOCH DAWNS", 740, 444, false)
+	vignette_modal.name = "EraVignetteModal"
+	vignette_modal.z_index = 84
+	var vigv: VBoxContainer = vignette_modal.get_node("Body")
+	vigv.add_theme_constant_override("separation", 11)
+
+	vignette_epoch_lbl = Label.new()
+	vignette_epoch_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ThemeFactory.apply_bold_font(vignette_epoch_lbl, 12, Color(0.58, 0.90, 1.0))
+	vigv.add_child(vignette_epoch_lbl)
+
+	vignette_headline_lbl = Label.new()
+	vignette_headline_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vignette_headline_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ThemeFactory.apply_display_font(vignette_headline_lbl, 26, Color(1.0, 0.92, 0.64))
+	vigv.add_child(vignette_headline_lbl)
+
+	var vig_well := PanelContainer.new()
+	vig_well.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vig_well.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(Color(0.06, 0.065, 0.085, 0.95), Color(0.80, 0.66, 0.34, 0.56), 8, 18, 16))
+	vigv.add_child(vig_well)
+
+	vignette_prose_lbl = Label.new()
+	vignette_prose_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vignette_prose_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vignette_prose_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	vignette_prose_lbl.add_theme_font_size_override("font_size", 15)
+	vignette_prose_lbl.add_theme_color_override("font_color", Color(0.94, 0.91, 0.84))
+	vig_well.add_child(vignette_prose_lbl)
+
+	vignette_retired_pill = PanelContainer.new()
+	vignette_retired_pill.name = "VignetteRetiredBanner"
+	vignette_retired_pill.add_theme_stylebox_override("panel", ThemeFactory.accent_card(Color(0.22, 0.09, 0.07, 0.94), Color(1.0, 0.48, 0.28, 0.92), true, 7, 12, 7))
+	vignette_retired_lbl = Label.new()
+	vignette_retired_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ThemeFactory.apply_bold_font(vignette_retired_lbl, 12, Color(1.0, 0.82, 0.68))
+	vignette_retired_pill.add_child(vignette_retired_lbl)
+	vigv.add_child(vignette_retired_pill)
+
+	vignette_awakened_pill = PanelContainer.new()
+	vignette_awakened_pill.name = "VignetteAwakenedBanner"
+	vignette_awakened_pill.add_theme_stylebox_override("panel", ThemeFactory.accent_card(Color(0.06, 0.17, 0.16, 0.94), Color(0.38, 0.92, 0.78, 0.92), true, 7, 12, 7))
+	vignette_awakened_lbl = Label.new()
+	vignette_awakened_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ThemeFactory.apply_bold_font(vignette_awakened_lbl, 12, Color(0.76, 1.0, 0.92))
+	vignette_awakened_pill.add_child(vignette_awakened_lbl)
+	vigv.add_child(vignette_awakened_pill)
+
+	var vig_go := Button.new()
+	vig_go.name = "VignetteContinueBtn"
+	vig_go.text = "LEAD HUMANITY FORWARD  ▶"
+	vig_go.custom_minimum_size = Vector2(0, 44)
+	ThemeFactory.apply_display_font(vig_go, 15, Color(1.0, 0.96, 0.84))
+	ThemeFactory.apply_button_style(vig_go, "gold")
+	vig_go.pressed.connect(func(): vignette_modal.visible = false)
+	vigv.add_child(vig_go)
+
 	extinction_ff_dialog = ConfirmationDialog.new()
 	extinction_ff_dialog.name = "ExtinctionFastForwardDialog"
 	extinction_ff_dialog.title = "Advance Until Extinction?"
@@ -3750,6 +4077,10 @@ func _build_modals() -> void:
 			tech_modal.visible = false
 		if deck_modal != null:
 			deck_modal.visible = false
+		if soul_modal != null:
+			soul_modal.visible = false
+		if vignette_modal != null:
+			vignette_modal.visible = false
 		if dev_panel != null:
 			dev_panel.visible = false
 		if dependent_modal != null:
@@ -4256,6 +4587,203 @@ func _refresh_dev_panel() -> void:
 		dev_ages_box.add_child(b)
 
 
+func open_soul_chronicle() -> void:
+	if soul_modal == null or state == null:
+		return
+	soul_modal.visible = not soul_modal.visible
+	if soul_modal.visible:
+		_refresh_soul_modal()
+
+
+func open_era_vignette(vignette: Dictionary) -> void:
+	if vignette_modal == null or vignette.is_empty():
+		return
+	vignette_epoch_lbl.text = String(vignette.get("epoch", "A NEW AGE")).to_upper()
+	vignette_headline_lbl.text = String(vignette.get("headline", "A New Chapter"))
+	vignette_prose_lbl.text = String(vignette.get("prose", ""))
+	var ret_txt := String(vignette.get("retired", ""))
+	vignette_retired_pill.visible = not ret_txt.is_empty()
+	vignette_retired_lbl.text = ret_txt
+	var awk_txt := String(vignette.get("awakened", ""))
+	vignette_awakened_pill.visible = not awk_txt.is_empty()
+	vignette_awakened_lbl.text = awk_txt
+	vignette_modal.visible = true
+
+
+func _add_ethos_axis_row(pos_name: String, neg_name: String, value: int, pos_col: Color, neg_col: Color) -> void:
+	var row := VBoxContainer.new()
+	row.add_theme_constant_override("separation", 3)
+	soul_ethos_box.add_child(row)
+
+	var hdr := HBoxContainer.new()
+	row.add_child(hdr)
+
+	var l_neg := Label.new()
+	l_neg.text = "%s%s" % [neg_name, " ★" if value <= -3 else ""]
+	l_neg.add_theme_font_size_override("font_size", 11)
+	l_neg.add_theme_color_override("font_color", neg_col if value < 0 else Color(0.64, 0.62, 0.58))
+	hdr.add_child(l_neg)
+
+	var mid := Label.new()
+	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mid.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mid.text = "%+d" % value
+	ThemeFactory.apply_bold_font(mid, 11, pos_col if value >= 3 else (neg_col if value <= -3 else Color(0.84, 0.80, 0.72)))
+	hdr.add_child(mid)
+
+	var l_pos := Label.new()
+	l_pos.text = "%s%s" % ["★ " if value >= 3 else "", pos_name]
+	l_pos.add_theme_font_size_override("font_size", 11)
+	l_pos.add_theme_color_override("font_color", pos_col if value > 0 else Color(0.64, 0.62, 0.58))
+	hdr.add_child(l_pos)
+
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(0, 7)
+	bar.min_value = -10.0
+	bar.max_value = 10.0
+	bar.value = float(value)
+	var fill_c := pos_col if value >= 0 else neg_col
+	ThemeFactory.style_progress_bar(bar, fill_c, Color(0.05, 0.055, 0.075, 0.96), Color(0.36, 0.34, 0.32, 0.45), 3)
+	row.add_child(bar)
+
+
+func _refresh_soul_modal() -> void:
+	if soul_modal == null or state == null or state.soul == null:
+		return
+	var age_data := state.data.get_age(state.current_age)
+	var prof := state.get_era_resource_profile()
+	soul_title_lbl.text = state.get_civilization_title()
+	soul_sub_lbl.text = "Age %d — %s  ·  Birthplace: %s  ·  Turn %d  ·  Era Resources: %s, %s, %s" % [
+		state.current_age,
+		String(age_data.get("name", "Dawn Age")),
+		String(state.current_region.get("name", "Earth")),
+		state.turn_number,
+		String(prof["food_name"]),
+		String(prof["mat_name"]),
+		String(prof["ins_name"]),
+	]
+
+	for ch in soul_ethos_box.get_children():
+		ch.queue_free()
+	_add_ethos_axis_row("Earth Stewards (+3)", "Titan Extractors (-3)", state.soul.stewardship, Color(0.36, 0.94, 0.64), Color(1.0, 0.62, 0.32))
+	_add_ethos_axis_row("Solidarity (+3)", "Vanguard Ambition (-3)", state.soul.solidarity, Color(0.54, 0.90, 1.0), Color(0.96, 0.56, 0.84))
+	_add_ethos_axis_row("Keepers of Memory (+3)", "Frontier Pioneers (-3)", state.soul.tradition, Color(1.0, 0.86, 0.44), Color(0.56, 0.82, 1.0))
+
+	for ch in soul_doctrines_box.get_children():
+		ch.queue_free()
+	var docs := state.soul.get_active_doctrines()
+	if docs.is_empty():
+		var hint := Label.new()
+		hint.text = "No Doctrine awakened yet — build signature structures or make defining dilemma choices to reach ±3 on any Ethos axis."
+		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		hint.custom_minimum_size = Vector2(460, 0)
+		hint.add_theme_font_size_override("font_size", 11)
+		hint.add_theme_color_override("font_color", Color(0.72, 0.70, 0.66))
+		soul_doctrines_box.add_child(hint)
+	else:
+		for d in docs:
+			var dc: Color = d["color"] as Color
+			var chip := ThemeFactory.make_chip("★ %s: %s" % [String(d["name"]), String(d["effect_short"])], Color(dc.r * 0.20, dc.g * 0.20, dc.b * 0.22, 0.94), Color(dc.r, dc.g, dc.b, 0.86), dc.lightened(0.22), 10, 8, 3)
+			soul_doctrines_box.add_child(chip)
+
+	for ch in soul_geniuses_box.get_children():
+		ch.queue_free()
+	if state.population.geniuses.is_empty():
+		var ng := Label.new()
+		ng.text = "No Living Named Geniuses currently walk among your people.\nBuild Storyteller Circles, Libraries, Universities, or nurture prodigies in Dilemmas — Living Geniuses radiate powerful passive Auras while alive, or can be sacrificed to shatter Tech Breakthrough Walls!"
+		ng.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		ng.add_theme_font_size_override("font_size", 11)
+		ng.add_theme_color_override("font_color", Color(0.76, 0.72, 0.82))
+		soul_geniuses_box.add_child(ng)
+	else:
+		for g in state.population.geniuses:
+			var gn := String(g["name"])
+			var gd := String(g["discipline"])
+			var card := PanelContainer.new()
+			card.add_theme_stylebox_override("panel", ThemeFactory.accent_card(Color(0.10, 0.08, 0.15, 0.94), Color(0.84, 0.64, 1.0, 0.80), true, 6, 10, 7))
+			soul_geniuses_box.add_child(card)
+			var gcv := VBoxContainer.new()
+			gcv.add_theme_constant_override("separation", 2)
+			card.add_child(gcv)
+			var gl1 := Label.new()
+			gl1.text = "★ %s  [%s]" % [gn, gd]
+			ThemeFactory.apply_bold_font(gl1, 12, Color(1.0, 0.90, 0.56))
+			gcv.add_child(gl1)
+			var gl2 := Label.new()
+			gl2.text = PopulationManager.get_genius_aura_text(gd)
+			gl2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			gl2.add_theme_font_size_override("font_size", 11)
+			gl2.add_theme_color_override("font_color", Color(0.62, 0.96, 0.82))
+			gcv.add_child(gl2)
+			var gl3 := Label.new()
+			gl3.text = CivilizationSoul.get_genius_quote(gn, gd)
+			gl3.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			gl3.add_theme_font_size_override("font_size", 10)
+			gl3.add_theme_color_override("font_color", Color(0.84, 0.80, 0.90))
+			gcv.add_child(gl3)
+
+	for ch in soul_chronicle_box.get_children():
+		ch.queue_free()
+	var entries: Array = state.soul.chronicle
+	if entries.is_empty():
+		var ce := Label.new()
+		ce.text = "Your chronicle has only just begun."
+		ce.add_theme_color_override("font_color", Color(0.72, 0.70, 0.66))
+		soul_chronicle_box.add_child(ce)
+	else:
+		# Show newest chapters first so the player's latest historic moments shine immediately!
+		for idx in range(entries.size() - 1, -1, -1):
+			var ent: Dictionary = entries[idx]
+			var kind := String(ent.get("kind", "era"))
+			var kcol := Color(0.96, 0.82, 0.40)
+			var ktag := "CHAPTER"
+			match kind:
+				"era":
+					kcol = Color(1.0, 0.86, 0.42)
+					ktag = "EPOCH"
+				"genius":
+					kcol = Color(0.82, 0.64, 1.0)
+					ktag = "GENIUS"
+				"ethos":
+					kcol = Color(0.42, 0.94, 0.72)
+					ktag = "DOCTRINE"
+				"golden_age":
+					kcol = Color(1.0, 0.92, 0.44)
+					ktag = "GOLDEN AGE"
+				"filter":
+					kcol = Color(0.46, 0.88, 1.0)
+					ktag = "FILTER DEFIED"
+				"dilemma":
+					kcol = Color(1.0, 0.68, 0.40)
+					ktag = "CHOICE"
+
+			var entry_card := PanelContainer.new()
+			entry_card.add_theme_stylebox_override("panel", ThemeFactory.accent_card(Color(0.075, 0.080, 0.102, 0.92), Color(kcol.r, kcol.g, kcol.b, 0.72), true, 6, 11, 7))
+			soul_chronicle_box.add_child(entry_card)
+
+			var evb := VBoxContainer.new()
+			evb.add_theme_constant_override("separation", 3)
+			entry_card.add_child(evb)
+
+			var eh := HBoxContainer.new()
+			eh.add_theme_constant_override("separation", 8)
+			evb.add_child(eh)
+			eh.add_child(ThemeFactory.make_chip("A%d · T%d · %s" % [int(ent.get("age", 1)), int(ent.get("turn", 1)), ktag], Color(kcol.r * 0.18, kcol.g * 0.18, kcol.b * 0.20, 0.92), Color(kcol.r, kcol.g, kcol.b, 0.65), kcol, 9, 6, 1))
+			var tl := Label.new()
+			tl.text = String(ent.get("title", ""))
+			tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			ThemeFactory.apply_bold_font(tl, 12, Color(0.98, 0.94, 0.84))
+			eh.add_child(tl)
+
+			var bl := Label.new()
+			bl.text = String(ent.get("body", ""))
+			bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			bl.add_theme_font_size_override("font_size", 11)
+			bl.add_theme_color_override("font_color", Color(0.84, 0.82, 0.76))
+			evb.add_child(bl)
+
+
 func _sync_modal_dim_backdrop() -> void:
 	if modal_dim_backdrop == null:
 		return
@@ -4263,6 +4791,8 @@ func _sync_modal_dim_backdrop() -> void:
 		(shop_modal != null and shop_modal.visible)
 		or (tech_modal != null and tech_modal.visible)
 		or (deck_modal != null and deck_modal.visible)
+		or (soul_modal != null and soul_modal.visible)
+		or (vignette_modal != null and vignette_modal.visible)
 		or (dilemma_modal != null and dilemma_modal.visible)
 		or (reform_modal != null and reform_modal.visible)
 		or (summary_modal != null and summary_modal.visible)

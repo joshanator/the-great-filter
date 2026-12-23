@@ -1401,6 +1401,129 @@ func _init() -> void:
 	if FileAccess.file_exists("user://test_deep_overhaul.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_deep_overhaul.json"))
 
+	# 7t. Depth, Soul & Era-Authentic Resources:
+	#     Warmth retirement in Age 7+, Season retirement on 3D Planet Earth (Age 9+),
+	#     Food retirement in Age 12 Uploaded Minds, Age 3-6 Civic Cohesion, Civilization Soul
+	#     Ethos/Doctrines/Titles/Chronicle/Save-Load, Living Genius Auras, Era Vignettes,
+	#     & 100% Painterly CardArt coverage across ALL 216 cards!
+	var save_soul := SaveManager.new("user://test_soul_overhaul.json")
+	var gs_s := GameState.new(data, save_soul, steam, 91919)
+	gs_s.start_new_run("mesopotamian_bend")
+
+	# Age 1 Warmth & Actions
+	var prof1 := gs_s.get_era_resource_profile()
+	_assert(bool(prof1["warmth_active"]) and not bool(prof1["seasons_active"]) and not bool(prof1["cohesion_active"]) and String(prof1["action_group"]) == "Tribal Actions",
+		"Age 1 profile: Warmth active, Seasons/Cohesion inactive, Tribal Actions label")
+	_assert(gs_s.soul.chronicle.size() >= 1, "Starting a new run writes founding chapter to Living Chronicle")
+
+	# Age 3-6 Civic Cohesion (Harmony vs Unrest) & Contextual Warmth!
+	gs_s.debug_jump_to_age(3)
+	gs_s.horizon.active_threats.clear()
+	var prof3_calm := gs_s.get_era_resource_profile()
+	_assert(not bool(prof3_calm["warmth_active"]) and bool(prof3_calm["cohesion_active"]) and String(prof3_calm["action_group"]) == "Civic Decrees",
+		"Age 3 temperate profile: Hearth Warmth hidden, Civic Cohesion active, Civic Decrees label")
+	gs_s.horizon.active_threats.append({"id": "vesuvius_eruption", "visual_tag": "ash", "active": false})
+	_assert(gs_s.is_warmth_relevant(), "Age 3 contextual Warmth re-activates when a Volcanic Winter / Cold threat appears on Horizon")
+	gs_s.horizon.active_threats.clear()
+	# Verify Civic Cohesion Harmony boosts Materials & Insight vs Unrest!
+	var p3_c := Vector2i(0, 0)
+	gs_s.hex_map.tiles[p3_c]["biome"] = "hills"
+	gs_s.hex_map.tiles[p3_c]["building_id"] = ""
+	gs_s.hex_map.place_structure(p3_c, data.get_card("bronze_smelter"), gs_s.tech_tree.discovered, data)
+	gs_s.hex_map.tiles[p3_c]["staffed_normals"] = 1
+	gs_s.population.normal_total = 12 # High pop raises Civic Strain above base Cohesion (3) -> Unrest!
+	var es3_unrest := gs_s.get_era_systems_status()
+	var y3_unrest := gs_s.get_projected_yields()
+	_assert(not bool(es3_unrest["cohesion_harmony"]), "High Age 3 population without civic halls triggers Civic Unrest")
+	gs_s.soul.shift(0, 4, 0, "Civic Charter", 2, 3) # Awaken Covenant of Solidarity (+2 Cohesion)
+	gs_s.population.spawn_genius("Society", 3) # Living Society Genius (+2 Cohesion)
+	gs_s.golden_age_turns = 2 # Golden Age (+3 Cohesion)
+	var es3_harm := gs_s.get_era_systems_status()
+	var y3_harm := gs_s.get_projected_yields()
+	_assert(bool(es3_harm["cohesion_harmony"]) and int(y3_harm["materials"]) > int(y3_unrest["materials"]),
+		"Civic Harmony + Living Society Genius + Solidarity boosts Age 3 output above Civic Unrest!")
+	gs_s.golden_age_turns = 0
+	gs_s.population.geniuses.clear()
+
+	# Age 7 Industrial: Warmth RETIRED FOREVER, National Programs active!
+	gs_s.debug_jump_to_age(7)
+	var prof7 := gs_s.get_era_resource_profile()
+	_assert(not bool(prof7["warmth_active"]) and bool(prof7["power_active"]) and bool(prof7["climate_active"]) and String(prof7["action_group"]) == "National Programs",
+		"Age 7 Industrial profile: Hearth Warmth RETIRED, Power + CO2 active, National Programs label")
+	_assert(int(gs_s.get_projected_yields()["warmth"]) == 0 and gs_s.get_effective_frost_intensity() == 0.0,
+		"Age 7 zeros out Warmth yield and Paleolithic frost overlay completely")
+
+	# Age 9 3D Planet Earth: Seasons & Granary Spoilage RETIRED, Planetary Protocols active!
+	gs_s.debug_jump_to_age(9)
+	var prof9 := gs_s.get_era_resource_profile()
+	_assert(not bool(prof9["warmth_active"]) and not bool(prof9["seasons_active"]) and not gs_s.is_agrarian_mechanics_active() and gs_s.get_food_storage_cap() == -1 and String(prof9["action_group"]) == "Planetary Protocols",
+		"Age 9 Planet Earth profile: Warmth & Seasons/Granary Spoilage RETIRED, Planetary Protocols active!")
+	var s_pre9 := gs_s.season_index
+	gs_s.resources["food"] = 120
+	gs_s.end_turn()
+	_assert(gs_s.season_index == s_pre9 and int(gs_s.last_dawn_summary.get("spoiled", 0)) == 0 and String(gs_s.last_dawn_summary.get("season_name", "")) == "",
+		"Age 9 End Turn on Planet Earth skips seasonal rotation and granary spoilage!")
+	gs_s.in_shop_phase = false
+
+	# Age 12 Consciousness Uploading: Biological Food RETIRED -> ∞ UPLOADED & Mass Harvest yields Exotic Mass!
+	gs_s.debug_jump_to_age(12)
+	gs_s.tech_tree.force_unlock("consciousness_uploading", 12)
+	var prof12 := gs_s.get_era_resource_profile()
+	_assert(bool(prof12["food_retired"]) and not bool(prof12["climate_active"]) and String(prof12["action_group"]) == "Cosmic Directives",
+		"Age 12 Uploaded profile: Biological Food RETIRED (∞ UPLOADED), Cosmic Directives active!")
+	var mat_pre_mh := int(gs_s.resources["materials"])
+	var food_pre_mh := int(gs_s.resources["food"])
+	gs_s.perform_tribal_action("forage")
+	_assert(int(gs_s.resources["materials"]) > mat_pre_mh + 20 and int(gs_s.resources["food"]) == food_pre_mh,
+		"Age 12 Uploaded Mass Harvest synthesizes Exotic Matter instead of obsolete Food!")
+
+	# Civilization Soul Doctrines, Living Genius Auras, Quotes, Era Vignettes & Save/Load!
+	gs_s.soul.reset()
+	gs_s.soul.shift(4, 0, 4, "Test Stewardship & Memory", 5, 12)
+	var active_docs := gs_s.soul.get_active_doctrines()
+	var doc_ids: Array[String] = []
+	for d in active_docs:
+		doc_ids.append(String(d["id"]))
+	_assert("earth_stewards" in doc_ids and "keepers_memory" in doc_ids, "Ethos shifts awaken Earth Stewards & Keepers of Memory Doctrines")
+	_assert(int(gs_s.get_max_hand_size_breakdown()["soul"]) == 1, "Keepers of Memory Doctrine grants +1 Max Hand Size")
+	var eng_g := gs_s.population.spawn_genius("Engineering", 7)
+	var comp_g := gs_s.population.spawn_genius("Compute", 12)
+	var auras := gs_s.population.get_living_genius_auras()
+	_assert(float(auras["materials_mult"]) >= 0.20 and float(auras["build_cost_discount"]) >= 0.10 and int(auras["alignment_bonus"]) >= 4,
+		"Living Named Geniuses radiate active passive Auras (Engineering +20% Mat/-10% Build, Compute +4 Align/+4 Compute)")
+	_assert(not CivilizationSoul.get_genius_quote(String(eng_g["name"]), "Engineering").is_empty() and not CivilizationSoul.get_genius_quote(String(comp_g["name"]), "Compute").is_empty(),
+		"Named Geniuses carry authentic historical quotes for Chronicle & Breakthroughs")
+	var all_vignettes_ok := true
+	for va in range(1, 13):
+		var v := CivilizationSoul.get_era_vignette(va, gs_s.get_civilization_title())
+		if String(v.get("headline", "")).is_empty() or String(v.get("prose", "")).is_empty():
+			all_vignettes_ok = false
+	_assert(all_vignettes_ok, "All 12 Ages define poetic Era Awakening Vignettes with headlines & prose")
+	# Era Vignette emits on complete_reformation!
+	var vig_emitted := [false]
+	gs_s.era_vignette_ready.connect(func(_v: Dictionary): vig_emitted[0] = true)
+	gs_s.debug_jump_to_age(6)
+	gs_s.awaiting_reformation = true
+	gs_s.complete_reformation("")
+	_assert(vig_emitted[0] and gs_s.current_age == 7, "complete_reformation emits era_vignette_ready when advancing into Age 7!")
+	# Save/Load restores CivilizationSoul axes & Chronicle!
+	var chron_cnt := gs_s.soul.chronicle.size()
+	gs_s.save_active_run()
+	var gs_s_rel := GameState.new(data, save_soul, steam, 91919)
+	_assert(gs_s_rel.restore_active_run() and gs_s_rel.soul.stewardship == 4 and gs_s_rel.soul.tradition == 4 and gs_s_rel.soul.chronicle.size() == chron_cnt,
+		"Save/Load restores Civilization Soul Ethos axes & Living Chronicle intact!")
+
+	# 100% Painterly CardArt Coverage Check across ALL 216 cards (ZERO missing art files!)
+	var missing_art := 0
+	for c in data.cards:
+		var art_key := CardArt._resolve_curated_art_key(c)
+		var art_path := "res://assets/cards/%s.jpg" % art_key
+		if not ResourceLoader.exists(art_path) and not FileAccess.file_exists(art_path):
+			missing_art += 1
+	_assert(missing_art == 0, "ALL %d cards resolve to valid painted art assets (0 flat fallbacks / 0 blank circles!)" % data.cards.size())
+	if FileAccess.file_exists("user://test_soul_overhaul.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_soul_overhaul.json"))
+
 	# 8. Smoke-load scenes/main.tscn (verifies all 3D visual scripts, shaders & HUD compile cleanly!)
 	var packed := load("res://scenes/main.tscn")
 	_assert(packed != null, "scenes/main.tscn loaded with zero GDScript or shader parse errors")

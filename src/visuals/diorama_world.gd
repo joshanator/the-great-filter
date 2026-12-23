@@ -288,6 +288,7 @@ func sync_visuals() -> void:
 	if state == null:
 		return
 	_sync_orbital_ring()
+	_apply_dynamic_sun_mood()
 
 	var is_globe := state.hex_map.is_globe
 	var ash_lvl := state.horizon.get_ash_intensity()
@@ -831,10 +832,40 @@ func _update_camera_transform() -> void:
 				cos(sun_yaw) * cos(sun_pitch)
 			).normalized()
 			sun_light.look_at_from_position(sun_dir * 20.0, Vector3.ZERO, Vector3.UP)
-			sun_light.light_energy = 1.08
 			if globe_fill_light != null:
 				globe_fill_light.look_at_from_position(-sun_dir * 20.0 + Vector3(0.0, 6.0, 0.0), Vector3.ZERO, Vector3.UP)
 		else:
 			sun_light.position = Vector3.ZERO
 			sun_light.rotation_degrees = Vector3(-46.0, 38.0, 0.0)
-			sun_light.light_energy = 0.88
+		_apply_dynamic_sun_mood()
+
+
+func _apply_dynamic_sun_mood() -> void:
+	if sun_light == null:
+		return
+	var is_globe := _is_globe_mode()
+	var base_energy := 1.08 if is_globe else 0.88
+	var sun_col := Color(1.0, 0.90, 0.74)
+	var fill_col := Color(0.45, 0.72, 1.0)
+	if state != null:
+		var is_ga := state.golden_age_turns > 0
+		var frost := state.get_effective_frost_intensity()
+		var heat_t := clampf(float(state.climate_heat) / 10.0, 0.0, 1.0)
+		if state.current_age >= 12:
+			sun_col = Color(0.96, 0.94, 1.0)
+			fill_col = Color(0.56, 0.88, 1.0)
+		elif state.current_age >= 9:
+			sun_col = Color(1.0, 0.95, 0.88)
+			fill_col = Color(0.42, 0.76, 1.0)
+		elif state.current_age == 7 and heat_t > 0.2:
+			sun_col = sun_col.lerp(Color(1.0, 0.78, 0.56), heat_t * 0.65)
+		if frost >= 0.45 and not is_globe:
+			sun_col = sun_col.lerp(Color(0.80, 0.90, 1.0), clampf(frost - 0.30, 0.0, 0.65))
+		if is_ga:
+			sun_col = sun_col.lerp(Color(1.0, 0.94, 0.66), 0.55)
+			fill_col = Color(1.0, 0.86, 0.46)
+			base_energy += 0.16
+	sun_light.light_color = sun_col
+	sun_light.light_energy = base_energy
+	if globe_fill_light != null:
+		globe_fill_light.light_color = fill_col
