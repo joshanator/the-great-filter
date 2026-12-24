@@ -28,6 +28,12 @@ var globe_neighbors: Dictionary = {} # Vector2i -> Array[Vector2i]
 var globe_normals: Dictionary = {} # Vector2i -> Vector3 (unit outward surface normal)
 var globe_corners_unit: Dictionary = {} # Vector2i -> Array[Vector3] (5 or 6 CCW unit-sphere corners)
 var globe_home_coord: Vector2i = Vector2i.ZERO
+var _irrigated_cache: Dictionary = {}
+var _irrigated_cache_dirty: bool = true
+
+
+func invalidate_irrigation_cache() -> void:
+	_irrigated_cache_dirty = true
 
 
 func generate(map_radius: int, region: Dictionary, rng: RandomNumberGenerator, preserve_capital: bool = false, target_age: int = 1) -> void:
@@ -36,6 +42,8 @@ func generate(map_radius: int, region: Dictionary, rng: RandomNumberGenerator, p
 	globe_normals.clear()
 	globe_corners_unit.clear()
 	globe_home_coord = Vector2i.ZERO
+	_irrigated_cache.clear()
+	_irrigated_cache_dirty = true
 	radius = map_radius
 	region_id = String(region.get("id", "east_african_rift"))
 	if not preserve_capital:
@@ -206,6 +214,7 @@ func zoom_out_for_new_age(new_radius: int, region: Dictionary, rng: RandomNumber
 
 	var old_radius := radius
 	radius = new_radius
+	_irrigated_cache_dirty = true
 	var weights: Dictionary = region.get("biome_weights", {
 		"plains": 0.36, "forest": 0.24, "hills": 0.18, "coast": 0.06
 	})
@@ -647,8 +656,10 @@ static func _is_water_chain_building(bid: String) -> bool:
 
 
 func get_irrigated_hexes() -> Dictionary:
-	# BFS from Irrigation Canals & Grand Aqueducts connected to natural Fresh Water (rivers/lakes):
+	# Cached BFS from Irrigation Canals & Grand Aqueducts connected to natural Fresh Water (rivers/lakes):
 	# connected canals/aqueducts chain Fresh Water & Rich Soil (3/3) outward to all 6 neighbors!
+	if not _irrigated_cache_dirty:
+		return _irrigated_cache
 	var connected_canals: Dictionary = {}
 	var queue: Array[Vector2i] = []
 	for c in tiles:
@@ -669,7 +680,9 @@ func get_irrigated_hexes() -> Dictionary:
 		for n in get_neighbors(cc):
 			if not _is_water_biome(String(tiles[n]["biome"])):
 				irrigated[n] = true
-	return irrigated
+	_irrigated_cache = irrigated
+	_irrigated_cache_dirty = false
+	return _irrigated_cache
 
 
 func is_canal_irrigated(coord: Vector2i) -> bool:
@@ -711,6 +724,7 @@ static func is_soil_farming_building(building_id: String) -> bool:
 
 
 func sync_irrigation_soil() -> void:
+	_irrigated_cache_dirty = true
 	var irr := get_irrigated_hexes()
 	for c in irr:
 		if tiles.has(c):
@@ -811,8 +825,11 @@ func can_place_structure(coord: Vector2i, card: Dictionary, discovered_techs: Di
 		return {"ok": true, "mode": "evolve", "reason": "", "refund_ratio": 0.5}
 
 	# Any higher-Age structure can cleanly Replace (overbuild) an outdated earlier-Age building with 25% salvage discount!
+	# Age 12 Transcendence Megaprojects are permanently protected from replacement.
 	if data != null:
 		var existing_card := data.get_card(existing_id)
+		if not String(existing_card.get("megaproject_id", "")).is_empty():
+			return {"ok": false, "mode": "", "reason": "Post-Human Megaprojects cannot be replaced!"}
 		var existing_age := int(existing_card.get("age", 1))
 		var new_age := int(card.get("age", 1))
 		if new_age > existing_age:
@@ -827,6 +844,7 @@ func place_structure(coord: Vector2i, card: Dictionary, discovered_techs: Dictio
 		return check
 
 	var tile: Dictionary = tiles[coord]
+	var prev_bid := String(tile.get("building_id", ""))
 	var mode := String(check["mode"])
 	if mode == "build":
 		tile["building_id"] = String(card["id"])
@@ -861,7 +879,7 @@ func place_structure(coord: Vector2i, card: Dictionary, discovered_techs: Dictio
 				cur_tot -= 1
 
 	tile["damaged"] = false
-	if _is_water_chain_building(String(card["id"])):
+	if _is_water_chain_building(String(card["id"])) or _is_water_chain_building(prev_bid):
 		sync_irrigation_soil()
 	return check
 
@@ -1773,6 +1791,8 @@ func generate_planet_globe(rng: RandomNumberGenerator, preserve_structures: Arra
 	tiles.clear()
 	river_edges.clear()
 	_river_edge_keys.clear()
+	_irrigated_cache.clear()
+	_irrigated_cache_dirty = true
 
 	var land_coords: Array[Vector2i] = []
 	for coord in globe_normals:

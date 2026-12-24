@@ -566,11 +566,50 @@ func start_new_run(chosen_region_id: String = "", p_ascension_tier: int = 0, p_c
 	max_ap = get_effective_max_ap()
 	ap = max_ap
 	deck.draw_opening_hand()
-	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, true, get_shop_discount(), bool(get_era_resource_profile().get("food_retired", false)))
+	_roll_dawn_shop(true)
 
 	_log("Humanity awakens in %s (Seed %s) with %d humans and bare hands!" % [String(current_region["name"]), get_seed_display_text(), start_humans], "info")
 	save_active_run()
 	state_changed.emit()
+
+
+func _get_missing_megaproject_cards() -> Array[String]:
+	## Soft-lock immunity: in Age 12, any discovered-yet-unbuilt Transcendence Megaproject with 0 copies
+	## in Draw/Hand/Discard is guaranteed to surface in the Dawn Shop!
+	var missing: Array[String] = []
+	if current_age < 12:
+		return missing
+	var mp_state: Dictionary = get_era_systems_status().get("megaprojects", {})
+	var all_deck := deck.get_all_deck_cards()
+	var specs := [
+		{"card_id": "dyson_collector", "mp_id": "dyson_swarm", "tech": "dyson_engineering"},
+		{"card_id": "matrioshka_brain", "mp_id": "matrioshka_brain", "tech": "consciousness_uploading"},
+		{"card_id": "transcendence_conduit", "mp_id": "transcendence_conduit", "tech": "dimensional_manifold"},
+	]
+	for sp in specs:
+		if bool(mp_state.get(String(sp["mp_id"]), false)):
+			continue
+		if not tech_tree.is_discovered(String(sp["tech"])):
+			continue
+		var cid := String(sp["card_id"])
+		if not (cid in all_deck):
+			missing.append(cid)
+	return missing
+
+
+func _roll_dawn_shop(reset_reroll: bool = true) -> void:
+	var mods := genome.get_modifiers()
+	var food_retired := bool(get_era_resource_profile().get("food_retired", false))
+	deck.roll_shop(
+		current_age,
+		tech_tree.discovered,
+		horizon.get_urgent_threats(),
+		int(mods["shop_freeze"]) > 0,
+		reset_reroll,
+		get_shop_discount(),
+		food_retired,
+		_get_missing_megaproject_cards()
+	)
 
 
 func mark_run_dirty() -> void:
@@ -2230,8 +2269,7 @@ func reroll_shop() -> Dictionary:
 		return {"ok": false, "reason": "Need %d %s to reroll" % [deck.reroll_cost, ulbl]}
 	resources[ukey] = int(resources.get(ukey, 0)) - deck.reroll_cost
 	deck.reroll_cost += 1
-	var mods := genome.get_modifiers()
-	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, false, get_shop_discount(), bool(get_era_resource_profile().get("food_retired", false)))
+	_roll_dawn_shop(false)
 	mark_run_dirty()
 	state_changed.emit()
 	return {"ok": true}
@@ -2517,8 +2555,13 @@ func end_turn() -> void:
 			var razed_coord := Vector2i.ZERO
 			if bool(ev.get("destroys_building", false)):
 				var built := hex_map.get_built_tiles()
-				if not built.is_empty():
-					var victim: Dictionary = built[rng.randi_range(0, built.size() - 1)]
+				var razeable: Array = []
+				for bt in built:
+					var bcard := data.get_card(String((bt as Dictionary).get("building_id", "")))
+					if String(bcard.get("megaproject_id", "")).is_empty():
+						razeable.append(bt)
+				if not razeable.is_empty():
+					var victim: Dictionary = razeable[rng.randi_range(0, razeable.size() - 1)]
 					razed_name = String(data.get_card(String(victim["building_id"])).get("name", "Building"))
 					razed_lv = maxi(1, int(victim.get("level", 1)))
 					razed_coord = victim.get("coord", Vector2i.ZERO) as Vector2i
@@ -2526,6 +2569,7 @@ func end_turn() -> void:
 					victim["level"] = 0
 					victim["staffed_normals"] = 0
 					victim["staffed_specialists"] = 0
+					hex_map.invalidate_irrigation_cache()
 					harvest_popup.emit(razed_coord, "✕ RAZED: %s!" % razed_name, Color(1.0, 0.32, 0.26))
 					enforce_hand_limit("building destroyed")
 			deck.inject_burden("burden_famine_panic")
@@ -2626,7 +2670,7 @@ func end_turn() -> void:
 		if drawn < turn_draw and deck.hand.size() >= max_h:
 			_log("Hand full (%d/%d) — skipped %d card draw%s!" % [deck.hand.size(), max_h, turn_draw - drawn, "s" if (turn_draw - drawn) != 1 else ""], "warn")
 	enforce_hand_limit()
-	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, true, get_shop_discount(), bool(get_era_resource_profile().get("food_retired", false)))
+	_roll_dawn_shop(true)
 	hex_map.update_frost_overlay(get_effective_frost_intensity())
 	in_shop_phase = true
 
@@ -2852,7 +2896,7 @@ func complete_reformation(chosen_relic_id: String) -> void:
 	deck.draw_hand(int(tech_eff["hand_size_bonus"]), true, get_max_hand_size())
 	enforce_hand_limit()
 	var dawn_prof := get_era_resource_profile()
-	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, true, get_shop_discount(), bool(dawn_prof.get("food_retired", false)))
+	_roll_dawn_shop(true)
 	tech_tree.ensure_active_tech(current_age)
 	# Era Dawn Provision: ensures entering a new Age feels like an exciting launchpad instead of a 35%-output stall!
 	var dawn_mat := 4 * current_age
@@ -3076,8 +3120,7 @@ func debug_jump_to_age(target_age: int) -> bool:
 	horizon.seed_age_threats(current_age)
 	hex_map.update_frost_overlay(get_effective_frost_intensity())
 
-	var mods := genome.get_modifiers()
-	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, true, get_shop_discount(), bool(get_era_resource_profile().get("food_retired", false)))
+	_roll_dawn_shop(true)
 	tech_tree.ensure_active_tech(current_age)
 	max_ap = get_effective_max_ap()
 	ap = max_ap
@@ -3182,9 +3225,14 @@ func _apply_accumulated_insight() -> void:
 				var uc_s := String(uc_id)
 				var uc := data.get_card(uc_s)
 				if not String(uc.get("megaproject_id", "")).is_empty():
-					var to_hand := deck.add_card_to_hand(uc_s, get_max_hand_size())
-					_log("★ MEGAPROJECT BLUEPRINT READY: %s added to your %s!" % [String(uc["name"]), "hand" if to_hand else "Discard pile"], "gold")
-					tile_event_triggered.emit("MEGAPROJECT BLUEPRINT!", "%s unlocked and added to your deck!" % String(uc["name"]), "gold")
+					var to_hand := false
+					if deck.hand.size() < get_max_hand_size():
+						deck.hand.append(uc_s)
+						to_hand = true
+					else:
+						deck.draw_pile.push_front(uc_s)
+					_log("★ MEGAPROJECT BLUEPRINT READY: %s added to %s!" % [String(uc["name"]), "your hand" if to_hand else "top of Draw Pile (ready next Dawn!)"], "gold")
+					tile_event_triggered.emit("MEGAPROJECT BLUEPRINT!", "%s unlocked and added to %s!" % [String(uc["name"]), "your hand" if to_hand else "top of your Draw Pile"], "gold")
 				elif not proto_granted and int(t.get("age", 1)) >= 2 and String(uc.get("type", "")) == "STRUCTURE":
 					deck.draw_pile.push_front(uc_s)
 					proto_granted = true
@@ -3612,6 +3660,7 @@ func decommission_tile(coord: Vector2i) -> Dictionary:
 	t["level"] = 0
 	t["staffed_normals"] = 0
 	t["staffed_specialists"] = 0
+	hex_map.invalidate_irrigation_cache()
 	var mat_gain := int(info["materials"])
 	resources["materials"] = int(resources.get("materials", 0)) + mat_gain
 	var cname := String(info["card_name"])
@@ -4237,6 +4286,7 @@ func restore_active_run() -> bool:
 	for re in hm.get("river_edges", []):
 		if re is Array and re.size() >= 4:
 			hex_map.register_river_edge(Vector2i(int(re[0]), int(re[1])), Vector2i(int(re[2]), int(re[3])))
+	hex_map.invalidate_irrigation_cache()
 
 	# Restore Population
 	var pm: Dictionary = snap.get("population", {})

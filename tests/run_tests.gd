@@ -3757,6 +3757,117 @@ func _init() -> void:
 	_assert(r_phx == "art_bronze_phalanx" and r_clk == "art_medieval_clocktower" and r_fib == "art_info_subsea_fiber" and r_mag == "art_singularity_maglev" and r_kui == "art_interplanetary_kuiper" and r_tor == "art_interplanetary_kuiper",
 		"5 landmark structures & Torchship Armada route cleanly to their new bespoke paintings (%s | %s | %s | %s | %s)!" % [r_phx, r_clk, r_fib, r_mag, r_kui])
 
+	# 7by. Iteration 58 — Age 12 Transcendence Soft-Lock Immunity, Overflow Megaproject Top-of-Draw Delivery, Recursive Auto-Research & Cached Irrigation!
+	var save58 := SaveManager.new("user://test_iter58_save.json")
+	save58.reset_all()
+	var gs58 := GameState.new(data, save58, steam, 585858)
+	gs58.start_new_run("mesopotamian_bend", 0, 585858)
+	gs58.debug_jump_to_age(12)
+	gs58.in_shop_phase = false
+	# Ensure dyson_engineering prereqs are discovered, but dyson_engineering itself is not yet discovered
+	gs58.tech_tree.discovered.erase("dyson_engineering")
+	gs58.tech_tree.force_unlock("orbital_solar_beaming", 1)
+	gs58.tech_tree.force_unlock("lunar_he3_mining", 1)
+	gs58.deck.draw_pile.erase("dyson_collector")
+	gs58.deck.hand.erase("dyson_collector")
+	gs58.deck.discard_pile.erase("dyson_collector")
+	# Fill hand to exact max cap before completing dyson_engineering!
+	var max_h58 := gs58.get_max_hand_size()
+	while gs58.deck.hand.size() < max_h58:
+		gs58.deck.hand.append("forager_camp")
+	gs58.select_active_tech("dyson_engineering")
+	gs58.resources["insight"] = 500
+	gs58._apply_accumulated_insight()
+	var mp_top_ok58 := gs58.tech_tree.is_discovered("dyson_engineering") and (not gs58.deck.draw_pile.is_empty()) and gs58.deck.draw_pile[0] == "dyson_collector" and gs58.deck.hand.size() <= max_h58
+	_assert(mp_top_ok58,
+		"Overflow Age 12 Megaproject Blueprint goes straight to top of Draw Pile (draw[0]=%s, hand=%d/%d) instead of Discard!" % [
+			gs58.deck.draw_pile[0] if not gs58.deck.draw_pile.is_empty() else "empty", gs58.deck.hand.size(), max_h58
+		])
+
+	# Remove dyson_collector from all piles (simulating lost card) -> Dawn Shop MUST guarantee surfacing it!
+	gs58.deck.draw_pile.erase("dyson_collector")
+	gs58.deck.hand.erase("dyson_collector")
+	gs58.deck.discard_pile.erase("dyson_collector")
+	gs58.deck.shop_offers.clear()
+	gs58._roll_dawn_shop(true)
+	var mp_in_shop58 := false
+	for off58 in gs58.deck.shop_offers:
+		if String((off58 as Dictionary).get("card_id", "")) == "dyson_collector":
+			mp_in_shop58 = true
+			break
+	_assert(mp_in_shop58,
+		"Age 12 Dawn Shop guarantees surfacing any discovered-yet-unbuilt Megaproject with 0 copies in deck (100% soft-lock proof)!")
+
+	# Place Dyson Swarm on a valid Age 12 globe tile -> verify replacement protection & _get_missing_megaproject_cards clears it
+	var dyson_card58 := data.get_card("dyson_collector")
+	var dyson_coord58 := Vector2i(999, 999)
+	for c58 in gs58.hex_map.tiles:
+		var t58: Dictionary = gs58.hex_map.tiles[c58]
+		if String(t58.get("building_id", "")).is_empty() and bool(gs58.hex_map.can_place_structure(c58, dyson_card58, gs58.tech_tree.discovered, data).get("ok", false)):
+			dyson_coord58 = c58
+			break
+	var placed58 := gs58.hex_map.place_structure(dyson_coord58, dyson_card58, gs58.tech_tree.discovered, data)
+	var fake_age13 := dyson_card58.duplicate(true)
+	fake_age13["id"] = "future_test_overbuild"
+	fake_age13["age"] = 13
+	var repl_chk58 := gs58.hex_map.can_place_structure(dyson_coord58, fake_age13, gs58.tech_tree.discovered, data)
+	var missing_after58 := gs58._get_missing_megaproject_cards()
+	_assert(bool(placed58.get("ok", false)) and (not bool(repl_chk58.get("ok", true))) and (not ("dyson_collector" in missing_after58)),
+		"Constructed Age 12 Megaprojects are protected from replacement and removed from missing-blueprint recovery!")
+
+	# Recursive Keystone & Age 12 Megaproject auto-research check
+	var tt58 := TechTree.new(data)
+	tt58.force_unlock("foraging_lore", 1)
+	tt58.force_unlock("stone_knapping", 1)
+	tt58.force_unlock("controlled_fire", 1)
+	tt58.force_unlock("spoken_language", 1)
+	tt58.active_tech_id = ""
+	tt58.ensure_active_tech(3)
+	var pick_a3 := tt58.active_tech_id
+	# Direct/recursive prereqs of Age 3 keystones (bronze_alloy, cuneiform_writing, early_mathematics, tin_trade_routes):
+	# pottery_storage -> copper_smelting -> bronze_alloy; agriculture -> village_governance -> cuneiform_writing; etc.
+	var valid_a3_ancestors := ["agriculture", "pottery_storage", "village_governance", "counting_tally", "early_calendar", "river_barges", "cuneiform_writing"]
+	var tt58_12 := TechTree.new(data)
+	for td58 in data.techs:
+		var tid58 := String(td58["id"])
+		if int(td58.get("age", 1)) <= 11:
+			tt58_12.force_unlock(tid58, 1)
+	tt58_12.active_tech_id = ""
+	tt58_12.ensure_active_tech(12)
+	_assert((pick_a3 in valid_a3_ancestors) and tt58_12.active_tech_id == "dyson_engineering",
+		"TechTree.ensure_active_tech() walks recursive Keystone ancestors (Age 3=%s) and prioritizes Age 12 Victory Megaprojects (Age 12=%s)!" % [pick_a3, tt58_12.active_tech_id])
+
+	# Cached HexMap irrigation invalidation check on build & decommission
+	var gs58_irr := GameState.new(data, save58, steam, 585859)
+	gs58_irr.start_new_run("mesopotamian_bend", 0, 585859)
+	gs58_irr.in_shop_phase = false
+	var canal_c58 := Vector2i(999, 999)
+	var dry_nb58 := Vector2i(999, 999)
+	for c58i in gs58_irr.hex_map.tiles:
+		var ti58: Dictionary = gs58_irr.hex_map.tiles[c58i]
+		if String(ti58["biome"]) in ["plains", "forest"] and String(ti58["building_id"]).is_empty() and gs58_irr.hex_map.is_natural_freshwater(c58i):
+			for nb58 in gs58_irr.hex_map.get_neighbors(c58i):
+				var nbt58: Dictionary = gs58_irr.hex_map.tiles[nb58]
+				if not (String(nbt58["biome"]) in ["ocean", "lake"]) and not gs58_irr.hex_map.is_natural_freshwater(nb58):
+					canal_c58 = c58i
+					dry_nb58 = nb58
+					break
+			if canal_c58.x != 999:
+				break
+	var irr_cache_ok58 := true
+	if canal_c58.x != 999:
+		var pre_fw58 := gs58_irr.hex_map.is_freshwater(dry_nb58)
+		gs58_irr.hex_map.place_structure(canal_c58, data.get_card("irrigation_canal"), gs58_irr.tech_tree.discovered, data)
+		var mid_fw58 := gs58_irr.hex_map.is_freshwater(dry_nb58)
+		gs58_irr.decommission_tile(canal_c58)
+		var post_fw58 := gs58_irr.hex_map.is_freshwater(dry_nb58)
+		irr_cache_ok58 = (not pre_fw58) and mid_fw58 and (not post_fw58)
+	_assert(irr_cache_ok58,
+		"Cached HexMap.get_irrigated_hexes() immediately updates on canal build and invalidates cleanly on decommission!")
+	for p58 in ["user://test_iter58_save.json", "user://test_iter58_save.json.bak", "user://test_iter58_save.json.tmp"]:
+		if FileAccess.file_exists(p58):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(p58))
+
 
 	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD, GenomeUI, SettingsModal, CodexModal & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script

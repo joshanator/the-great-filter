@@ -100,19 +100,18 @@ static func write_json_atomic(path: String, text: String, keep_backup: bool = tr
 
 	var abs_target := ProjectSettings.globalize_path(path)
 	var abs_tmp := ProjectSettings.globalize_path(tmp_path)
-	if keep_backup and FileAccess.file_exists(path) and not _parse_json_dict(path).is_empty():
-		var abs_bak := ProjectSettings.globalize_path(path + ".bak")
+	if keep_backup and FileAccess.file_exists(path):
 		var old_f := FileAccess.open(path, FileAccess.READ)
 		if old_f != null:
 			var old_txt := old_f.get_as_text()
 			old_f.close()
-			var bf := FileAccess.open(path + ".bak", FileAccess.WRITE)
-			if bf != null:
-				bf.store_string(old_txt)
-				bf.flush()
-				bf.close()
-		elif FileAccess.file_exists(abs_bak):
-			pass
+			if not old_txt.strip_edges().is_empty():
+				var parsed_old: Variant = JSON.parse_string(old_txt)
+				if typeof(parsed_old) == TYPE_DICTIONARY and not (parsed_old as Dictionary).is_empty():
+					var bf := FileAccess.open(path + ".bak", FileAccess.WRITE)
+					if bf != null:
+						bf.store_string(old_txt)
+						bf.close()
 
 	var err := DirAccess.rename_absolute(abs_tmp, abs_target)
 	if err != OK:

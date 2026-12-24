@@ -302,7 +302,7 @@ func _has_card_anywhere(card_id: String) -> bool:
 	return (card_id in draw_pile) or (card_id in hand) or (card_id in discard_pile) or (card_id in exhaust_pile)
 
 
-func roll_shop(current_age: int, discovered_techs: Dictionary, urgent_threats: Array, extra_slot: bool = false, reset_reroll: bool = true, shop_discount: float = 0.0, food_retired: bool = false) -> void:
+func roll_shop(current_age: int, discovered_techs: Dictionary, urgent_threats: Array, extra_slot: bool = false, reset_reroll: bool = true, shop_discount: float = 0.0, food_retired: bool = false, guaranteed_cards: Array[String] = []) -> void:
 	if reset_reroll:
 		reroll_cost = 2
 
@@ -324,6 +324,15 @@ func roll_shop(current_age: int, discovered_techs: Dictionary, urgent_threats: A
 
 	shop_offers = preserved_frozen
 	var slot_count := 4 + (1 if extra_slot else 0)
+	for gcid in guaranteed_cards:
+		if shop_offers.size() >= slot_count:
+			break
+		if gcid.is_empty() or _shop_has_card(gcid):
+			continue
+		if data.get_card(gcid).is_empty():
+			continue
+		_append_shop_offer(gcid, shop_discount, food_retired)
+
 	var odds: Dictionary = get_shop_rarity_odds(current_age)
 
 	var pools: Dictionary = {

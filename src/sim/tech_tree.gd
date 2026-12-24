@@ -165,19 +165,39 @@ func ensure_active_tech(current_age: int) -> void:
 	if avail.is_empty():
 		active_tech_id = ""
 		return
-	# Collect direct prerequisites of any unresearched current-Age Keystone so auto-research naturally drives Era progression!
+	# Collect full recursive prerequisite chains of unresearched current-Age Keystones
+	# (and Age 12 Victory Megaproject techs) so auto-research cleanly unlocks deep Era paths!
+	var goal_ids: Dictionary = {}
 	var ks_prereqs: Dictionary = {}
+	var stack: Array[String] = []
+	if current_age >= 12:
+		for mp_tid in ["dyson_engineering", "consciousness_uploading", "dimensional_manifold"]:
+			if not is_discovered(mp_tid):
+				goal_ids[mp_tid] = true
+				stack.append(mp_tid)
 	for t_all in data.techs:
-		if int(t_all.get("age", 1)) == current_age and bool(t_all.get("keystone", false)) and not is_discovered(String(t_all["id"])):
-			for pre in t_all.get("prereqs", []):
-				ks_prereqs[String(pre)] = true
+		var tid_all := String(t_all["id"])
+		if int(t_all.get("age", 1)) == current_age and bool(t_all.get("keystone", false)) and not is_discovered(tid_all):
+			if not goal_ids.has(tid_all):
+				stack.append(tid_all)
+	while not stack.is_empty():
+		var cur_tid: String = stack.pop_back()
+		var td := data.get_tech(cur_tid)
+		for pre in td.get("prereqs", []):
+			var pre_s := String(pre)
+			if not is_discovered(pre_s) and not ks_prereqs.has(pre_s):
+				ks_prereqs[pre_s] = true
+				stack.append(pre_s)
+
 	var best_id := String(avail[0]["id"])
 	var best_score := -999999
 	for t in avail:
 		var tid := String(t["id"])
 		var tage := int(t.get("age", 1))
 		var tier := 100
-		if tage == current_age and bool(t.get("keystone", false)):
+		if goal_ids.has(tid):
+			tier = 500
+		elif tage == current_age and bool(t.get("keystone", false)):
 			tier = 400
 		elif ks_prereqs.has(tid):
 			tier = 300
