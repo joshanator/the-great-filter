@@ -1694,6 +1694,82 @@ func _init() -> void:
 	if FileAccess.file_exists("user://test_iter3.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter3.json"))
 
+	# 7e. Iteration 4 Steam Ship-Readiness: Outdated Card Recycling, Auto-Staff QoL, SettingsManager, SettingsModal & Achievements Gallery
+	var save_i4 := SaveManager.new("user://test_iter4.json")
+	save_i4.reset_all()
+	var gs_i4 := GameState.new(data, save_i4, steam, 55443)
+	gs_i4.start_new_run("east_african_rift", 1)
+	gs_i4.auto_staff_on_build = true
+	# Verify Auto-Staff on Build staffs 1 matching Normal worker automatically on a new Forager Camp!
+	var camp_hi := -1
+	for i in range(gs_i4.deck.hand.size()):
+		if gs_i4.deck.hand[i] == "forager_camp":
+			camp_hi = i
+			break
+	var build_c := Vector2i(999, 999)
+	for c in gs_i4.hex_map.tiles:
+		var t: Dictionary = gs_i4.hex_map.tiles[c]
+		if String(t["building_id"]).is_empty() and String(t["biome"]) in ["plains", "forest"] and not HexMap.is_dangerous_feature(String(t.get("feature", ""))):
+			build_c = c
+			break
+	if camp_hi >= 0 and build_c != Vector2i(999, 999):
+		var pres := gs_i4.play_card(camp_hi, build_c)
+		_assert(bool(pres["ok"]) and int(gs_i4.hex_map.get_tile(build_c)["staffed_normals"]) == 1,
+			"Auto-Staff on Build QoL automatically assigns 1 matching idle Normal to newly built Forager Camp!")
+
+	# Verify Outdated Card Recycling (0 AP, burns obsolete Age 1 card in Age 7 for Salvage Mat + +5% GA!)
+	gs_i4.debug_jump_to_age(7)
+	gs_i4.finish_shop_phase()
+	gs_i4.deck.hand.clear()
+	gs_i4.deck.hand.append("forager_camp")
+	var rec_info := gs_i4.get_recycle_info(0)
+	_assert(bool(rec_info["can_recycle"]) and int(rec_info["ap_cost"]) == 0 and int(rec_info["mat_gain"]) == 8,
+		"Age 1 Forager Camp in Age 7 is recyclable for 0 AP -> +8 Salvage Materials & +5% GA!")
+	var mat_b4 := int(gs_i4.resources["materials"])
+	gs_i4.golden_age_turns = 0
+	gs_i4.golden_age_meter = 10
+	var ga_b4 := gs_i4.golden_age_meter
+	var rec_res := gs_i4.recycle_hand_card(0)
+	_assert(bool(rec_res["ok"]) and gs_i4.deck.hand.is_empty() and ("forager_camp" in gs_i4.deck.exhaust_pile) and int(gs_i4.resources["materials"]) == mat_b4 + 8 and gs_i4.golden_age_meter >= ga_b4 + 5,
+		"recycle_hand_card() permanently burns outdated card, grants +8 Materials & >= +5% Golden Age Momentum!")
+
+	# Verify ACH_FILTER_ASCENDED unlocks on Age 6+ Filter II run and CodexModal renders Achievements tab
+	var rs4 := RunScorer.score_and_commit_run(gs_i4, data.get_threat("climate_tipping"), save_i4, steam, false)
+	_assert("ACH_FILTER_ASCENDED" in save_i4.steam_achievements and RunScorer.ACHIEVEMENT_CATALOG.size() == 12,
+		"Reaching Age 7 on Filter II unlocks ACH_FILTER_ASCENDED in 12-achievement Steam catalog!")
+	var codex_ach := CodexModal.new()
+	codex_ach.bind(data, save_i4)
+	codex_ach._build_ui()
+	codex_ach.open("achievements")
+	_assert(codex_ach._content_box.get_child_count() > 0,
+		"CodexModal renders 4th Steam Achievements Gallery tab cleanly!")
+	codex_ach.free()
+
+	# Verify SettingsManager save/load persistence & SettingsModal instantiation
+	var sm_path := "user://test_settings_i4.json"
+	var sm := SettingsManager.new(sm_path)
+	sm.sfx_muted = true
+	sm.sfx_volume = 0.45
+	sm.screen_shake = false
+	sm.camera_speed = 1.6
+	sm.auto_staff_on_build = true
+	sm.save_settings()
+	var sm_rel := SettingsManager.new(sm_path)
+	sm_rel.load_settings()
+	_assert(sm_rel.sfx_muted and absf(sm_rel.sfx_volume - 0.45) < 0.01 and not sm_rel.screen_shake and absf(sm_rel.camera_speed - 1.6) < 0.01 and sm_rel.auto_staff_on_build,
+		"SettingsManager persists SFX volume/mute, Screen Shake, Camera Speed, and Auto-Staff QoL to disk!")
+	var smod := SettingsModal.new()
+	smod._build_ui()
+	smod.bind(sm_rel)
+	smod.open()
+	_assert(smod.visible and SettingsModal.HOTKEYS.size() >= 14,
+		"SettingsModal instantiates with full Steam controls & 16-entry PC keyboard shortcut reference!")
+	smod.free()
+	if FileAccess.file_exists(sm_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(sm_path))
+	if FileAccess.file_exists("user://test_iter4.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter4.json"))
+
 	# 8. Smoke-load scenes/main.tscn (verifies all 3D visual scripts, shaders & HUD compile cleanly!)
 	var packed := load("res://scenes/main.tscn")
 	_assert(packed != null, "scenes/main.tscn loaded with zero GDScript or shader parse errors")

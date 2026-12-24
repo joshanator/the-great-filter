@@ -7,6 +7,7 @@ extends Node
 var data: DataLoader
 var profile_mgr: ProfileManager
 var save: SaveManager
+var settings: SettingsManager
 var steam: SteamBridge
 var state: GameState
 
@@ -24,6 +25,7 @@ var home_screen: HomeScreen
 var main_hud: MainHUD
 var genome_ui: GenomeUI
 var codex_modal: CodexModal
+var settings_modal: SettingsModal
 
 
 func _ready() -> void:
@@ -38,6 +40,8 @@ func _ready() -> void:
 
 	save = SaveManager.new(profile_mgr.get_save_path(String(active_p["id"])))
 	save.load_save()
+	settings = SettingsManager.new()
+	settings.load_settings()
 	steam = SteamBridge.new()
 	steam.initialize()
 
@@ -86,6 +90,14 @@ func _ready() -> void:
 	ui_layer.add_child(codex_modal)
 	codex_modal.bind(data, save)
 
+	settings_modal = SettingsModal.new()
+	settings_modal.name = "SettingsModal"
+	ui_layer.add_child(settings_modal)
+	settings_modal.bind(settings, sfx)
+
+	settings.settings_changed.connect(_apply_user_settings)
+	_apply_user_settings()
+
 	# Wire procedural SFX to key game simulation milestones & events
 	state.tech_discovered.connect(func(_t: Dictionary, eureka: bool, _by: String): sfx.play("eureka" if eureka else "discover"))
 	state.milestone_unlocked.connect(func(_title: String, _ep: int): sfx.play("milestone"))
@@ -99,12 +111,14 @@ func _ready() -> void:
 	home_screen.new_run_requested.connect(_start_fresh_run)
 	home_screen.open_genome_requested.connect(_show_genome_screen)
 	home_screen.open_codex_requested.connect(_open_codex)
+	home_screen.open_settings_requested.connect(_open_settings)
 	home_screen.profile_changed.connect(_on_profile_changed)
 	home_screen.quit_requested.connect(func(): get_tree().quit())
 
 	main_hud.open_genome_requested.connect(_show_genome_screen)
 	main_hud.open_home_requested.connect(_show_home_screen)
 	main_hud.open_codex_requested.connect(_open_codex)
+	main_hud.open_settings_requested.connect(_open_settings)
 	main_hud.card_selected_for_preview.connect(diorama_world.set_preview_card)
 	diorama_world.globe_mode_changed.connect(_on_globe_mode_changed)
 	state.state_changed.connect(_update_era_atmosphere)
@@ -116,6 +130,34 @@ func _ready() -> void:
 
 	# Boot onto the atmospheric Home Screen & Profile Manager!
 	_show_home_screen()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey:
+		var ke := event as InputEventKey
+		if ke.pressed and not ke.echo and ke.keycode == KEY_F1:
+			if settings_modal != null:
+				if settings_modal.visible:
+					settings_modal.close()
+				else:
+					_open_settings()
+				get_viewport().set_input_as_handled()
+
+
+func _apply_user_settings() -> void:
+	if settings == null:
+		return
+	if sfx != null and sfx.has_method("apply_settings"):
+		sfx.apply_settings(settings)
+	if diorama_world != null:
+		diorama_world.apply_settings(settings)
+	if state != null:
+		state.auto_staff_on_build = settings.auto_staff_on_build
+
+
+func _open_settings() -> void:
+	if settings_modal != null:
+		settings_modal.open()
 
 
 func _on_globe_mode_changed(_is_globe: bool) -> void:

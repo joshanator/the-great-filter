@@ -8,6 +8,7 @@ signal continue_run_requested()
 signal new_run_requested(region_id: String, ascension_tier: int)
 signal open_genome_requested()
 signal open_codex_requested(tab: String)
+signal open_settings_requested()
 signal profile_changed(profile_id: String)
 signal quit_requested()
 
@@ -459,13 +460,28 @@ func _build_ui() -> void:
 	codex_btn.pressed.connect(func(): open_codex_requested.emit("archive"))
 	meta_row.add_child(codex_btn)
 
+	var sys_row := HBoxContainer.new()
+	sys_row.add_theme_constant_override("separation", 8)
+	left.add_child(sys_row)
+
+	var settings_btn := Button.new()
+	settings_btn.name = "HomeSettingsBtn"
+	settings_btn.text = "Settings & Controls (F1)"
+	settings_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	settings_btn.custom_minimum_size = Vector2(0, 32)
+	settings_btn.add_theme_font_size_override("font_size", 12)
+	ThemeFactory.apply_button_style(settings_btn, "ghost")
+	settings_btn.pressed.connect(func(): open_settings_requested.emit())
+	sys_row.add_child(settings_btn)
+
 	var quit_btn := Button.new()
 	quit_btn.name = "QuitBtn"
 	quit_btn.text = "Quit to Desktop"
-	quit_btn.custom_minimum_size = Vector2(0, 30)
+	quit_btn.custom_minimum_size = Vector2(154, 32)
+	quit_btn.add_theme_font_size_override("font_size", 12)
 	ThemeFactory.apply_button_style(quit_btn, "ghost")
 	quit_btn.pressed.connect(func(): quit_requested.emit())
-	left.add_child(quit_btn)
+	sys_row.add_child(quit_btn)
 
 	# Vertical Divider
 	cols.add_child(VSeparator.new())

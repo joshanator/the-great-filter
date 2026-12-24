@@ -11,12 +11,13 @@ var _panel: PanelContainer
 var _tab_archive_btn: Button
 var _tab_hall_btn: Button
 var _tab_tech_btn: Button
+var _tab_ach_btn: Button
 var _summary_lbl: Label
 var _filter_row: HBoxContainer
 var _content_box: VBoxContainer
 var _scroll: ScrollContainer
 
-var _active_tab: String = "archive" # "archive" | "hall" | "techs"
+var _active_tab: String = "archive" # "archive" | "hall" | "techs" | "achievements"
 var _age_filter: int = 0            # 0 = All Ages, 1..12 = specific Age
 
 
@@ -138,6 +139,16 @@ func _build_ui() -> void:
 	)
 	tabs.add_child(_tab_tech_btn)
 
+	_tab_ach_btn = Button.new()
+	_tab_ach_btn.text = "ACHIEVEMENTS"
+	_tab_ach_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tab_ach_btn.custom_minimum_size = Vector2(0, 36)
+	_tab_ach_btn.pressed.connect(func():
+		_active_tab = "achievements"
+		refresh()
+	)
+	tabs.add_child(_tab_ach_btn)
+
 	# Summary strip + Age filter pills
 	_summary_lbl = Label.new()
 	_summary_lbl.add_theme_font_size_override("font_size", 12)
@@ -171,13 +182,15 @@ func refresh() -> void:
 	for sid in save.threats_survived_archive:
 		seen_th[String(sid)] = true
 
-	_tab_archive_btn.text = "EXTINCTION ARCHIVE (%d / %d)" % [seen_th.size(), total_th]
-	_tab_hall_btn.text = "HALL OF CIVILIZATIONS (%d Runs)" % save.run_history.size()
-	_tab_tech_btn.text = "CHRONICLE OF SCIENCE (%d / %d)" % [save.tech_chronicle.size(), data.techs.size()]
+	_tab_archive_btn.text = "ARCHIVE (%d/%d)" % [seen_th.size(), total_th]
+	_tab_hall_btn.text = "HALL (%d Runs)" % save.run_history.size()
+	_tab_tech_btn.text = "SCIENCE (%d/%d)" % [save.tech_chronicle.size(), data.techs.size()]
+	_tab_ach_btn.text = "ACHIEVEMENTS (%d/%d)" % [save.steam_achievements.size(), RunScorer.ACHIEVEMENT_CATALOG.size()]
 
 	ThemeFactory.apply_button_style(_tab_archive_btn, "gold" if _active_tab == "archive" else "ghost")
 	ThemeFactory.apply_button_style(_tab_hall_btn, "gold" if _active_tab == "hall" else "ghost")
 	ThemeFactory.apply_button_style(_tab_tech_btn, "gold" if _active_tab == "techs" else "ghost")
+	ThemeFactory.apply_button_style(_tab_ach_btn, "gold" if _active_tab == "achievements" else "ghost")
 
 	for ch in _filter_row.get_children():
 		ch.queue_free()
@@ -191,6 +204,9 @@ func refresh() -> void:
 	elif _active_tab == "hall":
 		_filter_row.visible = false
 		_render_hall_of_civilizations()
+	elif _active_tab == "achievements":
+		_filter_row.visible = false
+		_render_achievements()
 	else:
 		_build_age_filter_bar()
 		_render_tech_chronicle()
@@ -407,3 +423,58 @@ func _render_tech_chronicle() -> void:
 			sub.text = "Age %d · %s — Undiscovered (+10 EP on 1st discovery)" % [aid, String(t.get("discipline", ""))]
 			sub.add_theme_color_override("font_color", Color(0.46, 0.50, 0.58))
 		cv.add_child(sub)
+
+
+func _render_achievements() -> void:
+	var total := RunScorer.ACHIEVEMENT_CATALOG.size()
+	var unlocked := save.steam_achievements.size()
+	var total_ep := 0
+	for a in RunScorer.ACHIEVEMENT_CATALOG:
+		if String(a["id"]) in save.steam_achievements:
+			total_ep += int(a["ep"])
+	_summary_lbl.text = "Steam Achievements Unlocked: %d / %d  ·  Achievement EP Claimed: +%d EP  (Unlock across runs to fuel your 3D Genome Helix!)" % [
+		unlocked, total, total_ep
+	]
+
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 8)
+	_content_box.add_child(grid)
+
+	for ach in RunScorer.ACHIEVEMENT_CATALOG:
+		var aid := String(ach["id"])
+		var is_u := aid in save.steam_achievements
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var bd := Color(1.0, 0.84, 0.34, 0.86) if is_u else Color(0.28, 0.32, 0.40, 0.42)
+		var bg := Color(0.14, 0.12, 0.06, 0.92) if is_u else Color(0.065, 0.075, 0.105, 0.76)
+		card.add_theme_stylebox_override("panel", ThemeFactory.accent_card(bg, bd, true, 8, 12, 9))
+		grid.add_child(card)
+
+		var cv := VBoxContainer.new()
+		cv.add_theme_constant_override("separation", 3)
+		card.add_child(cv)
+
+		var top := HBoxContainer.new()
+		top.add_theme_constant_override("separation", 6)
+		cv.add_child(top)
+
+		var tl := Label.new()
+		tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tl.text = ("%s  %s" % ["★" if is_u else "○", String(ach["title"])])
+		ThemeFactory.apply_bold_font(tl, 13, Color(1.0, 0.92, 0.56) if is_u else Color(0.62, 0.68, 0.78))
+		top.add_child(tl)
+
+		var ep_l := Label.new()
+		ep_l.text = "✓ +%d EP" % int(ach["ep"]) if is_u else "+%d EP" % int(ach["ep"])
+		ThemeFactory.apply_bold_font(ep_l, 11, Color(0.46, 0.98, 0.68) if is_u else Color(0.54, 0.60, 0.70))
+		top.add_child(ep_l)
+
+		var dl := Label.new()
+		dl.text = String(ach["desc"])
+		dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		dl.add_theme_font_size_override("font_size", 11)
+		dl.add_theme_color_override("font_color", Color(0.88, 0.86, 0.80) if is_u else Color(0.56, 0.60, 0.68))
+		cv.add_child(dl)

@@ -35,6 +35,8 @@ var _building_cache_warm: bool = false
 var _synergy_arc_key: String = ""
 var _anim_time: float = 0.0
 var _shake_trauma: float = 0.0
+var screen_shake_enabled: bool = true
+var camera_speed_mult: float = 1.0
 var river_entries: Array = []        # Array of {a: Vector2i, b: Vector2i, mat: ShaderMaterial}
 var human_agents: Array[HumanAgent3D] = []
 
@@ -108,7 +110,16 @@ func bind_state(game_state: GameState) -> void:
 	rebuild_map()
 
 
+func apply_settings(settings_mgr: SettingsManager) -> void:
+	if settings_mgr == null:
+		return
+	screen_shake_enabled = settings_mgr.screen_shake
+	camera_speed_mult = settings_mgr.camera_speed
+
+
 func add_camera_shake(amount: float) -> void:
+	if not screen_shake_enabled:
+		return
 	_shake_trauma = clampf(_shake_trauma + amount, 0.0, 0.85)
 
 
@@ -656,23 +667,24 @@ func _process(delta: float) -> void:
 		_shake_trauma = maxf(0.0, _shake_trauma - delta * 1.45)
 
 	var globe := _is_globe_mode()
+	var spd := camera_speed_mult
 	# Keyboard orbit / pan shortcuts
 	if Input.is_key_pressed(KEY_Q):
-		cam_yaw -= delta * 1.4
+		cam_yaw -= delta * 1.4 * spd
 	if Input.is_key_pressed(KEY_E):
-		cam_yaw += delta * 1.4
+		cam_yaw += delta * 1.4 * spd
 	if globe:
 		if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
-			cam_yaw -= delta * 1.5
+			cam_yaw -= delta * 1.5 * spd
 		if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
-			cam_yaw += delta * 1.5
+			cam_yaw += delta * 1.5 * spd
 		if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
-			cam_pitch = clampf(cam_pitch + delta * 1.2, -1.25, 1.25)
+			cam_pitch = clampf(cam_pitch + delta * 1.2 * spd, -1.25, 1.25)
 		if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
-			cam_pitch = clampf(cam_pitch - delta * 1.2, -1.25, 1.25)
+			cam_pitch = clampf(cam_pitch - delta * 1.2 * spd, -1.25, 1.25)
 		cam_focus = Vector3(0.0, -0.55, 0.0)
 	else:
-		var pan_speed := delta * 6.5
+		var pan_speed := delta * 6.5 * spd
 		var forward := Vector3(-sin(cam_yaw), 0.0, -cos(cam_yaw))
 		var right := Vector3(cos(cam_yaw), 0.0, -sin(cam_yaw))
 		if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):

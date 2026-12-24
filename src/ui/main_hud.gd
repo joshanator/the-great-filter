@@ -12,6 +12,7 @@ extends Control
 signal open_genome_requested()
 signal open_home_requested()
 signal open_codex_requested(tab: String)
+signal open_settings_requested()
 signal card_selected_for_preview(hand_index: int)
 
 const GameIconsScript := preload("res://src/ui/game_icons.gd")
@@ -178,6 +179,7 @@ var card_inspect_modal: PanelContainer
 var card_inspect_preview_slot: Control
 var card_inspect_details_box: VBoxContainer
 var card_inspect_play_btn: Button
+var card_inspect_recycle_btn: Button
 var _inspected_card_hand_idx: int = -1
 var dev_panel: PanelContainer
 var dev_ages_box: GridContainer
@@ -2839,7 +2841,7 @@ func _build_ui() -> void:
 	tribal_toggle_btn = Button.new()
 	tribal_toggle_btn.name = "TribalToggleBtn"
 	tribal_toggle_btn.text = "▸"
-	tribal_toggle_btn.tooltip_text = "Show/Hide 1 AP Tribal Actions drawer: Forage, Scout, Observe (Hotkey: A)"
+	tribal_toggle_btn.tooltip_text = "Show/Hide 1 AP Era Actions drawer: Forage, Scout, Observe, Safeguard (Hotkey: X)"
 	tribal_toggle_btn.custom_minimum_size = Vector2(44, 24)
 	tribal_toggle_btn.add_theme_font_size_override("font_size", 11)
 	ThemeFactory.apply_icon_to_button(tribal_toggle_btn, "actions", 15)
@@ -2883,10 +2885,10 @@ func _build_ui() -> void:
 	menu_popover.visible = false
 	menu_popover.anchor_left = 1.0
 	menu_popover.anchor_right = 1.0
-	menu_popover.offset_left = -226
+	menu_popover.offset_left = -234
 	menu_popover.offset_right = -14
 	menu_popover.offset_top = 50
-	menu_popover.offset_bottom = 304
+	menu_popover.offset_bottom = 376
 	menu_popover.z_index = 48
 	menu_popover.add_theme_stylebox_override("panel", ThemeFactory.modal_panel(10))
 	add_child(menu_popover)
@@ -2900,6 +2902,30 @@ func _build_ui() -> void:
 	mhdr.add_theme_font_size_override("font_size", 11)
 	mhdr.add_theme_color_override("font_color", Color(0.96, 0.84, 0.50))
 	mv.add_child(mhdr)
+
+	var settings_menu_btn := Button.new()
+	settings_menu_btn.name = "MenuSettingsBtn"
+	settings_menu_btn.text = "Settings & Controls (F1)"
+	settings_menu_btn.custom_minimum_size = Vector2(0, 30)
+	settings_menu_btn.add_theme_font_size_override("font_size", 12)
+	ThemeFactory.apply_button_style(settings_menu_btn, "cyan")
+	settings_menu_btn.pressed.connect(func():
+		menu_popover.visible = false
+		open_settings_requested.emit()
+	)
+	mv.add_child(settings_menu_btn)
+
+	var codex_menu_btn := Button.new()
+	codex_menu_btn.name = "MenuCodexBtn"
+	codex_menu_btn.text = "Archive & Achievements"
+	codex_menu_btn.custom_minimum_size = Vector2(0, 30)
+	codex_menu_btn.add_theme_font_size_override("font_size", 12)
+	ThemeFactory.apply_button_style(codex_menu_btn, "stone")
+	codex_menu_btn.pressed.connect(func():
+		menu_popover.visible = false
+		open_codex_requested.emit("achievements")
+	)
+	mv.add_child(codex_menu_btn)
 
 	var home_btn := Button.new()
 	home_btn.name = "HomeBtn"
@@ -4295,6 +4321,26 @@ func _build_modals() -> void:
 	footer_row.alignment = BoxContainer.ALIGNMENT_END
 	right_col.add_child(footer_row)
 
+	card_inspect_recycle_btn = Button.new()
+	card_inspect_recycle_btn.name = "CardInspectRecycleBtn"
+	card_inspect_recycle_btn.text = "↻ RECYCLE (+Mat · 0 AP)"
+	card_inspect_recycle_btn.visible = false
+	card_inspect_recycle_btn.custom_minimum_size = Vector2(184, 36)
+	card_inspect_recycle_btn.add_theme_font_size_override("font_size", 12)
+	ThemeFactory.apply_button_style(card_inspect_recycle_btn, "emerald")
+	card_inspect_recycle_btn.pressed.connect(func():
+		var idx := _inspected_card_hand_idx
+		_close_card_inspector()
+		if idx >= 0 and state != null and idx < state.deck.hand.size():
+			var r := state.recycle_hand_card(idx)
+			if bool(r.get("ok", false)) and sfx != null:
+				sfx.play("buy")
+			if armed_card_index == idx:
+				armed_card_index = -1
+				card_selected_for_preview.emit(-1)
+	)
+	footer_row.add_child(card_inspect_recycle_btn)
+
 	card_inspect_play_btn = Button.new()
 	card_inspect_play_btn.name = "CardInspectPlayBtn"
 	card_inspect_play_btn.text = "PLAY CARD"
@@ -4465,14 +4511,24 @@ func _open_card_inspector(card: Dictionary, hand_idx: int = -1) -> void:
 		if not syn_lines.is_empty():
 			_add_inspect_block(card_inspect_details_box, "Hex Adjacency Synergies", "\n".join(syn_lines), Color(1.0, 0.86, 0.36))
 
-	# Show Play / Arm button only when inspected from active hand
+	# Show Play / Arm & Outdated Card Recycle buttons only when inspected from active hand
 	var from_hand := hand_idx >= 0 and hand_idx < state.deck.hand.size() and not state.in_shop_phase
 	card_inspect_play_btn.visible = from_hand
+	if card_inspect_recycle_btn != null:
+		card_inspect_recycle_btn.visible = false
 	if from_hand:
 		var is_struct := ctype == "STRUCTURE"
 		var can_use := (state.ap >= int(card.get("ap_cost", 1)) and state.can_afford(rcost)) if is_struct else bool(state.can_play_card(hand_idx)["ok"])
 		card_inspect_play_btn.disabled = not can_use
 		card_inspect_play_btn.text = "ARM TO BUILD ▶" if is_struct else "PLAY CARD ▶"
+		if card_inspect_recycle_btn != null:
+			var rinfo := state.get_recycle_info(hand_idx)
+			if bool(rinfo.get("can_recycle", false)):
+				card_inspect_recycle_btn.visible = true
+				card_inspect_recycle_btn.text = String(rinfo["label"])
+				card_inspect_recycle_btn.tooltip_text = String(rinfo["reason"])
+				card_inspect_recycle_btn.disabled = state.ap < int(rinfo.get("ap_cost", 0))
+				ThemeFactory.apply_button_style(card_inspect_recycle_btn, "danger" if bool(rinfo.get("is_burden", false)) else "emerald")
 
 	card_inspect_backdrop.visible = true
 

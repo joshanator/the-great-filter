@@ -68,6 +68,7 @@ var season_index: int = 0 # 0=Spring, 1=Summer, 2=Autumn, 3=Winter (active in Ag
 var current_region: Dictionary = {}
 var climate_heat: int = 0 # Age 4+ accumulated planetary carbon heat (>6 speeds up Climate Tipping!)
 var victory_achieved: bool = false
+var auto_staff_on_build: bool = false
 
 # Resources (All start at 0 outside of Population!)
 var resources: Dictionary = {
@@ -1300,10 +1301,95 @@ func play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999)) -> 
 	if int(resources["insight"]) > 0 and not tech_tree.active_tech_id.is_empty():
 		_apply_accumulated_insight()
 
+	# Optional Steam QoL: Auto-staff 1 matching idle worker on newly built structure (never downgrades Specialists!)
+	if auto_staff_on_build and String(card.get("type", "")) == "STRUCTURE" and conquest_outcome != "ambush" and hex_map.has_tile(target_coord):
+		var st_tile := hex_map.get_tile(target_coord)
+		var st_slots := population.get_max_slots_for_tile(st_tile, card)
+		var st_filled := int(st_tile["staffed_normals"]) + int(st_tile["staffed_specialists"])
+		if st_slots > 0 and st_filled < st_slots:
+			var slot_t := String(card.get("slot_type", "normal"))
+			if slot_t == "specialist" and population.get_idle_specialists(hex_map) > 0:
+				assign_human(target_coord, "specialist", false)
+			elif slot_t == "normal" and population.get_idle_normals(hex_map) > 0:
+				assign_human(target_coord, "normal", false)
+
 	enforce_hand_limit("storage changed")
 	check_milestones()
 	state_changed.emit()
 	return {"ok": true, "conquered": conquest_outcome == "conquered", "evo_leap": trigger_evo_leap, "card": card}
+
+
+func get_recycle_info(hand_index: int) -> Dictionary:
+	## Outdated cards (card age < current_age) can be permanently recycled for 0 AP -> Salvage Mat + +5% GA!
+	## Burden cards can be permanently purged for 1 AP.
+	if hand_index < 0 or hand_index >= deck.hand.size():
+		return {"can_recycle": false}
+	var cid := deck.hand[hand_index]
+	var card := data.get_card(cid)
+	if card.is_empty():
+		return {"can_recycle": false}
+	var ctype := String(card.get("type", ""))
+	var cage := int(card.get("age", 1))
+	if ctype == "BURDEN":
+		return {
+			"can_recycle": true,
+			"is_burden": true,
+			"ap_cost": 1,
+			"mat_gain": 0,
+			"ga_gain": 0,
+			"label": "PURGE BURDEN (1 AP · Burn)",
+			"reason": "Permanently exhausts this Burden card out of your deck for 1 AP.",
+		}
+	if cage < current_age and ctype != "RELIC":
+		var age_diff := current_age - cage
+		var mat_gain := 2 + age_diff
+		return {
+			"can_recycle": true,
+			"is_burden": false,
+			"ap_cost": 0,
+			"mat_gain": mat_gain,
+			"ga_gain": 5,
+			"label": "↻ RECYCLE (+%d Mat · 0 AP)" % mat_gain,
+			"reason": "Retire this outdated Age %d card permanently (Burn) for +%d Materials & +5%% Golden Age Momentum." % [cage, mat_gain],
+		}
+	return {"can_recycle": false}
+
+
+func recycle_hand_card(hand_index: int) -> Dictionary:
+	if not run_active or awaiting_reformation or in_shop_phase:
+		return {"ok": false, "reason": "Cannot recycle right now"}
+	var info := get_recycle_info(hand_index)
+	if not bool(info.get("can_recycle", false)):
+		return {"ok": false, "reason": "Only outdated prior-Age cards or Burdens can be recycled"}
+	var ap_need := int(info.get("ap_cost", 0))
+	if ap < ap_need:
+		return {"ok": false, "reason": "Need %d AP" % ap_need}
+
+	var cid := deck.hand[hand_index]
+	var card := data.get_card(cid)
+	deck.hand.remove_at(hand_index)
+	deck.exhaust_pile.append(cid)
+	ap -= ap_need
+
+	var prof := get_era_resource_profile()
+	var home_c := hex_map.globe_home_coord if hex_map.is_globe else Vector2i.ZERO
+	var mat_gain := int(info.get("mat_gain", 0))
+	var ga_gain := int(info.get("ga_gain", 0))
+	if mat_gain > 0:
+		resources["materials"] = int(resources["materials"]) + mat_gain
+	if ga_gain > 0:
+		add_golden_age_momentum(ga_gain, "Deck Modernization")
+	if bool(info.get("is_burden", false)):
+		_log("↻ Purged Burden %s permanently from your deck (-1 AP)." % String(card["name"]), "good")
+		harvest_popup.emit(home_c, "Purged %s!" % String(card["name"]), Color(0.54, 0.96, 0.72))
+	else:
+		_log("↻ Recycled outdated %s (Burned) for +%d %s & +%d%% GA!" % [String(card["name"]), mat_gain, String(prof["mat_short"]), ga_gain], "good")
+		harvest_popup.emit(home_c, "Recycled: +%d %s" % [mat_gain, String(prof["mat_short"])], Color(0.98, 0.88, 0.44))
+
+	check_milestones()
+	save_active_run()
+	state_changed.emit()
+	return {"ok": true, "card_id": cid, "mat_gain": mat_gain}
 
 
 func perform_tribal_action(action_id: String) -> Dictionary:

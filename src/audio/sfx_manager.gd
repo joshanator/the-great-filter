@@ -11,12 +11,13 @@ var _streams: Dictionary = {}
 var _players: Array[AudioStreamPlayer] = []
 var _next_player: int = 0
 var muted: bool = false
+var volume_linear: float = 0.75
 
 
 func _ready() -> void:
 	for _i in range(6):
 		var p := AudioStreamPlayer.new()
-		p.volume_db = -10.0
+		p.volume_db = _linear_to_sfx_db(volume_linear)
 		add_child(p)
 		_players.append(p)
 
@@ -34,6 +35,26 @@ func _ready() -> void:
 	_streams["warn"] = _synth_tone([240.0, 210.0], 0.18, 0.24, "tri")
 	_streams["danger"] = _synth_tone([165.0, 130.0], 0.28, 0.30, "saw")
 	_streams["dna"] = _synth_arpeggio([392.0, 587.33, 783.99, 1174.66], 0.09, 0.22)
+
+
+func _linear_to_sfx_db(v: float) -> float:
+	if v <= 0.001:
+		return -80.0
+	return clampf(linear_to_db(v) - 6.0, -48.0, 0.0)
+
+
+func set_volume(v: float) -> void:
+	volume_linear = clampf(v, 0.0, 1.0)
+	var db := _linear_to_sfx_db(volume_linear)
+	for p in _players:
+		p.volume_db = db
+
+
+func apply_settings(settings_mgr: SettingsManager) -> void:
+	if settings_mgr == null:
+		return
+	muted = settings_mgr.sfx_muted
+	set_volume(settings_mgr.sfx_volume)
 
 
 func toggle_mute() -> bool:

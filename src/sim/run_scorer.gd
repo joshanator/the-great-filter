@@ -4,6 +4,21 @@ extends RefCounted
 ## Computes Civilization Run Score, converts to Evolution Points (EP),
 ## awards First-Time Extinction Archive & Chronicle bonuses, and unlocks Steam achievements.
 
+const ACHIEVEMENT_CATALOG: Array = [
+	{"id": "ACH_FIRST_SPARK", "title": "First Spark", "desc": "Discover Controlled Fire in the Dawn Age.", "ep": 15},
+	{"id": "ACH_ZOOM_OUT", "title": "Beyond the Valley", "desc": "Advance humanity into Age 2 (Agrarian Age).", "ep": 25},
+	{"id": "ACH_FROZEN_ASSETS", "title": "Frozen Assets", "desc": "Log an Ice Age / Glaciation extinction in the Archive.", "ep": 15},
+	{"id": "ACH_FILTER_SURVIVOR", "title": "Defying the Filter", "desc": "Avert or survive a Great Filter extinction event.", "ep": 30},
+	{"id": "ACH_NO_DOWNGRADES", "title": "Honor the Craft", "desc": "Reach Age 2+ without ever downgrading a trained Specialist.", "ep": 25},
+	{"id": "ACH_CLASSICAL_DAWN", "title": "Marble & Iron", "desc": "Lead civilization to Age 4 (Classical Age).", "ep": 35},
+	{"id": "ACH_INDUSTRIAL_GRID", "title": "Age of Steam & Steel", "desc": "Lead civilization to Age 7 (Industrial Age).", "ep": 45},
+	{"id": "ACH_FILTER_ASCENDED", "title": "Hardened Lineage", "desc": "Reach Age 6+ on Filter II (Harsh Earth) or higher.", "ep": 60},
+	{"id": "ACH_PLANETARY_EARTH", "title": "Pale Blue Dot", "desc": "Zoom all the way out to Full 3D Planet Earth (Age 9).", "ep": 60},
+	{"id": "ACH_INTERPLANETARY", "title": "Orbital Horizon", "desc": "Construct an Orbital Ring and enter Age 11 (Interplanetary).", "ep": 75},
+	{"id": "ACH_ALIGNED_MINDS", "title": "Aligned Minds", "desc": "Discover AI Alignment in the Singularity Age.", "ep": 50},
+	{"id": "ACH_TRANSCENDENCE", "title": "Beyond Spacetime", "desc": "Complete all 3 Post-Human Megaprojects and Transcend.", "ep": 150},
+]
+
 static func score_and_commit_run(
 	state: GameState,
 	fatal_threat: Dictionary,
@@ -57,6 +72,7 @@ static func score_and_commit_run(
 		{"id": "ACH_NO_DOWNGRADES", "cond": state.current_age >= 2 and state.population.specialist_downgrades_this_run == 0, "ep": 25},
 		{"id": "ACH_CLASSICAL_DAWN", "cond": state.current_age >= 4, "ep": 35},
 		{"id": "ACH_INDUSTRIAL_GRID", "cond": state.current_age >= 7, "ep": 45},
+		{"id": "ACH_FILTER_ASCENDED", "cond": state.ascension_tier >= 1 and state.current_age >= 6, "ep": 60},
 		{"id": "ACH_PLANETARY_EARTH", "cond": state.current_age >= 9, "ep": 60},
 		{"id": "ACH_INTERPLANETARY", "cond": state.current_age >= 11, "ep": 75},
 		{"id": "ACH_ALIGNED_MINDS", "cond": state.tech_tree.is_discovered("ai_alignment"), "ep": 50},
