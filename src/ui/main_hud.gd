@@ -144,7 +144,7 @@ var shop_wealth_lbl: Label
 var shop_odds_row: HBoxContainer
 var shop_grid: HBoxContainer
 var shop_prune_cost_lbl: Label
-var shop_prune_box: HBoxContainer
+var shop_prune_box: HFlowContainer
 var shop_reroll_btn: Button
 
 var dilemma_modal: PanelContainer
@@ -194,7 +194,7 @@ var reform_modal: PanelContainer
 var reform_preview_title_lbl: Label
 var reform_preview_box: HFlowContainer
 var reform_relic_box: HBoxContainer
-var reform_purge_box: HBoxContainer
+var reform_purge_box: HFlowContainer
 var reform_purge_lbl: Label
 var reform_modernize_btn: Button
 
@@ -4608,7 +4608,7 @@ func _build_ui() -> void:
 
 func _build_modals() -> void:
 	# Beginning-of-Turn Shop Modal (closable = false; use Peek Map or Done Shopping!)
-	shop_modal = _make_modal("BEGINNING-OF-TURN CARD SHOP & DECK PRUNING", 1120, 696, false)
+	shop_modal = _make_modal("BEGINNING-OF-TURN CARD SHOP & DECK PRUNING", 1120, 714, false)
 	shop_modal.z_index = 74
 	var sv: VBoxContainer = shop_modal.get_node("Body")
 
@@ -4710,10 +4710,13 @@ func _build_modals() -> void:
 	phdr.add_child(pcost_chip)
 
 	var pscroll := ScrollContainer.new()
-	pscroll.custom_minimum_size = Vector2(0, 44)
+	pscroll.custom_minimum_size = Vector2(0, 62)
+	pscroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	pv.add_child(pscroll)
-	shop_prune_box = HBoxContainer.new()
-	shop_prune_box.add_theme_constant_override("separation", 8)
+	shop_prune_box = HFlowContainer.new()
+	shop_prune_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shop_prune_box.add_theme_constant_override("h_separation", 7)
+	shop_prune_box.add_theme_constant_override("v_separation", 5)
 	pscroll.add_child(shop_prune_box)
 
 	var shop_footer := HBoxContainer.new()
@@ -4922,7 +4925,7 @@ func _build_modals() -> void:
 	dh.add_child(tech_action_btn)
 
 	# Age-Transition Reformation Modal
-	reform_modal = _make_modal("AGE TRANSITION REFORMATION — ZOOM OUT ACROSS EARTH!", 920, 636, false)
+	reform_modal = _make_modal("AGE TRANSITION REFORMATION — ZOOM OUT ACROSS EARTH!", 920, 584, false)
 	var rv: VBoxContainer = reform_modal.get_node("Body")
 	rv.add_theme_constant_override("separation", 8)
 
@@ -4953,10 +4956,13 @@ func _build_modals() -> void:
 	reform_purge_lbl = Label.new()
 	rv.add_child(reform_purge_lbl)
 	var rps := ScrollContainer.new()
-	rps.custom_minimum_size = Vector2(0, 48)
+	rps.custom_minimum_size = Vector2(0, 62)
+	rps.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	rv.add_child(rps)
-	reform_purge_box = HBoxContainer.new()
-	reform_purge_box.add_theme_constant_override("separation", 8)
+	reform_purge_box = HFlowContainer.new()
+	reform_purge_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	reform_purge_box.add_theme_constant_override("h_separation", 7)
+	reform_purge_box.add_theme_constant_override("v_separation", 5)
 	rps.add_child(reform_purge_box)
 
 	var dlbl := Label.new()
@@ -5380,7 +5386,7 @@ func _build_modals() -> void:
 	cscroll.add_child(soul_chronicle_box)
 
 	# ── Poetic Era Awakening Vignette Modal (fires on Age Zoom-Outs!) ──
-	vignette_modal = _make_modal("A NEW EPOCH DAWNS", 740, 444, false)
+	vignette_modal = _make_modal("A NEW EPOCH DAWNS", 720, 372, false)
 	vignette_modal.name = "EraVignetteModal"
 	vignette_modal.z_index = 84
 	var vigv: VBoxContainer = vignette_modal.get_node("Body")

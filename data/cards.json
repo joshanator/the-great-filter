@@ -820,7 +820,7 @@
         "spawn_normal": 1
       },
       "risk": {},
-      "description": "Relic (Innate). Burns on play. Gain +8 Food, +4 Materials, and immediately grow +1 Normal human!"
+      "description": "Relic (Innate). Burns on play. Gain +8 Food, +4 Materials, and immediately grow +1 Normal cohort!"
     },
     {
       "id": "relic_oracle_bones",
