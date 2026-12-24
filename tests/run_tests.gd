@@ -3637,6 +3637,38 @@ func _init() -> void:
 		if FileAccess.file_exists("user://test_iter53_save.json" + suf53):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter53_save.json" + suf53))
 
+	# 7bu. Iteration 54 — Interactive Top-Bar Click Affordances, 1-Click Genius Breakthrough Jump & Zero Stale Hotkey: S!
+	var save54 := SaveManager.new("user://test_iter54_save.json")
+	save54.reset_all()
+	var gs54 := GameState.new(data, save54, steam, 545454)
+	gs54.start_new_run("east_african_rift", 0, 545454)
+	# Discover Age 1 foundation prereqs so Age 1 Genius walls (cave_art / counting_tally) are open to chip!
+	for ptid in ["foraging_lore", "stone_knapping", "controlled_fire", "spoken_language"]:
+		gs54.tech_tree.discovered[ptid] = true
+	gs54.population.geniuses.append({"id": "g54_math", "name": "Ishango Counter", "discipline": "Math", "age_born": 1})
+	var hud54 := MainHUD.new()
+	hud54._build_ui()
+	hud54.bind(gs54, null)
+	hud54.refresh()
+	var jumped_tid := hud54.open_tech_modal_for_genius()
+	var jumped_t := data.get_tech(jumped_tid)
+	var pills_clickable := (
+		hud54.milestone_pill.mouse_default_cursor_shape == Control.CURSOR_POINTING_HAND
+		and hud54.genius_ready_pill.mouse_default_cursor_shape == Control.CURSOR_POINTING_HAND
+		and hud54.keystone_pill.mouse_default_cursor_shape == Control.CURSOR_POINTING_HAND
+		and hud54.research_lbl.mouse_default_cursor_shape == Control.CURSOR_POINTING_HAND
+		and hud54.research_bar.mouse_default_cursor_shape == Control.CURSOR_POINTING_HAND
+	)
+	_assert(hud54.tech_modal.visible and jumped_tid == "counting_tally" and String(jumped_t.get("discipline", "")) == "Math" and pills_clickable,
+		"open_tech_modal_for_genius() jumps straight to discipline-matched Breakthrough Wall (%s) & all Top-Bar pills have click affordances!" % jumped_tid)
+	var main_hud_src54 := FileAccess.get_file_as_string("res://src/ui/main_hud.gd")
+	_assert(not main_hud_src54.contains("(Hotkey: S)"),
+		"Zero stale '(Hotkey: S)' tooltip/comment regressions remain in src/ui/main_hud.gd!")
+	hud54.free()
+	for suf54 in ["", ".bak", ".tmp"]:
+		if FileAccess.file_exists("user://test_iter54_save.json" + suf54):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter54_save.json" + suf54))
+
 
 	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD, GenomeUI, SettingsModal, CodexModal & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script

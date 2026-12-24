@@ -717,6 +717,7 @@ func refresh() -> void:
 		for m in state.get_milestone_status_list():
 			var mark := "✓" if bool(m["claimed"]) else "○"
 			tip_lines.append("%s %s (+%d EP) — %s" % [mark, String(m["title"]), int(m["ep"]), String(m["desc"])])
+		tip_lines.append("\n[Click or press K to open Civilization Soul & Chronicle]")
 		milestone_pill.tooltip_text = "\n".join(tip_lines)
 
 	if menu_seed_btn != null:
@@ -770,6 +771,7 @@ func refresh() -> void:
 	# Rebuild unified Top Bar Resource & Workforce Strip (strictly era-authentic: retired resources disappear!)
 	if top_stats_row != null:
 		for ch in top_stats_row.get_children():
+			top_stats_row.remove_child(ch)
 			ch.queue_free()
 
 		if bool(prof["food_retired"]):
@@ -821,7 +823,11 @@ func refresh() -> void:
 			top_stats_row.add_child(warm_chip)
 
 		var ins_chip := ThemeFactory.make_stat_cell("insight", "+%d/t" % int(proj["insight"]), Color(0.76, 0.93, 1.0), Color(0, 0, 0, 0), Color(0, 0, 0, 0), 12, 16)
-		ins_chip.tooltip_text = "%s (+%d/turn) fills your Active Tech Tree research automatically every turn." % [String(prof["ins_name"]).to_upper(), int(proj["insight"])]
+		ins_chip.tooltip_text = "%s (+%d/turn) fills your Active Tech Tree research automatically every turn.\n\n[Click or press T to open Historical Tech Tree]" % [String(prof["ins_name"]).to_upper(), int(proj["insight"])]
+		_wire_clickable_pill(ins_chip, func():
+			if state != null and state.run_active and not state.in_shop_phase:
+				_open_tech_modal(true)
+		)
 		top_stats_row.add_child(ins_chip)
 
 		top_stats_row.add_child(ThemeFactory.make_hairline_vsep(16))
@@ -872,13 +878,13 @@ func refresh() -> void:
 		pop_chip.tooltip_text = pop_tooltip
 		top_stats_row.add_child(pop_chip)
 
-		# Dedicated Able-Bodied Workforce Readout (quiet when all working, soft teal tint when idle hands are free!)
+		# Dedicated Able-Bodied Workforce Readout (clickable -> Smart Auto-Staff [F] / Shift+Click Rebalance All!)
 		var able_txt := "%s able · %s idle" % [able_scaled, idle_scaled]
 		var able_bg := Color(0.08, 0.20, 0.25, 0.65) if idle_tot > 0 else Color(0, 0, 0, 0)
 		var able_bd := Color(0.38, 0.80, 0.92, 0.52) if idle_tot > 0 else Color(0, 0, 0, 0)
 		var able_fg := Color(0.80, 0.96, 1.0) if idle_tot > 0 else Color(0.82, 0.82, 0.78)
 		var able_chip := ThemeFactory.make_stat_cell("worker", able_txt, able_fg, able_bg, able_bd, 12, 16)
-		able_chip.tooltip_text = "ABLE-BODIED WORKFORCE: %s of %s total population can staff structures.\nWorking: %s  |  Idle: %s\nNormals: %s (%s idle)  |  Specialists: %s%s (%s idle)" % [
+		able_chip.tooltip_text = "ABLE-BODIED WORKFORCE: %s of %s total population can staff structures.\nWorking: %s  |  Idle: %s\nNormals: %s (%s idle)  |  Specialists: %s%s (%s idle)\n\n[Click or press F to Auto-Staff Idle · Shift+Click to Rebalance All]" % [
 			able_scaled, pop_scaled, assigned_scaled, idle_scaled,
 			PopulationManager.format_pop(state.population.normal_total * p_scale),
 			PopulationManager.format_pop(idle_n * p_scale),
@@ -886,6 +892,10 @@ func refresh() -> void:
 			spec_rate_txt,
 			PopulationManager.format_pop(idle_s * p_scale),
 		]
+		_wire_clickable_pill(able_chip, func():
+			if state != null and state.run_active and not state.in_shop_phase and not state.awaiting_reformation:
+				_trigger_smart_auto_staff(Input.is_key_pressed(KEY_SHIFT))
+		)
 		top_stats_row.add_child(able_chip)
 
 		# Dependents Chip (subtly tinted rose whenever Dependents > 0; hover shows exact breakdown + Accommodation Stage!)
@@ -1255,7 +1265,7 @@ func _refresh_research_strip(insight_per_turn: int) -> void:
 				var gn := String(g["name"])
 				var gd := String(g["discipline"])
 				g_lines.append("★ %s [%s] — %s" % [gn, gd, PopulationManager.get_genius_aura_text(gd)])
-			g_lines.append("\nKeep them alive for passive Auras, or spend them in Tech Tree to shatter Breakthrough Walls!")
+			g_lines.append("\nKeep them alive for passive Auras, or click this badge to jump straight to a Breakthrough Wall in Tech Tree!")
 			genius_ready_pill.tooltip_text = "\n".join(g_lines)
 
 	if tid.is_empty():
@@ -1345,6 +1355,7 @@ func _format_tile_output_line(coord: Vector2i, proj: Dictionary) -> String:
 
 func _rebuild_hex_staffing_overlays() -> void:
 	for ch in hex_overlays_layer.get_children():
+		hex_overlays_layer.remove_child(ch)
 		ch.queue_free()
 	hex_overlay_widgets.clear()
 
@@ -1592,6 +1603,7 @@ func _refresh_horizon() -> void:
 	if diorama != null:
 		diorama.set_hovered_threat({})
 	for ch in threats_box.get_children():
+		threats_box.remove_child(ch)
 		ch.queue_free()
 	var clarity := state.get_horizon_clarity()
 	if horizon_clarity_pill != null:
@@ -2416,6 +2428,7 @@ func _refresh_hex_inspector() -> void:
 			soil_line += " — Unstaff to recover or chain Irrigation Canal!"
 
 	for ch in hex_staff_box.get_children():
+		hex_staff_box.remove_child(ch)
 		ch.queue_free()
 
 	if bid.is_empty():
@@ -2615,6 +2628,7 @@ func _refresh_hex_inspector() -> void:
 
 func _refresh_log() -> void:
 	for ch in log_box.get_children():
+		log_box.remove_child(ch)
 		ch.queue_free()
 	var start: int = maxi(0, state.event_log.size() - 4)
 	for i in range(start, state.event_log.size()):
@@ -3222,6 +3236,63 @@ func _pick_default_tech_id_for_age(age_id: int) -> String:
 	return ""
 
 
+func _wire_clickable_pill(ctrl: Control, callback: Callable) -> void:
+	if ctrl == null:
+		return
+	ctrl.mouse_filter = Control.MOUSE_FILTER_STOP
+	ctrl.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	ctrl.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton:
+			var mb := ev as InputEventMouseButton
+			if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+				callback.call()
+				if get_viewport() != null:
+					get_viewport().set_input_as_handled()
+	)
+
+
+func open_tech_modal_for_genius() -> String:
+	if tech_modal == null or state == null:
+		return ""
+	if not state.run_active or state.in_shop_phase:
+		return ""
+	var best_tid := ""
+	var best_score := -1
+	for t in state.data.techs:
+		var tid := String(t.get("id", ""))
+		if state.tech_tree.is_discovered(tid):
+			continue
+		var ready_now := bool(state.tech_tree.can_spend_genius_on_wall(tid, state.current_age).get("ok", false))
+		var upcoming_wall := (not ready_now) and int(t.get("age", 1)) == state.current_age and bool(t.get("requires_genius", false)) and state.tech_tree.get_genius_wall(tid, state.current_age) > 0 and not state.tech_tree.is_inspired(tid, state.current_age)
+		if not ready_now and not upcoming_wall:
+			continue
+		var score := (100 if ready_now else 0) + (10 if int(t.get("age", 1)) == state.current_age else 4)
+		if bool(t.get("keystone", false)):
+			score += 5
+		var t_disc := String(t.get("discipline", ""))
+		for g in state.population.geniuses:
+			if String(g.get("discipline", "")) == t_disc:
+				score += 20
+				break
+		if score > best_score:
+			best_score = score
+			best_tid = tid
+	if best_tid.is_empty():
+		_open_tech_modal(false)
+		return _inspected_tech_id
+	if menu_popover != null:
+		menu_popover.visible = false
+	if sfx != null:
+		sfx.play("click", 0.04)
+	_inspected_tech_id = best_tid
+	tech_modal.visible = true
+	_refresh_tech_modal()
+	var ts := tech_modal.get_node_or_null("Body/TechScroll") as ScrollContainer
+	if ts != null and tech_canvas != null:
+		ts.set_deferred("scroll_horizontal", tech_canvas.get_scroll_x_for_tech_id(best_tid))
+	return best_tid
+
+
 func _open_tech_modal(toggle: bool = false) -> void:
 	if tech_modal == null:
 		return
@@ -3260,6 +3331,7 @@ func _refresh_tech_modal() -> void:
 		_inspected_tech_id = _pick_default_tech_id_for_age(state.current_age)
 
 	for ch in genius_strip.get_children():
+		genius_strip.remove_child(ch)
 		ch.queue_free()
 
 	var insp_t := state.data.get_tech(_inspected_tech_id)
@@ -4146,9 +4218,14 @@ func _build_ui() -> void:
 	top_sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row1.add_child(top_sp)
 
-	milestone_pill = ThemeFactory.make_stat_cell("ep", "+0 (0/8)", Color(0.96, 0.86, 0.52), Color(0, 0, 0, 0), Color(0, 0, 0, 0), 11, 15)
+	milestone_pill = ThemeFactory.make_stat_cell("ep", "+0 (0/12)", Color(0.96, 0.86, 0.52), Color(0, 0, 0, 0), Color(0, 0, 0, 0), 11, 15)
 	milestone_pill.name = "MilestonePill"
 	milestone_lbl = milestone_pill.get_node("Row/Label") as Label
+	_wire_clickable_pill(milestone_pill, func():
+		if menu_popover != null:
+			menu_popover.visible = false
+		open_soul_chronicle()
+	)
 	row1.add_child(milestone_pill)
 
 	row1.add_child(ThemeFactory.make_hairline_vsep(16))
@@ -4160,8 +4237,9 @@ func _build_ui() -> void:
 
 	soul_btn = Button.new()
 	soul_btn.name = "SoulChronicleBtn"
+	soul_btn.focus_mode = Control.FOCUS_NONE
 	soul_btn.text = "Soul"
-	soul_btn.tooltip_text = "Open Civilization Soul, Ethos Doctrines, Living Genius Auras & Living Chronicle (Hotkey: S)"
+	soul_btn.tooltip_text = "Open Civilization Soul, Ethos Doctrines, Living Genius Auras & Living Chronicle (Hotkey: K)"
 	soul_btn.custom_minimum_size = Vector2(72, 28)
 	soul_btn.add_theme_font_size_override("font_size", 11)
 	ThemeFactory.apply_button_style(soul_btn, "ghost")
@@ -4175,13 +4253,16 @@ func _build_ui() -> void:
 
 	var genome_btn := Button.new()
 	genome_btn.name = "GenomeBtn"
+	genome_btn.focus_mode = Control.FOCUS_NONE
 	genome_btn.text = "DNA"
-	genome_btn.tooltip_text = "Inspect 3D Human Genome Helix (View-only during a run — purchase DNA upgrades between runs)."
+	genome_btn.tooltip_text = "Inspect 3D Human Genome Helix (Hotkey: G — view-only during a run, purchase upgrades between runs)."
 	genome_btn.custom_minimum_size = Vector2(64, 28)
 	genome_btn.add_theme_font_size_override("font_size", 11)
 	ThemeFactory.apply_button_style(genome_btn, "ghost")
 	ThemeFactory.apply_icon_to_button(genome_btn, "dna", 16)
 	genome_btn.pressed.connect(func():
+		if sfx != null:
+			sfx.play("click", 0.02)
 		if menu_popover != null:
 			menu_popover.visible = false
 		open_genome_requested.emit()
@@ -4190,6 +4271,7 @@ func _build_ui() -> void:
 
 	audio_mute_btn = Button.new()
 	audio_mute_btn.name = "AudioMuteBtn"
+	audio_mute_btn.focus_mode = Control.FOCUS_NONE
 	audio_mute_btn.text = "SFX"
 	audio_mute_btn.tooltip_text = "Toggle all Audio (SFX & Era Ambience) On / Muted"
 	audio_mute_btn.custom_minimum_size = Vector2(44, 28)
@@ -4212,19 +4294,25 @@ func _build_ui() -> void:
 
 	menu_btn = Button.new()
 	menu_btn.name = "MenuBtn"
+	menu_btn.focus_mode = Control.FOCUS_NONE
 	menu_btn.text = ""
-	menu_btn.tooltip_text = "System Menu: Home / Profiles, Dev Tools (F9), and Clean View presets."
+	menu_btn.tooltip_text = "System Menu: Home / Profiles, Settings (F1), Dev Tools (F9), and Clean View presets."
 	menu_btn.custom_minimum_size = Vector2(32, 28)
 	menu_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ThemeFactory.apply_button_style(menu_btn, "ghost")
 	ThemeFactory.apply_icon_to_button(menu_btn, "menu", 15)
 	menu_btn.pressed.connect(func():
+		if sfx != null:
+			sfx.play("click", 0.02)
 		if menu_popover != null:
 			menu_popover.visible = not menu_popover.visible
 	)
 	row1.add_child(menu_btn)
 
 	# 1b. Floating Compact Top-Left Research Pill (leaves upper-center sky completely open!)
+	var open_tech_cb := func():
+		if state != null and state.run_active and not state.in_shop_phase:
+			_open_tech_modal(true)
 	var res_tray := PanelContainer.new()
 	res_tray.name = "FloatingResearchPill"
 	res_tray.anchor_left = 0.0
@@ -4239,10 +4327,12 @@ func _build_ui() -> void:
 	rt_sb.content_margin_top = 4
 	rt_sb.content_margin_bottom = 4
 	res_tray.add_theme_stylebox_override("panel", rt_sb)
-	res_tray.tooltip_text = "Insight is Science generated each turn by Knowledge buildings. It fills your Active Research bar to unlock Historical Achievements!"
+	res_tray.tooltip_text = "Insight is Science generated each turn by Knowledge buildings. Click anywhere here or press T to open the Historical Tech Tree!"
+	_wire_clickable_pill(res_tray, open_tech_cb)
 	add_child(res_tray)
 
 	var res_row := HBoxContainer.new()
+	res_row.mouse_filter = Control.MOUSE_FILTER_PASS
 	res_row.add_theme_constant_override("separation", 7)
 	res_tray.add_child(res_row)
 
@@ -4251,17 +4341,19 @@ func _build_ui() -> void:
 	research_lbl = Label.new()
 	research_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	research_lbl.clip_text = true
-	research_lbl.mouse_filter = Control.MOUSE_FILTER_PASS
 	research_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	ThemeFactory.apply_bold_font(research_lbl, 11)
 	research_lbl.add_theme_color_override("font_color", Color(0.80, 0.94, 1.0))
+	_wire_clickable_pill(research_lbl, open_tech_cb)
 	res_row.add_child(research_lbl)
 
 	genius_ready_pill = ThemeFactory.make_icon_chip("genius", "1", Color(0.18, 0.12, 0.26, 0.92), Color(0.76, 0.56, 0.96, 0.72), Color(0.96, 0.88, 1.0), 10, 13, 6, 1)
 	genius_ready_pill.visible = false
+	_wire_clickable_pill(genius_ready_pill, func(): open_tech_modal_for_genius())
 	res_row.add_child(genius_ready_pill)
 
 	keystone_pill = ThemeFactory.make_stat_cell("keystone", "0/3", Color(0.96, 0.86, 0.54), Color(0, 0, 0, 0), Color(0, 0, 0, 0), 10, 13)
+	_wire_clickable_pill(keystone_pill, open_tech_cb)
 	res_row.add_child(keystone_pill)
 
 	research_bar = ProgressBar.new()
@@ -4269,12 +4361,14 @@ func _build_ui() -> void:
 	research_bar.custom_minimum_size = Vector2(72, 6)
 	research_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	ThemeFactory.style_progress_bar(research_bar, Color(0.36, 0.84, 0.98, 1.0), Color(0.04, 0.06, 0.09, 0.94), Color(0.26, 0.52, 0.68, 0.45), 3)
+	_wire_clickable_pill(research_bar, open_tech_cb)
 	res_row.add_child(research_bar)
 
 	tech_open_btn = Button.new()
 	tech_open_btn.name = "TechBtn"
+	tech_open_btn.focus_mode = Control.FOCUS_NONE
 	tech_open_btn.text = "Tech"
-	tech_open_btn.tooltip_text = "Open Historical Tech Tree (Research & Genius Breakthroughs)"
+	tech_open_btn.tooltip_text = "Open Historical Tech Tree (Hotkey: T — Research & Genius Breakthroughs)"
 	tech_open_btn.custom_minimum_size = Vector2(64, 24)
 	tech_open_btn.add_theme_font_size_override("font_size", 11)
 	ThemeFactory.apply_button_style(tech_open_btn, "stone")
@@ -5930,7 +6024,7 @@ func _build_modals() -> void:
 	deck_cards_grid.add_theme_constant_override("v_separation", 14)
 	dcenter.add_child(deck_cards_grid)
 
-	# ── Civilization Soul, Ethos Doctrines & Living Chronicle Modal (Hotkey: S) ──
+	# ── Civilization Soul, Ethos Doctrines & Living Chronicle Modal (Hotkey: K) ──
 	soul_modal = _make_modal("CIVILIZATION SOUL  //  ETHOS & LIVING CHRONICLE", 940, 628, true)
 	soul_modal.name = "SoulChronicleModal"
 	soul_modal.z_index = 78
