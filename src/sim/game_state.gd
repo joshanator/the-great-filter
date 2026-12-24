@@ -17,6 +17,7 @@ signal milestone_unlocked(title: String, ep: int)
 signal dilemma_triggered(dilemma: Dictionary)
 signal era_vignette_ready(vignette: Dictionary)
 signal dramatic_event_triggered(kind: String, title: String, subtitle: String)
+signal vfx_event_triggered(coord: Vector2i, kind: String)
 signal run_ended(summary: Dictionary)
 
 var data: DataLoader
@@ -1295,6 +1296,7 @@ func play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999)) -> 
 			population.assign_to_hex(hex_map, target_coord, "normal", false)
 
 		if not String(card.get("megaproject_id", "")).is_empty():
+			vfx_event_triggered.emit(target_coord, "megaproject")
 			var mp: Dictionary = get_era_systems_status()["megaprojects"]
 			if bool(mp["ready_to_transcend"]):
 				_log("★★★ ALL 3 TRANSCENDENCE MEGAPROJECTS BUILT! Click 'TRANSCEND THIS DIMENSION' to win! ★★★", "gold")
@@ -1303,6 +1305,8 @@ func play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999)) -> 
 				_log("★ TRANSCENDENCE MEGAPROJECT (%d/3) constructed: %s!" % [int(mp["count"]), String(card["name"])], "gold")
 
 	elif ctype == "COUNTERMEASURE":
+		var cm_home := hex_map.globe_home_coord if hex_map.is_globe else Vector2i.ZERO
+		vfx_event_triggered.emit(cm_home, "countermeasure")
 		var cm_res := horizon.apply_countermeasure(card)
 		if cm_res["ok"]:
 			var th_name := String(cm_res["threat"]["name"])
@@ -1321,6 +1325,9 @@ func play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999)) -> 
 				_log("%s pushed back %s by %d turns!" % [String(card["name"]), th_name, int(cm_res["turns"])], "gold")
 		else:
 			_log("%s played (no matching active threat — applied bonus effect)." % String(card["name"]), "warn")
+	elif ctype == "RELIC":
+		var rel_home := hex_map.globe_home_coord if hex_map.is_globe else Vector2i.ZERO
+		vfx_event_triggered.emit(rel_home, "relic")
 
 	# Apply instant effects (Policies, Relics, Countermeasures, Burdens)
 	var eff: Dictionary = card.get("effect", {})
@@ -1662,6 +1669,7 @@ func perform_tribal_action(action_id: String) -> Dictionary:
 			var out_str := ", ".join(outcomes) if not outcomes.is_empty() else "Defenses Reinforced"
 			_log("★ %s (1 AP, -%d %s): %s!" % [sname, mat_cost, String(prof["mat_short"]), out_str], "good")
 			harvest_popup.emit(home_c, "%s: %s" % [sname, out_str], Color(0.46, 0.94, 0.88))
+			vfx_event_triggered.emit(home_c, "safeguard")
 		_:
 			return {"ok": false, "reason": "Unknown era action"}
 
@@ -2015,6 +2023,7 @@ func spend_genius_on_tech(genius_id: String, tech_id: String) -> Dictionary:
 		soul.add_chronicle(turn_number, current_age, "genius", "%s Shattered %s" % [gname, String(t["name"])],
 			"%s — %s" % [gquote, msg])
 		harvest_popup.emit(home_c, "★ INSPIRATION: %s! +1 AP" % String(t["name"]), Color(1.0, 0.88, 0.36))
+		vfx_event_triggered.emit(home_c, "genius_inspire")
 		tile_event_triggered.emit("INSPIRATION HIT: %s!" % String(t["name"]), "%s\n%s" % [msg, gquote], "gold")
 		add_golden_age_momentum(15, "Genius Inspiration")
 		if int(resources["insight"]) > 0:

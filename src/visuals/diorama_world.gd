@@ -26,6 +26,8 @@ var vfx_root: Node3D
 var globe_atmo_root: Node3D
 var orbital_ring_root: Node3D
 var golden_motes_node: MultiMeshInstance3D
+var weather_motes_root: Node3D
+var _weather_mode: String = ""
 var _orbital_ring_key: String = ""
 var _world_tweens: Array[Tween] = []
 
@@ -103,11 +105,16 @@ func _ready() -> void:
 	golden_motes_node = HexMeshFactory.create_golden_age_motes()
 	add_child(golden_motes_node)
 
+	weather_motes_root = Node3D.new()
+	weather_motes_root.name = "WeatherMotesRoot"
+	add_child(weather_motes_root)
+
 
 func bind_state(game_state: GameState) -> void:
 	state = game_state
 	state.state_changed.connect(sync_visuals)
 	state.age_zoomed_out.connect(_on_age_zoomed_out)
+	state.vfx_event_triggered.connect(_spawn_orbital_beam)
 	state.tile_event_triggered.connect(func(_t: String, _m: String, sev: String):
 		if sev == "danger":
 			add_camera_shake(0.32)
@@ -397,7 +404,14 @@ func _sync_orbital_ring() -> void:
 	var want_dyson := bool(age_data.get("dyson_halo", false))
 	var want_fleet := state.hex_map.is_globe and state.current_age >= 9
 	var fleet_tier := 2 if state.current_age >= 11 else (1 if want_fleet else 0)
-	var key := "%s_%s_%s_%d" % [str(state.hex_map.is_globe), str(want_ring), str(want_dyson), fleet_tier]
+	var mp: Dictionary = state.get_era_systems_status().get("megaprojects", {})
+	var has_dyson := state.hex_map.is_globe and bool(mp.get("dyson_swarm", false))
+	var has_mat := state.hex_map.is_globe and bool(mp.get("matrioshka_brain", false))
+	var has_cond := state.hex_map.is_globe and bool(mp.get("transcendence_conduit", false))
+	var key := "%s_%s_%s_%d_%d%d%d" % [
+		str(state.hex_map.is_globe), str(want_ring), str(want_dyson), fleet_tier,
+		1 if has_dyson else 0, 1 if has_mat else 0, 1 if has_cond else 0
+	]
 	if _orbital_ring_key == key:
 		return
 	_orbital_ring_key = key
@@ -405,17 +419,56 @@ func _sync_orbital_ring() -> void:
 		ch.queue_free()
 	if want_ring:
 		if state.hex_map.is_globe:
-			orbital_ring_root.add_child(HexMeshFactory.create_globe_orbital_ring(HexMap.GLOBE_RADIUS, want_dyson))
+			var base_dyson := want_dyson and not (has_dyson or has_mat or has_cond)
+			orbital_ring_root.add_child(HexMeshFactory.create_globe_orbital_ring(HexMap.GLOBE_RADIUS, base_dyson))
 		else:
 			orbital_ring_root.add_child(HexMeshFactory.create_orbital_dyson_ring(state.hex_map.radius))
 	if want_fleet:
 		orbital_ring_root.add_child(HexMeshFactory.create_globe_orbital_fleet(HexMap.GLOBE_RADIUS, state.current_age))
+	if has_dyson or has_mat or has_cond:
+		orbital_ring_root.add_child(HexMeshFactory.create_globe_megaproject_halo(HexMap.GLOBE_RADIUS, has_dyson, has_mat, has_cond))
+
+
+func get_active_weather_mode() -> String:
+	if state == null:
+		return ""
+	var is_globe := state.hex_map.is_globe
+	for inst in state.horizon.get_active_cataclysms():
+		var vtag := String(inst.get("visual_tag", ""))
+		if vtag == "frost":
+			return "snow"
+		if vtag == "ash" or vtag == "raids" or vtag == "climate":
+			return "ash"
+		if vtag == "plague":
+			return "plague"
+	if not is_globe:
+		if state.get_effective_frost_intensity() >= 0.55:
+			return "snow"
+		if state.current_age >= 7 and state.climate_heat >= 6:
+			return "ash"
+	return ""
+
+
+func _sync_weather_motes() -> void:
+	if weather_motes_root == null or state == null:
+		return
+	var desired := get_active_weather_mode()
+	if state.hex_map.is_globe and desired == "snow":
+		desired = ""
+	if desired == _weather_mode:
+		return
+	_weather_mode = desired
+	for ch in weather_motes_root.get_children():
+		ch.queue_free()
+	if not _weather_mode.is_empty():
+		weather_motes_root.add_child(HexMeshFactory.create_weather_motes(_weather_mode))
 
 
 func sync_visuals() -> void:
 	if state == null:
 		return
 	_sync_orbital_ring()
+	_sync_weather_motes()
 	_apply_dynamic_sun_mood()
 
 	var is_globe := state.hex_map.is_globe
@@ -579,6 +632,65 @@ func _spawn_build_ripple(surf_pos: Vector3, surf_basis: Basis, col: Color) -> vo
 	if rmat != null:
 		tw.tween_property(rmat, "albedo_color:a", 0.0, 0.42).set_ease(Tween.EASE_IN)
 	tw.chain().tween_callback(rip.queue_free)
+
+
+func _spawn_orbital_beam(coord: Vector2i, kind: String) -> void:
+	if vfx_root == null or state == null or not is_inside_tree():
+		return
+	var target := coord
+	if not state.hex_map.has_tile(target):
+		target = state.hex_map.globe_home_coord if state.hex_map.is_globe else Vector2i.ZERO
+	if not state.hex_map.has_tile(target):
+		return
+	var surf_pos := state.hex_map.get_tile_surface_pos(target)
+	var surf_basis := state.hex_map.get_tile_surface_basis(target)
+	var col := Color(0.32, 0.94, 1.0)
+	var h := 3.4
+	var rad := 0.22
+	match kind:
+		"megaproject":
+			col = Color(1.0, 0.88, 0.34)
+			h = 5.4
+			rad = 0.34
+			add_camera_shake(0.18)
+		"countermeasure":
+			col = Color(0.28, 0.96, 0.84)
+			h = 4.2
+			rad = 0.26
+		"safeguard":
+			col = Color(0.42, 0.92, 1.0)
+			h = 2.8
+			rad = 0.20
+		"genius_inspire":
+			col = Color(0.88, 0.56, 1.0)
+			h = 4.5
+			rad = 0.24
+		"relic":
+			col = Color(1.0, 0.82, 0.30)
+			h = 3.6
+			rad = 0.24
+
+	var beam := HexMeshFactory.create_orbital_beam_vfx(col, h, rad)
+	beam.position = surf_pos + surf_basis * Vector3(0.0, 0.05, 0.0)
+	beam.basis = surf_basis
+	beam.scale = Vector3(0.25, 0.12, 0.25)
+	vfx_root.add_child(beam)
+
+	var core: MeshInstance3D = beam.get_node_or_null("BeamCore") as MeshInstance3D
+	var ring: MeshInstance3D = beam.get_node_or_null("BeamRing") as MeshInstance3D
+	var tw := _track_tween(create_tween())
+	tw.set_parallel(true)
+	tw.tween_property(beam, "scale", Vector3(1.15, 1.22, 1.15), 0.38).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	if ring != null:
+		tw.tween_property(ring, "scale", Vector3(2.4, 1.0, 2.4), 0.78).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		var rmat := ring.material_override as StandardMaterial3D
+		if rmat != null:
+			tw.tween_property(rmat, "albedo_color:a", 0.0, 0.82).set_ease(Tween.EASE_IN)
+	if core != null:
+		var cmat := core.material_override as StandardMaterial3D
+		if cmat != null:
+			tw.tween_property(cmat, "albedo_color:a", 0.0, 0.85).set_delay(0.18).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(beam.queue_free)
 
 
 func _sync_human_agents() -> void:
@@ -824,6 +936,17 @@ func _process(delta: float) -> void:
 				fa.rotate_object_local(Vector3.UP, delta * 0.24)
 			if fb != null:
 				fb.rotate_object_local(Vector3.UP, -delta * 0.19)
+		var mphalo: Node3D = orbital_ring_root.get_node_or_null("MegaprojectHalo")
+		if mphalo != null:
+			var dr: Node3D = mphalo.get_node_or_null("DysonRing")
+			var mr: Node3D = mphalo.get_node_or_null("MatrioshkaRing")
+			var cr: Node3D = mphalo.get_node_or_null("ConduitHalo")
+			if dr != null:
+				dr.rotate_object_local(Vector3.UP, delta * 0.18)
+			if mr != null:
+				mr.rotate_object_local(Vector3.UP, -delta * 0.22)
+			if cr != null:
+				cr.rotate_object_local(Vector3.UP, delta * 0.28)
 	if globe and globe_atmo_root != null and globe_atmo_root.get_child_count() > 0:
 		var cl: Node3D = globe_atmo_root.get_child(0).get_node_or_null("CloudLayer")
 		if cl != null:
@@ -868,6 +991,21 @@ func _process(delta: float) -> void:
 		if show_motes:
 			golden_motes_node.rotation.y += delta * 0.12
 			golden_motes_node.position.y = fmod(_anim_time * 0.35, 1.4) * 0.45
+
+	# Live 3D Atmospheric Weather & Cataclysm Motes (Snowfall, Volcanic Embers, Plague Spores)!
+	if weather_motes_root != null and weather_motes_root.get_child_count() > 0:
+		weather_motes_root.visible = not globe
+		if not globe:
+			match _weather_mode:
+				"snow":
+					weather_motes_root.rotation.y += delta * 0.09
+					weather_motes_root.position.y = 1.1 - fmod(_anim_time * 0.65, 1.6)
+				"ash":
+					weather_motes_root.rotation.y -= delta * 0.14
+					weather_motes_root.position.y = fmod(_anim_time * 0.55, 1.5) - 0.3
+				"plague":
+					weather_motes_root.rotation.y += delta * 0.06
+					weather_motes_root.position.y = sin(_anim_time * 1.3) * 0.22
 
 	_update_camera_transform()
 

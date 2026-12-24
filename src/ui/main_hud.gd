@@ -3415,7 +3415,7 @@ func _build_ui() -> void:
 	toast_panel = PanelContainer.new()
 	toast_panel.name = "AlertToastPanel"
 	toast_panel.visible = false
-	toast_panel.z_index = 86
+	toast_panel.z_index = 62
 	toast_panel.anchor_left = 0.5
 	toast_panel.anchor_right = 0.5
 	toast_panel.offset_left = -330

@@ -903,6 +903,142 @@ static func create_golden_age_motes() -> MultiMeshInstance3D:
 	return mmi
 
 
+static func create_weather_motes(mode: String) -> MultiMeshInstance3D:
+	## Single-draw-call 72-particle atmospheric storm field for Glacial Snow, Volcanic Ash/Embers, or Plague Miasma!
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.instance_count = 72
+	var mote := BoxMesh.new()
+	match mode:
+		"snow":
+			mote.size = Vector3(0.046, 0.046, 0.046)
+		"ash":
+			mote.size = Vector3(0.052, 0.074, 0.052)
+		_:
+			mote.size = Vector3(0.068, 0.068, 0.068)
+	mm.mesh = mote
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.vertex_color_use_as_albedo = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261401 + mode.hash()
+	for i in range(72):
+		var a := rng.randf_range(0.0, TAU)
+		var r := rng.randf_range(0.5, 9.2)
+		var y := rng.randf_range(0.35, 5.2)
+		var sc := rng.randf_range(0.55, 1.15)
+		var rot := Basis.from_euler(Vector3(rng.randf_range(0.0, PI), rng.randf_range(0.0, TAU), rng.randf_range(0.0, PI)))
+		mm.set_instance_transform(i, Transform3D(rot.scaled(Vector3.ONE * sc), Vector3(cos(a) * r, y, sin(a) * r)))
+		var col := Color(0.86, 0.94, 1.0, 0.84)
+		if mode == "snow":
+			col = Color(0.86, 0.95, 1.0, 0.86) if (i % 3 != 0) else Color(0.68, 0.86, 1.0, 0.72)
+		elif mode == "ash":
+			col = Color(1.0, 0.46, 0.14, 0.88) if (i % 3 != 0) else Color(0.28, 0.24, 0.22, 0.78)
+		elif mode == "plague":
+			col = Color(0.46, 0.94, 0.34, 0.68) if (i % 2 == 0) else Color(0.76, 0.94, 0.24, 0.58)
+		mm.set_instance_color(i, col)
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "WeatherMotes_" + mode
+	mmi.multimesh = mm
+	mmi.material_override = mat
+	return mmi
+
+
+static func create_orbital_beam_vfx(col: Color, height: float = 3.2, radius: float = 0.20) -> Node3D:
+	## Luminous vertical/radial Defense Beam, Breakthrough Starburst, or Megaproject Ascension Pillar + expanding ring!
+	var root := Node3D.new()
+	root.name = "OrbitalBeamVfx"
+	var beam_mat := StandardMaterial3D.new()
+	beam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	beam_mat.albedo_color = Color(col.r, col.g, col.b, 0.86)
+	beam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+
+	var core_mi := MeshInstance3D.new()
+	core_mi.name = "BeamCore"
+	var cm := CylinderMesh.new()
+	cm.top_radius = radius * 0.42
+	cm.bottom_radius = radius
+	cm.height = height
+	cm.radial_segments = 12
+	core_mi.mesh = cm
+	core_mi.material_override = beam_mat
+	core_mi.position = Vector3(0.0, height * 0.5, 0.0)
+	root.add_child(core_mi)
+
+	var ring_mi := create_build_ripple_mesh(col)
+	ring_mi.name = "BeamRing"
+	ring_mi.position = Vector3(0.0, 0.12, 0.0)
+	root.add_child(ring_mi)
+	return root
+
+
+static func create_globe_megaproject_halo(globe_radius: float, has_dyson: bool, has_matrioshka: bool, has_conduit: bool) -> Node3D:
+	## Progressive Age 12 Kardashev-II orbital rings added to 3D Planet Earth as each Transcendence Megaproject is built!
+	var root := Node3D.new()
+	root.name = "MegaprojectHalo"
+	if has_dyson:
+		var dys := Node3D.new()
+		dys.name = "DysonRing"
+		dys.rotation_degrees = Vector3(26.0, 12.0, -14.0)
+		var g_mat := _flat_mat(Color(0.94, 0.70, 0.18), 0.24, 0.85)
+		g_mat.emission_enabled = true
+		g_mat.emission = Color(0.92, 0.62, 0.12)
+		g_mat.emission_energy_multiplier = 0.62
+		var tm := TorusMesh.new()
+		tm.inner_radius = globe_radius + 1.44
+		tm.outer_radius = globe_radius + 1.51
+		tm.rings = 56
+		tm.ring_segments = 8
+		var mi := MeshInstance3D.new()
+		mi.mesh = tm
+		mi.material_override = g_mat
+		dys.add_child(mi)
+		root.add_child(dys)
+	if has_matrioshka:
+		var mat_r := Node3D.new()
+		mat_r.name = "MatrioshkaRing"
+		mat_r.rotation_degrees = Vector3(-34.0, 44.0, 22.0)
+		var c_mat := _flat_mat(Color(0.14, 0.74, 0.96), 0.20, 0.68)
+		c_mat.emission_enabled = true
+		c_mat.emission = Color(0.18, 0.78, 1.0)
+		c_mat.emission_energy_multiplier = 0.70
+		var tm2 := TorusMesh.new()
+		tm2.inner_radius = globe_radius + 1.64
+		tm2.outer_radius = globe_radius + 1.70
+		tm2.rings = 56
+		tm2.ring_segments = 8
+		var mi2 := MeshInstance3D.new()
+		mi2.mesh = tm2
+		mi2.material_override = c_mat
+		mat_r.add_child(mi2)
+		root.add_child(mat_r)
+	if has_conduit:
+		var cond := Node3D.new()
+		cond.name = "ConduitHalo"
+		cond.rotation_degrees = Vector3(54.0, -28.0, 38.0)
+		var v_mat := _flat_mat(Color(0.68, 0.36, 0.96), 0.20, 0.65)
+		v_mat.emission_enabled = true
+		v_mat.emission = Color(0.76, 0.42, 1.0)
+		v_mat.emission_energy_multiplier = 0.82
+		var tm3 := TorusMesh.new()
+		tm3.inner_radius = globe_radius + 1.85
+		tm3.outer_radius = globe_radius + 1.91
+		tm3.rings = 56
+		tm3.ring_segments = 8
+		var mi3 := MeshInstance3D.new()
+		mi3.mesh = tm3
+		mi3.material_override = v_mat
+		cond.add_child(mi3)
+		for k in range(6):
+			var ka := float(k) * (TAU / 6.0)
+			var orb_r := globe_radius + 1.88
+			cond.add_child(_box(Vector3(0.15, 0.15, 0.15), v_mat, Vector3(cos(ka) * orb_r, 0.0, sin(ka) * orb_r)))
+		root.add_child(cond)
+	return root
+
+
 static func create_globe_orbital_ring(globe_radius: float = 5.4, is_dyson: bool = false) -> Node3D:
 	# Age 11 Interplanetary: sleek titanium-and-cyan Geostationary Orbital Ring around 3D Planet Earth!
 	# Age 12 Post-Human: rich metallic Gold, Sapphire-Cyan, and Amethyst Dyson Swarm Halos (zero white blowout!).

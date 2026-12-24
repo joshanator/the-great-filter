@@ -2173,6 +2173,56 @@ func _init() -> void:
 	if FileAccess.file_exists("user://test_iter13_save.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter13_save.json"))
 
+	# 7ah. Iteration 14 — 3D Atmospheric Weather Motes, Orbital Defense Beams & Progressive Age 12 Megaproject Halos!
+	var wm_snow := HexMeshFactory.create_weather_motes("snow")
+	var wm_ash := HexMeshFactory.create_weather_motes("ash")
+	var wm_plague := HexMeshFactory.create_weather_motes("plague")
+	_assert(wm_snow.multimesh.instance_count == 72 and wm_ash.multimesh.instance_count == 72 and wm_plague.multimesh.instance_count == 72,
+		"HexMeshFactory.create_weather_motes builds 72-particle single-draw-call MultiMeshes for Snow, Ash, and Plague!")
+	wm_snow.free()
+	wm_ash.free()
+	wm_plague.free()
+	var beam14 := HexMeshFactory.create_orbital_beam_vfx(Color(0.3, 0.95, 1.0), 4.0, 0.25)
+	_assert(beam14.get_node_or_null("BeamCore") != null and beam14.get_node_or_null("BeamRing") != null,
+		"HexMeshFactory.create_orbital_beam_vfx creates BeamCore pillar + expanding BeamRing shockwave!")
+	beam14.free()
+	var halo1 := HexMeshFactory.create_globe_megaproject_halo(HexMap.GLOBE_RADIUS, true, false, false)
+	var halo3 := HexMeshFactory.create_globe_megaproject_halo(HexMap.GLOBE_RADIUS, true, true, true)
+	_assert(halo1.get_node_or_null("DysonRing") != null and halo1.get_node_or_null("MatrioshkaRing") == null and halo3.get_node_or_null("DysonRing") != null and halo3.get_node_or_null("MatrioshkaRing") != null and halo3.get_node_or_null("ConduitHalo") != null,
+		"Progressive Age 12 Megaproject Halo mounts Dyson, Matrioshka, and Transcendence Conduit rings around 3D Planet Earth!")
+	halo1.free()
+	halo3.free()
+	# Live Weather Mode + vfx_event_triggered signal emissions!
+	var save_i14 := SaveManager.new("user://test_iter14_save.json")
+	save_i14.reset_all()
+	var gs_i14 := GameState.new(data, save_i14, steam, 141414)
+	gs_i14.start_new_run("east_african_rift", 0)
+	var vfx_seen: Array[String] = []
+	gs_i14.vfx_event_triggered.connect(func(_c: Vector2i, k: String): vfx_seen.append(k))
+	gs_i14.resources["materials"] = 20
+	gs_i14.ap = 3
+	gs_i14.perform_tribal_action("safeguard")
+	gs_i14.deck.hand = ["spear_defense"]
+	gs_i14.play_card(0)
+	_assert(("safeguard" in vfx_seen) and ("countermeasure" in vfx_seen),
+		"GameState emits vfx_event_triggered for Safeguard & Countermeasure defense beams!")
+	var dw14 := DioramaWorld.new()
+	dw14.state = gs_i14
+	gs_i14.horizon.active_threats.clear()
+	var volc14 := gs_i14.horizon._spawn_threat_instance(data.get_threat("supervolcano"))
+	volc14["active"] = true
+	volc14["turns_remaining"] = 2
+	var m_ash := dw14.get_active_weather_mode()
+	volc14["visual_tag"] = "frost"
+	var m_snow := dw14.get_active_weather_mode()
+	volc14["visual_tag"] = "plague"
+	var m_plague := dw14.get_active_weather_mode()
+	_assert(m_ash == "ash" and m_snow == "snow" and m_plague == "plague",
+		"DioramaWorld.get_active_weather_mode switches live across Ash, Snow, and Plague Cataclysms!")
+	dw14.free()
+	if FileAccess.file_exists("user://test_iter14_save.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter14_save.json"))
+
 	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script
 	var hud_script := load("res://src/ui/main_hud.gd") as Script
