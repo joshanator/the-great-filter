@@ -22,6 +22,7 @@ var features_root: Node3D
 var buildings_root: Node3D
 var humans_root: Node3D
 var synergy_arcs_root: Node3D
+var placement_ghost_root: Node3D
 var vfx_root: Node3D
 var globe_atmo_root: Node3D
 var orbital_ring_root: Node3D
@@ -37,6 +38,9 @@ var building_nodes: Dictionary = {}  # Vector2i -> Node3D
 var building_sigs: Dictionary = {}   # Vector2i -> String (cached mesh signature so buildings aren't rebuilt unnecessarily!)
 var _building_cache_warm: bool = false
 var _synergy_arc_key: String = ""
+var _placement_ghost_key: String = ""
+var _ghost_base_pos: Vector3 = Vector3.ZERO
+var _ghost_normal: Vector3 = Vector3.UP
 var _anim_time: float = 0.0
 var _shake_trauma: float = 0.0
 var screen_shake_enabled: bool = true
@@ -89,6 +93,10 @@ func _ready() -> void:
 	synergy_arcs_root = Node3D.new()
 	synergy_arcs_root.name = "SynergyArcsRoot"
 	add_child(synergy_arcs_root)
+
+	placement_ghost_root = Node3D.new()
+	placement_ghost_root.name = "PlacementGhostRoot"
+	add_child(placement_ghost_root)
 
 	vfx_root = Node3D.new()
 	vfx_root.name = "VfxRoot"
@@ -246,6 +254,10 @@ func rebuild_map(animate_pop: bool = true) -> void:
 		ch.queue_free()
 	for ch in synergy_arcs_root.get_children():
 		ch.queue_free()
+	if placement_ghost_root != null:
+		for ch in placement_ghost_root.get_children():
+			ch.queue_free()
+	_placement_ghost_key = ""
 	for ch in vfx_root.get_children():
 		ch.queue_free()
 	for ch in globe_atmo_root.get_children():
@@ -961,6 +973,74 @@ func _refresh_tile_highlights() -> void:
 					var up_avg := (up_from + (state.hex_map.get_tile_surface_normal(n_coord) if _is_globe_mode() else Vector3.UP)).normalized()
 					synergy_arcs_root.add_child(HexMeshFactory.create_synergy_arc_mesh(p_from, p_to, up_avg))
 
+	_sync_placement_ghost(preview_card, is_struct_preview)
+
+
+func _apply_hologram_material(node: Node, holo_mat: StandardMaterial3D) -> void:
+	if node is MeshInstance3D:
+		(node as MeshInstance3D).material_override = holo_mat
+		(node as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for ch in node.get_children():
+		_apply_hologram_material(ch, holo_mat)
+
+
+func _sync_placement_ghost(preview_card: Dictionary, is_struct_preview: bool) -> void:
+	if placement_ghost_root == null or state == null:
+		return
+	var valid := false
+	var mode := "new"
+	var is_danger := false
+	var target_lvl := 1
+	if is_struct_preview and not preview_card.is_empty() and state.hex_map.has_tile(hovered_hex):
+		var chk := state.hex_map.can_place_structure(hovered_hex, preview_card, state.tech_tree.discovered, state.data)
+		if bool(chk.get("ok", false)):
+			valid = true
+			mode = String(chk.get("mode", "new"))
+			var ht := state.hex_map.get_tile(hovered_hex)
+			is_danger = HexMap.is_dangerous_feature(String(ht.get("feature", "")))
+			target_lvl = mini(3, int(ht.get("level", 0)) + 1) if mode == "stack" else 1
+
+	var gkey := ""
+	if valid:
+		gkey = "%d_%d_%s_%s_%d_%d" % [hovered_hex.x, hovered_hex.y, String(preview_card.get("id", "")), mode, target_lvl, 1 if _is_globe_mode() else 0]
+	if gkey == _placement_ghost_key:
+		return
+	_placement_ghost_key = gkey
+	for ch in placement_ghost_root.get_children():
+		placement_ghost_root.remove_child(ch)
+		ch.queue_free()
+	if not valid:
+		return
+
+	var mesh_type := String(preview_card.get("mesh_type", "camp"))
+	var ghost := HexMeshFactory.create_building_mesh(mesh_type, target_lvl, true)
+	ghost.name = "PlacementGhost"
+	var tint := Color(0.18, 0.92, 0.70, 0.66) # Luminous Mint = New Build
+	if is_danger:
+		tint = Color(1.0, 0.28, 0.14, 0.70) # Fiery Orange = Risky Conquest
+	elif mode == "stack":
+		tint = Color(1.0, 0.80, 0.16, 0.68) # Radiant Gold = Level Up
+	elif mode == "evolve":
+		tint = Color(0.18, 0.82, 1.0, 0.70) # Electric Cyan = Era Evolve
+	elif mode == "replace":
+		tint = Color(1.0, 0.62, 0.18, 0.66) # Warm Amber = Overbuild
+	var holo := StandardMaterial3D.new()
+	holo.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	holo.albedo_color = tint
+	holo.emission_enabled = true
+	holo.emission = Color(tint.r * 0.85, tint.g * 0.85, tint.b * 0.85)
+	holo.emission_energy_multiplier = 0.52
+	holo.roughness = 0.35
+	holo.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_apply_hologram_material(ghost, holo)
+
+	_ghost_base_pos = state.hex_map.get_tile_surface_pos(hovered_hex)
+	_ghost_normal = state.hex_map.get_tile_surface_normal(hovered_hex) if _is_globe_mode() else Vector3.UP
+	ghost.basis = state.hex_map.get_tile_surface_basis(hovered_hex)
+	ghost.position = _ghost_base_pos + _ghost_normal * 0.06
+	ghost.scale = Vector3.ONE * (0.94 if _is_globe_mode() else 1.04)
+	placement_ghost_root.add_child(ghost)
+
 
 func _on_age_zoomed_out(_new_age: int, _bonuses: Dictionary) -> void:
 	selected_hex = state.hex_map.globe_home_coord if (state != null and state.hex_map.is_globe) else Vector2i.ZERO
@@ -975,6 +1055,10 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	_anim_time += delta
+	if placement_ghost_root != null and placement_ghost_root.get_child_count() > 0:
+		var gnode := placement_ghost_root.get_child(0) as Node3D
+		if gnode != null:
+			gnode.position = _ghost_base_pos + _ghost_normal * (0.06 + sin(_anim_time * 4.5) * 0.035)
 	if _shake_trauma > 0.0:
 		_shake_trauma = maxf(0.0, _shake_trauma - delta * 1.45)
 

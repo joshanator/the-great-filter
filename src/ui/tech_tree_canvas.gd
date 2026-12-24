@@ -18,6 +18,8 @@ const MAX_ROWS_PER_COL := 5
 
 var state: GameState
 var inspected_tech_id: String = ""
+var search_query: String = ""
+var matched_tech_ids: Array[String] = []
 var _node_rects: Dictionary = {} # tech_id -> Rect2
 var _layout_coords: Dictionary = {} # tech_id -> Vector2i(col, row)
 var _age_start_cols: Dictionary = {} # age_id -> int start_col
@@ -28,6 +30,43 @@ var _max_rows: int = 5
 func get_scroll_x_for_age_id(age_id: int) -> int:
 	var col: int = int(_age_start_cols.get(clampi(age_id, 1, 12), (clampi(age_id, 1, 12) - 1) * 2))
 	return maxi(0, int(PAD_X + float(col) * COL_SPACING - 36.0))
+
+
+func get_scroll_x_for_tech_id(tech_id: String) -> int:
+	if _layout_coords.has(tech_id):
+		var grid: Vector2i = _layout_coords[tech_id]
+		return maxi(0, int(PAD_X + float(grid.x) * COL_SPACING - 280.0))
+	if state != null:
+		var t := state.data.get_tech(tech_id)
+		if not t.is_empty():
+			return get_scroll_x_for_age_id(int(t.get("age", 1)))
+	return 0
+
+
+static func matches_search(tech: Dictionary, query: String, data_loader: DataLoader = null) -> bool:
+	var q := query.strip_edges().to_lower()
+	if q.is_empty():
+		return true
+	if String(tech.get("name", "")).to_lower().contains(q):
+		return true
+	if String(tech.get("discipline", "")).to_lower().contains(q):
+		return true
+	if String(tech.get("description", "")).to_lower().contains(q):
+		return true
+	if q == "keystone" and bool(tech.get("keystone", false)):
+		return true
+	if (q == "genius" or q == "wall" or q == "breakthrough") and bool(tech.get("requires_genius", false)):
+		return true
+	var eff: Dictionary = tech.get("effects", {})
+	for ek in eff:
+		if String(ek).to_lower().replace("_", " ").contains(q) or String(ek).to_lower().contains(q):
+			return true
+	if data_loader != null:
+		for cid in tech.get("unlocks_cards", []):
+			var card := data_loader.get_card(String(cid))
+			if String(card.get("name", "")).to_lower().contains(q):
+				return true
+	return false
 
 
 static func get_scroll_x_for_age(age_id: int) -> int:
@@ -111,8 +150,10 @@ func _compute_topological_layout() -> void:
 	_total_cols = maxi(2, cur_col)
 
 
-func rebuild(game_state: GameState, inspected_id: String = "") -> void:
+func rebuild(game_state: GameState, inspected_id: String = "", p_search_query: String = "") -> void:
 	state = game_state
+	search_query = p_search_query.strip_edges()
+	matched_tech_ids.clear()
 	if not inspected_id.is_empty():
 		inspected_tech_id = inspected_id
 	elif inspected_tech_id.is_empty():
@@ -129,12 +170,17 @@ func rebuild(game_state: GameState, inspected_id: String = "") -> void:
 	for g in state.population.geniuses:
 		living_discs[String(g.get("discipline", ""))] = true
 
+	var has_search := not search_query.is_empty()
 	for t in state.data.techs:
 		var tid := String(t["id"])
 		var grid: Vector2i = _layout_coords.get(tid, Vector2i(0, 0))
 		var pos := Vector2(PAD_X + float(grid.x) * COL_SPACING, PAD_Y + float(grid.y) * ROW_SPACING)
 		var rect := Rect2(pos, Vector2(NODE_W, NODE_H))
 		_node_rects[tid] = rect
+
+		var is_match := (not has_search) or TechTreeCanvas.matches_search(t, search_query, state.data)
+		if has_search and is_match:
+			matched_tech_ids.append(tid)
 
 		var age_req := int(t.get("age", 1))
 		var done := state.tech_tree.is_discovered(tid)
@@ -166,15 +212,19 @@ func rebuild(game_state: GameState, inspected_id: String = "") -> void:
 			bg = Color(0.10, 0.09, 0.10, 0.72)
 			border = Color(0.30, 0.28, 0.32, 0.55)
 
-		if tid == inspected_tech_id and not is_active:
+		if has_search and is_match:
+			border = Color(1.0, 0.92, 0.44, 1.0)
+		elif tid == inspected_tech_id and not is_active:
 			border = border.lightened(0.25)
 
 		var card := PanelContainer.new()
 		card.position = pos
 		card.size = Vector2(NODE_W, NODE_H)
 		card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		if has_search and not is_match:
+			card.modulate = Color(0.38, 0.38, 0.44, 0.55)
 		var sb := ThemeFactory.stone_panel(bg, border, 7)
-		sb.set_border_width_all(3 if (is_active or tid == inspected_tech_id) else 2)
+		sb.set_border_width_all(3 if (is_active or tid == inspected_tech_id or (has_search and is_match)) else 2)
 		sb.content_margin_left = 8
 		sb.content_margin_right = 8
 		sb.content_margin_top = 5

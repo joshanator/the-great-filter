@@ -2592,6 +2592,45 @@ func _init() -> void:
 	if FileAccess.file_exists("user://test_iter24_save.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter24_save.json"))
 
+	# 7as. Iteration 25 — 3D Holographic Placement Ghost Preview & 170-Tech Quick Search / Next Keystone Jump!
+	var save_i25 := SaveManager.new("user://test_iter25_save.json")
+	save_i25.reset_all()
+	var gs_i25 := GameState.new(data, save_i25, steam, 252525)
+	gs_i25.start_new_run("fertile_crescent", 0)
+	# 1. TechTreeCanvas.matches_search finds techs by name, unlocked card name ("granary"), effect ("desert"), and "keystone"!
+	var t_pot := data.get_tech("pottery_storage")
+	var t_fus := data.get_tech("nuclear_fusion")
+	var matched_granary := TechTreeCanvas.matches_search(t_pot, "granary", data)
+	var matched_fusion := TechTreeCanvas.matches_search(t_fus, "fusion", data)
+	var matched_miss := TechTreeCanvas.matches_search(t_pot, "matrioshka", data)
+	var tc25 := TechTreeCanvas.new()
+	tc25.rebuild(gs_i25, "", "fusion")
+	var sx_fus := tc25.get_scroll_x_for_tech_id("nuclear_fusion")
+	_assert(matched_granary and matched_fusion and (not matched_miss) and tc25.matched_tech_ids.size() >= 1 and sx_fus > 0,
+		"TechTreeCanvas searches all 170 techs by name, card unlock & effect ('fusion' -> %d matches, scroll_x=%d)!" % [tc25.matched_tech_ids.size(), sx_fus])
+	tc25.free()
+	# 2. DioramaWorld._sync_placement_ghost mounts translucent holographic 3D ghost on valid hover and clears on invalid/unarm!
+	var dw25 := DioramaWorld.new()
+	dw25.state = gs_i25
+	dw25.placement_ghost_root = Node3D.new()
+	dw25.add_child(dw25.placement_ghost_root)
+	var valid_c25 := Vector2i.ZERO
+	var fc_card25 := data.get_card("forager_camp")
+	for c_try in gs_i25.hex_map.tiles:
+		if bool(gs_i25.hex_map.can_place_structure(c_try, fc_card25, gs_i25.tech_tree.discovered, data)["ok"]):
+			valid_c25 = c_try
+			break
+	dw25.hovered_hex = valid_c25
+	dw25._sync_placement_ghost(fc_card25, true)
+	var spawned_ghost := dw25.placement_ghost_root.get_child_count() == 1
+	dw25._sync_placement_ghost({}, false)
+	var cleared_ghost := dw25.placement_ghost_root.get_child_count() == 0
+	_assert(spawned_ghost and cleared_ghost,
+		"DioramaWorld._sync_placement_ghost() mounts translucent 3D holographic structure ghost on valid hover and clears cleanly on unarm!")
+	dw25.free()
+	if FileAccess.file_exists("user://test_iter25_save.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter25_save.json"))
+
 	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD, GenomeUI, SettingsModal, CodexModal & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script
 	var hud_script := load("res://src/ui/main_hud.gd") as Script

@@ -213,6 +213,10 @@ var _inspected_card_hand_idx: int = -1
 var dev_panel: PanelContainer
 var dev_ages_box: GridContainer
 var tech_age_bar: HBoxContainer
+var tech_search_input: LineEdit
+var tech_search_count_lbl: Label
+var tech_search_clear_btn: Button
+var _tech_search_idx: int = 0
 
 var downgrade_dialog: ConfirmationDialog
 var extinction_ff_dialog: ConfirmationDialog
@@ -2924,7 +2928,18 @@ func _refresh_tech_modal() -> void:
 			)
 			genius_strip.add_child(gb)
 
-	tech_canvas.rebuild(state, _inspected_tech_id)
+	var q_txt := tech_search_input.text.strip_edges() if tech_search_input != null else ""
+	tech_canvas.rebuild(state, _inspected_tech_id, q_txt)
+	if tech_search_count_lbl != null:
+		if q_txt.is_empty():
+			tech_search_count_lbl.visible = false
+		else:
+			tech_search_count_lbl.visible = true
+			var mcnt := tech_canvas.matched_tech_ids.size()
+			tech_search_count_lbl.text = "%d match%s (Enter = next)" % [mcnt, "" if mcnt == 1 else "es"]
+			tech_search_count_lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.44) if mcnt > 0 else Color(1.0, 0.52, 0.48))
+	if tech_search_clear_btn != null:
+		tech_search_clear_btn.visible = not q_txt.is_empty()
 	if tech_age_bar != null:
 		for ch in tech_age_bar.get_children():
 			ch.queue_free()
@@ -4702,6 +4717,106 @@ func _build_modals() -> void:
 	tech_age_bar.name = "TechAgeBar"
 	tech_age_bar.add_theme_constant_override("separation", 4)
 	tv.add_child(tech_age_bar)
+
+	var tech_search_row := HBoxContainer.new()
+	tech_search_row.name = "TechSearchRow"
+	tech_search_row.add_theme_constant_override("separation", 6)
+	tv.add_child(tech_search_row)
+
+	tech_search_input = LineEdit.new()
+	tech_search_input.name = "TechSearchInput"
+	tech_search_input.placeholder_text = "Search 170 techs, unlocks, or effects (e.g. desert, fusion, granary, keystone)..."
+	tech_search_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tech_search_input.custom_minimum_size = Vector2(260, 28)
+	tech_search_input.add_theme_font_size_override("font_size", 11)
+	tech_search_input.text_changed.connect(func(_nt: String):
+		_tech_search_idx = 0
+		_refresh_tech_modal()
+		if tech_canvas != null and not tech_canvas.matched_tech_ids.is_empty():
+			var first_id := tech_canvas.matched_tech_ids[0]
+			_inspected_tech_id = first_id
+			_refresh_tech_modal()
+			var ts := tech_modal.get_node_or_null("Body/TechScroll") as ScrollContainer
+			if ts != null:
+				ts.set_deferred("scroll_horizontal", tech_canvas.get_scroll_x_for_tech_id(first_id))
+	)
+	tech_search_input.text_submitted.connect(func(_nt: String):
+		if tech_canvas == null or tech_canvas.matched_tech_ids.is_empty():
+			return
+		_tech_search_idx = (_tech_search_idx + 1) % tech_canvas.matched_tech_ids.size()
+		var next_id := tech_canvas.matched_tech_ids[_tech_search_idx]
+		_inspected_tech_id = next_id
+		_refresh_tech_modal()
+		var ts := tech_modal.get_node_or_null("Body/TechScroll") as ScrollContainer
+		if ts != null:
+			ts.set_deferred("scroll_horizontal", tech_canvas.get_scroll_x_for_tech_id(next_id))
+	)
+	tech_search_row.add_child(tech_search_input)
+
+	tech_search_count_lbl = Label.new()
+	tech_search_count_lbl.name = "TechSearchCount"
+	tech_search_count_lbl.visible = false
+	tech_search_count_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	ThemeFactory.apply_bold_font(tech_search_count_lbl, 11, Color(1.0, 0.90, 0.44))
+	tech_search_row.add_child(tech_search_count_lbl)
+
+	tech_search_clear_btn = Button.new()
+	tech_search_clear_btn.name = "TechSearchClearBtn"
+	tech_search_clear_btn.text = "✕"
+	tech_search_clear_btn.tooltip_text = "Clear search filter"
+	tech_search_clear_btn.visible = false
+	tech_search_clear_btn.custom_minimum_size = Vector2(28, 28)
+	ThemeFactory.apply_button_style(tech_search_clear_btn, "ghost")
+	tech_search_clear_btn.pressed.connect(func():
+		tech_search_input.text = ""
+		_tech_search_idx = 0
+		_refresh_tech_modal()
+	)
+	tech_search_row.add_child(tech_search_clear_btn)
+
+	var next_ks_btn := Button.new()
+	next_ks_btn.name = "TechNextKeystoneBtn"
+	next_ks_btn.text = "◆ Next Keystone"
+	next_ks_btn.tooltip_text = "Jump directly to the next unresearched Keystone required to advance this Age!"
+	next_ks_btn.custom_minimum_size = Vector2(126, 28)
+	next_ks_btn.add_theme_font_size_override("font_size", 11)
+	ThemeFactory.apply_button_style(next_ks_btn, "gold")
+	next_ks_btn.pressed.connect(func():
+		if state == null:
+			return
+		var target_tid := ""
+		for t in state.data.techs:
+			if int(t.get("age", 1)) == state.current_age and bool(t.get("keystone", false)) and not state.tech_tree.is_discovered(String(t["id"])):
+				target_tid = String(t["id"])
+				break
+		if target_tid.is_empty():
+			target_tid = _pick_default_tech_id_for_age(state.current_age)
+		if not target_tid.is_empty():
+			_inspected_tech_id = target_tid
+			_refresh_tech_modal()
+			var ts := tech_modal.get_node_or_null("Body/TechScroll") as ScrollContainer
+			if ts != null and tech_canvas != null:
+				ts.set_deferred("scroll_horizontal", tech_canvas.get_scroll_x_for_tech_id(target_tid))
+	)
+	tech_search_row.add_child(next_ks_btn)
+
+	var jump_act_btn := Button.new()
+	jump_act_btn.name = "TechActiveJumpBtn"
+	jump_act_btn.text = "▶ Active"
+	jump_act_btn.tooltip_text = "Jump to your currently active technology being researched"
+	jump_act_btn.custom_minimum_size = Vector2(82, 28)
+	jump_act_btn.add_theme_font_size_override("font_size", 11)
+	ThemeFactory.apply_button_style(jump_act_btn, "cyan")
+	jump_act_btn.pressed.connect(func():
+		if state == null or state.tech_tree.active_tech_id.is_empty():
+			return
+		_inspected_tech_id = state.tech_tree.active_tech_id
+		_refresh_tech_modal()
+		var ts := tech_modal.get_node_or_null("Body/TechScroll") as ScrollContainer
+		if ts != null and tech_canvas != null:
+			ts.set_deferred("scroll_horizontal", tech_canvas.get_scroll_x_for_tech_id(_inspected_tech_id))
+	)
+	tech_search_row.add_child(jump_act_btn)
 
 	genius_strip = HBoxContainer.new()
 	genius_strip.add_theme_constant_override("separation", 10)
