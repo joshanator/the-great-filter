@@ -13,6 +13,7 @@ signal open_genome_requested()
 signal open_home_requested()
 signal open_codex_requested(tab: String)
 signal open_settings_requested()
+signal rematch_run_requested(region_id: String, ascension_tier: int, custom_seed: int, seed_label: String, is_daily: bool)
 signal card_selected_for_preview(hand_index: int)
 
 const GameIconsScript := preload("res://src/ui/game_icons.gd")
@@ -22,6 +23,8 @@ var diorama: DioramaWorld
 var sfx: Node
 var settings: SettingsManager
 var audio_mute_btn: Button
+var menu_seed_btn: Button
+var _last_ended_summary: Dictionary = {}
 
 var armed_card_index: int = -1
 var selected_hex: Vector2i = Vector2i(999, 999)
@@ -502,6 +505,10 @@ func refresh() -> void:
 			var mark := "✓" if bool(m["claimed"]) else "○"
 			tip_lines.append("%s %s (+%d EP) — %s" % [mark, String(m["title"]), int(m["ep"]), String(m["desc"])])
 		milestone_pill.tooltip_text = "\n".join(tip_lines)
+
+	if menu_seed_btn != null:
+		menu_seed_btn.text = "Copy Seed: %s" % state.get_seed_display_text()
+		menu_seed_btn.tooltip_text = "Click to copy this run's deterministic Seed (%d) to your clipboard to share or replay!" % state.run_seed
 
 	var orbs := ""
 	for i in range(state.max_ap):
@@ -2748,6 +2755,7 @@ func _refresh_onboarding_strip() -> void:
 
 
 func _on_run_ended(summary: Dictionary) -> void:
+	_last_ended_summary = summary.duplicate(true)
 	summary_modal.visible = true
 	var is_win := bool(summary.get("victory", false))
 	var civ_t := String(summary.get("civ_title", "Humanity"))
@@ -2758,14 +2766,23 @@ func _on_run_ended(summary: Dictionary) -> void:
 		for dn in doc_arr:
 			ds_list.append(String(dn))
 		doc_line = "[color=#93c5fd]Ethos Doctrines: %s[/color]\n" % "  ·  ".join(ds_list)
+	var r_seed := int(summary.get("run_seed", state.run_seed if state != null else 0))
+	var r_slabel := String(summary.get("run_seed_label", "#%d" % r_seed if r_seed > 0 else ""))
+	var is_daily := bool(summary.get("is_daily_run", false))
+	var seed_line := ""
+	if r_seed > 0:
+		var seed_disp := ("★ %s (#%d)" % [r_slabel, r_seed]) if is_daily else (("%s (#%d)" % [r_slabel, r_seed]) if (not r_slabel.is_empty() and r_slabel != ("#%d" % r_seed)) else "#%d" % r_seed)
+		seed_line = "[color=#67e8f9]Seed: %s  ·  Cradle: %s[/color]\n" % [seed_disp, String(summary.get("region_name", "Earth"))]
 	var txt := ""
 	if is_win:
 		txt = "[center][font_size=26][color=#5ce1ff]★★★ POST-HUMAN TRANSCENDENCE VICTORY! ★★★[/color][/font_size]\n"
 		txt += "[font_size=18][color=#fde047]%s[/color][/font_size]\n" % civ_t.to_upper()
+		txt += seed_line
 		txt += doc_line
 		txt += "[i]%s[/i]\n\n" % String(summary["epitaph"])
-		txt += "Ascended in [b]%d Turns[/b]  ·  Reached [b]Age %d[/b]  ·  Peak Pop: [b]%s[/b]  ·  Techs: [b]%d[/b]\n\n" % [
-			int(summary["turns_survived"]), int(summary["age_reached"]), PopulationManager.format_pop(int(summary["peak_pop"])), int(summary["techs_discovered"])
+		var ts_n := int(summary["turns_survived"])
+		txt += "Ascended in [b]%d Turn%s[/b]  ·  Reached [b]Age %d[/b]  ·  Peak Pop: [b]%s[/b]  ·  Techs: [b]%d[/b]\n\n" % [
+			ts_n, "" if ts_n == 1 else "s", int(summary["age_reached"]), PopulationManager.format_pop(int(summary["peak_pop"])), int(summary["techs_discovered"])
 		]
 		txt += "Score: [b]%d[/b]  (Victory: +%d | Ages: %d | Techs: %d | Threats: %d | Pop: %d)\n" % [
 			int(summary["total_score"]), int(summary.get("victory_score", 2500)), int(summary["age_score"]), int(summary["tech_score"]), int(summary["threat_score"]), int(summary["pop_score"])
@@ -2775,10 +2792,12 @@ func _on_run_ended(summary: Dictionary) -> void:
 		var new_ext := "  [color=#fde047]NEW EXTINCTION ARCHIVED! (+%d EP)[/color]" % int(summary["new_archive_ep"]) if bool(summary["is_new_extinction"]) else ""
 		txt = "[center][font_size=26][color=#ff6b57]HUMANITY EXTINCT[/color][/font_size]\n"
 		txt += "[font_size=18][color=#ffe5a3]%s  —  %s[/color][/font_size]\n" % [civ_t, String(summary["fatal_threat_name"])]
+		txt += seed_line
 		txt += doc_line
 		txt += "[i]%s[/i]\n\n" % String(summary["epitaph"])
-		txt += "Survived [b]%d Turns[/b]  ·  Reached [b]Age %d[/b]  ·  Peak Pop: [b]%s[/b]  ·  Achievements: [b]%d[/b]\n\n" % [
-			int(summary["turns_survived"]), int(summary["age_reached"]), PopulationManager.format_pop(int(summary["peak_pop"])), int(summary["techs_discovered"])
+		var ts_n2 := int(summary["turns_survived"])
+		txt += "Survived [b]%d Turn%s[/b]  ·  Reached [b]Age %d[/b]  ·  Peak Pop: [b]%s[/b]  ·  Achievements: [b]%d[/b]\n\n" % [
+			ts_n2, "" if ts_n2 == 1 else "s", int(summary["age_reached"]), PopulationManager.format_pop(int(summary["peak_pop"])), int(summary["techs_discovered"])
 		]
 		txt += "Score: [b]%d[/b]  (Ages: %d | Techs: %d | Threats: %d | Pop: %d)\n" % [
 			int(summary["total_score"]), int(summary["age_score"]), int(summary["tech_score"]), int(summary["threat_score"]), int(summary["pop_score"])
@@ -3106,10 +3125,10 @@ func _build_ui() -> void:
 	menu_popover.visible = false
 	menu_popover.anchor_left = 1.0
 	menu_popover.anchor_right = 1.0
-	menu_popover.offset_left = -234
+	menu_popover.offset_left = -246
 	menu_popover.offset_right = -14
 	menu_popover.offset_top = 50
-	menu_popover.offset_bottom = 376
+	menu_popover.offset_bottom = 414
 	menu_popover.z_index = 48
 	menu_popover.add_theme_stylebox_override("panel", ThemeFactory.modal_panel(10))
 	add_child(menu_popover)
@@ -3123,6 +3142,21 @@ func _build_ui() -> void:
 	mhdr.add_theme_font_size_override("font_size", 11)
 	mhdr.add_theme_color_override("font_color", Color(0.96, 0.84, 0.50))
 	mv.add_child(mhdr)
+
+	menu_seed_btn = Button.new()
+	menu_seed_btn.name = "MenuCopySeedBtn"
+	menu_seed_btn.text = "Copy Seed: #0"
+	menu_seed_btn.custom_minimum_size = Vector2(0, 26)
+	menu_seed_btn.add_theme_font_size_override("font_size", 11)
+	ThemeFactory.apply_button_style(menu_seed_btn, "ghost")
+	menu_seed_btn.pressed.connect(func():
+		if state != null and state.run_seed > 0:
+			var copy_val := str(state.run_seed)
+			DisplayServer.clipboard_set(copy_val)
+			_on_tile_event_triggered("Run Seed Copied", "Seed #%s copied to clipboard — paste on Home Screen to replay!" % copy_val, "info")
+		menu_popover.visible = false
+	)
+	mv.add_child(menu_seed_btn)
 
 	var settings_menu_btn := Button.new()
 	settings_menu_btn.name = "MenuSettingsBtn"
@@ -4090,20 +4124,20 @@ func _build_modals() -> void:
 	rv.add_child(reform_relic_box)
 
 	# Extinction Run Summary Modal
-	summary_modal = _make_modal("CIVILIZATION CHRONICLE & RUN LEDGER", 760, 460, false)
+	summary_modal = _make_modal("CIVILIZATION CHRONICLE & RUN LEDGER", 820, 475, false)
 	var sumv: VBoxContainer = summary_modal.get_node("Body")
 	summary_text = RichTextLabel.new()
 	summary_text.bbcode_enabled = true
 	summary_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	sumv.add_child(summary_text)
 	var sum_footer := HBoxContainer.new()
-	sum_footer.add_theme_constant_override("separation", 12)
+	sum_footer.add_theme_constant_override("separation", 10)
 	sumv.add_child(sum_footer)
 
 	var go_hall := Button.new()
 	go_hall.name = "SummaryHallBtn"
-	go_hall.text = "HALL & EXTINCTION ARCHIVE"
-	go_hall.custom_minimum_size = Vector2(236, 50)
+	go_hall.text = "HALL & ARCHIVE"
+	go_hall.custom_minimum_size = Vector2(174, 50)
 	go_hall.add_theme_font_size_override("font_size", 13)
 	ThemeFactory.apply_button_style(go_hall, "cyan")
 	go_hall.pressed.connect(func():
@@ -4111,12 +4145,31 @@ func _build_modals() -> void:
 	)
 	sum_footer.add_child(go_hall)
 
+	var rematch_btn := Button.new()
+	rematch_btn.name = "SummaryRematchBtn"
+	rematch_btn.text = "↻  REMATCH SEED"
+	rematch_btn.tooltip_text = "Immediately restart on this exact same Earth Seed, Cradle & Filter Tier!"
+	rematch_btn.custom_minimum_size = Vector2(190, 50)
+	rematch_btn.add_theme_font_size_override("font_size", 13)
+	ThemeFactory.apply_button_style(rematch_btn, "emerald")
+	rematch_btn.pressed.connect(func():
+		summary_modal.visible = false
+		var s_dict := _last_ended_summary
+		var rid := String(s_dict.get("region_id", String(state.current_region.get("id", "")) if state != null else ""))
+		var atier := int(s_dict.get("ascension_tier", state.ascension_tier if state != null else 0))
+		var rseed := int(s_dict.get("run_seed", state.run_seed if state != null else 0))
+		var slbl := String(s_dict.get("run_seed_label", state.run_seed_label if state != null else ""))
+		var is_d := bool(s_dict.get("is_daily_run", state.is_daily_run if state != null else false))
+		rematch_run_requested.emit(rid, atier, rseed, slbl, is_d)
+	)
+	sum_footer.add_child(rematch_btn)
+
 	var go_dna := Button.new()
 	go_dna.name = "SummaryGenomeBtn"
-	go_dna.text = "ENTER 3D HUMAN GENOME HELIX  ▶"
+	go_dna.text = "ENTER 3D GENOME HELIX  ▶"
 	go_dna.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	go_dna.custom_minimum_size = Vector2(0, 50)
-	go_dna.add_theme_font_size_override("font_size", 17)
+	go_dna.add_theme_font_size_override("font_size", 16)
 	ThemeFactory.apply_button_style(go_dna, "gold")
 	go_dna.pressed.connect(func():
 		summary_modal.visible = false

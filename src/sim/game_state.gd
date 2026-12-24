@@ -65,6 +65,10 @@ var in_shop_phase: bool = false
 var turn_number: int = 1
 var current_age: int = 1
 var ascension_tier: int = 0
+var run_seed: int = 0
+var run_seed_label: String = ""
+var is_daily_run: bool = false
+var _initial_seed: int = 0
 var season_index: int = 0 # 0=Spring, 1=Summer, 2=Autumn, 3=Winter (active in Age 2+)
 var current_region: Dictionary = {}
 var climate_heat: int = 0 # Age 4+ accumulated planetary carbon heat (>6 speeds up Climate Tipping!)
@@ -103,12 +107,75 @@ var event_log: Array = [] # Array of {turn: int, text: String, severity: String}
 var last_run_summary: Dictionary = {}
 
 
+static func _portable_seed_hash(text: String) -> int:
+	# Pure-GDScript 31-bit FNV-1a hash: guaranteed identical across Linux/Windows/macOS and Godot builds.
+	var h: int = 2166136261 & 0x7FFFFFFF
+	var bytes := text.to_utf8_buffer()
+	for b in bytes:
+		h = int((h ^ int(b)) & 0x7FFFFFFF)
+		h = int(((h * 16777619) % 2147483647) & 0x7FFFFFFF)
+	if h < 100000:
+		h += 100000
+	return h
+
+
+static func parse_seed_input(raw_text: String) -> Dictionary:
+	var cleaned := raw_text.strip_edges()
+	if cleaned.begins_with("#"):
+		cleaned = cleaned.substr(1).strip_edges()
+	if cleaned.is_empty():
+		return {"seed": 0, "label": ""}
+	if cleaned.is_valid_int():
+		var parsed := absi(int(cleaned))
+		if parsed == 0:
+			parsed = 100001
+		elif parsed > 2147483647:
+			parsed = _portable_seed_hash(cleaned)
+		return {"seed": parsed, "label": "#%d" % parsed}
+	var upper := cleaned.to_upper()
+	if upper.length() > 18:
+		upper = upper.substr(0, 18)
+	var hashed := _portable_seed_hash(upper)
+	return {"seed": hashed, "label": upper}
+
+
+static func get_daily_challenge_config(loader: DataLoader, date_override: Dictionary = {}) -> Dictionary:
+	var d := date_override if not date_override.is_empty() else Time.get_date_dict_from_system(true)
+	var yr := int(d.get("year", 2026))
+	var mo := int(d.get("month", 1))
+	var dy := int(d.get("day", 1))
+	var date_str := "%04d-%02d-%02d" % [yr, mo, dy]
+	var seed_val := _portable_seed_hash("THE_GREAT_FILTER_DAILY:" + date_str)
+	var reg_id := ""
+	var reg_name := "Earth"
+	if loader != null and not loader.regions.is_empty():
+		var idx := seed_val % loader.regions.size()
+		reg_id = String(loader.regions[idx].get("id", ""))
+		reg_name = String(loader.regions[idx].get("name", "Earth"))
+	return {
+		"date": date_str,
+		"seed": seed_val,
+		"label": "DAILY " + date_str,
+		"region_id": reg_id,
+		"region_name": reg_name,
+	}
+
+
+func get_seed_display_text() -> String:
+	if is_daily_run:
+		return "★ %s (#%d)" % [run_seed_label if not run_seed_label.is_empty() else "DAILY", run_seed]
+	if not run_seed_label.is_empty() and run_seed_label != ("#%d" % run_seed):
+		return "%s (#%d)" % [run_seed_label, run_seed]
+	return "#%d" % run_seed
+
+
 func _init(loader: DataLoader, save_mgr: SaveManager, steam_bridge: SteamBridge, seed_val: int = 0) -> void:
 	data = loader
 	save = save_mgr
 	steam = steam_bridge
 	genome = GenomeTree.new(data, save)
 	rng = RandomNumberGenerator.new()
+	_initial_seed = seed_val
 	if seed_val != 0:
 		rng.seed = seed_val
 	else:
@@ -399,7 +466,7 @@ func add_golden_age_momentum(raw_amount: int, reason: String = "") -> bool:
 	return false
 
 
-func start_new_run(chosen_region_id: String = "", p_ascension_tier: int = 0) -> void:
+func start_new_run(chosen_region_id: String = "", p_ascension_tier: int = 0, p_custom_seed: int = 0, p_seed_label: String = "", p_is_daily: bool = false) -> void:
 	var mods := genome.get_modifiers()
 	run_active = true
 	genome.run_in_progress = true
@@ -408,6 +475,21 @@ func start_new_run(chosen_region_id: String = "", p_ascension_tier: int = 0) -> 
 	turn_number = 1
 	current_age = 1
 	ascension_tier = clampi(p_ascension_tier, 0, 3)
+	is_daily_run = p_is_daily
+	if p_custom_seed > 0:
+		run_seed = p_custom_seed
+		rng.seed = run_seed
+		run_seed_label = p_seed_label if not p_seed_label.is_empty() else "#%d" % run_seed
+	elif _initial_seed != 0 and run_seed == 0:
+		run_seed = _initial_seed
+		rng.seed = run_seed
+		run_seed_label = "#%d" % run_seed
+	else:
+		var tmp_rng := RandomNumberGenerator.new()
+		tmp_rng.randomize()
+		run_seed = tmp_rng.randi_range(1000000, 99999999)
+		rng.seed = run_seed
+		run_seed_label = "#%d" % run_seed
 	season_index = 0
 	climate_heat = 0
 	victory_achieved = false
@@ -447,8 +529,8 @@ func start_new_run(chosen_region_id: String = "", p_ascension_tier: int = 0) -> 
 	horizon.reset(current_region, ascension_tier)
 	soul.reset()
 	soul.add_chronicle(1, 1, "era", "The Spark Ignites in %s" % String(current_region["name"]),
-		"With %d souls and bare hands beneath an unforgiving sky, %s began its long march across the Great Filters." % [
-			start_humans, get_civilization_title()
+		"With %d souls and bare hands beneath an unforgiving sky (%s), %s began its long march across the Great Filters." % [
+			start_humans, get_seed_display_text(), get_civilization_title()
 		])
 
 	# All resources start strictly at 0 — only your starting humans exist!
@@ -482,7 +564,7 @@ func start_new_run(chosen_region_id: String = "", p_ascension_tier: int = 0) -> 
 	deck.draw_opening_hand()
 	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, true, get_shop_discount())
 
-	_log("Humanity awakens in %s with %d humans and bare hands (0 resources)!" % [String(current_region["name"]), start_humans], "info")
+	_log("Humanity awakens in %s (Seed %s) with %d humans and bare hands!" % [String(current_region["name"]), get_seed_display_text(), start_humans], "info")
 	save_active_run()
 	state_changed.emit()
 
@@ -3001,6 +3083,11 @@ func save_active_run() -> void:
 		"turn_number": turn_number,
 		"current_age": current_age,
 		"ascension_tier": ascension_tier,
+		"run_seed": run_seed,
+		"run_seed_label": run_seed_label,
+		"is_daily_run": is_daily_run,
+		"rng_state_lo": int(rng.state & 0xFFFFFFFF),
+		"rng_state_hi": int((rng.state >> 32) & 0xFFFFFFFF),
 		"season_index": season_index,
 		"climate_heat": climate_heat,
 		"current_region_id": String(current_region.get("id", "")),
@@ -3100,6 +3187,15 @@ func restore_active_run() -> bool:
 	in_shop_phase = bool(snap.get("in_shop_phase", false))
 	turn_number = int(snap.get("turn_number", 1))
 	current_age = int(snap.get("current_age", 1))
+	run_seed = int(snap.get("run_seed", 0))
+	run_seed_label = String(snap.get("run_seed_label", "#%d" % run_seed if run_seed > 0 else ""))
+	is_daily_run = bool(snap.get("is_daily_run", false))
+	if run_seed > 0:
+		rng.seed = run_seed
+	if snap.has("rng_state_lo") and snap.has("rng_state_hi"):
+		var lo: int = int(snap["rng_state_lo"]) & 0xFFFFFFFF
+		var hi: int = int(snap["rng_state_hi"]) & 0xFFFFFFFF
+		rng.state = (hi << 32) | lo
 	season_index = int(snap.get("season_index", 0)) % 4
 	climate_heat = int(snap.get("climate_heat", 0))
 	var reg_id := String(snap.get("current_region_id", ""))

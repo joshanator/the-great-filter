@@ -4,6 +4,8 @@ extends Control
 ## Interactive Extinction Archive, Hall of Civilizations & Historical Chronicle Codex!
 ## Reusable full-screen dimmed modal mounted on both HomeScreen and GenomeUI.
 
+signal replay_seed_requested(region_id: String, ascension_tier: int, custom_seed: int, seed_label: String, is_daily: bool)
+
 var data: DataLoader
 var save: SaveManager
 
@@ -344,7 +346,11 @@ func _render_hall_of_civilizations() -> void:
 
 		var t_lbl := Label.new()
 		t_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		t_lbl.text = "%s Run #%d — %s" % ["★" if vic else "◆", int(entry.get("run_number", 1)), String(entry.get("civ_title", "Humanity"))]
+		var is_daily := bool(entry.get("is_daily_run", false))
+		var r_seed := int(entry.get("run_seed", 0))
+		var r_slabel := String(entry.get("run_seed_label", "#%d" % r_seed if r_seed > 0 else ""))
+		var daily_tag := "  [DAILY]" if is_daily else ""
+		t_lbl.text = "%s Run #%d — %s%s" % ["★" if vic else "◆", int(entry.get("run_number", 1)), String(entry.get("civ_title", "Humanity")), daily_tag]
 		ThemeFactory.apply_bold_font(t_lbl, 14, Color(1.0, 0.92, 0.56) if vic else Color(0.96, 0.92, 0.84))
 		top.add_child(t_lbl)
 
@@ -353,16 +359,36 @@ func _render_hall_of_civilizations() -> void:
 		ThemeFactory.apply_bold_font(sc_lbl, 12, Color(0.56, 0.96, 0.72) if vic else Color(0.96, 0.82, 0.44))
 		top.add_child(sc_lbl)
 
+		if r_seed > 0:
+			var rep_btn := Button.new()
+			rep_btn.text = "↻ Replay #%d" % r_seed
+			rep_btn.tooltip_text = "Launch a fresh rematch on this exact Run Seed, Cradle & Filter Tier!"
+			rep_btn.custom_minimum_size = Vector2(118, 24)
+			rep_btn.add_theme_font_size_override("font_size", 10)
+			ThemeFactory.apply_button_style(rep_btn, "cyan")
+			var cap_rid := String(entry.get("region_id", ""))
+			var cap_tier := tier
+			var cap_seed := r_seed
+			var cap_lbl := r_slabel
+			var cap_daily := is_daily
+			rep_btn.pressed.connect(func():
+				close()
+				replay_seed_requested.emit(cap_rid, cap_tier, cap_seed, cap_lbl, cap_daily)
+			)
+			top.add_child(rep_btn)
+
 		var meta := Label.new()
 		var docs: Array = entry.get("doctrines", [])
 		var doc_str := ("  ·  Doctrines: " + ", ".join(docs)) if not docs.is_empty() else ""
-		meta.text = "Cradle: %s  ·  Age %d (Turn %d)  ·  Peak Pop: %s  ·  Techs: %d  ·  Outcome: %s%s" % [
+		var seed_str := ("  ·  Seed: %s" % r_slabel) if r_seed > 0 else ""
+		meta.text = "Cradle: %s  ·  Age %d (Turn %d)  ·  Peak Pop: %s  ·  Techs: %d  ·  Outcome: %s%s%s" % [
 			String(entry.get("region_name", "Earth")),
 			int(entry.get("age_reached", 1)),
 			int(entry.get("turns_survived", 1)),
 			PopulationManager.format_pop(int(entry.get("peak_pop", 2))),
 			int(entry.get("techs_discovered", 0)),
 			"★ TRANSCENDED" if vic else String(entry.get("fatal_threat_name", "Extinction")),
+			seed_str,
 			doc_str,
 		]
 		meta.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

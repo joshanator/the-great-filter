@@ -5,7 +5,7 @@ extends Control
 ## Renders cleanly over the live rotating 3D Human Genome Helix in cosmic space.
 
 signal continue_run_requested()
-signal new_run_requested(region_id: String, ascension_tier: int)
+signal new_run_requested(region_id: String, ascension_tier: int, custom_seed: int, seed_label: String, is_daily: bool)
 signal open_genome_requested()
 signal open_codex_requested(tab: String)
 signal open_settings_requested()
@@ -23,6 +23,12 @@ var cradle_picker: OptionButton
 var cradle_trait_lbl: Label
 var ascension_picker: OptionButton
 var ascension_info_lbl: Label
+var seed_input: LineEdit
+var daily_seed_btn: Button
+var seed_info_lbl: Label
+var _daily_mode_active: bool = false
+var _daily_config: Dictionary = {}
+var _suppress_seed_signals: bool = false
 var continue_btn: Button
 var new_run_btn: Button
 var genome_btn: Button
@@ -141,11 +147,108 @@ func _get_selected_ascension_tier() -> int:
 	return clampi(ascension_picker.selected, 0, max_u)
 
 
+func _select_region_by_id(region_id: String) -> void:
+	if cradle_picker == null or data == null:
+		return
+	for i in range(data.regions.size()):
+		if String(data.regions[i].get("id", "")) == region_id:
+			cradle_picker.select(i + 1)
+			_update_cradle_trait_label()
+			return
+
+
+func _toggle_daily_earth() -> void:
+	if data == null:
+		return
+	if _daily_mode_active:
+		_daily_mode_active = false
+		_suppress_seed_signals = true
+		if seed_input != null:
+			seed_input.text = ""
+		_suppress_seed_signals = false
+	else:
+		_daily_config = GameState.get_daily_challenge_config(data)
+		_daily_mode_active = true
+		_suppress_seed_signals = true
+		_select_region_by_id(String(_daily_config["region_id"]))
+		if seed_input != null:
+			seed_input.text = String(_daily_config["label"])
+		_suppress_seed_signals = false
+	_update_seed_info_label()
+	_refresh_start_button_label()
+
+
+func _on_seed_text_changed(_new_text: String) -> void:
+	if _suppress_seed_signals:
+		return
+	if _daily_mode_active:
+		_daily_mode_active = false
+	_update_seed_info_label()
+	_refresh_start_button_label()
+
+
+func _update_seed_info_label() -> void:
+	if seed_info_lbl == null:
+		return
+	if daily_seed_btn != null:
+		ThemeFactory.apply_button_style(daily_seed_btn, "gold" if _daily_mode_active else "cyan")
+		daily_seed_btn.text = "★ DAILY ON" if _daily_mode_active else "★ DAILY EARTH"
+	if _daily_mode_active and not _daily_config.is_empty():
+		seed_info_lbl.text = "★ Global Daily Challenge (%s): %s · Seed #%d" % [
+			String(_daily_config["date"]), String(_daily_config["region_name"]), int(_daily_config["seed"])
+		]
+		seed_info_lbl.add_theme_color_override("font_color", Color(0.56, 0.94, 1.0))
+	elif seed_input != null and not seed_input.text.strip_edges().is_empty():
+		var parsed := GameState.parse_seed_input(seed_input.text)
+		seed_info_lbl.text = "Deterministic Custom Seed: %s (Map, Deck & Horizon locked!)" % [
+			"%s · #%d" % [String(parsed["label"]), int(parsed["seed"])] if String(parsed["label"]) != ("#%d" % int(parsed["seed"])) else "#%d" % int(parsed["seed"])
+		]
+		seed_info_lbl.add_theme_color_override("font_color", Color(0.98, 0.88, 0.56))
+	else:
+		seed_info_lbl.text = "Leave blank for a random Earth seed, enter any code, or try Today's Daily Earth."
+		seed_info_lbl.add_theme_color_override("font_color", Color(0.64, 0.70, 0.78))
+
+
+func _refresh_start_button_label() -> void:
+	if new_run_btn == null:
+		return
+	var has_run := continue_btn != null and continue_btn.visible
+	if _daily_mode_active:
+		new_run_btn.text = "★  PLAY TODAY'S DAILY EARTH" + ("  (Replaces Active)" if has_run else "")
+	elif has_run:
+		new_run_btn.text = "✦  START NEW RUN  (Replaces Active Run)"
+	else:
+		new_run_btn.text = "▶  START NEW RUN"
+
+
+func _emit_start_new_run() -> void:
+	var tier := _get_selected_ascension_tier()
+	if _daily_mode_active and not _daily_config.is_empty():
+		new_run_requested.emit(
+			String(_daily_config["region_id"]),
+			tier,
+			int(_daily_config["seed"]),
+			String(_daily_config["label"]),
+			true
+		)
+		return
+	var raw_seed := seed_input.text if seed_input != null else ""
+	var parsed := GameState.parse_seed_input(raw_seed)
+	new_run_requested.emit(
+		_get_selected_region_id(),
+		tier,
+		int(parsed["seed"]),
+		String(parsed["label"]),
+		false
+	)
+
+
 func refresh() -> void:
 	if profile_mgr == null:
 		return
 	_populate_ascensions()
 	_update_cradle_trait_label()
+	_update_seed_info_label()
 	var active := profile_mgr.get_active_profile()
 	var active_id := String(active.get("id", ""))
 	var summ := profile_mgr.get_profile_summary(active_id)
@@ -160,12 +263,11 @@ func refresh() -> void:
 		active_status_lbl.add_theme_color_override("font_color", Color(0.45, 0.92, 0.68))
 		continue_btn.visible = true
 		continue_btn.text = "▶  CONTINUE RUN  (Age %d · Turn %d)" % [int(summ["active_run_age"]), int(summ["active_run_turn"])]
-		new_run_btn.text = "✦  START NEW RUN  (Replaces Active Run)"
 	else:
 		active_status_lbl.text = "○ Ready to begin a new lineage across the Ages"
 		active_status_lbl.add_theme_color_override("font_color", Color(0.76, 0.74, 0.68))
 		continue_btn.visible = false
-		new_run_btn.text = "▶  START NEW RUN"
+	_refresh_start_button_label()
 
 	var total_threats := data.threats.size() if data != null else 53
 	var total_techs := data.techs.size() if data != null else 170
@@ -320,8 +422,8 @@ func _build_ui() -> void:
 	card.anchor_bottom = 0.5
 	card.offset_left = -560
 	card.offset_right = 560
-	card.offset_top = -278
-	card.offset_bottom = 352
+	card.offset_top = -284
+	card.offset_bottom = 368
 	var csb := ThemeFactory.modal_panel(14)
 	csb.bg_color = Color(0.055, 0.068, 0.095, 0.92)
 	csb.content_margin_left = 24
@@ -338,7 +440,7 @@ func _build_ui() -> void:
 	# --- LEFT COLUMN: Active Lineage + Run Setup + Play Buttons ---
 	var left := VBoxContainer.new()
 	left.custom_minimum_size = Vector2(490, 0)
-	left.add_theme_constant_override("separation", 8)
+	left.add_theme_constant_override("separation", 7)
 	cols.add_child(left)
 
 	var l_hdr := Label.new()
@@ -364,7 +466,7 @@ func _build_ui() -> void:
 	active_stats_lbl.add_theme_color_override("font_color", Color(0.88, 0.86, 0.82))
 	stats_box.add_child(active_stats_lbl)
 
-	# New Run Setup Well: Earth Starting Cradle & Great Filter Ascension Tier!
+	# New Run Setup Well: Earth Starting Cradle, Great Filter Ascension Tier & Shareable/Daily Seed!
 	var setup_box := PanelContainer.new()
 	setup_box.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(Color(0.045, 0.058, 0.09, 0.90), Color(0.68, 0.56, 0.30, 0.36), 8, 12, 8))
 	left.add_child(setup_box)
@@ -383,9 +485,15 @@ func _build_ui() -> void:
 	cradle_picker = OptionButton.new()
 	cradle_picker.name = "HomeCradlePicker"
 	cradle_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cradle_picker.custom_minimum_size = Vector2(0, 30)
+	cradle_picker.custom_minimum_size = Vector2(0, 28)
 	ThemeFactory.apply_button_style(cradle_picker, "stone")
-	cradle_picker.item_selected.connect(func(_i: int): _update_cradle_trait_label())
+	cradle_picker.item_selected.connect(func(_i: int):
+		if not _suppress_seed_signals and _daily_mode_active:
+			_daily_mode_active = false
+			_update_seed_info_label()
+			_refresh_start_button_label()
+		_update_cradle_trait_label()
+	)
 	c_row.add_child(cradle_picker)
 
 	cradle_trait_lbl = Label.new()
@@ -404,7 +512,7 @@ func _build_ui() -> void:
 	ascension_picker = OptionButton.new()
 	ascension_picker.name = "HomeAscensionPicker"
 	ascension_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ascension_picker.custom_minimum_size = Vector2(0, 30)
+	ascension_picker.custom_minimum_size = Vector2(0, 28)
 	ThemeFactory.apply_button_style(ascension_picker, "stone")
 	ascension_picker.item_selected.connect(func(_i: int): _update_ascension_label())
 	a_row.add_child(ascension_picker)
@@ -414,6 +522,38 @@ func _build_ui() -> void:
 	ascension_info_lbl.add_theme_font_size_override("font_size", 10)
 	sv.add_child(ascension_info_lbl)
 
+	var s_row := HBoxContainer.new()
+	s_row.add_theme_constant_override("separation", 8)
+	sv.add_child(s_row)
+	var s_lbl := Label.new()
+	s_lbl.text = "RUN SEED"
+	s_lbl.custom_minimum_size = Vector2(76, 0)
+	ThemeFactory.apply_bold_font(s_lbl, 11, Color(0.56, 0.88, 1.0))
+	s_row.add_child(s_lbl)
+	seed_input = LineEdit.new()
+	seed_input.name = "HomeSeedInput"
+	seed_input.placeholder_text = "Random (or enter custom seed)..."
+	seed_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	seed_input.custom_minimum_size = Vector2(0, 28)
+	seed_input.add_theme_font_size_override("font_size", 12)
+	seed_input.text_changed.connect(_on_seed_text_changed)
+	s_row.add_child(seed_input)
+
+	daily_seed_btn = Button.new()
+	daily_seed_btn.name = "HomeDailyEarthBtn"
+	daily_seed_btn.text = "★ DAILY EARTH"
+	daily_seed_btn.tooltip_text = "Lock in Today's Global Daily Earth Challenge Seed & Cradle (UTC date)."
+	daily_seed_btn.custom_minimum_size = Vector2(126, 28)
+	daily_seed_btn.add_theme_font_size_override("font_size", 11)
+	ThemeFactory.apply_button_style(daily_seed_btn, "cyan")
+	daily_seed_btn.pressed.connect(_toggle_daily_earth)
+	s_row.add_child(daily_seed_btn)
+
+	seed_info_lbl = Label.new()
+	seed_info_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	seed_info_lbl.add_theme_font_size_override("font_size", 10)
+	sv.add_child(seed_info_lbl)
+
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	left.add_child(spacer)
@@ -421,7 +561,7 @@ func _build_ui() -> void:
 	continue_btn = Button.new()
 	continue_btn.name = "ContinueRunBtn"
 	continue_btn.text = "▶  CONTINUE RUN"
-	continue_btn.custom_minimum_size = Vector2(0, 44)
+	continue_btn.custom_minimum_size = Vector2(0, 42)
 	ThemeFactory.apply_display_font(continue_btn, 15, Color(0.90, 0.98, 0.92))
 	ThemeFactory.apply_button_style(continue_btn, "emerald")
 	continue_btn.pressed.connect(func(): continue_run_requested.emit())
@@ -430,10 +570,10 @@ func _build_ui() -> void:
 	new_run_btn = Button.new()
 	new_run_btn.name = "NewRunBtn"
 	new_run_btn.text = "▶  START NEW RUN"
-	new_run_btn.custom_minimum_size = Vector2(0, 44)
+	new_run_btn.custom_minimum_size = Vector2(0, 42)
 	ThemeFactory.apply_display_font(new_run_btn, 15, Color(1.0, 0.95, 0.80))
 	ThemeFactory.apply_button_style(new_run_btn, "gold")
-	new_run_btn.pressed.connect(func(): new_run_requested.emit(_get_selected_region_id(), _get_selected_ascension_tier()))
+	new_run_btn.pressed.connect(_emit_start_new_run)
 	left.add_child(new_run_btn)
 
 	var meta_row := HBoxContainer.new()

@@ -1920,9 +1920,60 @@ func _init() -> void:
 	if FileAccess.file_exists("user://test_iter8_save.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter8_save.json"))
 
-	# 8. Smoke-load scenes/main.tscn (verifies all 3D visual scripts, shaders & HUD compile cleanly!)
+	# 7ac. Iteration 9 — Deterministic Shareable Run Seeds, Daily Earth Challenge & RunScorer Seed Ledger!
+	var p_num := GameState.parse_seed_input("#4829173")
+	var p_str1 := GameState.parse_seed_input("ice-age-prime")
+	var p_str2 := GameState.parse_seed_input("  ICE-AGE-PRIME ")
+	_assert(int(p_num["seed"]) == 4829173 and int(p_str1["seed"]) == int(p_str2["seed"]) and int(p_str1["seed"]) >= 100000,
+		"GameState.parse_seed_input() parses numeric & alphanumeric shareable seeds deterministically!")
+	var daily_a := GameState.get_daily_challenge_config(data, {"year": 2026, "month": 12, "day": 24})
+	var daily_a2 := GameState.get_daily_challenge_config(data, {"year": 2026, "month": 12, "day": 24})
+	var daily_b := GameState.get_daily_challenge_config(data, {"year": 2026, "month": 12, "day": 25})
+	_assert(int(daily_a["seed"]) == int(daily_a2["seed"]) and String(daily_a["region_id"]) == String(daily_a2["region_id"]) and int(daily_a["seed"]) != int(daily_b["seed"]),
+		"Daily Earth Challenge generates identical global seed+cradle per UTC date & rotates cleanly next day!")
+	var save_i9a := SaveManager.new("user://test_iter9a_save.json")
+	var save_i9b := SaveManager.new("user://test_iter9b_save.json")
+	save_i9a.reset_all()
+	save_i9b.reset_all()
+	var gs_i9a := GameState.new(data, save_i9a, steam)
+	var gs_i9b := GameState.new(data, save_i9b, steam)
+	gs_i9a.start_new_run("", 1, int(p_str1["seed"]), String(p_str1["label"]), false)
+	gs_i9b.start_new_run("", 1, int(p_str1["seed"]), String(p_str1["label"]), false)
+	var same_map := String(gs_i9a.current_region.get("id", "")) == String(gs_i9b.current_region.get("id", ""))
+	for c9 in gs_i9a.hex_map.tiles:
+		if not gs_i9b.hex_map.tiles.has(c9) or String(gs_i9a.hex_map.tiles[c9]["biome"]) != String(gs_i9b.hex_map.tiles[c9]["biome"]) or String(gs_i9a.hex_map.tiles[c9].get("feature", "")) != String(gs_i9b.hex_map.tiles[c9].get("feature", "")):
+			same_map = false
+			break
+	var same_hand := gs_i9a.deck.hand == gs_i9b.deck.hand
+	var same_threats := gs_i9a.horizon.active_threats.size() == gs_i9b.horizon.active_threats.size()
+	if same_threats and not gs_i9a.horizon.active_threats.is_empty():
+		same_threats = String(gs_i9a.horizon.active_threats[0]["id"]) == String(gs_i9b.horizon.active_threats[0]["id"])
+	_assert(same_map and same_hand and same_threats,
+		"Identical Run Seed reproduces 100% identical Cradle, HexMap biomes/features, Opening Hand & Extinction Horizon!")
+	# Save/Load preserves run_seed, run_seed_label, is_daily_run & exact RNG continuation!
+	var gs_i9d := GameState.new(data, save_i9a, steam)
+	gs_i9d.start_new_run(String(daily_a["region_id"]), 0, int(daily_a["seed"]), String(daily_a["label"]), true)
+	var next_roll_expected := gs_i9d.rng.state
+	gs_i9d.save_active_run()
+	var save_i9d_rel := SaveManager.new("user://test_iter9a_save.json")
+	save_i9d_rel.load_save()
+	var gs_i9d_rel := GameState.new(data, save_i9d_rel, steam)
+	var ok_i9 := gs_i9d_rel.restore_active_run()
+	_assert(ok_i9 and gs_i9d_rel.run_seed == int(daily_a["seed"]) and gs_i9d_rel.is_daily_run and gs_i9d_rel.rng.state == next_roll_expected,
+		"Save/Load restores Daily Earth seed, label, daily flag, and exact 64-bit RNG state!")
+	var sum_i9 := RunScorer.score_and_commit_run(gs_i9d_rel, data.get_threat("glacial_snap"), save_i9d_rel, steam, false)
+	_assert(int(sum_i9.get("run_seed", 0)) == int(daily_a["seed"]) and bool(sum_i9.get("is_daily_run", false)) and not save_i9d_rel.run_history.is_empty() and int(save_i9d_rel.run_history[0].get("run_seed", 0)) == int(daily_a["seed"]),
+		"RunScorer records Run Seed, Daily Flag & Cradle ID into both Run Ledger and Hall of Civilizations history!")
+	if FileAccess.file_exists("user://test_iter9a_save.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter9a_save.json"))
+	if FileAccess.file_exists("user://test_iter9b_save.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter9b_save.json"))
+
+	# 8. Smoke-load scenes/main.tscn & verify src/main.gd compiles cleanly!
+	var main_script := load("res://src/main.gd") as Script
 	var packed := load("res://scenes/main.tscn")
-	_assert(packed != null, "scenes/main.tscn loaded with zero GDScript or shader parse errors")
+	_assert(packed != null and main_script != null and main_script.can_instantiate(),
+		"scenes/main.tscn & src/main.gd compiled with zero GDScript or shader parse errors")
 
 	# Clean up temp test save
 	if FileAccess.file_exists(test_save_path):

@@ -130,6 +130,8 @@ func _ready() -> void:
 	main_hud.open_home_requested.connect(_show_home_screen)
 	main_hud.open_codex_requested.connect(_open_codex)
 	main_hud.open_settings_requested.connect(_open_settings)
+	main_hud.rematch_run_requested.connect(_start_fresh_run)
+	codex_modal.replay_seed_requested.connect(_start_fresh_run)
 	main_hud.card_selected_for_preview.connect(diorama_world.set_preview_card)
 	diorama_world.globe_mode_changed.connect(_on_globe_mode_changed)
 	state.state_changed.connect(_update_era_atmosphere)
@@ -378,8 +380,10 @@ func _continue_saved_run() -> void:
 		_start_fresh_run()
 
 
-func _start_fresh_run(region_id: String = "", ascension_tier: int = 0) -> void:
-	state.start_new_run(region_id, ascension_tier)
+func _start_fresh_run(region_id: String = "", ascension_tier: int = 0, custom_seed: int = 0, seed_label: String = "", is_daily: bool = false) -> void:
+	if codex_modal != null:
+		codex_modal.close()
+	state.start_new_run(region_id, ascension_tier, custom_seed, seed_label, is_daily)
 	diorama_world.rebuild_map(true)
 	_show_diorama_screen()
 

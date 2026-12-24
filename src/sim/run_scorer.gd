@@ -125,10 +125,15 @@ static func score_and_commit_run(
 	save.total_runs += 1
 	save.best_score = max(save.best_score, total_score)
 	save.highest_age_reached = max(save.highest_age_reached, state.current_age)
+	var region_id := String(state.current_region.get("id", ""))
 	save.run_history.push_front({
 		"run_number": save.total_runs,
 		"civ_title": civ_title,
+		"region_id": region_id,
 		"region_name": region_name,
+		"run_seed": state.run_seed,
+		"run_seed_label": state.run_seed_label,
+		"is_daily_run": state.is_daily_run,
 		"age_reached": state.current_age,
 		"turns_survived": state.turn_number,
 		"peak_pop": peak_pop,
@@ -168,6 +173,11 @@ static func score_and_commit_run(
 		"ascension_ep_mult": asc_ep_mult,
 		"newly_unlocked_ascension": newly_unlocked_asc,
 		"threats_survived_count": state.horizon.crises_survived + state.horizon.filters_averted,
+		"region_id": region_id,
+		"region_name": region_name,
+		"run_seed": state.run_seed,
+		"run_seed_label": state.run_seed_label,
+		"is_daily_run": state.is_daily_run,
 		"civ_title": civ_title,
 		"active_doctrines": doc_names,
 		"fatal_threat_name": fatal_name,
