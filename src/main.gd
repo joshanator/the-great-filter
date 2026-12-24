@@ -78,16 +78,19 @@ func _ready() -> void:
 
 	genome_ui = GenomeUI.new()
 	genome_ui.visible = false
+	genome_ui.sfx = sfx
 	ui_layer.add_child(genome_ui)
 	genome_ui.bind(state.genome, data, save, genome_helix)
 
 	home_screen = HomeScreen.new()
 	home_screen.name = "HomeScreen"
+	home_screen.sfx = sfx
 	ui_layer.add_child(home_screen)
 	home_screen.bind(profile_mgr, data, save)
 
 	codex_modal = CodexModal.new()
 	codex_modal.name = "CodexModal"
+	codex_modal.sfx = sfx
 	ui_layer.add_child(codex_modal)
 	codex_modal.bind(data, save)
 
@@ -297,6 +300,8 @@ func _sync_ambient_mood() -> void:
 			sfx.set_ambient_mood("orbital")
 		elif state.current_age >= 7:
 			sfx.set_ambient_mood("industrial")
+		elif state.current_age >= 3:
+			sfx.set_ambient_mood("classical")
 		else:
 			sfx.set_ambient_mood("dawn")
 	else:

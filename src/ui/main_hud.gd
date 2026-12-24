@@ -407,6 +407,8 @@ func _request_end_turn() -> void:
 		return
 	var warns := state.get_end_turn_warnings()
 	if not warns.is_empty() and _end_turn_confirm_timer <= 0.0:
+		if sfx != null:
+			sfx.play("warn", 0.02)
 		_end_turn_confirm_timer = 4.5
 		_sync_end_turn_button(false)
 		_on_tile_event_triggered("WAIT — CHECK BEFORE ENDING TURN", warns[0] + " (Click END TURN again to proceed.)", "gold")
@@ -416,6 +418,8 @@ func _request_end_turn() -> void:
 	card_selected_for_preview.emit(-1)
 	if diorama != null:
 		diorama.set_hovered_threat({})
+	if sfx != null:
+		sfx.play("turn_dawn", 0.02)
 	state.end_turn()
 
 
@@ -3043,6 +3047,8 @@ func _refresh_shop_modal() -> void:
 		]
 		ThemeFactory.apply_button_style(pb, "danger" if is_b else ("gold" if is_o else "stone"))
 		pb.pressed.connect(func():
+			if sfx != null:
+				sfx.play("purge", 0.04)
 			state.prune_deck_card(cid, false)
 			_refresh_shop_modal()
 		)
@@ -3073,8 +3079,12 @@ func _open_tech_modal(toggle: bool = false) -> void:
 	if menu_popover != null:
 		menu_popover.visible = false
 	if toggle and tech_modal.visible:
+		if sfx != null:
+			sfx.play("click", -0.05)
 		tech_modal.visible = false
 		return
+	if sfx != null:
+		sfx.play("click", 0.03)
 	tech_modal.visible = true
 	if state != null:
 		var cur_insp := state.data.get_tech(_inspected_tech_id)
@@ -3158,6 +3168,8 @@ func _refresh_tech_modal() -> void:
 			gb.disabled = not can_spend_here
 			ThemeFactory.apply_button_style(gb, "gold" if is_match else ("emerald" if can_spend_here else "stone"))
 			gb.pressed.connect(func():
+				if sfx != null:
+					sfx.play("breakthrough", 0.03)
 				state.spend_genius_on_tech(gid, _inspected_tech_id)
 				_refresh_tech_modal()
 			)
@@ -3406,7 +3418,7 @@ func _refresh_reformation_modal() -> void:
 		ThemeFactory.apply_button_style(pb, "danger" if is_b else ("gold" if is_o else "stone"))
 		pb.pressed.connect(func():
 			if sfx != null:
-				sfx.play("buy", 0.08)
+				sfx.play("purge", 0.04)
 			state.prune_deck_card(cid, true)
 			_refresh_reformation_modal()
 		)
@@ -3432,7 +3444,7 @@ func _refresh_reformation_modal() -> void:
 		ThemeFactory.apply_button_style(pick, "gold")
 		pick.pressed.connect(func():
 			if sfx != null:
-				sfx.play("age_up")
+				sfx.play("era", 0.02)
 			state.complete_reformation(rid)
 		)
 		vb.add_child(pick)
@@ -5274,8 +5286,12 @@ func _build_modals() -> void:
 		if bool(wall_chk["ok"]):
 			var best_g := _pick_best_genius_for_tech(_inspected_tech_id)
 			if not best_g.is_empty():
+				if sfx != null:
+					sfx.play("breakthrough", 0.03)
 				state.spend_genius_on_tech(String(best_g["id"]), _inspected_tech_id)
 		else:
+			if sfx != null:
+				sfx.play("click", 0.03)
 			state.select_active_tech(_inspected_tech_id)
 		_refresh_tech_modal()
 	)
@@ -5307,7 +5323,7 @@ func _build_modals() -> void:
 	reform_modernize_btn.visible = false
 	reform_modernize_btn.pressed.connect(func():
 		if sfx != null:
-			sfx.play("tech")
+			sfx.play("discover", 0.03)
 		state.modernize_deck_in_reformation()
 		_refresh_reformation_modal()
 	)
@@ -5883,7 +5899,11 @@ func _build_modals() -> void:
 	vig_go.custom_minimum_size = Vector2(0, 44)
 	ThemeFactory.apply_display_font(vig_go, 15, Color(1.0, 0.96, 0.84))
 	ThemeFactory.apply_button_style(vig_go, "gold")
-	vig_go.pressed.connect(func(): vignette_modal.visible = false)
+	vig_go.pressed.connect(func():
+		if sfx != null:
+			sfx.play("click", 0.02)
+		vignette_modal.visible = false
+	)
 	vigv.add_child(vig_go)
 
 	extinction_ff_dialog = ConfirmationDialog.new()

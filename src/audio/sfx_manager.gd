@@ -10,6 +10,7 @@ const AMB_SAMPLE_RATE: int = 11025
 const AMB_MOOD_SPECS: Dictionary = {
 	"cosmic": {"notes": [73.42, 110.0, 164.81, 220.0, 293.66], "dur": 2.4, "gain": 0.14},
 	"dawn": {"notes": [65.41, 98.0, 146.83, 196.0], "dur": 2.4, "gain": 0.13},
+	"classical": {"notes": [73.42, 110.0, 146.83, 220.0, 277.18], "dur": 2.4, "gain": 0.13},
 	"industrial": {"notes": [55.0, 82.41, 110.0, 164.81], "dur": 2.4, "gain": 0.12},
 	"orbital": {"notes": [87.31, 130.81, 196.0, 261.63, 329.63], "dur": 2.4, "gain": 0.14},
 }
@@ -47,6 +48,9 @@ func _ready() -> void:
 	_streams["assign"] = _synth_arpeggio([440.0, 587.33], 0.045, 0.20)
 	_streams["unassign"] = _synth_tone([480.0, 330.0], 0.070, 0.16, "sine")
 	_streams["salvage"] = _synth_arpeggio([392.0, 493.88, 659.25], 0.048, 0.20)
+	_streams["purge"] = _synth_tone([380.0, 210.0], 0.095, 0.20, "tri")
+	_streams["turn_dawn"] = _synth_arpeggio([329.63, 493.88], 0.055, 0.16)
+	_streams["breakthrough"] = _synth_arpeggio([440.0, 587.33, 880.0, 1318.51], 0.068, 0.26)
 	_streams["shield"] = _synth_arpeggio([220.0, 440.0, 880.0], 0.055, 0.24)
 	_streams["dilemma"] = _synth_arpeggio([293.66, 369.99, 440.0], 0.085, 0.22)
 	_streams["build"] = _synth_thud(150.0, 72.0, 0.14, 0.34)
@@ -61,6 +65,17 @@ func _ready() -> void:
 	_streams["danger"] = _synth_tone([165.0, 130.0], 0.28, 0.30, "saw")
 	_streams["dna"] = _synth_arpeggio([392.0, 587.33, 783.99, 1174.66], 0.09, 0.22)
 	_streams["victory"] = _synth_arpeggio([261.63, 329.63, 392.0, 493.88, 523.25, 659.25, 783.99], 0.115, 0.30)
+
+
+func has_sfx(sfx_id: String) -> bool:
+	return _streams.has(sfx_id)
+
+
+func get_sfx_ids() -> Array[String]:
+	var ids: Array[String] = []
+	for k in _streams.keys():
+		ids.append(String(k))
+	return ids
 
 
 func get_ambient_stream(mood: String) -> AudioStreamWAV:
@@ -173,7 +188,10 @@ func play(sfx_id: String, pitch_jitter: float = 0.04) -> void:
 	var p: AudioStreamPlayer = _players[_next_player]
 	_next_player = (_next_player + 1) % _players.size()
 	p.stream = _streams[sfx_id]
-	p.pitch_scale = 1.0 + randf_range(-pitch_jitter, pitch_jitter)
+	if pitch_jitter < 0.0:
+		p.pitch_scale = clampf(1.0 + pitch_jitter, 0.5, 2.0)
+	else:
+		p.pitch_scale = clampf(1.0 + randf_range(-pitch_jitter, pitch_jitter), 0.5, 2.0)
 	p.play()
 
 

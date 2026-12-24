@@ -22,6 +22,7 @@ var genome: GenomeTree
 var data: DataLoader
 var save: SaveManager
 var helix_3d: GenomeHelix3D
+var sfx: Node = null
 var run_is_active: bool = false
 
 var ep_label: Label
@@ -832,6 +833,8 @@ func _build_layout() -> void:
 		if is_view_only():
 			return
 		if genome.purchase(selected_node_id):
+			if sfx != null:
+				sfx.play("dna", 0.03)
 			if helix_3d != null:
 				helix_3d.trigger_sequence_wave()
 				helix_3d.refresh_node_states()
@@ -846,6 +849,8 @@ func _build_layout() -> void:
 	toggle_btn.pressed.connect(func():
 		if is_view_only():
 			return
+		if sfx != null:
+			sfx.play("click", 0.04)
 		genome.toggle_node(selected_node_id)
 		if helix_3d != null:
 			helix_3d.refresh_node_states()

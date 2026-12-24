@@ -8,6 +8,7 @@ signal replay_seed_requested(region_id: String, ascension_tier: int, custom_seed
 
 var data: DataLoader
 var save: SaveManager
+var sfx: Node = null
 
 var _panel: PanelContainer
 var _tab_archive_btn: Button
@@ -42,10 +43,14 @@ func open(tab: String = "archive") -> void:
 	_active_tab = tab
 	_age_filter = 0
 	visible = true
+	if sfx != null:
+		sfx.play("click", 0.03)
 	refresh()
 
 
 func close() -> void:
+	if visible and sfx != null:
+		sfx.play("click", -0.05)
 	visible = false
 
 
@@ -118,6 +123,8 @@ func _build_ui() -> void:
 	_tab_archive_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_tab_archive_btn.custom_minimum_size = Vector2(0, 36)
 	_tab_archive_btn.pressed.connect(func():
+		if sfx != null:
+			sfx.play("click", 0.03)
 		_active_tab = "archive"
 		_age_filter = 0
 		refresh()
@@ -129,6 +136,8 @@ func _build_ui() -> void:
 	_tab_hall_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_tab_hall_btn.custom_minimum_size = Vector2(0, 36)
 	_tab_hall_btn.pressed.connect(func():
+		if sfx != null:
+			sfx.play("click", 0.03)
 		_active_tab = "hall"
 		refresh()
 	)
@@ -139,6 +148,8 @@ func _build_ui() -> void:
 	_tab_tech_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_tab_tech_btn.custom_minimum_size = Vector2(0, 36)
 	_tab_tech_btn.pressed.connect(func():
+		if sfx != null:
+			sfx.play("click", 0.03)
 		_active_tab = "techs"
 		_age_filter = 0
 		refresh()
@@ -150,6 +161,8 @@ func _build_ui() -> void:
 	_tab_ach_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_tab_ach_btn.custom_minimum_size = Vector2(0, 36)
 	_tab_ach_btn.pressed.connect(func():
+		if sfx != null:
+			sfx.play("click", 0.03)
 		_active_tab = "achievements"
 		refresh()
 	)

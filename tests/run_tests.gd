@@ -3241,6 +3241,64 @@ func _init() -> void:
 	_assert(bad_meshes43.is_empty() and mesh_types_seen.size() >= 30,
 		"All %d distinct 3D Structure mesh_types across all 138 buildings construct valid 3D meshes (bad: %s)!" % [mesh_types_seen.size(), str(bad_meshes43)])
 
+	# 7bk. Iteration 44 — Procedural Audio Soundscape & 100% SFX Call-Site Integrity Audit!
+	var sfx44 := SfxManager.new()
+	sfx44._ready()
+	var sfx_ids44 := sfx44.get_sfx_ids()
+	var sfx_clipped: Array[String] = []
+	for sid44 in sfx_ids44:
+		var wav44 := sfx44._streams[sid44] as AudioStreamWAV
+		if wav44 == null or wav44.data.size() < 64:
+			sfx_clipped.append(sid44 + ":empty")
+			continue
+		var peak44 := 0
+		var bytes44 := wav44.data
+		for bi in range(0, bytes44.size() - 1, 2):
+			var lo := int(bytes44[bi])
+			var hi := int(bytes44[bi + 1])
+			var v := lo | (hi << 8)
+			if v >= 32768:
+				v -= 65536
+			var av := absi(v)
+			if av > peak44:
+				peak44 = av
+		if peak44 <= 100 or peak44 >= 32500:
+			sfx_clipped.append("%s:peak=%d" % [sid44, peak44])
+	var amb_bad44: Array[String] = []
+	for mood44 in ["cosmic", "dawn", "classical", "industrial", "orbital"]:
+		var aw44 := sfx44.get_ambient_stream(mood44)
+		if aw44 == null or aw44.data.size() < 1024 or aw44.loop_mode != AudioStreamWAV.LOOP_FORWARD:
+			amb_bad44.append(mood44)
+	_assert(sfx_ids44.size() >= 23 and sfx_clipped.is_empty() and amb_bad44.is_empty(),
+		"All %d procedural SFX streams & 5 looping ambient moods synthesize clean non-clipping 16-bit PCM (bad_sfx=%s, bad_amb=%s)!" % [sfx_ids44.size(), str(sfx_clipped), str(amb_bad44)])
+
+	# Verify EVERY sfx.play("...") string literal across src/ resolves to a real stream in SfxManager!
+	var rx44 := RegEx.new()
+	rx44.compile("sfx\\.play\\(\"([a-z0-9_]+)\"")
+	var missing_sfx_calls: Array[String] = []
+	var checked_calls := 0
+	var scan_dirs: Array[String] = ["res://src", "res://src/ui", "res://src/sim", "res://src/visuals", "res://src/audio"]
+	for sdir in scan_dirs:
+		var da := DirAccess.open(sdir)
+		if da == null:
+			continue
+		da.list_dir_begin()
+		var fn := da.get_next()
+		while not fn.is_empty():
+			if fn.ends_with(".gd"):
+				var fpath := sdir + "/" + fn
+				var txt := FileAccess.get_file_as_string(fpath)
+				for m in rx44.search_all(txt):
+					checked_calls += 1
+					var call_id := m.get_string(1)
+					if not sfx44.has_sfx(call_id):
+						missing_sfx_calls.append("%s:%s" % [fn, call_id])
+			fn = da.get_next()
+		da.list_dir_end()
+	_assert(checked_calls >= 35 and missing_sfx_calls.is_empty(),
+		"All %d sfx.play() call sites across src/ resolve to valid SfxManager streams (missing: %s)!" % [checked_calls, str(missing_sfx_calls)])
+	sfx44.free()
+
 	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD, GenomeUI, SettingsModal, CodexModal & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script
 	var hud_script := load("res://src/ui/main_hud.gd") as Script

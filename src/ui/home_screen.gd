@@ -15,6 +15,7 @@ signal quit_requested()
 var profile_mgr: ProfileManager
 var data: DataLoader
 var save: SaveManager
+var sfx: Node = null
 
 var active_name_lbl: Label
 var active_status_lbl: Label
@@ -630,7 +631,11 @@ func _build_ui() -> void:
 	continue_btn.custom_minimum_size = Vector2(0, 42)
 	ThemeFactory.apply_display_font(continue_btn, 15, Color(0.90, 0.98, 0.92))
 	ThemeFactory.apply_button_style(continue_btn, "emerald")
-	continue_btn.pressed.connect(func(): continue_run_requested.emit())
+	continue_btn.pressed.connect(func():
+		if sfx != null:
+			sfx.play("era", 0.02)
+		continue_run_requested.emit()
+	)
 	left.add_child(continue_btn)
 
 	new_run_btn = Button.new()
@@ -639,7 +644,11 @@ func _build_ui() -> void:
 	new_run_btn.custom_minimum_size = Vector2(0, 42)
 	ThemeFactory.apply_display_font(new_run_btn, 15, Color(1.0, 0.95, 0.80))
 	ThemeFactory.apply_button_style(new_run_btn, "gold")
-	new_run_btn.pressed.connect(_emit_start_new_run)
+	new_run_btn.pressed.connect(func():
+		if sfx != null:
+			sfx.play("era", 0.02)
+		_emit_start_new_run()
+	)
 	left.add_child(new_run_btn)
 
 	var meta_row := HBoxContainer.new()
@@ -653,7 +662,11 @@ func _build_ui() -> void:
 	genome_btn.custom_minimum_size = Vector2(0, 38)
 	genome_btn.add_theme_font_size_override("font_size", 12)
 	ThemeFactory.apply_button_style(genome_btn, "cyan")
-	genome_btn.pressed.connect(func(): open_genome_requested.emit())
+	genome_btn.pressed.connect(func():
+		if sfx != null:
+			sfx.play("dna", 0.02)
+		open_genome_requested.emit()
+	)
 	meta_row.add_child(genome_btn)
 
 	codex_btn = Button.new()
@@ -663,7 +676,11 @@ func _build_ui() -> void:
 	codex_btn.custom_minimum_size = Vector2(0, 38)
 	codex_btn.add_theme_font_size_override("font_size", 11)
 	ThemeFactory.apply_button_style(codex_btn, "stone")
-	codex_btn.pressed.connect(func(): open_codex_requested.emit("archive"))
+	codex_btn.pressed.connect(func():
+		if sfx != null:
+			sfx.play("click", 0.03)
+		open_codex_requested.emit("archive")
+	)
 	meta_row.add_child(codex_btn)
 
 	var sys_row := HBoxContainer.new()
