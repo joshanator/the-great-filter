@@ -17,7 +17,10 @@ var _shake_check: CheckBox
 var _cam_slider: HSlider
 var _cam_lbl: Label
 var _autostaff_check: CheckBox
+var _fullscreen_check: CheckBox
 var _suppress_signals: bool = false
+var _cb_tex_off: ImageTexture
+var _cb_tex_on: ImageTexture
 
 const HOTKEYS: Array = [
 	["1 – 9", "Arm / Play Card 1–9 in Hand"],
@@ -38,6 +41,7 @@ const HOTKEYS: Array = [
 	["Scroll Wheel", "Zoom 3D Diorama / Planet Earth"],
 	["Click Horizon Threat", "Fly 3D Camera to Counter / Hazard Tile"],
 	["Right-Click Card", "Inspect / Recycle Outdated Card"],
+	["F11", "Toggle Fullscreen / Windowed Display"],
 	["F1", "Open Settings & Controls"],
 	["ESC", "Cancel Arm / Close Active Modal"],
 ]
@@ -48,7 +52,55 @@ func _ready() -> void:
 	visible = false
 	z_index = 96
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	_build_checkbox_icons()
 	_build_ui()
+
+
+func _build_checkbox_icons() -> void:
+	var img_off := Image.create(16, 16, false, Image.FORMAT_RGBA8)
+	img_off.fill(Color(0.08, 0.11, 0.16, 0.96))
+	var b_off := Color(0.54, 0.64, 0.78, 0.95)
+	for i in range(16):
+		img_off.set_pixel(i, 0, b_off)
+		img_off.set_pixel(i, 15, b_off)
+		img_off.set_pixel(0, i, b_off)
+		img_off.set_pixel(15, i, b_off)
+		if i > 0 and i < 15:
+			img_off.set_pixel(i, 1, Color(0.32, 0.40, 0.54, 0.70))
+			img_off.set_pixel(i, 14, Color(0.32, 0.40, 0.54, 0.70))
+			img_off.set_pixel(1, i, Color(0.32, 0.40, 0.54, 0.70))
+			img_off.set_pixel(14, i, Color(0.32, 0.40, 0.54, 0.70))
+	_cb_tex_off = ImageTexture.create_from_image(img_off)
+
+	var img_on := Image.create(16, 16, false, Image.FORMAT_RGBA8)
+	img_on.fill(Color(0.18, 0.36, 0.28, 0.98))
+	var b_on := Color(0.46, 0.96, 0.68, 1.0)
+	for i in range(16):
+		img_on.set_pixel(i, 0, b_on)
+		img_on.set_pixel(i, 15, b_on)
+		img_on.set_pixel(0, i, b_on)
+		img_on.set_pixel(15, i, b_on)
+	# Crisp white-mint checkmark stroke
+	var pts: Array[Vector2i] = [
+		Vector2i(3, 8), Vector2i(4, 9), Vector2i(5, 10), Vector2i(6, 11),
+		Vector2i(7, 10), Vector2i(8, 9), Vector2i(9, 8), Vector2i(10, 7), Vector2i(11, 6), Vector2i(12, 5),
+	]
+	for p in pts:
+		img_on.set_pixel(p.x, p.y, Color(0.96, 1.0, 0.98, 1.0))
+		if p.y - 1 >= 1:
+			img_on.set_pixel(p.x, p.y - 1, Color(0.86, 1.0, 0.92, 1.0))
+	_cb_tex_on = ImageTexture.create_from_image(img_on)
+
+
+func _style_checkbox(cb: CheckBox) -> void:
+	if _cb_tex_off != null:
+		cb.add_theme_icon_override("unchecked", _cb_tex_off)
+	if _cb_tex_on != null:
+		cb.add_theme_icon_override("checked", _cb_tex_on)
+	cb.add_theme_color_override("font_color", Color(0.90, 0.92, 0.96))
+	cb.add_theme_color_override("font_hover_color", Color(1.0, 0.96, 0.84))
+	cb.add_theme_color_override("font_pressed_color", Color(0.76, 1.0, 0.86))
+	cb.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 
 
 func bind(settings_mgr: SettingsManager, sfx_mgr: Node = null) -> void:
@@ -92,6 +144,8 @@ func refresh() -> void:
 	_cam_slider.value = settings.camera_speed
 	_cam_lbl.text = "%.1fx" % settings.camera_speed
 	_autostaff_check.button_pressed = settings.auto_staff_on_build
+	if _fullscreen_check != null:
+		_fullscreen_check.button_pressed = settings.fullscreen
 	_suppress_signals = false
 
 
@@ -199,6 +253,7 @@ func _build_ui() -> void:
 	_mute_check = CheckBox.new()
 	_mute_check.text = "Mute All Audio (SFX & Era Ambience)"
 	_mute_check.add_theme_font_size_override("font_size", 13)
+	_style_checkbox(_mute_check)
 	_mute_check.toggled.connect(func(on: bool):
 		if _suppress_signals or settings == null:
 			return
@@ -239,6 +294,7 @@ func _build_ui() -> void:
 	_amb_check = CheckBox.new()
 	_amb_check.text = "Enable Evolving Era Ambient Soundscape"
 	_amb_check.add_theme_font_size_override("font_size", 13)
+	_style_checkbox(_amb_check)
 	_amb_check.toggled.connect(func(on: bool):
 		if _suppress_signals or settings == null:
 			return
@@ -250,6 +306,7 @@ func _build_ui() -> void:
 	_shake_check = CheckBox.new()
 	_shake_check.text = "Enable Camera Shake on Danger & Cataclysms"
 	_shake_check.add_theme_font_size_override("font_size", 13)
+	_style_checkbox(_shake_check)
 	_shake_check.toggled.connect(func(on: bool):
 		if _suppress_signals or settings == null:
 			return
@@ -259,7 +316,7 @@ func _build_ui() -> void:
 	av.add_child(_shake_check)
 
 	var g_hdr := Label.new()
-	g_hdr.text = "CAMERA & GAMEPLAY QUALITY OF LIFE"
+	g_hdr.text = "DISPLAY, CAMERA & GAMEPLAY QOL"
 	ThemeFactory.apply_bold_font(g_hdr, 12, Color(0.96, 0.82, 0.48))
 	left.add_child(g_hdr)
 
@@ -299,10 +356,24 @@ func _build_ui() -> void:
 	ThemeFactory.apply_bold_font(_cam_lbl, 12, Color(0.76, 0.94, 1.0))
 	cam_row.add_child(_cam_lbl)
 
+	_fullscreen_check = CheckBox.new()
+	_fullscreen_check.text = "Fullscreen Display Mode  (Hotkey: F11)"
+	_fullscreen_check.tooltip_text = "Switch between Fullscreen and Windowed mode (persisted across sessions; toggle anytime with F11)."
+	_fullscreen_check.add_theme_font_size_override("font_size", 12)
+	_style_checkbox(_fullscreen_check)
+	_fullscreen_check.toggled.connect(func(on: bool):
+		if _suppress_signals or settings == null:
+			return
+		settings.fullscreen = on
+		settings.save_settings()
+	)
+	gv.add_child(_fullscreen_check)
+
 	_autostaff_check = CheckBox.new()
 	_autostaff_check.text = "Auto-Staff Newly Built Structures (if matching idle worker)"
 	_autostaff_check.tooltip_text = "Automatically assigns 1 matching idle Normal or Specialist when you place a new structure. Never downgrades a Specialist into a Normal slot."
 	_autostaff_check.add_theme_font_size_override("font_size", 12)
+	_style_checkbox(_autostaff_check)
 	_autostaff_check.toggled.connect(func(on: bool):
 		if _suppress_signals or settings == null:
 			return

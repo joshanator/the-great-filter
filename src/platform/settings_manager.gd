@@ -14,6 +14,7 @@ var ambience_volume: float = 0.45  # 0.0 .. 1.0
 var screen_shake: bool = true
 var camera_speed: float = 1.0      # 0.5 .. 2.0
 var auto_staff_on_build: bool = false
+var fullscreen: bool = false
 
 
 func _init(path: String = "user://settings.json") -> void:
@@ -38,6 +39,7 @@ func load_settings() -> void:
 	screen_shake = bool(d.get("screen_shake", true))
 	camera_speed = clampf(float(d.get("camera_speed", 1.0)), 0.5, 2.0)
 	auto_staff_on_build = bool(d.get("auto_staff_on_build", false))
+	fullscreen = bool(d.get("fullscreen", false))
 
 
 func save_settings() -> void:
@@ -49,6 +51,7 @@ func save_settings() -> void:
 		"screen_shake": screen_shake,
 		"camera_speed": camera_speed,
 		"auto_staff_on_build": auto_staff_on_build,
+		"fullscreen": fullscreen,
 	}
 	var f := FileAccess.open(settings_path, FileAccess.WRITE)
 	if f != null:
@@ -65,4 +68,5 @@ func reset_defaults() -> void:
 	screen_shake = true
 	camera_speed = 1.0
 	auto_staff_on_build = false
+	fullscreen = false
 	save_settings()

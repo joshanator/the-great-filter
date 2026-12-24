@@ -2404,18 +2404,45 @@ func _init() -> void:
 	if FileAccess.file_exists("user://test_iter18_save.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter18_save.json"))
 
-	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD, GenomeUI & DioramaWorld compile with zero parse errors!
+	# 7am. Iteration 19 — Fullscreen Display Mode (F11), High-Contrast Settings Checkboxes, Tech Modal Auto-Scroll & Center-Anchored Bipolar Ethos Bars!
+	var sm19 := SettingsManager.new("user://test_iter19_settings.json")
+	_assert(sm19.fullscreen == false, "SettingsManager defaults fullscreen to false")
+	sm19.fullscreen = true
+	sm19.save_settings()
+	var sm19_reload := SettingsManager.new("user://test_iter19_settings.json")
+	sm19_reload.load_settings()
+	_assert(sm19_reload.fullscreen == true, "SettingsManager persists fullscreen=true cleanly across save/reload")
+	sm19_reload.reset_defaults()
+	_assert(sm19_reload.fullscreen == false, "SettingsManager.reset_defaults() restores fullscreen=false")
+	if FileAccess.file_exists("user://test_iter19_settings.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter19_settings.json"))
+	var has_f11 := false
+	for hk in SettingsModal.HOTKEYS:
+		if String(hk[0]) == "F11":
+			has_f11 = true
+			break
+	_assert(SettingsModal.HOTKEYS.size() >= 21 and has_f11,
+		"SettingsModal.HOTKEYS documents all 21 Steam PC controls including F11 Fullscreen toggle!")
+	var modal19 := SettingsModal.new()
+	modal19._build_checkbox_icons()
+	_assert(modal19._cb_tex_off != null and modal19._cb_tex_on != null,
+		"SettingsModal generates high-contrast custom 16x16 checkbox textures for dark obsidian UI!")
+	modal19.free()
+
+	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD, GenomeUI, SettingsModal & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script
 	var hud_script := load("res://src/ui/main_hud.gd") as Script
 	var gen_script := load("res://src/ui/genome_ui.gd") as Script
+	var set_script := load("res://src/ui/settings_modal.gd") as Script
 	var dw_script := load("res://src/visuals/diorama_world.gd") as Script
 	var packed := load("res://scenes/main.tscn")
 	var hud_ok := hud_script != null and hud_script.can_instantiate() and hud_script.reload() == OK
 	var gen_ok := gen_script != null and gen_script.can_instantiate() and gen_script.reload() == OK
+	var set_ok := set_script != null and set_script.can_instantiate() and set_script.reload() == OK
 	var dw_ok := dw_script != null and dw_script.can_instantiate() and dw_script.reload() == OK
 	var main_ok := packed != null and main_script != null and main_script.can_instantiate() and main_script.reload() == OK
-	_assert(hud_ok and gen_ok and dw_ok and main_ok,
-		"scenes/main.tscn, src/main.gd, MainHUD, GenomeUI & DioramaWorld compiled with zero GDScript or shader parse errors")
+	_assert(hud_ok and gen_ok and set_ok and dw_ok and main_ok,
+		"scenes/main.tscn, src/main.gd, MainHUD, GenomeUI, SettingsModal & DioramaWorld compiled with zero GDScript or shader parse errors")
 
 	# Clean up temp test save
 	if FileAccess.file_exists(test_save_path):

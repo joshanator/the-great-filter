@@ -332,8 +332,7 @@ func _unhandled_input(event: InputEvent) -> void:
 									sfx.play("discover", 0.20)
 					KEY_T:
 						if state != null and not state.in_shop_phase and state.run_active:
-							tech_modal.visible = true
-							_refresh_tech_modal()
+							_open_tech_modal()
 					KEY_G:
 						open_genome_requested.emit()
 					KEY_SPACE:
@@ -2633,11 +2632,56 @@ func _refresh_shop_modal() -> void:
 		shop_prune_box.add_child(pb)
 
 
+func _pick_default_tech_id_for_age(age_id: int) -> String:
+	if state == null:
+		return ""
+	var first_in_age := ""
+	for t in state.data.techs:
+		if int(t.get("age", 1)) == age_id:
+			var tid := String(t.get("id", ""))
+			if first_in_age.is_empty():
+				first_in_age = tid
+			if not state.tech_tree.is_unlocked(tid):
+				return tid
+	if not first_in_age.is_empty():
+		return first_in_age
+	if not state.data.techs.is_empty():
+		return String(state.data.techs[0].get("id", ""))
+	return ""
+
+
+func _open_tech_modal(toggle: bool = false) -> void:
+	if tech_modal == null:
+		return
+	if menu_popover != null:
+		menu_popover.visible = false
+	if toggle and tech_modal.visible:
+		tech_modal.visible = false
+		return
+	tech_modal.visible = true
+	if state != null:
+		var cur_insp := state.data.get_tech(_inspected_tech_id)
+		var needs_focus := cur_insp.is_empty()
+		if not needs_focus:
+			var insp_age := int(cur_insp.get("age", 1))
+			if insp_age != state.current_age or state.tech_tree.is_unlocked(_inspected_tech_id):
+				needs_focus = true
+		if needs_focus:
+			if not state.tech_tree.active_tech_id.is_empty() and not state.data.get_tech(state.tech_tree.active_tech_id).is_empty():
+				_inspected_tech_id = state.tech_tree.active_tech_id
+			else:
+				_inspected_tech_id = _pick_default_tech_id_for_age(state.current_age)
+	_refresh_tech_modal()
+	var ts := tech_modal.get_node_or_null("Body/TechScroll") as ScrollContainer
+	if ts != null and state != null and tech_canvas != null:
+		ts.set_deferred("scroll_horizontal", tech_canvas.get_scroll_x_for_age_id(state.current_age))
+
+
 func _refresh_tech_modal() -> void:
-	if _inspected_tech_id.is_empty():
+	if _inspected_tech_id.is_empty() or state.data.get_tech(_inspected_tech_id).is_empty():
 		_inspected_tech_id = state.tech_tree.active_tech_id
-	if _inspected_tech_id.is_empty() and not state.data.techs.is_empty():
-		_inspected_tech_id = String(state.data.techs[0]["id"])
+	if (_inspected_tech_id.is_empty() or state.data.get_tech(_inspected_tech_id).is_empty()) and state != null:
+		_inspected_tech_id = _pick_default_tech_id_for_age(state.current_age)
 
 	for ch in genius_strip.get_children():
 		ch.queue_free()
@@ -3426,14 +3470,7 @@ func _build_ui() -> void:
 	ThemeFactory.apply_button_style(tech_open_btn, "stone")
 	ThemeFactory.apply_icon_to_button(tech_open_btn, "tech", 14)
 	tech_open_btn.pressed.connect(func():
-		if menu_popover != null:
-			menu_popover.visible = false
-		tech_modal.visible = not tech_modal.visible
-		if tech_modal.visible:
-			_refresh_tech_modal()
-			var ts := tech_modal.get_node_or_null("Body/TechScroll") as ScrollContainer
-			if ts != null and state != null and tech_canvas != null:
-				ts.set_deferred("scroll_horizontal", tech_canvas.get_scroll_x_for_age_id(state.current_age))
+		_open_tech_modal(true)
 	)
 	res_row.add_child(tech_open_btn)
 
@@ -5740,6 +5777,7 @@ func open_era_vignette(vignette: Dictionary) -> void:
 func _add_ethos_axis_row(pos_name: String, neg_name: String, value: int, pos_col: Color, neg_col: Color) -> void:
 	var row := VBoxContainer.new()
 	row.add_theme_constant_override("separation", 3)
+	row.tooltip_text = "Civilization Ethos Axis (-10 to +10)\nReach -3 for %s Doctrine or +3 for %s Doctrine." % [neg_name, pos_name]
 	soul_ethos_box.add_child(row)
 
 	var hdr := HBoxContainer.new()
@@ -5754,7 +5792,14 @@ func _add_ethos_axis_row(pos_name: String, neg_name: String, value: int, pos_col
 	var mid := Label.new()
 	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mid.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	mid.text = "%+d" % value
+	if value == 0:
+		mid.text = "Neutral (0)"
+	elif value >= 3:
+		mid.text = "+%d · ★ Doctrine" % value
+	elif value <= -3:
+		mid.text = "%d · ★ Doctrine" % value
+	else:
+		mid.text = "%+d" % value
 	ThemeFactory.apply_bold_font(mid, 11, pos_col if value >= 3 else (neg_col if value <= -3 else Color(0.84, 0.80, 0.72)))
 	hdr.add_child(mid)
 
@@ -5764,15 +5809,70 @@ func _add_ethos_axis_row(pos_name: String, neg_name: String, value: int, pos_col
 	l_pos.add_theme_color_override("font_color", pos_col if value > 0 else Color(0.64, 0.62, 0.58))
 	hdr.add_child(l_pos)
 
-	var bar := ProgressBar.new()
-	bar.show_percentage = false
-	bar.custom_minimum_size = Vector2(0, 7)
-	bar.min_value = -10.0
-	bar.max_value = 10.0
-	bar.value = float(value)
-	var fill_c := pos_col if value >= 0 else neg_col
-	ThemeFactory.style_progress_bar(bar, fill_c, Color(0.05, 0.055, 0.075, 0.96), Color(0.36, 0.34, 0.32, 0.45), 3)
-	row.add_child(bar)
+	var meter := HBoxContainer.new()
+	meter.add_theme_constant_override("separation", 0)
+	meter.custom_minimum_size = Vector2(0, 9)
+	row.add_child(meter)
+
+	var bg_col := Color(0.05, 0.055, 0.075, 0.96)
+	var bdr_col := Color(0.36, 0.34, 0.32, 0.45)
+
+	var left_bar := ProgressBar.new()
+	left_bar.name = "NegBar"
+	left_bar.show_percentage = false
+	left_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	left_bar.custom_minimum_size = Vector2(0, 7)
+	left_bar.fill_mode = ProgressBar.FILL_END_TO_BEGIN
+	left_bar.min_value = 0.0
+	left_bar.max_value = 10.0
+	left_bar.value = float(maxi(0, -value))
+	var l_bg := StyleBoxFlat.new()
+	l_bg.bg_color = bg_col
+	l_bg.border_color = bdr_col
+	l_bg.set_border_width_all(1)
+	l_bg.border_width_right = 0
+	l_bg.corner_radius_top_left = 3
+	l_bg.corner_radius_bottom_left = 3
+	var l_fill := StyleBoxFlat.new()
+	l_fill.bg_color = neg_col
+	l_fill.corner_radius_top_left = 2
+	l_fill.corner_radius_bottom_left = 2
+	left_bar.add_theme_stylebox_override("background", l_bg)
+	left_bar.add_theme_stylebox_override("fill", l_fill)
+	meter.add_child(left_bar)
+
+	var center_tick := ColorRect.new()
+	center_tick.name = "NeutralTick"
+	center_tick.custom_minimum_size = Vector2(2, 11)
+	center_tick.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	center_tick.color = Color(0.92, 0.86, 0.72, 0.85)
+	meter.add_child(center_tick)
+
+	var right_bar := ProgressBar.new()
+	right_bar.name = "PosBar"
+	right_bar.show_percentage = false
+	right_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	right_bar.custom_minimum_size = Vector2(0, 7)
+	right_bar.fill_mode = ProgressBar.FILL_BEGIN_TO_END
+	right_bar.min_value = 0.0
+	right_bar.max_value = 10.0
+	right_bar.value = float(maxi(0, value))
+	var r_bg := StyleBoxFlat.new()
+	r_bg.bg_color = bg_col
+	r_bg.border_color = bdr_col
+	r_bg.set_border_width_all(1)
+	r_bg.border_width_left = 0
+	r_bg.corner_radius_top_right = 3
+	r_bg.corner_radius_bottom_right = 3
+	var r_fill := StyleBoxFlat.new()
+	r_fill.bg_color = pos_col
+	r_fill.corner_radius_top_right = 2
+	r_fill.corner_radius_bottom_right = 2
+	right_bar.add_theme_stylebox_override("background", r_bg)
+	right_bar.add_theme_stylebox_override("fill", r_fill)
+	meter.add_child(right_bar)
 
 
 func _refresh_soul_modal() -> void:

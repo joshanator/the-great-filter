@@ -157,6 +157,13 @@ func _unhandled_input(event: InputEvent) -> void:
 				else:
 					_open_settings()
 				get_viewport().set_input_as_handled()
+		elif ke.pressed and not ke.echo and ke.keycode == KEY_F11:
+			if settings != null:
+				settings.fullscreen = not settings.fullscreen
+				settings.save_settings()
+				if settings_modal != null and settings_modal.visible:
+					settings_modal.refresh()
+				get_viewport().set_input_as_handled()
 
 
 func _apply_user_settings() -> void:
@@ -170,6 +177,10 @@ func _apply_user_settings() -> void:
 		state.auto_staff_on_build = settings.auto_staff_on_build
 	if main_hud != null and main_hud.has_method("sync_audio_button"):
 		main_hud.sync_audio_button()
+	if DisplayServer.get_name() != "headless":
+		var want_mode := DisplayServer.WINDOW_MODE_FULLSCREEN if settings.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
+		if DisplayServer.window_get_mode() != want_mode:
+			DisplayServer.window_set_mode(want_mode)
 
 
 func _open_settings() -> void:
