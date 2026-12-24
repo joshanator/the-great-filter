@@ -26,11 +26,18 @@ var sfx: Node = null
 var run_is_active: bool = false
 
 var ep_label: Label
+var respec_btn: Button
+var respec_confirm_modal: ColorRect
+var respec_confirm_summary: Label
+var respec_confirm_ok_btn: Button
 var view_only_chip: PanelContainer
 var stats_chips_row: HBoxContainer
 var sequenced_count_lbl: Label
 var filter_buttons: Dictionary = {} # strand_id -> Button
+var strand_scroll: ScrollContainer
 var strand_list_box: VBoxContainer
+var _row_buttons: Dictionary = {} # node_id -> Button
+var _visible_node_ids: Array[String] = []
 
 var active_traits_panel: PanelContainer
 var active_traits_count_lbl: Label
@@ -65,12 +72,121 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not visible or not run_is_active:
+	if not visible:
 		return
 	if event is InputEventKey:
 		var ke := event as InputEventKey
-		if ke.pressed and not ke.echo and ke.keycode == KEY_ESCAPE:
+		if not ke.pressed or ke.echo:
+			return
+		# When the Respec Confirmation overlay is open, capture ESC / Enter cleanly.
+		if respec_confirm_modal != null and respec_confirm_modal.visible:
+			if ke.keycode == KEY_ESCAPE:
+				_close_respec_modal(true)
+				get_viewport().set_input_as_handled()
+			elif ke.keycode == KEY_ENTER or ke.keycode == KEY_KP_ENTER:
+				_confirm_respec()
+				get_viewport().set_input_as_handled()
+			return
+		if ke.keycode == KEY_ESCAPE:
+			if sfx != null:
+				sfx.play("click", 0.03)
+			if run_is_active:
+				return_to_game_requested.emit()
+			else:
+				open_home_requested.emit()
+			get_viewport().set_input_as_handled()
+		elif ke.keycode == KEY_G and run_is_active:
+			if sfx != null:
+				sfx.play("click", 0.03)
 			return_to_game_requested.emit()
+			get_viewport().set_input_as_handled()
+		elif ke.keycode == KEY_DOWN or ke.keycode == KEY_S:
+			if step_selection(1):
+				get_viewport().set_input_as_handled()
+		elif ke.keycode == KEY_UP or ke.keycode == KEY_W:
+			if step_selection(-1):
+				get_viewport().set_input_as_handled()
+		elif ke.keycode == KEY_ENTER or ke.keycode == KEY_KP_ENTER or ke.keycode == KEY_SPACE:
+			if _try_sequence_selected():
+				get_viewport().set_input_as_handled()
+
+
+func step_selection(delta: int) -> bool:
+	## Steps cleanly through the currently filtered Genome strand list and syncs the 3D Double Helix!
+	if _visible_node_ids.is_empty():
+		return false
+	var cur_idx := _visible_node_ids.find(selected_node_id)
+	var next_idx := 0
+	if cur_idx < 0:
+		next_idx = 0 if delta >= 0 else (_visible_node_ids.size() - 1)
+	else:
+		next_idx = posmod(cur_idx + delta, _visible_node_ids.size())
+	selected_node_id = _visible_node_ids[next_idx]
+	if sfx != null:
+		sfx.play("click", 0.04)
+	if helix_3d != null:
+		helix_3d.select_node(selected_node_id)
+	refresh()
+	call_deferred("_scroll_selected_row_into_view")
+	return true
+
+
+func _scroll_selected_row_into_view() -> void:
+	if strand_scroll == null or not _row_buttons.has(selected_node_id):
+		return
+	var btn: Control = _row_buttons[selected_node_id] as Control
+	if is_instance_valid(btn):
+		strand_scroll.ensure_control_visible(btn)
+
+
+func _try_sequence_selected() -> bool:
+	if is_view_only() or genome == null or selected_node_id.is_empty():
+		return false
+	if genome.purchase(selected_node_id):
+		if sfx != null:
+			sfx.play("dna", 0.03)
+		if helix_3d != null:
+			helix_3d.trigger_sequence_wave()
+			helix_3d.refresh_node_states()
+		refresh()
+		return true
+	return false
+
+
+func open_respec_modal() -> void:
+	if genome == null or not genome.can_refund_all():
+		return
+	var invested := genome.get_total_invested_ep()
+	var ranks := genome.get_total_sequenced_ranks()
+	if sfx != null:
+		sfx.play("click", 0.03)
+	if respec_confirm_summary != null:
+		respec_confirm_summary.text = "Refund all %d sequenced Genome ranks and return 100%% of your Evolution Points (+%d EP) with zero penalty?\n\nYou can immediately re-sequence any strand combination before launching your next run." % [ranks, invested]
+	if respec_confirm_ok_btn != null:
+		respec_confirm_ok_btn.text = "↻  REFUND +%d EP" % invested
+	if respec_confirm_modal != null:
+		respec_confirm_modal.visible = true
+
+
+func _close_respec_modal(play_sfx: bool = false) -> void:
+	if play_sfx and sfx != null:
+		sfx.play("click", 0.03)
+	if respec_confirm_modal != null:
+		respec_confirm_modal.visible = false
+
+
+func _confirm_respec() -> void:
+	_close_respec_modal(false)
+	if genome == null:
+		return
+	var refunded := genome.refund_all()
+	if refunded > 0:
+		if sfx != null:
+			sfx.play("purge", 0.02)
+		if helix_3d != null:
+			helix_3d.trigger_sequence_wave()
+			helix_3d.refresh_node_states()
+		refresh()
 
 
 func is_view_only() -> bool:
@@ -85,6 +201,8 @@ func set_run_active(active: bool) -> void:
 		next_btn.text = "NEW RUN (RESTART)" if active else "BEGIN NEXT RUN  ▶"
 	if view_only_chip != null:
 		view_only_chip.visible = is_view_only()
+	if respec_confirm_modal != null and active:
+		respec_confirm_modal.visible = false
 
 
 func _sync_viewport_size() -> void:
@@ -135,6 +253,7 @@ func _make_codex_chip_btn(label: String, bg: Color, border: Color, fg: Color, ta
 	var btn := Button.new()
 	btn.text = label
 	btn.tooltip_text = tip
+	btn.focus_mode = Control.FOCUS_NONE
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	btn.add_theme_font_size_override("font_size", 11)
 	btn.add_theme_color_override("font_color", fg)
@@ -143,7 +262,11 @@ func _make_codex_chip_btn(label: String, bg: Color, border: Color, fg: Color, ta
 	btn.add_theme_stylebox_override("hover", _cosmic_btn_box(bg.lightened(0.14), border.lightened(0.22), 1, 10, 10, 3))
 	btn.add_theme_stylebox_override("pressed", _cosmic_btn_box(bg.darkened(0.12), border, 1, 10, 10, 3))
 	btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	btn.pressed.connect(func(): open_codex_requested.emit(tab))
+	btn.pressed.connect(func():
+		if sfx != null:
+			sfx.play("click", 0.03)
+		open_codex_requested.emit(tab)
+	)
 	return btn
 
 
@@ -152,11 +275,19 @@ func refresh() -> void:
 		return
 
 	ep_label.text = "★  %d EP" % save.evolution_points
+	if respec_btn != null:
+		var invested_ep := genome.get_total_invested_ep()
+		var can_respec := (not is_view_only()) and invested_ep > 0
+		respec_btn.visible = can_respec
+		if can_respec:
+			respec_btn.text = "↻ RESPEC (+%d EP)" % invested_ep
+			respec_btn.tooltip_text = "Free 100%% DNA Respec: Refund all %d sequenced ranks and reclaim +%d Evolution Points to test new builds!" % [genome.get_total_sequenced_ranks(), invested_ep]
 	_populate_ascensions()
 
 	# Top interactive Codex & stats chips (consistent with HomeScreen & CodexModal!)
 	if stats_chips_row != null:
 		for ch in stats_chips_row.get_children():
+			stats_chips_row.remove_child(ch)
 			ch.queue_free()
 		var display_runs := maxi(save.total_runs, save.run_history.size())
 		var seen_filters := {}
@@ -215,7 +346,10 @@ func refresh() -> void:
 
 	# Populate styled clickable strand node rows on left
 	for ch in strand_list_box.get_children():
+		strand_list_box.remove_child(ch)
 		ch.queue_free()
+	_row_buttons.clear()
+	_visible_node_ids.clear()
 
 	var shown_rows := 0
 	for node in data.genome_nodes:
@@ -229,6 +363,7 @@ func refresh() -> void:
 		elif current_filter != "all" and strand != current_filter:
 			continue
 		shown_rows += 1
+		_visible_node_ids.append(nid)
 		var rank := genome.get_rank(nid)
 		var max_r := int(node.get("max_rank", 1))
 		var is_unlocked := genome.is_unlocked(nid)
@@ -264,6 +399,7 @@ func refresh() -> void:
 
 		var row_btn := Button.new()
 		row_btn.text = ""
+		row_btn.focus_mode = Control.FOCUS_NONE
 		row_btn.custom_minimum_size = Vector2(316, 40)
 		row_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -282,6 +418,8 @@ func refresh() -> void:
 		row_btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 		row_btn.pressed.connect(func():
 			selected_node_id = nid
+			if sfx != null:
+				sfx.play("click", 0.04)
 			if helix_3d != null:
 				helix_3d.select_node(nid)
 			refresh()
@@ -325,6 +463,7 @@ func refresh() -> void:
 		rh.add_child(badge)
 
 		strand_list_box.add_child(row_btn)
+		_row_buttons[nid] = row_btn
 
 	if shown_rows == 0:
 		var empty_lbl := Label.new()
@@ -457,13 +596,17 @@ func refresh() -> void:
 
 func _on_3d_node_selected(nid: String) -> void:
 	selected_node_id = nid
+	if sfx != null:
+		sfx.play("click", 0.04)
 	refresh()
+	call_deferred("_scroll_selected_row_into_view")
 
 
 func _refresh_active_traits_summary() -> void:
 	if active_traits_flow == null or genome == null:
 		return
 	for ch in active_traits_flow.get_children():
+		active_traits_flow.remove_child(ch)
 		ch.queue_free()
 	var mods := genome.get_modifiers()
 	var pills: Array = [] # {txt: String, col: Color}
@@ -476,7 +619,11 @@ func _refresh_active_traits_summary() -> void:
 	if absf(float(mods["food_upkeep_mult"])) > 0.001:
 		pills.append({"txt": "%+d%% Food Upk" % int(round(float(mods["food_upkeep_mult"]) * 100.0)), "col": Color(0.46, 0.94, 0.62)})
 	if int(mods["cold_adaptation"]) > 0:
-		pills.append({"txt": "+%d Base Warmth" % int(mods["cold_adaptation"]), "col": Color(1.0, 0.72, 0.36)})
+		pills.append({"txt": "+2 Warmth · -30% Cold", "col": Color(1.0, 0.72, 0.36)})
+	if int(mods["physical_fortitude"]) > 0:
+		pills.append({"txt": "+1 Cap Mat · -25% Hazard", "col": Color(0.92, 0.78, 0.48)})
+	if int(mods["starting_stockpile"]) > 0:
+		pills.append({"txt": "+1 Cap Food & Mat", "col": Color(0.76, 0.94, 0.56)})
 	if float(mods["insight_mult"]) > 0.001:
 		pills.append({"txt": "+%d%% Insight" % int(round(float(mods["insight_mult"]) * 100.0)), "col": Color(0.46, 0.88, 1.0)})
 	if float(mods["materials_mult"]) > 0.001:
@@ -485,6 +632,10 @@ func _refresh_active_traits_summary() -> void:
 		pills.append({"txt": "+%d%% Growth" % int(round(float(mods["growth_mult"]) * 100.0)), "col": Color(0.50, 0.96, 0.68)})
 	if float(mods["genius_chance_bonus"]) > 0.001:
 		pills.append({"txt": "+%d%% Genius" % int(round(float(mods["genius_chance_bonus"]) * 100.0)), "col": Color(0.88, 0.64, 1.0)})
+	if float(mods["genius_keep_chance"]) > 0.001:
+		pills.append({"txt": "%d%% Genius Keep" % int(round(float(mods["genius_keep_chance"]) * 100.0)), "col": Color(0.92, 0.70, 1.0)})
+	if float(mods["specialist_keep_normal_chance"]) > 0.001:
+		pills.append({"txt": "%d%% Free Spec" % int(round(float(mods["specialist_keep_normal_chance"]) * 100.0)), "col": Color(0.62, 0.92, 1.0)})
 	if float(mods["horizon_clarity"]) > 0.001:
 		pills.append({"txt": "+%d%% Clarity" % int(round(float(mods["horizon_clarity"]) * 100.0)), "col": Color(0.52, 0.90, 1.0)})
 	if float(mods["bio_resistance"]) > 0.001:
@@ -495,8 +646,12 @@ func _refresh_active_traits_summary() -> void:
 		pills.append({"txt": "-%d%% Dependents" % int(round(float(mods["dependent_reduction"]) * 100.0)), "col": Color(0.64, 0.88, 0.96)})
 	if float(mods["golden_age_rate"]) > 0.001:
 		pills.append({"txt": "+%d%% GA Rate" % int(round(float(mods["golden_age_rate"]) * 100.0)), "col": Color(1.0, 0.88, 0.36)})
+	if int(mods["age_golden_burst"]) > 0:
+		pills.append({"txt": "★ Era Golden Burst", "col": Color(1.0, 0.90, 0.46)})
 	if float(mods["shop_discount"]) > 0.001:
 		pills.append({"txt": "-%d%% Shop" % int(round(float(mods["shop_discount"]) * 100.0)), "col": Color(0.98, 0.86, 0.46)})
+	if float(mods["prune_discount"]) > 0.001:
+		pills.append({"txt": "-%d%% Prune" % int(round(float(mods["prune_discount"]) * 100.0)), "col": Color(0.86, 0.74, 1.0)})
 	if float(mods["ep_bonus_mult"]) > 0.001:
 		pills.append({"txt": "+%d%% EP" % int(round(float(mods["ep_bonus_mult"]) * 100.0)), "col": Color(1.0, 0.90, 0.42)})
 	if int(mods["start_with_fire"]) > 0:
@@ -612,7 +767,7 @@ func _build_layout() -> void:
 	title_row.add_child(view_only_chip)
 
 	var drag_hint := Label.new()
-	drag_hint.text = "Drag 3D Helix to Spin  ·  Scroll to Pan  ·  Click Base-Pairs"
+	drag_hint.text = "Drag Helix · ↑/↓ Browse · Enter Sequence · Scroll Pan"
 	drag_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	drag_hint.add_theme_font_size_override("font_size", 11)
 	drag_hint.add_theme_color_override("font_color", Color(0.58, 0.70, 0.84))
@@ -621,6 +776,23 @@ func _build_layout() -> void:
 	stats_chips_row = HBoxContainer.new()
 	stats_chips_row.add_theme_constant_override("separation", 8)
 	left_v.add_child(stats_chips_row)
+
+	# 100% Free DNA Respec Button (between runs whenever EP is invested!)
+	respec_btn = Button.new()
+	respec_btn.name = "GenomeRespecBtn"
+	respec_btn.text = "↻ RESPEC (+0 EP)"
+	respec_btn.visible = false
+	respec_btn.focus_mode = Control.FOCUS_NONE
+	respec_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	respec_btn.custom_minimum_size = Vector2(148, 44)
+	respec_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	ThemeFactory.apply_bold_font(respec_btn, 11, Color(0.98, 0.84, 0.62))
+	respec_btn.add_theme_stylebox_override("normal", _cosmic_btn_box(Color(0.18, 0.10, 0.14, 0.90), Color(0.88, 0.56, 0.34, 0.72), 1, 8, 12, 6))
+	respec_btn.add_theme_stylebox_override("hover", _cosmic_btn_box(Color(0.26, 0.14, 0.18, 0.96), Color(1.0, 0.72, 0.42, 0.94), 1, 8, 12, 6))
+	respec_btn.add_theme_stylebox_override("pressed", _cosmic_btn_box(Color(0.14, 0.08, 0.10, 0.96), Color(0.96, 0.64, 0.36, 0.90), 2, 8, 12, 6))
+	respec_btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	respec_btn.pressed.connect(open_respec_modal)
+	top_hbox.add_child(respec_btn)
 
 	# Right glowing Evolution Points Medallion
 	var ep_card := PanelContainer.new()
@@ -680,11 +852,14 @@ func _build_layout() -> void:
 		var fid := String(f[0])
 		var fb := Button.new()
 		fb.text = String(f[1])
+		fb.focus_mode = Control.FOCUS_NONE
 		fb.custom_minimum_size = Vector2(76 if fid != "ready" else 108, 28)
 		fb.add_theme_font_size_override("font_size", 11)
 		fb.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		fb.pressed.connect(func():
 			current_filter = fid
+			if sfx != null:
+				sfx.play("click", 0.04)
 			if fid == "ready" and genome != null and data != null:
 				if selected_node_id.is_empty() or not (genome.is_unlocked(selected_node_id) and genome.can_afford_node(selected_node_id)):
 					for n_it in data.genome_nodes:
@@ -704,15 +879,15 @@ func _build_layout() -> void:
 	list_tray.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(Color(0.03, 0.05, 0.09, 0.80), Color(0.24, 0.44, 0.64, 0.28), 8, 6, 6))
 	lv.add_child(list_tray)
 
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	list_tray.add_child(scroll)
+	strand_scroll = ScrollContainer.new()
+	strand_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	strand_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	list_tray.add_child(strand_scroll)
 
 	strand_list_box = VBoxContainer.new()
 	strand_list_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	strand_list_box.add_theme_constant_override("separation", 5)
-	scroll.add_child(strand_list_box)
+	strand_scroll.add_child(strand_list_box)
 
 	# 3. Right Column: Active Genome Traits Summary Card + Selected Nucleotide Inspector Card
 	var right_col := VBoxContainer.new()
@@ -826,23 +1001,15 @@ func _build_layout() -> void:
 
 	sequence_btn = Button.new()
 	sequence_btn.name = "SequenceGeneBtn"
+	sequence_btn.focus_mode = Control.FOCUS_NONE
 	sequence_btn.custom_minimum_size = Vector2(0, 46)
 	ThemeFactory.apply_display_font(sequence_btn, 15, Color(1.0, 0.95, 0.80))
 	ThemeFactory.apply_button_style(sequence_btn, "gold")
-	sequence_btn.pressed.connect(func():
-		if is_view_only():
-			return
-		if genome.purchase(selected_node_id):
-			if sfx != null:
-				sfx.play("dna", 0.03)
-			if helix_3d != null:
-				helix_3d.trigger_sequence_wave()
-				helix_3d.refresh_node_states()
-			refresh()
-	)
+	sequence_btn.pressed.connect(func(): _try_sequence_selected())
 	rv.add_child(sequence_btn)
 
 	toggle_btn = Button.new()
+	toggle_btn.focus_mode = Control.FOCUS_NONE
 	toggle_btn.custom_minimum_size = Vector2(0, 34)
 	toggle_btn.add_theme_font_size_override("font_size", 12)
 	ThemeFactory.apply_button_style(toggle_btn, "emerald")
@@ -887,8 +1054,13 @@ func _build_layout() -> void:
 	rlbl.add_theme_color_override("font_color", Color(0.76, 0.86, 0.96))
 	region_row.add_child(rlbl)
 	region_picker = OptionButton.new()
+	region_picker.focus_mode = Control.FOCUS_NONE
 	region_picker.custom_minimum_size = Vector2(180, 42)
 	ThemeFactory.apply_button_style(region_picker, "stone")
+	region_picker.item_selected.connect(func(_i: int):
+		if sfx != null:
+			sfx.play("click", 0.03)
+	)
 	region_row.add_child(region_picker)
 	launch_box.add_child(region_row)
 
@@ -902,36 +1074,54 @@ func _build_layout() -> void:
 	albl.add_theme_color_override("font_color", Color(0.98, 0.72, 0.46))
 	ascension_row.add_child(albl)
 	ascension_picker = OptionButton.new()
+	ascension_picker.focus_mode = Control.FOCUS_NONE
 	ascension_picker.custom_minimum_size = Vector2(150, 42)
 	ThemeFactory.apply_button_style(ascension_picker, "stone")
+	ascension_picker.item_selected.connect(func(_i: int):
+		if sfx != null:
+			sfx.play("click", 0.03)
+	)
 	ascension_row.add_child(ascension_picker)
 	launch_box.add_child(ascension_row)
 
 	var home_btn := Button.new()
 	home_btn.name = "GenomeHomeBtn"
 	home_btn.text = "HOME / PROFILES"
+	home_btn.focus_mode = Control.FOCUS_NONE
 	home_btn.custom_minimum_size = Vector2(158, 44)
 	home_btn.add_theme_font_size_override("font_size", 12)
 	ThemeFactory.apply_button_style(home_btn, "ghost")
-	home_btn.pressed.connect(func(): open_home_requested.emit())
+	home_btn.pressed.connect(func():
+		if sfx != null:
+			sfx.play("click", 0.03)
+		open_home_requested.emit()
+	)
 	launch_box.add_child(home_btn)
 
 	return_btn = Button.new()
 	return_btn.name = "ReturnGameBtn"
 	return_btn.text = "◀  RETURN TO GAME (ESC)"
+	return_btn.focus_mode = Control.FOCUS_NONE
 	return_btn.custom_minimum_size = Vector2(226, 44)
 	return_btn.add_theme_font_size_override("font_size", 13)
 	ThemeFactory.apply_button_style(return_btn, "cyan")
-	return_btn.pressed.connect(func(): return_to_game_requested.emit())
+	return_btn.pressed.connect(func():
+		if sfx != null:
+			sfx.play("click", 0.03)
+		return_to_game_requested.emit()
+	)
 	launch_box.add_child(return_btn)
 
 	next_btn = Button.new()
 	next_btn.name = "NextRunBtn"
 	next_btn.text = "BEGIN NEXT RUN  ▶"
+	next_btn.focus_mode = Control.FOCUS_NONE
 	next_btn.custom_minimum_size = Vector2(210, 44)
 	ThemeFactory.apply_display_font(next_btn, 14, Color(1.0, 0.95, 0.80))
 	ThemeFactory.apply_button_style(next_btn, "gold")
 	next_btn.pressed.connect(func():
+		if sfx != null:
+			sfx.play("era", 0.02)
 		var rid := ""
 		if region_row.visible and region_picker.selected > 0:
 			var idx := region_picker.selected - 1
@@ -943,6 +1133,75 @@ func _build_layout() -> void:
 		next_run_requested.emit(rid, atier)
 	)
 	launch_box.add_child(next_btn)
+
+	# 5. Cosmic Glass DNA Respec Confirmation Overlay
+	respec_confirm_modal = ColorRect.new()
+	respec_confirm_modal.name = "GenomeRespecConfirmModal"
+	respec_confirm_modal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	respec_confirm_modal.color = Color(0.01, 0.02, 0.05, 0.72)
+	respec_confirm_modal.mouse_filter = Control.MOUSE_FILTER_STOP
+	respec_confirm_modal.visible = false
+	add_child(respec_confirm_modal)
+
+	var r_center := CenterContainer.new()
+	r_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	respec_confirm_modal.add_child(r_center)
+
+	var r_card := PanelContainer.new()
+	r_card.custom_minimum_size = Vector2(468, 0)
+	r_card.add_theme_stylebox_override("panel", _glass_box(Color(0.05, 0.08, 0.14, 0.96), Color(0.96, 0.68, 0.36, 0.85), 12, 22, 20))
+	r_center.add_child(r_card)
+
+	var r_v := VBoxContainer.new()
+	r_v.add_theme_constant_override("separation", 12)
+	r_card.add_child(r_v)
+
+	var r_chip := ThemeFactory.make_chip(
+		"100% FREE REFUND  ·  ZERO PENALTY",
+		Color(0.20, 0.13, 0.06, 0.94), Color(0.96, 0.72, 0.36, 0.78), Color(1.0, 0.90, 0.58), 10, 10, 3
+	)
+	r_chip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	r_v.add_child(r_chip)
+
+	var r_title := Label.new()
+	r_title.text = "RESPEC HUMAN GENOME?"
+	ThemeFactory.apply_display_font(r_title, 22, Color(0.99, 0.93, 0.78))
+	r_v.add_child(r_title)
+
+	var r_well := PanelContainer.new()
+	r_well.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(Color(0.03, 0.05, 0.10, 0.88), Color(0.36, 0.50, 0.70, 0.32), 8, 14, 12))
+	r_v.add_child(r_well)
+
+	respec_confirm_summary = Label.new()
+	respec_confirm_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	respec_confirm_summary.custom_minimum_size = Vector2(400, 0)
+	respec_confirm_summary.add_theme_font_size_override("font_size", 13)
+	respec_confirm_summary.add_theme_color_override("font_color", Color(0.88, 0.92, 0.96))
+	r_well.add_child(respec_confirm_summary)
+
+	var r_btns := HBoxContainer.new()
+	r_btns.alignment = BoxContainer.ALIGNMENT_END
+	r_btns.add_theme_constant_override("separation", 10)
+	r_v.add_child(r_btns)
+
+	var r_cancel := Button.new()
+	r_cancel.text = "CANCEL (ESC)"
+	r_cancel.focus_mode = Control.FOCUS_NONE
+	r_cancel.custom_minimum_size = Vector2(138, 42)
+	r_cancel.add_theme_font_size_override("font_size", 12)
+	ThemeFactory.apply_button_style(r_cancel, "ghost")
+	r_cancel.pressed.connect(func(): _close_respec_modal(true))
+	r_btns.add_child(r_cancel)
+
+	respec_confirm_ok_btn = Button.new()
+	respec_confirm_ok_btn.name = "ConfirmRespecBtn"
+	respec_confirm_ok_btn.text = "↻  REFUND EP"
+	respec_confirm_ok_btn.focus_mode = Control.FOCUS_NONE
+	respec_confirm_ok_btn.custom_minimum_size = Vector2(186, 42)
+	ThemeFactory.apply_display_font(respec_confirm_ok_btn, 14, Color(1.0, 0.95, 0.82))
+	ThemeFactory.apply_button_style(respec_confirm_ok_btn, "gold")
+	respec_confirm_ok_btn.pressed.connect(_confirm_respec)
+	r_btns.add_child(respec_confirm_ok_btn)
 
 
 func _update_chip(chip: PanelContainer, text: String, bg: Color, border: Color, fg: Color) -> void:

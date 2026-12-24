@@ -31,7 +31,7 @@ const HOTKEYS: Array = [
 	["T", "Toggle Historical Tech Tree"],
 	["K", "Toggle Civilization Soul & Chronicle"],
 	["V", "Toggle Civilization Deck Viewer"],
-	["G", "Inspect 3D Human Genome Helix"],
+	["G", "Inspect 3D Human Genome Helix (↑/↓ Browse · Enter Sequence)"],
 	["X", "Toggle 1 AP Era Actions Drawer"],
 	["H", "Toggle Extinction Horizon Panel"],
 	["L", "Toggle Chronicle Event Log"],

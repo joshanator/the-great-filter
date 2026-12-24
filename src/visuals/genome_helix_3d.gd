@@ -143,18 +143,39 @@ func _build_helix() -> void:
 	var start_y := -float(total_nodes) * spacing * 0.45
 	_scroll_limit = maxf(5.5, float(total_nodes) * spacing * 0.44)
 
-	# Build smooth glowing twin sugar-phosphate backbone beads/segments
+	# Build smooth glowing twin sugar-phosphate backbone beads via GPU-instanced MultiMeshInstance3D (2 draw calls instead of 242!)
 	var steps := total_nodes * 4 + 9
 	var backbone_mat_a := _make_glass_mat(Color(0.32, 0.72, 0.98, 0.46), 0.85)
 	var backbone_mat_b := _make_glass_mat(Color(0.86, 0.68, 0.34, 0.46), 0.85)
+	var bead_mesh := SphereMesh.new()
+	bead_mesh.radius = 0.11
+	bead_mesh.height = 0.22
+	bead_mesh.radial_segments = 12
+	bead_mesh.rings = 8
+	var mm_a := MultiMesh.new()
+	mm_a.transform_format = MultiMesh.TRANSFORM_3D
+	mm_a.mesh = bead_mesh
+	mm_a.instance_count = steps
+	var mm_b := MultiMesh.new()
+	mm_b.transform_format = MultiMesh.TRANSFORM_3D
+	mm_b.mesh = bead_mesh
+	mm_b.instance_count = steps
 	for i in range(steps):
 		var t := float(i) / 4.0 - 1.0
 		var y := start_y + t * spacing
 		var ang := t * twist_per_step
 		var pos_a := Vector3(cos(ang) * radius, y, sin(ang) * radius)
 		var pos_b := Vector3(cos(ang + PI) * radius, y, sin(ang + PI) * radius)
-		helix_pivot.add_child(_make_sphere(0.11, backbone_mat_a, pos_a))
-		helix_pivot.add_child(_make_sphere(0.11, backbone_mat_b, pos_b))
+		mm_a.set_instance_transform(i, Transform3D(Basis.IDENTITY, pos_a))
+		mm_b.set_instance_transform(i, Transform3D(Basis.IDENTITY, pos_b))
+	var mmi_a := MultiMeshInstance3D.new()
+	mmi_a.multimesh = mm_a
+	mmi_a.material_override = backbone_mat_a
+	helix_pivot.add_child(mmi_a)
+	var mmi_b := MultiMeshInstance3D.new()
+	mmi_b.multimesh = mm_b
+	mmi_b.material_override = backbone_mat_b
+	helix_pivot.add_child(mmi_b)
 
 	# Place each Genome Node as an interactive glowing base-pair rung!
 	for idx in range(total_nodes):
@@ -230,13 +251,30 @@ func _build_stardust() -> void:
 	star_mat.emission_enabled = true
 	star_mat.emission = Color(0.55, 0.82, 1.0)
 	star_mat.emission_energy_multiplier = 1.6
-	for _i in range(75):
-		var s := _make_sphere(rng.randf_range(0.025, 0.065), star_mat, Vector3(
+	var star_mesh := SphereMesh.new()
+	star_mesh.radius = 1.0
+	star_mesh.height = 2.0
+	star_mesh.radial_segments = 8
+	star_mesh.rings = 6
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = star_mesh
+	mm.instance_count = 75
+	for i in range(75):
+		var rad := rng.randf_range(0.025, 0.065)
+		var pos := Vector3(
 			rng.randf_range(-11.0, 11.0),
 			rng.randf_range(-8.0, 8.0),
 			rng.randf_range(-10.0, -2.5)
-		))
-		stardust_root.add_child(s)
+		)
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * rad), pos))
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.material_override = star_mat
+	stardust_root.add_child(mmi)
+
+
+var _wave_active: bool = false
 
 
 func _process(delta: float) -> void:
@@ -250,13 +288,15 @@ func _process(delta: float) -> void:
 	stardust_root.rotation.y += delta * 0.02
 
 	if _wave_timer > 0.0:
+		_wave_active = true
 		_wave_timer = max(0.0, _wave_timer - delta)
 		var wave_y := lerpf(-_scroll_limit - 1.0, _scroll_limit + 1.0, 1.0 - (_wave_timer / 1.2))
 		for nid in node_visuals:
 			var ny := float(node_visuals[nid]["y"])
 			var boost := clampf(1.0 - abs(ny - wave_y) * 0.55, 0.0, 1.0) * 2.8
 			node_visuals[nid]["mat"].set_shader_parameter("wave_boost", boost)
-	else:
+	elif _wave_active:
+		_wave_active = false
 		for nid in node_visuals:
 			node_visuals[nid]["mat"].set_shader_parameter("wave_boost", 0.0)
 

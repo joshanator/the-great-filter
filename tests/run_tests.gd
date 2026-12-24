@@ -3383,6 +3383,51 @@ func _init() -> void:
 	_assert(r_forge == "art_bronze_forge" and r_hydro == "art_industrial_hydro" and r_agri == "art_green_agribusiness" and r_laser == "art_atomic_satellite" and r_lunar == "art_interplanetary_lunar",
 		"5 iconic Era structures route cleanly to their new bespoke artworks (%s | %s | %s | %s | %s)!" % [r_forge, r_hydro, r_agri, r_laser, r_lunar])
 
+	# 7bn. Iteration 47 — 100% Free Genome DNA Respec, Active-Run Lock Guard & GenomeUI Keyboard Navigation!
+	var save47 := SaveManager.new("user://test_iter47_save.json")
+	save47.reset_all()
+	save47.evolution_points = 500
+	var gt47 := GenomeTree.new(data, save47)
+	var n0_id := String(data.genome_nodes[0]["id"])
+	var n1_id := String(data.genome_nodes[1]["id"])
+	var buy_a := gt47.purchase(n0_id)
+	var buy_b := gt47.purchase(n0_id) # 2nd rank if available
+	var buy_c := gt47.purchase(n1_id)
+	var spent47 := 500 - save47.evolution_points
+	var inv47 := gt47.get_total_invested_ep()
+	# Must block respec mid-run!
+	gt47.run_in_progress = true
+	var blocked_mid := (not gt47.can_refund_all()) and gt47.refund_all() == 0 and save47.evolution_points == 500 - spent47
+	gt47.run_in_progress = false
+	var refunded47 := gt47.refund_all()
+	var respec_clean := buy_a and buy_c and spent47 > 0 and inv47 == spent47 and blocked_mid and refunded47 == spent47 and save47.evolution_points == 500 and save47.genome_ranks.is_empty() and gt47.get_total_invested_ep() == 0
+	_assert(respec_clean,
+		"GenomeTree.refund_all() blocks mid-run respec and refunds 100%% of invested EP (+%d EP, 2nd rank=%s) between runs!" % [refunded47, str(buy_b)])
+
+	# Verify GenomeUI Respec button, Cosmic Respec Modal & Up/Down keyboard stepping!
+	gt47.purchase(n0_id)
+	var gui47 := GenomeUI.new()
+	gui47._build_layout()
+	gui47.genome = gt47
+	gui47.data = data
+	gui47.save = save47
+	gui47.selected_node_id = n0_id
+	gui47.refresh()
+	var btn_vis47 := gui47.respec_btn != null and gui47.respec_btn.visible and gui47.respec_btn.text.contains("RESPEC")
+	var stepped_dn := gui47.step_selection(1) and gui47.selected_node_id == n1_id
+	var stepped_up := gui47.step_selection(-1) and gui47.selected_node_id == n0_id
+	gui47.open_respec_modal()
+	var modal_shown47 := gui47.respec_confirm_modal != null and gui47.respec_confirm_modal.visible
+	gui47._confirm_respec()
+	var modal_done47 := (not gui47.respec_confirm_modal.visible) and (not gui47.respec_btn.visible) and save47.evolution_points == 500
+	_assert(btn_vis47 and stepped_dn and stepped_up and modal_shown47 and modal_done47,
+		"GenomeUI mounts free Respec button + cosmic confirm modal and steps cleanly with Up/Down keyboard navigation!")
+	gui47.free()
+	for suf47 in ["", ".bak", ".tmp"]:
+		if FileAccess.file_exists("user://test_iter47_save.json" + suf47):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter47_save.json" + suf47))
+
+
 	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD, GenomeUI, SettingsModal, CodexModal & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script
 	var hud_script := load("res://src/ui/main_hud.gd") as Script

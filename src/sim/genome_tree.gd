@@ -184,3 +184,38 @@ func get_total_sequenced_ranks() -> int:
 	for nid in save.genome_ranks:
 		total += int(save.genome_ranks[nid])
 	return total
+
+
+func get_total_invested_ep() -> int:
+	## Sums the exact Evolution Points spent across all currently sequenced Genome ranks.
+	if data == null or save == null:
+		return 0
+	var total := 0
+	for node in data.genome_nodes:
+		var nid := String(node["id"])
+		var rank := get_rank(nid)
+		if rank <= 0:
+			continue
+		var costs: Array = node.get("costs", [])
+		var capped := mini(rank, costs.size())
+		for i in range(capped):
+			total += int(costs[i])
+	return total
+
+
+func can_refund_all() -> bool:
+	return (not is_locked_for_active_run()) and get_total_invested_ep() > 0
+
+
+func refund_all() -> int:
+	## Refunds 100% of spent Evolution Points between runs for free roguelike build experimentation.
+	if not can_refund_all():
+		return 0
+	var refunded := get_total_invested_ep()
+	save.evolution_points += refunded
+	save.genome_ranks.clear()
+	save.genome_disabled.clear()
+	_mods_sig = ""
+	save.save_to_disk()
+	return refunded
+
