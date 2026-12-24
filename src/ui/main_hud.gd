@@ -2215,6 +2215,24 @@ func _refresh_shop_modal() -> void:
 		box.add_theme_constant_override("separation", 6)
 		shop_grid.add_child(box)
 
+		# Uniform 22px spotlight row keeps all 4 Shop cards aligned while highlighting Relic/Rare/Tech-Unlocked finds!
+		var tag_slot := CenterContainer.new()
+		tag_slot.custom_minimum_size = Vector2(206, 22)
+		box.add_child(tag_slot)
+		var cid_s := String(offer["card_id"])
+		var r_key := String(card.get("rarity", "common")).to_lower()
+		var unlocked_by := ""
+		for t_it in state.data.techs:
+			if state.tech_tree.is_discovered(String(t_it["id"])) and cid_s in t_it.get("unlocks_cards", []):
+				unlocked_by = String(t_it["name"])
+				break
+		if r_key == "relic" or String(card.get("type", "")) == "RELIC":
+			tag_slot.add_child(ThemeFactory.make_chip("★ RELIC FIND", Color(0.28, 0.20, 0.05, 0.96), Color(1.0, 0.86, 0.32, 0.95), Color(1.0, 0.95, 0.62), 9, 8, 2))
+		elif r_key == "rare":
+			tag_slot.add_child(ThemeFactory.make_chip("◆ RARE DISCOVERY", Color(0.22, 0.11, 0.30, 0.96), Color(0.84, 0.52, 1.0, 0.94), Color(0.95, 0.82, 1.0), 9, 8, 2))
+		elif not unlocked_by.is_empty():
+			tag_slot.add_child(ThemeFactory.make_chip("✦ TECH: %s" % unlocked_by, Color(0.07, 0.18, 0.26, 0.95), Color(0.38, 0.82, 1.0, 0.85), Color(0.76, 0.96, 1.0), 9, 8, 2))
+
 		var cw := CardWidget.new()
 		cw.setup(-1, card, bool(offer["frozen"]), not bool(offer["sold"]), 99, {}, state.data, state.population.cohort_scale)
 		cw.card_inspect_requested.connect(_open_card_inspector)

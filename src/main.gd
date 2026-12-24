@@ -243,6 +243,22 @@ func _update_era_atmosphere() -> void:
 		cos_bg = cos_bg.lerp(Color(0.060, 0.046, 0.032), 0.38)
 	cosmic_env.background_color = cos_bg
 	cosmic_env.glow_bloom = 0.18 if (is_ga or age >= 12) else 0.12
+	if diorama_world != null and diorama_world.visible:
+		_sync_ambient_mood()
+
+
+func _sync_ambient_mood() -> void:
+	if sfx == null or not sfx.has_method("set_ambient_mood"):
+		return
+	if diorama_world != null and diorama_world.visible and state != null:
+		if state.current_age >= 9:
+			sfx.set_ambient_mood("orbital")
+		elif state.current_age >= 7:
+			sfx.set_ambient_mood("industrial")
+		else:
+			sfx.set_ambient_mood("dawn")
+	else:
+		sfx.set_ambient_mood("cosmic")
 
 
 func _build_environments() -> void:
@@ -307,6 +323,7 @@ func _show_home_screen() -> void:
 	genome_ui.visible = false
 	home_screen.visible = true
 	home_screen.refresh()
+	_sync_ambient_mood()
 
 
 func _show_diorama_screen() -> void:
@@ -319,6 +336,7 @@ func _show_diorama_screen() -> void:
 	genome_ui.visible = false
 	main_hud.visible = true
 	main_hud.refresh()
+	_sync_ambient_mood()
 
 
 func _show_genome_screen() -> void:
@@ -335,6 +353,7 @@ func _show_genome_screen() -> void:
 	genome_ui.set_run_active(state.run_active)
 	genome_helix.refresh_node_states()
 	genome_ui.refresh()
+	_sync_ambient_mood()
 
 
 func _on_profile_changed(profile_id: String) -> void:

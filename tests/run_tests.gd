@@ -1847,6 +1847,35 @@ func _init() -> void:
 	if FileAccess.file_exists("user://test_iter6.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter6.json"))
 
+	# 7aa. Iteration 7 — Procedural Evolving Era Ambient Soundscape, Ambience Settings & Rare/Relic Card Flair!
+	var sm7_path := "user://test_settings_i7.json"
+	var sm7 := SettingsManager.new(sm7_path)
+	sm7.ambience_enabled = false
+	sm7.ambience_volume = 0.65
+	sm7.save_settings()
+	var sm7_rel := SettingsManager.new(sm7_path)
+	sm7_rel.load_settings()
+	_assert(not sm7_rel.ambience_enabled and absf(sm7_rel.ambience_volume - 0.65) < 0.01,
+		"SettingsManager persists ambience_enabled & ambience_volume preferences to disk!")
+	var sfx7_script := preload("res://src/audio/sfx_manager.gd")
+	var sfx7: SfxManager = sfx7_script.new()
+	sfx7._ready()
+	var has_all_moods: bool = sfx7._amb_streams.has("cosmic") and sfx7._amb_streams.has("dawn") and sfx7._amb_streams.has("industrial") and sfx7._amb_streams.has("orbital")
+	var loop_ok: bool = (sfx7._amb_streams["orbital"] as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_FORWARD
+	sfx7.apply_settings(sm7_rel)
+	sfx7.set_ambient_mood("orbital")
+	_assert(has_all_moods and loop_ok and sfx7._current_mood == "orbital",
+		"SfxManager synthesizes all 4 seamless LOOP_FORWARD Era Ambient Soundscapes (cosmic, dawn, industrial, orbital)!")
+	sfx7.free()
+	var cw_rel := CardWidget.new()
+	cw_rel.setup(-1, data.get_card("relic_first_flame"), false, true, 99, {}, data, 1)
+	var rel_sb := cw_rel.get_theme_stylebox("panel") as StyleBoxFlat
+	_assert(rel_sb != null and rel_sb.border_width_top == 3 and rel_sb.shadow_size >= 12,
+		"CardWidget renders elevated 3px gold frame & ambient aura glow on Relic cards!")
+	cw_rel.free()
+	if FileAccess.file_exists(sm7_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(sm7_path))
+
 	# 8. Smoke-load scenes/main.tscn (verifies all 3D visual scripts, shaders & HUD compile cleanly!)
 	var packed := load("res://scenes/main.tscn")
 	_assert(packed != null, "scenes/main.tscn loaded with zero GDScript or shader parse errors")

@@ -480,18 +480,41 @@ func _clean_short_desc(raw: String) -> String:
 
 
 func _apply_card_frame(hovered: bool) -> void:
-	var border := Color(1.0, 0.94, 0.54) if (is_selected or hovered) else (_base_border if _is_playable else Color(0.56, 0.28, 0.28))
+	var rarity_key := String(card_data.get("rarity", "common")).to_lower()
+	var is_relic := rarity_key == "relic" or String(card_data.get("type", "")) == "RELIC"
+	var is_rare := rarity_key == "rare"
+	var base_b := _base_border
+	if is_relic:
+		base_b = Color(1.0, 0.86, 0.32)
+	elif is_rare:
+		base_b = Color(0.84, 0.56, 1.0)
+	var border := Color(1.0, 0.96, 0.58) if (is_selected or hovered) else (base_b if _is_playable else Color(0.56, 0.28, 0.28))
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = _card_bg.lightened(0.05) if hovered else _card_bg
+	var bg_tint := _card_bg
+	if is_relic:
+		bg_tint = _card_bg.lerp(Color(0.24, 0.18, 0.06, 0.98), 0.35)
+	elif is_rare:
+		bg_tint = _card_bg.lerp(Color(0.16, 0.10, 0.24, 0.98), 0.32)
+	sb.bg_color = bg_tint.lightened(0.06) if hovered else bg_tint
 	sb.border_color = border
-	sb.set_border_width_all(3 if (is_selected or hovered) else 2)
+	sb.set_border_width_all(3 if (is_selected or hovered or is_relic) else 2)
 	sb.set_corner_radius_all(11)
 	sb.content_margin_left = 9
 	sb.content_margin_right = 9
 	sb.content_margin_top = 8
 	sb.content_margin_bottom = 8
-	sb.shadow_color = Color(border.r, border.g, border.b, 0.34) if (is_selected or hovered) else Color(0.0, 0.0, 0.0, 0.52)
-	sb.shadow_size = 14 if (is_selected or hovered) else 8
+	if is_selected or hovered:
+		sb.shadow_color = Color(border.r, border.g, border.b, 0.42)
+		sb.shadow_size = 16
+	elif is_relic:
+		sb.shadow_color = Color(1.0, 0.84, 0.26, 0.32)
+		sb.shadow_size = 13
+	elif is_rare:
+		sb.shadow_color = Color(0.76, 0.44, 1.0, 0.28)
+		sb.shadow_size = 12
+	else:
+		sb.shadow_color = Color(0.0, 0.0, 0.0, 0.52)
+		sb.shadow_size = 8
 	sb.shadow_offset = Vector2(0, 2) if hovered else Vector2(0, 5)
 	add_theme_stylebox_override("panel", sb)
 

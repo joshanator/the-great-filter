@@ -10,6 +10,9 @@ var sfx: Node
 var _mute_check: CheckBox
 var _vol_slider: HSlider
 var _vol_lbl: Label
+var _amb_check: CheckBox
+var _amb_slider: HSlider
+var _amb_lbl: Label
 var _shake_check: CheckBox
 var _cam_slider: HSlider
 var _cam_lbl: Label
@@ -76,6 +79,11 @@ func refresh() -> void:
 	_mute_check.button_pressed = settings.sfx_muted
 	_vol_slider.value = settings.sfx_volume
 	_vol_lbl.text = "%d%%" % int(round(settings.sfx_volume * 100.0))
+	if _amb_check != null:
+		_amb_check.button_pressed = settings.ambience_enabled
+	if _amb_slider != null:
+		_amb_slider.value = settings.ambience_volume
+		_amb_lbl.text = "%d%%" % int(round(settings.ambience_volume * 100.0))
 	_shake_check.button_pressed = settings.screen_shake
 	_cam_slider.value = settings.camera_speed
 	_cam_lbl.text = "%.1fx" % settings.camera_speed
@@ -185,7 +193,7 @@ func _build_ui() -> void:
 	vol_row.add_child(_vol_lbl)
 
 	_mute_check = CheckBox.new()
-	_mute_check.text = "Mute All Procedural Sound Effects"
+	_mute_check.text = "Mute All Audio (SFX & Era Ambience)"
 	_mute_check.add_theme_font_size_override("font_size", 13)
 	_mute_check.toggled.connect(func(on: bool):
 		if _suppress_signals or settings == null:
@@ -194,6 +202,46 @@ func _build_ui() -> void:
 		settings.save_settings()
 	)
 	av.add_child(_mute_check)
+
+	var amb_row := HBoxContainer.new()
+	amb_row.add_theme_constant_override("separation", 10)
+	av.add_child(amb_row)
+	var al := Label.new()
+	al.text = "Ambience"
+	al.custom_minimum_size = Vector2(100, 0)
+	al.add_theme_font_size_override("font_size", 13)
+	amb_row.add_child(al)
+	_amb_slider = HSlider.new()
+	_amb_slider.min_value = 0.0
+	_amb_slider.max_value = 1.0
+	_amb_slider.step = 0.05
+	_amb_slider.value = 0.45
+	_amb_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_amb_slider.value_changed.connect(func(v: float):
+		if _suppress_signals or settings == null:
+			return
+		settings.ambience_volume = v
+		_amb_lbl.text = "%d%%" % int(round(v * 100.0))
+		settings.save_settings()
+	)
+	amb_row.add_child(_amb_slider)
+	_amb_lbl = Label.new()
+	_amb_lbl.text = "45%"
+	_amb_lbl.custom_minimum_size = Vector2(44, 0)
+	_amb_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	ThemeFactory.apply_bold_font(_amb_lbl, 12, Color(0.56, 0.92, 1.0))
+	amb_row.add_child(_amb_lbl)
+
+	_amb_check = CheckBox.new()
+	_amb_check.text = "Enable Evolving Era Ambient Soundscape"
+	_amb_check.add_theme_font_size_override("font_size", 13)
+	_amb_check.toggled.connect(func(on: bool):
+		if _suppress_signals or settings == null:
+			return
+		settings.ambience_enabled = on
+		settings.save_settings()
+	)
+	av.add_child(_amb_check)
 
 	_shake_check = CheckBox.new()
 	_shake_check.text = "Enable Camera Shake on Danger & Cataclysms"
