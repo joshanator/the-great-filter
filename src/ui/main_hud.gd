@@ -2381,6 +2381,45 @@ func _refresh_hex_inspector() -> void:
 			)
 			hex_staff_box.add_child(btn_u)
 
+	var upg_list := state.get_hand_upgrades_for_tile(selected_hex)
+	var upg_prof := state.get_era_resource_profile()
+	for upg in upg_list:
+		var u_idx := int(upg["hand_index"])
+		var u_mode := String(upg["mode"])
+		var u_name := String(upg["name"])
+		var u_ap := int(upg["ap_cost"])
+		var u_ok := bool(upg["can_play"])
+		var u_cost_str := DeckManager.format_cost(upg.get("effective_cost", {}), upg_prof)
+		var u_btn := Button.new()
+		u_btn.name = "HexQuickUpgradeBtn_%s" % String(upg["card_id"])
+		u_btn.disabled = not u_ok
+		if u_mode == "evolve":
+			u_btn.text = "⚡ Evolve → %s (%d AP)" % [u_name, u_ap]
+			ThemeFactory.apply_button_style(u_btn, "cyan")
+			u_btn.tooltip_text = "Evolve %s directly into %s from hand!\nCost: %d AP · %s (-50%% evolution discount)%s" % [
+				String(card["name"]), u_name, u_ap, u_cost_str,
+				"" if u_ok else ("\nBlocked: " + String(upg.get("reason", "")))
+			]
+		else:
+			var tgt_lv := int(upg.get("target_level", int(t["level"]) + 1))
+			u_btn.text = "↑ Upgrade Lv%d (%d AP)" % [tgt_lv, u_ap]
+			ThemeFactory.apply_button_style(u_btn, "gold")
+			u_btn.tooltip_text = "Stack %s from hand to upgrade to Lv %d/3!\nCost: %d AP · %s%s" % [
+				u_name, tgt_lv, u_ap, u_cost_str,
+				"" if u_ok else ("\nBlocked: " + String(upg.get("reason", "")))
+			]
+		var target_u_hex := selected_hex
+		u_btn.pressed.connect(func():
+			var pres := state.play_card(u_idx, target_u_hex)
+			if bool(pres.get("ok", false)):
+				if sfx != null:
+					sfx.play("build", 0.04)
+				if armed_card_index >= 0:
+					armed_card_index = -1
+					card_selected_for_preview.emit(-1)
+		)
+		hex_staff_box.add_child(u_btn)
+
 	var dec_info := state.get_decommission_refund(selected_hex)
 	if bool(dec_info.get("ok", false)):
 		var prof_d := state.get_era_resource_profile()
@@ -2532,6 +2571,8 @@ func _get_sorted_prune_entries() -> Array:
 	var entries: Array = []
 	for cid in counts:
 		var cid_s := String(cid)
+		if state.is_card_protected_from_prune(cid_s):
+			continue
 		var c := state.data.get_card(cid_s)
 		var ctype := String(c.get("type", ""))
 		var cage := int(c.get("age", 1))

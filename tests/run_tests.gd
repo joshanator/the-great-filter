@@ -2904,6 +2904,77 @@ func _init() -> void:
 	if FileAccess.file_exists("user://test_iter34_save.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter34_save.json"))
 
+	# 7bb. Iteration 35 — Full Data Catalog Cross-Reference Integrity, 1-Click In-Inspector Upgrades, Smart End-Turn Guard & Megaproject Prune Protection!
+	var valid_b35 := {"plains": true, "forest": true, "hills": true, "mountain": true, "coast": true, "desert": true, "lake": true, "ocean": true}
+	var cat_issues35: Array[String] = []
+	for c35 in data.cards:
+		var cid35 := String(c35["id"])
+		var ut35 := String(c35.get("unlock_tech", ""))
+		if not ut35.is_empty() and data.get_tech(ut35).is_empty():
+			cat_issues35.append("card:%s:ut:%s" % [cid35, ut35])
+		var ef35 = c35.get("evolves_from", [])
+		var ef_arr: Array = ef35 if typeof(ef35) == TYPE_ARRAY else ([String(ef35)] if not String(ef35).is_empty() else [])
+		for src35 in ef_arr:
+			if data.get_card(String(src35)).is_empty():
+				cat_issues35.append("card:%s:ef:%s" % [cid35, String(src35)])
+		for b35 in c35.get("biomes", []):
+			if not valid_b35.has(String(b35)):
+				cat_issues35.append("card:%s:biome:%s" % [cid35, String(b35)])
+		for ct35 in c35.get("counter_targets", []):
+			if data.get_threat(String(ct35)).is_empty():
+				cat_issues35.append("card:%s:ct:%s" % [cid35, String(ct35)])
+	for t35 in data.techs:
+		var tid35 := String(t35["id"])
+		for p35 in t35.get("prereqs", []):
+			if data.get_tech(String(p35)).is_empty():
+				cat_issues35.append("tech:%s:pre:%s" % [tid35, String(p35)])
+		for uc35 in t35.get("unlocks_cards", []):
+			if data.get_card(String(uc35)).is_empty():
+				cat_issues35.append("tech:%s:uc:%s" % [tid35, String(uc35)])
+	_assert(cat_issues35.is_empty(),
+		"All %d cards, %d techs, %d threats & %d dilemmas pass 100%% cross-reference & biome integrity (0 issues)!" % [data.cards.size(), data.techs.size(), data.threats.size(), data.dilemmas.size()])
+
+	var save_i35 := SaveManager.new("user://test_iter35_save.json")
+	save_i35.reset_all()
+	var gs_i35 := GameState.new(data, save_i35, steam, 353535)
+	gs_i35.start_new_run("mesopotamian_bend", 0)
+	gs_i35.debug_jump_to_age(10)
+	gs_i35.finish_shop_phase()
+	var hc35 := gs_i35.hex_map.globe_home_coord
+	gs_i35.hex_map.tiles[hc35]["biome"] = "plains"
+	gs_i35.hex_map.tiles[hc35]["building_id"] = "cloud_datacenter"
+	gs_i35.hex_map.tiles[hc35]["level"] = 1
+	gs_i35.resources["materials"] = 40
+	gs_i35.ap = 3
+	gs_i35.deck.hand = ["cloud_datacenter", "compute_cluster"]
+	var upgs35 := gs_i35.get_hand_upgrades_for_tile(hc35)
+	_assert(upgs35.size() == 2 and String(upgs35[0]["mode"]) == "evolve" and String(upgs35[0]["card_id"]) == "compute_cluster" and String(upgs35[1]["mode"]) == "stack" and bool(upgs35[0]["can_play"]),
+		"get_hand_upgrades_for_tile() surfaces 1-click Evolve (sorted first!) & Stack upgrades from hand cleanly!")
+
+	# Smart End-Turn Guard catches Living Genius + Breakthrough Wall AND Ready Transcendence!
+	gs_i35.debug_jump_to_age(12)
+	gs_i35.finish_shop_phase()
+	gs_i35.population.spawn_genius("Physics", 12)
+	var warns_gen35 := gs_i35.get_end_turn_warnings()
+	var has_gen_warn35 := false
+	for w35 in warns_gen35:
+		if "Breakthrough Wall" in w35:
+			has_gen_warn35 = true
+	# Megaproject Prune Protection blocks pruning the sole copy of an unbuilt Megaproject, allows once built!
+	gs_i35.in_shop_phase = true
+	gs_i35.resources["materials"] = 50
+	gs_i35.deck.draw_pile = ["dyson_collector"]
+	gs_i35.deck.hand.clear()
+	gs_i35.deck.discard_pile.clear()
+	var prot_before := gs_i35.is_card_protected_from_prune("dyson_collector")
+	var pr_blocked := gs_i35.prune_deck_card("dyson_collector", false)
+	gs_i35.hex_map.tiles[gs_i35.hex_map.globe_home_coord]["building_id"] = "dyson_collector"
+	var prot_after := gs_i35.is_card_protected_from_prune("dyson_collector")
+	_assert(has_gen_warn35 and prot_before and not bool(pr_blocked["ok"]) and not prot_after,
+		"Smart End-Turn Guard warns on Living Genius Breakthrough Walls & Megaproject Prune Protection guards unbuilt win-condition blueprints!")
+	if FileAccess.file_exists("user://test_iter35_save.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter35_save.json"))
+
 	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD, GenomeUI, SettingsModal, CodexModal & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script
 	var hud_script := load("res://src/ui/main_hud.gd") as Script

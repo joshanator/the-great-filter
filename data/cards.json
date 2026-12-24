@@ -6231,7 +6231,7 @@
       "biomes": [
         "plains",
         "desert",
-        "tundra",
+        "coast",
         "hills"
       ],
       "slots": 1,
@@ -6527,7 +6527,7 @@
         "exhaust"
       ],
       "biomes": [
-        "tundra",
+        "coast",
         "mountain",
         "hills",
         "ocean"
@@ -6976,7 +6976,7 @@
       ],
       "biomes": [
         "mountain",
-        "tundra",
+        "desert",
         "plains",
         "hills"
       ],

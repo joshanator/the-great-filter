@@ -2236,7 +2236,24 @@ func reroll_shop() -> Dictionary:
 	return {"ok": true}
 
 
+func is_card_protected_from_prune(card_id: String) -> bool:
+	var c := data.get_card(card_id)
+	var mp_id := String(c.get("megaproject_id", ""))
+	if mp_id.is_empty():
+		return false
+	var mp_state: Dictionary = get_era_systems_status().get("megaprojects", {})
+	if bool(mp_state.get(mp_id, false)):
+		return false
+	var copies := 0
+	for cid in deck.get_all_deck_cards():
+		if cid == card_id:
+			copies += 1
+	return copies <= 1
+
+
 func prune_deck_card(card_id: String, use_free_purge: bool = false) -> Dictionary:
+	if is_card_protected_from_prune(card_id):
+		return {"ok": false, "reason": "Cannot prune your only blueprint of an unbuilt Age 12 Transcendence Megaproject!"}
 	if use_free_purge:
 		if deck.free_purges_remaining <= 0:
 			return {"ok": false, "reason": "No free purges remaining"}
@@ -3797,10 +3814,79 @@ func get_assignable_idle_worker_count() -> int:
 	return mini(idle_n, open_normal_slots) + mini(idle_s, open_spec_slots)
 
 
+func get_hand_upgrades_for_tile(coord: Vector2i) -> Array[Dictionary]:
+	## Returns deduplicated in-hand Structure cards that can Evolve or Level-Up (stack) onto coord.
+	var out: Array[Dictionary] = []
+	if not run_active or in_shop_phase or awaiting_reformation or not hex_map.has_tile(coord):
+		return out
+	var tile := hex_map.get_tile(coord)
+	if String(tile.get("building_id", "")).is_empty():
+		return out
+	var seen: Dictionary = {}
+	for hi in range(deck.hand.size()):
+		var cid := deck.hand[hi]
+		if seen.has(cid):
+			continue
+		var card := data.get_card(cid)
+		if String(card.get("type", "")) != "STRUCTURE":
+			continue
+		var pchk := hex_map.can_place_structure(coord, card, tech_tree.discovered, data)
+		if not bool(pchk.get("ok", false)):
+			continue
+		var mode := String(pchk.get("mode", ""))
+		if mode != "evolve" and mode != "stack":
+			continue
+		seen[cid] = true
+		var play_chk := can_play_card(hi, coord)
+		var refund_ratio := float(play_chk.get("refund_ratio", 0.50 if mode == "evolve" else 0.0))
+		if not bool(play_chk.get("ok", false)):
+			# Mirror play_card build discount even when AP/resources are short so tooltip shows exact cost
+			var tech_eff := tech_tree.get_aggregate_effects()
+			var doc_mods := soul.get_doctrine_modifiers()
+			var g_auras := population.get_living_genius_auras()
+			var build_disc := clampf(float(tech_eff.get("build_cost_discount", 0.0)) + float(doc_mods["build_cost_discount"]) + float(g_auras["build_cost_discount"]), 0.0, 0.50)
+			var base_ref := 0.50 if mode == "evolve" else 0.0
+			refund_ratio = clampf(1.0 - (1.0 - base_ref) * (1.0 - build_disc), 0.0, 0.75)
+		var eff_cost: Dictionary = {}
+		var rcost: Dictionary = card.get("resource_cost", {})
+		for rk in rcost:
+			eff_cost[rk] = int(ceil(float(rcost[rk]) * (1.0 - refund_ratio)))
+		out.append({
+			"hand_index": hi,
+			"card_id": cid,
+			"name": String(card.get("name", cid)),
+			"mode": mode,
+			"ap_cost": int(card.get("ap_cost", 1)),
+			"effective_cost": eff_cost,
+			"can_play": bool(play_chk.get("ok", false)),
+			"reason": String(play_chk.get("reason", "")),
+			"target_level": mini(3, int(tile.get("level", 1)) + 1) if mode == "stack" else 1,
+		})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if String(a["mode"]) != String(b["mode"]):
+			return String(a["mode"]) == "evolve"
+		return String(a["name"]) < String(b["name"])
+	)
+	return out
+
+
 func get_end_turn_warnings() -> Array[String]:
 	var warns: Array[String] = []
 	if not run_active or in_shop_phase or awaiting_reformation:
 		return warns
+	if can_transcend_victory():
+		warns.append("★ TRANSCEND REALITY! is ready — click the golden victory button to ascend!")
+	elif can_advance_current_age():
+		warns.append("Age %d Advancement is ready — click Advance Age before ending turn!" % (current_age + 1))
+	if not population.geniuses.is_empty():
+		var wall_ready := false
+		for t in data.techs:
+			if bool(tech_tree.can_spend_genius_on_wall(String(t["id"]), current_age).get("ok", false)):
+				wall_ready = true
+				break
+		if wall_ready:
+			var gc := population.geniuses.size()
+			warns.append("%d Living Genius%s can shatter a Tech Breakthrough Wall (open Tech Tree [T]!)" % [gc, "" if gc == 1 else "es"])
 	var assignable := get_assignable_idle_worker_count()
 	if assignable > 0:
 		warns.append("%d idle worker%s can still staff open building slots (click Auto-Staff!)" % [assignable, "" if assignable == 1 else "s"])
