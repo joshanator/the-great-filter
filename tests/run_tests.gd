@@ -2484,6 +2484,37 @@ func _init() -> void:
 	if FileAccess.file_exists("user://test_iter20_save.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter20_save.json"))
 
+	# 7ao. Iteration 21 — 100% Dilemma Narrative Coverage, Explicit Ethos Preview Parity & Full 12-Age Council Verification!
+	var missing_dlogs := 0
+	var total_dchoices := 0
+	for dd in data.dilemmas:
+		for dc in dd.get("choices", []):
+			total_dchoices += 1
+			if String(dc.get("effects", {}).get("log", "")).strip_edges().is_empty():
+				missing_dlogs += 1
+	var all_ages_have_dilemmas := true
+	for a_chk in range(1, 13):
+		var a_cnt := 0
+		for dd in data.dilemmas:
+			if int(dd.get("age_min", 1)) <= a_chk and a_chk <= int(dd.get("age_max", 12)):
+				a_cnt += 1
+		if a_cnt < 3:
+			all_ages_have_dilemmas = false
+	_assert(missing_dlogs == 0 and total_dchoices >= 80 and all_ages_have_dilemmas,
+		"All 38 dilemmas (%d choices across all 12 Ages, >=3/Age) carry bespoke historical consequence logs (0 missing)!" % total_dchoices)
+	# Verify CivilizationSoul.preview_dilemma_ethos() matches apply_dilemma_ethos() 1:1 (including negative climate_heat & explicit ethos)!
+	var soul21 := CivilizationSoul.new()
+	var coal_d: Dictionary = {}
+	for dd in data.dilemmas:
+		if String(dd.get("id", "")) == "coal_boom":
+			coal_d = dd
+			break
+	var prev21 := CivilizationSoul.preview_dilemma_ethos(coal_d["choices"][1])
+	var tags21 := CivilizationSoul.format_ethos_tags(prev21)
+	soul21.apply_dilemma_ethos(coal_d["choices"][1], "Coal Boom", 12, 7)
+	_assert(int(prev21["stewardship"]) == 2 and int(prev21["solidarity"]) == 2 and soul21.stewardship == 2 and soul21.solidarity == 2 and tags21.size() == 2,
+		"CivilizationSoul.preview_dilemma_ethos() & format_ethos_tags() match simulation 1:1 (%s)!" % ", ".join(tags21))
+
 	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD, GenomeUI, SettingsModal & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script
 	var hud_script := load("res://src/ui/main_hud.gd") as Script

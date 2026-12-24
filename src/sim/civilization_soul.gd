@@ -98,24 +98,71 @@ func apply_card_ethos(card: Dictionary, turn: int, age: int) -> void:
 		shift(d_stew, d_sol, d_trad, String(card.get("name", cid)), turn, age)
 
 
-func apply_dilemma_ethos(choice: Dictionary, title: String, turn: int, age: int) -> void:
+static func preview_dilemma_ethos(choice: Dictionary) -> Dictionary:
+	var explicit: Dictionary = choice.get("ethos", {})
+	if not explicit.is_empty():
+		return {
+			"stewardship": int(explicit.get("stewardship", 0)),
+			"solidarity": int(explicit.get("solidarity", 0)),
+			"tradition": int(explicit.get("tradition", 0)),
+		}
 	var eff: Dictionary = choice.get("effects", {})
 	var d_stew := 0
 	var d_sol := 0
 	var d_trad := 0
-	if int(eff.get("climate_cool", 0)) > 0:
+	if int(eff.get("climate_cool", 0)) > 0 or int(eff.get("climate_heat", 0)) < 0:
 		d_stew += 2
 	if int(eff.get("climate_heat", 0)) > 0:
 		d_stew -= 2
 	if int(eff.get("alignment_boost", 0)) > 0 or int(eff.get("golden_age_boost", 0)) >= 40:
 		d_sol += 2
 	var risk: Dictionary = eff.get("risk", {})
+	if int(risk.get("eco", 0)) < 0 and d_stew == 0:
+		d_stew += 1
+	if int(risk.get("eco", 0)) >= 2 and d_stew == 0:
+		d_stew -= 1
+	if int(risk.get("soc", 0)) < 0 or int(eff.get("spawn_dependent", 0)) > 0:
+		d_sol += 2
 	if int(risk.get("soc", 0)) >= 2 or int(risk.get("hub", 0)) >= 2 or int(risk.get("ai", 0)) >= 2:
 		d_sol -= 2
+	if float(eff.get("casualty_chance", 0.0)) > 0.0:
+		d_sol -= 1
 	if eff.has("spawn_genius"):
 		d_trad -= 1
 	if int(eff.get("delay_all_threats", 0)) > 0:
 		d_trad += 1
+	return {
+		"stewardship": d_stew,
+		"solidarity": d_sol,
+		"tradition": d_trad,
+	}
+
+
+static func format_ethos_tags(deltas: Dictionary) -> Array[String]:
+	var tags: Array[String] = []
+	var st := int(deltas.get("stewardship", 0))
+	var so := int(deltas.get("solidarity", 0))
+	var tr := int(deltas.get("tradition", 0))
+	if st > 0:
+		tags.append("+%d Earth Stewards" % st)
+	elif st < 0:
+		tags.append("+%d Titan Extractors" % absi(st))
+	if so > 0:
+		tags.append("+%d Solidarity" % so)
+	elif so < 0:
+		tags.append("+%d Vanguard Ambition" % absi(so))
+	if tr > 0:
+		tags.append("+%d Keepers of Memory" % tr)
+	elif tr < 0:
+		tags.append("+%d Frontier Pioneers" % absi(tr))
+	return tags
+
+
+func apply_dilemma_ethos(choice: Dictionary, title: String, turn: int, age: int) -> void:
+	var deltas := preview_dilemma_ethos(choice)
+	var d_stew := int(deltas["stewardship"])
+	var d_sol := int(deltas["solidarity"])
+	var d_trad := int(deltas["tradition"])
 	if d_stew != 0 or d_sol != 0 or d_trad != 0:
 		shift(d_stew, d_sol, d_trad, title, turn, age)
 

@@ -3102,28 +3102,70 @@ func _refresh_reformation_modal() -> void:
 		vb.add_child(pick)
 
 
+func _get_era_council_title(age_id: int) -> String:
+	const TITLES := {
+		1: "TRIBAL COUNCIL DILEMMA",
+		2: "VILLAGE ELDERS COUNCIL",
+		3: "BRONZE COURT DILEMMA",
+		4: "SENATE & POLIS ASSEMBLY",
+		5: "ROYAL COUNCIL DILEMMA",
+		6: "RENAISSANCE ACADEMY COUNCIL",
+		7: "INDUSTRIAL PARLIAMENT",
+		8: "ATOMIC SECURITY COUNCIL",
+		9: "GLOBAL SUMMIT DILEMMA",
+		10: "SINGULARITY ETHICS TRIBUNAL",
+		11: "SOLAR FEDERATION ASSEMBLY",
+		12: "POST-HUMAN CONCLAVE",
+	}
+	return String(TITLES.get(age_id, "CIVILIZATION COUNCIL DILEMMA"))
+
+
 func _refresh_dilemma_modal() -> void:
 	if dilemma_modal == null or state == null or state.active_dilemma.is_empty():
 		return
 	var d := state.active_dilemma
-	dilemma_sub_lbl.text = String(d.get("subtitle", "TRIBAL DILEMMA")).to_upper()
-	dilemma_title_lbl.text = String(d.get("title", "Tribal Dilemma"))
+	var hdr_lbl := dilemma_modal.get_node_or_null("Body/Header/TitleLabel") as Label
+	if hdr_lbl != null:
+		hdr_lbl.text = _get_era_council_title(state.current_age)
+	var choices_n := (d.get("choices", []) as Array).size()
+	var modal_h := 510.0 if choices_n >= 3 else 435.0
+	dilemma_modal.offset_top = -modal_h * 0.5
+	dilemma_modal.offset_bottom = modal_h * 0.5
+	dilemma_sub_lbl.text = String(d.get("subtitle", "ERA DILEMMA")).to_upper()
+	dilemma_title_lbl.text = String(d.get("title", "Historical Dilemma"))
 	dilemma_body_lbl.text = String(d.get("body", ""))
 	for ch in dilemma_choices_box.get_children():
 		ch.queue_free()
 	var choices: Array = d.get("choices", [])
+	var prof := state.get_era_resource_profile()
 	for i in range(choices.size()):
 		var c: Dictionary = choices[i]
 		var cost: Dictionary = c.get("cost", {})
 		var eff: Dictionary = c.get("effects", {})
 		var ap_need := int(eff.get("ap_cost", 0))
 		var affordable := state.can_afford(cost) and state.ap >= ap_need
+		var missing_parts: Array[String] = []
+		if state.ap < ap_need:
+			missing_parts.append("%d AP" % ap_need)
+		for rk in cost:
+			var need := int(cost[rk])
+			if int(state.resources.get(rk, 0)) < need:
+				var rname := String(prof["food_short"]) if String(rk) == "food" else (String(prof["mat_short"]) if String(rk) == "materials" else String(rk).capitalize())
+				missing_parts.append("%d %s" % [need, rname])
+		var ethos_deltas := CivilizationSoul.preview_dilemma_ethos(c)
+		var ethos_tags := CivilizationSoul.format_ethos_tags(ethos_deltas)
 		var btn := Button.new()
 		btn.name = "DilemmaChoice_%d" % i
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		btn.custom_minimum_size = Vector2(0, 56)
-		btn.add_theme_font_size_override("font_size", 13)
-		btn.text = "%s\n   %s" % [String(c.get("label", "Choose")), String(c.get("summary", ""))]
+		btn.custom_minimum_size = Vector2(0, 68 if not ethos_tags.is_empty() else 56)
+		btn.add_theme_font_size_override("font_size", 12)
+		var title_line := String(c.get("label", "Choose"))
+		if not missing_parts.is_empty():
+			title_line += "   [NEED %s]" % ", ".join(missing_parts)
+		var text_lines := "%s\n   %s" % [title_line, String(c.get("summary", ""))]
+		if not ethos_tags.is_empty():
+			text_lines += "\n   ◆ Soul Ethos: " + "  ·  ".join(ethos_tags)
+		btn.text = text_lines
 		btn.disabled = not affordable
 		ThemeFactory.apply_button_style(btn, String(c.get("accent", "stone")))
 		var idx := i
@@ -4902,7 +4944,7 @@ func _build_modals() -> void:
 	help_grid.add_child(btn_shop)
 
 	# Tribal Survival Dilemma Modal (Intentional Genius Mentorship & Frostpunk Crisis Choices!)
-	dilemma_modal = _make_modal("TRIBAL COUNCIL DILEMMA", 660, 470, false)
+	dilemma_modal = _make_modal("TRIBAL COUNCIL DILEMMA", 680, 525, false)
 	dilemma_modal.name = "DilemmaModal"
 	dilemma_modal.z_index = 78
 	var dil_v: VBoxContainer = dilemma_modal.get_node("Body")
