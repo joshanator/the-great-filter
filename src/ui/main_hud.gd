@@ -201,6 +201,8 @@ var reform_purge_lbl: Label
 var reform_modernize_btn: Button
 
 var summary_modal: PanelContainer
+var summary_hero_frame: PanelContainer
+var summary_hero_art: CardArt
 var summary_text: RichTextLabel
 var dependent_modal: PanelContainer
 var modal_dim_backdrop: ColorRect
@@ -461,8 +463,9 @@ func bind(game_state: GameState, world: DioramaWorld) -> void:
 	state.era_vignette_ready.connect(open_era_vignette)
 	state.dramatic_event_triggered.connect(_on_dramatic_event)
 	state.run_ended.connect(_on_run_ended)
-	diorama.hex_clicked.connect(_on_hex_clicked)
-	diorama.hex_hovered.connect(_on_hex_hovered)
+	if diorama != null:
+		diorama.hex_clicked.connect(_on_hex_clicked)
+		diorama.hex_hovered.connect(_on_hex_hovered)
 	sync_audio_button()
 	refresh()
 
@@ -3693,6 +3696,29 @@ func _refresh_onboarding_strip() -> void:
 		onboarding_steps_box.add_child(chip)
 
 
+static func resolve_run_summary_art_key(summary: Dictionary) -> String:
+	if bool(summary.get("victory", false)):
+		return "art_posthuman_dyson"
+	var tid := String(summary.get("fatal_threat_id", "")).to_lower()
+	var tname := String(summary.get("fatal_threat_name", "")).to_lower()
+	var combined := tid + " " + tname
+	if "ai" in combined or "singularity" in combined or "alignment" in combined or "misalign" in combined:
+		return "art_singularity_ai_safety"
+	if "plague" in combined or "bioweapon" in combined or "pandemic" in combined or "zoonotic" in combined or "virus" in combined:
+		return "art_counter_bio"
+	if "nuclear" in combined or "atomic" in combined or "fallout" in combined or "mutually" in combined or "war" in combined:
+		return "art_atomic_reactor"
+	if "cyber" in combined or "grey_goo" in combined or "grey goo" in combined or "nanite" in combined or "kessler" in combined:
+		return "art_counter_cyber"
+	if "ice" in combined or "glacial" in combined or "climate" in combined or "volcan" in combined or "drought" in combined or "wildfire" in combined or "smog" in combined or "heat" in combined:
+		return "art_counter_climate"
+	if "starv" in combined or "famine" in combined or "collapse" in combined or "hunger" in combined:
+		return "burden_famine_panic"
+	if "predator" in combined or "beast" in combined or "fauna" in combined or "raid" in combined:
+		return "spear_defense"
+	return "art_countermeasure_shield"
+
+
 func _on_run_ended(summary: Dictionary) -> void:
 	_last_ended_summary = summary.duplicate(true)
 	if event_banner_panel != null:
@@ -3701,16 +3727,29 @@ func _on_run_ended(summary: Dictionary) -> void:
 	summary_modal.visible = true
 	var is_win := bool(summary.get("victory", false))
 	var sum_title := summary_modal.get_node_or_null("Body/Header/TitleLabel") as Label
+	var hero_accent := Color(0.44, 0.94, 1.0, 0.96) if is_win else Color(0.92, 0.36, 0.30, 0.90)
 	if is_win:
-		summary_modal.add_theme_stylebox_override("panel", ThemeFactory.accent_card(Color(0.04, 0.08, 0.14, 0.97), Color(0.44, 0.94, 1.0, 0.96), true, 12, 18, 16))
+		summary_modal.add_theme_stylebox_override("panel", ThemeFactory.accent_card(Color(0.04, 0.08, 0.14, 0.97), hero_accent, true, 12, 18, 16))
 		if sum_title != null:
 			sum_title.text = "★★★ POST-HUMAN TRANSCENDENCE LEDGER ★★★"
 			sum_title.add_theme_color_override("font_color", Color(0.68, 0.96, 1.0))
 	else:
-		summary_modal.add_theme_stylebox_override("panel", ThemeFactory.accent_card(Color(0.09, 0.05, 0.06, 0.97), Color(0.92, 0.36, 0.30, 0.88), true, 12, 18, 16))
+		summary_modal.add_theme_stylebox_override("panel", ThemeFactory.accent_card(Color(0.09, 0.05, 0.06, 0.97), hero_accent, true, 12, 18, 16))
 		if sum_title != null:
 			sum_title.text = "CIVILIZATION CHRONICLE & EXTINCTION LEDGER"
 			sum_title.add_theme_color_override("font_color", Color(1.0, 0.82, 0.72))
+	if summary_hero_frame != null and summary_hero_art != null:
+		var hs := StyleBoxFlat.new()
+		hs.bg_color = Color(0.04, 0.05, 0.07, 1.0)
+		hs.border_color = hero_accent
+		hs.set_border_width_all(2)
+		hs.set_corner_radius_all(8)
+		hs.content_margin_left = 2
+		hs.content_margin_right = 2
+		hs.content_margin_top = 2
+		hs.content_margin_bottom = 2
+		summary_hero_frame.add_theme_stylebox_override("panel", hs)
+		summary_hero_art.setup_hero_banner(resolve_run_summary_art_key(summary), hero_accent, 118.0)
 	var civ_t := String(summary.get("civ_title", "Humanity"))
 	var doc_arr: Array = summary.get("active_doctrines", [])
 	var doc_line := ""
@@ -5247,8 +5286,20 @@ func _build_modals() -> void:
 	rv.add_child(reform_relic_box)
 
 	# Extinction / Post-Human Transcendence Run Summary Modal
-	summary_modal = _make_modal("CIVILIZATION CHRONICLE & RUN LEDGER", 860, 560, false)
+	summary_modal = _make_modal("CIVILIZATION CHRONICLE & RUN LEDGER", 860, 648, false)
 	var sumv: VBoxContainer = summary_modal.get_node("Body")
+	sumv.add_theme_constant_override("separation", 10)
+	summary_hero_frame = PanelContainer.new()
+	summary_hero_frame.name = "SummaryHeroFrame"
+	summary_hero_frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	summary_hero_frame.custom_minimum_size = Vector2(0, 122)
+	sumv.add_child(summary_hero_frame)
+	summary_hero_art = CardArt.new()
+	summary_hero_art.name = "SummaryHeroArt"
+	summary_hero_art.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	summary_hero_art.setup_hero_banner("art_countermeasure_shield", Color(0.92, 0.36, 0.30, 0.90), 118.0)
+	summary_hero_frame.add_child(summary_hero_art)
+
 	summary_text = RichTextLabel.new()
 	summary_text.bbcode_enabled = true
 	summary_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -5260,10 +5311,12 @@ func _build_modals() -> void:
 	var go_hall := Button.new()
 	go_hall.name = "SummaryHallBtn"
 	go_hall.text = "HALL & ARCHIVE"
-	go_hall.custom_minimum_size = Vector2(150, 50)
+	go_hall.custom_minimum_size = Vector2(150, 48)
 	go_hall.add_theme_font_size_override("font_size", 12)
 	ThemeFactory.apply_button_style(go_hall, "cyan")
 	go_hall.pressed.connect(func():
+		if sfx != null:
+			sfx.play("click", 0.03)
 		open_codex_requested.emit("hall")
 	)
 	sum_footer.add_child(go_hall)
@@ -5272,7 +5325,7 @@ func _build_modals() -> void:
 	copy_seed_btn.name = "SummaryCopySeedBtn"
 	copy_seed_btn.text = "⧉  COPY SEED"
 	copy_seed_btn.tooltip_text = "Copy this run's shareable Earth Seed to clipboard!"
-	copy_seed_btn.custom_minimum_size = Vector2(138, 50)
+	copy_seed_btn.custom_minimum_size = Vector2(138, 48)
 	copy_seed_btn.add_theme_font_size_override("font_size", 12)
 	ThemeFactory.apply_button_style(copy_seed_btn, "stone")
 	copy_seed_btn.pressed.connect(func():
@@ -5296,10 +5349,12 @@ func _build_modals() -> void:
 	rematch_btn.name = "SummaryRematchBtn"
 	rematch_btn.text = "↻  REMATCH SEED"
 	rematch_btn.tooltip_text = "Immediately restart on this exact same Earth Seed, Cradle & Filter Tier!"
-	rematch_btn.custom_minimum_size = Vector2(174, 50)
+	rematch_btn.custom_minimum_size = Vector2(174, 48)
 	rematch_btn.add_theme_font_size_override("font_size", 12)
 	ThemeFactory.apply_button_style(rematch_btn, "emerald")
 	rematch_btn.pressed.connect(func():
+		if sfx != null:
+			sfx.play("click", 0.03)
 		summary_modal.visible = false
 		var s_dict := _last_ended_summary
 		var rid := String(s_dict.get("region_id", String(state.current_region.get("id", "")) if state != null else ""))
@@ -5315,38 +5370,56 @@ func _build_modals() -> void:
 	go_dna.name = "SummaryGenomeBtn"
 	go_dna.text = "ENTER 3D GENOME HELIX  ▶"
 	go_dna.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	go_dna.custom_minimum_size = Vector2(0, 50)
+	go_dna.custom_minimum_size = Vector2(0, 48)
 	go_dna.add_theme_font_size_override("font_size", 16)
 	ThemeFactory.apply_button_style(go_dna, "gold")
 	go_dna.pressed.connect(func():
+		if sfx != null:
+			sfx.play("dna", 0.02)
 		summary_modal.visible = false
 		open_genome_requested.emit()
 	)
 	sum_footer.add_child(go_dna)
 
 	# First Dependent Born Tutorial Modal (fires once when the first Dependent is born)
-	dependent_modal = _make_modal("A DEPENDENT WAS BORN", 640, 355, false)
+	dependent_modal = _make_modal("TRIBAL DEMOGRAPHY", 660, 462, false)
 	dependent_modal.name = "DependentModal"
+	dependent_modal.add_theme_stylebox_override("panel", ThemeFactory.accent_card(Color(0.06, 0.06, 0.09, 0.97), Color(0.94, 0.74, 0.34, 0.90), true, 12, 20, 16))
 	var depv: VBoxContainer = dependent_modal.get_node("Body")
-	var dep_rt := RichTextLabel.new()
-	dep_rt.bbcode_enabled = true
-	dep_rt.fit_content = false
-	dep_rt.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	dep_rt.add_theme_font_size_override("normal_font_size", 14)
-	dep_rt.add_theme_font_size_override("bold_font_size", 14)
-	dep_rt.text = "[color=#f5e6c8]A [b][color=#fbbf24]Dependent[/color][/b] has been born into your tribe — someone who cannot contribute directly to survival, yet must be sheltered and cared for all the same.[/color]\n\n" + \
-		"[color=#fde68a]• Food Upkeep:[/color] [color=#e5dfd3]Dependents consume [b]1.5 Food/turn[/b] just like working humans.[/color]\n" + \
-		"[color=#fde68a]• Early Ages:[/color] [color=#e5dfd3]They cannot be assigned to buildings in the Dawn & Agrarian Ages.[/color]\n" + \
-		"[color=#fde68a]• Later Ages:[/color] [color=#e5dfd3]Future medical & societal breakthroughs will unlock accommodations so Dependents can be optimized and flourish.[/color]\n" + \
-		"[color=#93c5fd]• Tip:[/color] [color=#cbd5e1]Maintain extra Food surplus early, or lower Dependent rates with Plant Remedies, Herb Apothecary, and Sturdy Constitution DNA.[/color]"
-	depv.add_child(dep_rt)
+	depv.add_theme_constant_override("separation", 9)
+
+	var dep_chip := ThemeFactory.make_chip("FIRST DEPENDENT BORN", Color(0.24, 0.16, 0.07, 0.94), Color(0.96, 0.78, 0.34, 0.88), Color(1.0, 0.90, 0.56), 10, 10, 3)
+	dep_chip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	depv.add_child(dep_chip)
+
+	var dep_headline := Label.new()
+	dep_headline.text = "A Dependent Has Joined Your Society"
+	ThemeFactory.apply_display_font(dep_headline, 21, Color(1.0, 0.94, 0.76))
+	depv.add_child(dep_headline)
+
+	var dep_well := PanelContainer.new()
+	dep_well.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(Color(0.08, 0.08, 0.11, 0.92), Color(0.56, 0.44, 0.26, 0.55), 8, 14, 10))
+	depv.add_child(dep_well)
+	var dep_intro := Label.new()
+	dep_intro.text = "Not every soul born to your tribe can gather flint or haul timber — children, elders, the injured, and the disabled cannot directly staff structures, yet must be sheltered and cared for all the same."
+	dep_intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	dep_intro.add_theme_font_size_override("font_size", 13)
+	dep_intro.add_theme_color_override("font_color", Color(0.93, 0.90, 0.84))
+	dep_well.add_child(dep_intro)
+
+	_add_inspect_block(depv, "Food Upkeep & Workforce", "Dependents consume 1.5 Food/turn just like working humans and cannot be assigned in early Ages. Hover the Dependent pill in the top bar anytime to see your exact breakdown (Children · Elders · Injured · Disabled).", Color(0.98, 0.82, 0.38))
+	_add_inspect_block(depv, "Later-Age Accommodations", "Medical & societal breakthroughs (Plant Remedies, Public Hospitals, Universal & Neural Accessibility) reduce mortality, lower Dependent share, and empower Dependents to contribute Insight & Genius inspiration.", Color(0.46, 0.92, 0.98))
+	_add_inspect_block(depv, "Early Survival Strategy", "Maintain a Food surplus early, construct an Herb Apothecary, or sequence Sturdy Constitution in the 3D Genome Helix.", Color(0.46, 0.96, 0.64))
+
 	var dep_ok := Button.new()
 	dep_ok.name = "DependentOkBtn"
-	dep_ok.text = "I Understand  (Continue)"
-	dep_ok.custom_minimum_size = Vector2(0, 44)
-	dep_ok.add_theme_font_size_override("font_size", 15)
+	dep_ok.text = "I UNDERSTAND  ▶"
+	dep_ok.custom_minimum_size = Vector2(0, 42)
+	dep_ok.add_theme_font_size_override("font_size", 14)
 	ThemeFactory.apply_button_style(dep_ok, "emerald")
 	dep_ok.pressed.connect(func():
+		if sfx != null:
+			sfx.play("click", 0.03)
 		dependent_modal.visible = false
 		refresh()
 	)
@@ -5916,8 +5989,10 @@ func _build_modals() -> void:
 
 
 func _close_card_inspector() -> void:
-	if card_inspect_backdrop != null:
+	if card_inspect_backdrop != null and card_inspect_backdrop.visible:
 		card_inspect_backdrop.visible = false
+		if sfx != null:
+			sfx.play("click", 0.03)
 	_inspected_card_hand_idx = -1
 
 
@@ -5943,20 +6018,52 @@ func _add_inspect_block(parent: VBoxContainer, heading: String, body: String, ac
 func _open_card_inspector(card: Dictionary, hand_idx: int = -1) -> void:
 	if card_inspect_backdrop == null or state == null or card.is_empty():
 		return
+	if sfx != null:
+		sfx.play("card", 0.03)
 	_inspected_card_hand_idx = hand_idx
 	for ch in card_inspect_preview_slot.get_children():
 		ch.queue_free()
 	for ch in card_inspect_details_box.get_children():
 		ch.queue_free()
 
-	# 1. Enlarged crisp CardWidget scaled cleanly inside 344x372 slot with zero right-edge overlap!
+	# Check live Extinction Horizon threat counters for this card
+	var proj_ctx := state.get_projected_threat_context()
+	var at_risk_tags := state.get_card_threat_counter_tags(card, proj_ctx)
+	var clarity := state.get_horizon_clarity()
+	var horizon_lines: Array[String] = []
+	for th_raw in state.horizon.active_threats:
+		var th: Dictionary = th_raw
+		var disp := state.horizon.get_display_window(th, clarity)
+		if bool(disp.get("hidden", false)):
+			continue
+		if state.does_card_counter_threat(card, th):
+			var th_name := String(th.get("name", th.get("id", "Threat")))
+			var ev: Dictionary = state.horizon.get_threshold_status(th, proj_ctx)
+			var is_active_th := bool(th.get("active", false))
+			var ready := (not is_active_th) and (not bool(ev.get("has_check", false)) or bool(ev.get("passed", true)))
+			var sum_s := String(ev.get("summary", ""))
+			if ready:
+				horizon_lines.append("✓ Counters active threat: %s (READY%s)" % [th_name, (" — " + sum_s) if not sum_s.is_empty() else ""])
+			else:
+				horizon_lines.append("★ URGENT COUNTER vs %s (AT RISK%s)" % [th_name, (" — " + sum_s) if not sum_s.is_empty() else ""])
+
+	# 1. Enlarged crisp CardWidget scaled cleanly and vertically centered inside preview slot
 	var big := CardWidget.new()
 	big.inspect_mode = true
 	big.setup(-1, card, false, true, state.ap, state.resources, state.data, state.population.cohort_scale, state.current_age)
+	if not at_risk_tags.is_empty():
+		big.set_counter_tags(at_risk_tags)
+		big.set_threat_highlight(true)
 	big.custom_minimum_size = Vector2(272, 290)
-	big.size = Vector2(272, 290)
-	big.scale = Vector2(1.18, 1.18)
-	big.position = Vector2(10.0, 12.0)
+	var min_sz := big.get_combined_minimum_size()
+	var card_w := maxf(272.0, min_sz.x)
+	var card_h := maxf(290.0, min_sz.y)
+	var preview_scale := minf(1.18, minf(332.0 / card_w, 368.0 / card_h))
+	big.size = Vector2(card_w, card_h)
+	big.scale = Vector2(preview_scale, preview_scale)
+	var scaled_w := card_w * preview_scale
+	var scaled_h := card_h * preview_scale
+	big.position = Vector2(maxf(4.0, (344.0 - scaled_w) * 0.5), maxf(4.0, (376.0 - scaled_h) * 0.5))
 	card_inspect_preview_slot.add_child(big)
 
 	# 2. Header & Badges
@@ -5978,6 +6085,8 @@ func _open_card_inspector(card: Dictionary, hand_idx: int = -1) -> void:
 	badge_row.add_child(ThemeFactory.make_chip("AGE %d" % cage, Color(0.22, 0.17, 0.08), Color(0.96, 0.78, 0.34), Color(1.0, 0.92, 0.62), 10, 8, 2))
 	badge_row.add_child(ThemeFactory.make_chip(ctype, Color(0.14, 0.16, 0.22), Color(0.54, 0.72, 0.92), Color(0.84, 0.92, 1.0), 10, 8, 2))
 	badge_row.add_child(ThemeFactory.make_chip("%s %s" % [String(rmeta["gem"]), String(rmeta["label"])], rmeta["bg"] as Color, rmeta["border"] as Color, rmeta["color"] as Color, 10, 8, 2))
+	if not at_risk_tags.is_empty():
+		badge_row.add_child(ThemeFactory.make_chip("★ COUNTERS AT-RISK THREAT", Color(0.08, 0.24, 0.16), Color(0.42, 0.96, 0.68), Color(0.82, 1.0, 0.88), 10, 8, 2))
 
 	# Full description & cost
 	var cost_parts: Array[String] = ["%d AP" % int(card.get("ap_cost", 1))]
@@ -5989,6 +6098,10 @@ func _open_card_inspector(card: Dictionary, hand_idx: int = -1) -> void:
 			cost_parts.append("%d %s" % [int(rcost[rk]), String(rk).capitalize()])
 	var desc_body := "Play Cost: %s\n%s" % [", ".join(cost_parts), String(card.get("description", ""))]
 	_add_inspect_block(card_inspect_details_box, "Overview & Rules", desc_body, Color(0.98, 0.84, 0.44))
+
+	if not horizon_lines.is_empty():
+		var hl_col := Color(0.42, 0.96, 0.68) if not at_risk_tags.is_empty() else Color(0.46, 0.88, 0.98)
+		_add_inspect_block(card_inspect_details_box, "Active Extinction Horizon Defense", "\n".join(horizon_lines), hl_col)
 
 	# Keywords explained
 	var kws: Array = card.get("keywords", [])
@@ -6110,6 +6223,8 @@ func _open_card_inspector(card: Dictionary, hand_idx: int = -1) -> void:
 func _open_deck_viewer(tab: String = "full") -> void:
 	if deck_modal == null or state == null:
 		return
+	if sfx != null:
+		sfx.play("click", 0.03)
 	_deck_modal_tab = tab
 	_deck_modal_filter = "all"
 	deck_modal.visible = true
@@ -6138,6 +6253,8 @@ func _refresh_deck_modal() -> void:
 		btn.text = String(tb["label"])
 		ThemeFactory.apply_button_style(btn, "gold" if _deck_modal_tab == tid else "stone")
 		btn.pressed.connect(func():
+			if sfx != null:
+				sfx.play("click", 0.03)
 			_deck_modal_tab = tid
 			_refresh_deck_modal()
 		)
@@ -6199,6 +6316,8 @@ func _refresh_deck_modal() -> void:
 			elif fid == "threat_counter":
 				fbtn.tooltip_text = "Filter to cards in your deck that directly counter a currently visible AT-RISK Extinction Horizon threat!"
 			fbtn.pressed.connect(func():
+				if sfx != null:
+					sfx.play("click", 0.03)
 				_deck_modal_filter = fid
 				_refresh_deck_modal()
 			)
@@ -6319,21 +6438,31 @@ func _refresh_deck_modal() -> void:
 		var zone := String(entry["zone"])
 		var card := state.data.get_card(cid)
 		var slot := VBoxContainer.new()
+		slot.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		slot.custom_minimum_size = Vector2(216, 0)
 		slot.add_theme_constant_override("separation", 4)
 		deck_cards_grid.add_child(slot)
 
 		var c_tags := state.get_card_threat_counter_tags(card, proj_ctx)
 		if not c_tags.is_empty():
 			var c_pill := ThemeFactory.make_chip("★ COUNTERS: " + c_tags[0], Color(0.08, 0.24, 0.16, 0.94), Color(0.42, 0.96, 0.68, 0.85), Color(0.78, 1.0, 0.86), 9, 6, 2)
-			c_pill.custom_minimum_size = Vector2(0, 20)
+			c_pill.custom_minimum_size = Vector2(216, 20)
+			var c_lbl := c_pill.get_node_or_null("Label") as Label
+			if c_lbl != null:
+				c_lbl.clip_text = true
+				c_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+				c_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			slot.add_child(c_pill)
 		elif cnt_threat_answers > 0:
 			var pad := Control.new()
-			pad.custom_minimum_size = Vector2(0, 20)
+			pad.custom_minimum_size = Vector2(216, 20)
 			slot.add_child(pad)
 
 		var cw := CardWidget.new()
 		cw.setup(-1, card, false, true, 99, {}, state.data, state.population.cohort_scale, state.current_age)
+		cw.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		if not c_tags.is_empty():
+			cw.set_counter_tags(c_tags)
 		cw.card_inspect_requested.connect(_open_card_inspector)
 		cw.card_clicked.connect(func(_idx: int): _open_card_inspector(card, -1))
 		slot.add_child(cw)
@@ -6341,15 +6470,19 @@ func _refresh_deck_modal() -> void:
 		var tag := Label.new()
 		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		tag.add_theme_font_size_override("font_size", 11)
+		var ctype_e := String(card.get("type", "STRUCTURE"))
+		var cage_e := int(card.get("age", 1))
+		var is_outdated_e := (ctype_e != "RELIC" and ctype_e != "BURDEN" and cage_e < state.current_age)
+		var out_suffix := ("  ·  ↻ Age %d" % cage_e) if is_outdated_e else ""
 		match zone:
 			"DRAW":
-				tag.text = "• IN DRAW PILE"
+				tag.text = "• IN DRAW PILE" + out_suffix
 				tag.add_theme_color_override("font_color", Color(1.0, 0.86, 0.44))
 			"HAND":
-				tag.text = "• IN HAND"
+				tag.text = "• IN HAND" + out_suffix
 				tag.add_theme_color_override("font_color", Color(0.46, 0.96, 0.68))
 			"DISCARD":
-				tag.text = "• IN DISCARD"
+				tag.text = "• IN DISCARD" + out_suffix
 				tag.add_theme_color_override("font_color", Color(0.62, 0.84, 1.0))
 			"BURNED":
 				tag.text = "• BURNED"

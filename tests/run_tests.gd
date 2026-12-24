@@ -3125,6 +3125,49 @@ func _init() -> void:
 	_assert(vig_ok40 == 12,
 		"All 12 Era Awakening Vignettes resolve valid gilded painterly hero splash banners (%d/12)!" % vig_ok40)
 
+	# 7bh. Iteration 41 — Quad-Modal Polish (RunSummary Hero Art for All 53 Threats + Victory, DeckModal, CardInspectModal & DependentModal)!
+	var sum_arts41: Dictionary = {}
+	var sum_missing41: Array[String] = []
+	var win_art41 := MainHUD.resolve_run_summary_art_key({"victory": true})
+	if CardArt._get_card_texture(win_art41) == null:
+		sum_missing41.append("victory:" + win_art41)
+	else:
+		sum_arts41[win_art41] = true
+	for th41_raw in data.threats:
+		var th41: Dictionary = th41_raw
+		var ak41 := MainHUD.resolve_run_summary_art_key({"victory": false, "fatal_threat_id": String(th41.get("id", "")), "fatal_threat_name": String(th41.get("name", ""))})
+		if CardArt._get_card_texture(ak41) == null:
+			sum_missing41.append(String(th41.get("id", "")) + ":" + ak41)
+		else:
+			sum_arts41[ak41] = true
+	_assert(sum_missing41.is_empty() and sum_arts41.size() >= 7,
+		"MainHUD.resolve_run_summary_art_key() maps Victory + all %d threats cleanly across %d distinct painterly hero artworks (missing: %s)!" % [data.threats.size(), sum_arts41.size(), str(sum_missing41)])
+
+	var hud41 := MainHUD.new()
+	hud41._build_ui()
+	var save41 := SaveManager.new("user://test_iter41_save.json")
+	save41.reset_all()
+	var gs41 := GameState.new(data, save41, steam, 414141)
+	gs41.start_new_run("east_african_rift", 0)
+	hud41.bind(gs41, null)
+	hud41._open_deck_viewer("full")
+	var deck_grid_ok := hud41.deck_cards_grid != null and hud41.deck_cards_grid.get_child_count() > 0
+	var uniform_ok := false
+	if deck_grid_ok:
+		var slot0 := hud41.deck_cards_grid.get_child(0)
+		var first_slot_cw := slot0.get_child(slot0.get_child_count() - 2) as CardWidget
+		uniform_ok = first_slot_cw != null and first_slot_cw.size_flags_vertical == Control.SIZE_EXPAND_FILL
+	hud41._open_card_inspector(data.get_card("hearth_fire"), 0)
+	var inspect_ok := hud41.card_inspect_backdrop.visible and hud41.card_inspect_details_box.get_child_count() >= 4
+	hud41._close_card_inspector()
+	hud41._on_first_dependent_born()
+	var dep_ok41 := hud41.dependent_modal.visible and hud41.summary_hero_art != null
+	_assert(deck_grid_ok and uniform_ok and inspect_ok and dep_ok41,
+		"Quad-modal smoke check passed: uniform DeckModal cards, CardInspectModal Horizon block, structured DependentModal & SummaryHeroArt!")
+	hud41.free()
+	if FileAccess.file_exists("user://test_iter41_save.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter41_save.json"))
+
 	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD, GenomeUI, SettingsModal, CodexModal & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script
 	var hud_script := load("res://src/ui/main_hud.gd") as Script
