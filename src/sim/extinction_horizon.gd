@@ -65,6 +65,45 @@ func add_risk(delta: Dictionary) -> void:
 			risk_vectors[k] = max(0, int(risk_vectors[k]) + int(delta[k]))
 
 
+func calm_highest_risk(amount: int = 1, preferred_keys: Array[String] = []) -> Dictionary:
+	## Lowers the highest spiking Risk Vector (prioritizing preferred_keys when > 0) and returns {vector, reduced}.
+	var best_k := ""
+	var best_v := 0
+	for pk in preferred_keys:
+		var pv := int(risk_vectors.get(pk, 0))
+		if pv > best_v:
+			best_v = pv
+			best_k = pk
+	if best_v <= 0:
+		for k in risk_vectors:
+			var v := int(risk_vectors[k])
+			if v > best_v:
+				best_v = v
+				best_k = String(k)
+	if best_k.is_empty() or best_v <= 0:
+		return {"vector": "", "reduced": 0}
+	var actual := mini(amount, best_v)
+	risk_vectors[best_k] = best_v - actual
+	return {"vector": best_k, "reduced": actual}
+
+
+func delay_nearest_threat(turns: int = 1) -> Dictionary:
+	## Pushes back the soonest non-active incoming threat ETA by `turns` (max +3 above initial ETA).
+	var target: Dictionary = {}
+	var best_eta := 999
+	for inst in active_threats:
+		if bool(inst.get("active", false)):
+			continue
+		var eta := int(inst.get("true_eta", 99))
+		if eta < best_eta:
+			best_eta = eta
+			target = inst
+	if target.is_empty():
+		return {"delayed": false, "name": ""}
+	target["true_eta"] = int(target["true_eta"]) + turns
+	return {"delayed": true, "name": String(target.get("name", "Threat")), "new_eta": int(target["true_eta"])}
+
+
 func seed_age_threats(age_id: int) -> void:
 	# Guarantee 1 Era Great Filter + 1 choice-weighted dynamic threat for the Age
 	var filter_pool: Array = []

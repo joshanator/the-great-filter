@@ -777,6 +777,38 @@ void fragment() {
 	atmo.material_override = amat
 	root.add_child(atmo)
 
+	# 2b. Subtle Drifting Procedural Orbital Cloud Wisps (rotates gently in DioramaWorld._process!)
+	var clouds := MeshInstance3D.new()
+	clouds.name = "CloudLayer"
+	var clmesh := SphereMesh.new()
+	clmesh.radius = globe_radius + 0.34
+	clmesh.height = (globe_radius + 0.34) * 2.0
+	clmesh.radial_segments = 40
+	clmesh.rings = 22
+	clouds.mesh = clmesh
+	var csh := Shader.new()
+	csh.code = """
+shader_type spatial;
+render_mode unshaded, cull_back, depth_draw_never;
+varying vec3 local_dir;
+void vertex() {
+	local_dir = normalize(VERTEX);
+}
+void fragment() {
+	vec3 p = local_dir * 3.4;
+	float n1 = sin(p.x * 1.9 + cos(p.z * 2.3 + p.y * 1.4)) * cos(p.y * 2.6 + sin(p.x * 1.7));
+	float n2 = sin(p.z * 4.1 - p.x * 3.3 + cos(p.y * 3.8)) * 0.5;
+	float wisp = smoothstep(0.32, 0.92, n1 * 0.65 + n2 * 0.45 + 0.18);
+	float limb = 1.0 - pow(1.0 - abs(dot(NORMAL, VIEW)), 2.2) * 0.45;
+	ALBEDO = vec3(0.95, 0.98, 1.0);
+	ALPHA = clamp(wisp * 0.28 * limb, 0.0, 0.32);
+}
+"""
+	var cmat := ShaderMaterial.new()
+	cmat.shader = csh
+	clouds.material_override = cmat
+	root.add_child(clouds)
+
 	# 3. Deep-space starfield backdrop (single-draw-call MultiMesh of 240 tinted stars!)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20260912
@@ -806,6 +838,37 @@ void fragment() {
 	mmi.material_override = star_mat
 	root.add_child(mmi)
 
+	return root
+
+
+static func create_globe_city_lights_mesh(seed_val: int, is_post_human: bool = false) -> Node3D:
+	## Delicate cluster of glowing metropolitan city lights hugging built continental tiles on 3D Planet Earth!
+	var root := Node3D.new()
+	root.name = "CityLights"
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_val
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	var cnt := 9
+	mm.instance_count = cnt
+	var dot := BoxMesh.new()
+	dot.size = Vector3(0.065, 0.028, 0.065)
+	mm.mesh = dot
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.vertex_color_use_as_albedo = true
+	for i in range(cnt):
+		var a := float(i) * (TAU / float(cnt)) + rng.randf_range(-0.22, 0.22)
+		var r := rng.randf_range(0.32, 0.72)
+		var sc := rng.randf_range(0.7, 1.35)
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3(sc, 1.0, sc)), Vector3(cos(a) * r, 0.025, sin(a) * r)))
+		var col := Color(0.42, 0.92, 1.0) if is_post_human else (Color(1.0, 0.82, 0.36) if (i % 3 != 0) else Color(1.0, 0.66, 0.24))
+		mm.set_instance_color(i, col)
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.material_override = mat
+	root.add_child(mmi)
 	return root
 
 

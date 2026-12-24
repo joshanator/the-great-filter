@@ -37,16 +37,11 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	theme = ThemeFactory.build_global_theme()
-	_sync_viewport_size()
-	get_viewport().size_changed.connect(_sync_viewport_size)
 	_build_ui()
 
 
 func _sync_viewport_size() -> void:
-	var vp := get_viewport()
-	if vp != null:
-		position = Vector2.ZERO
-		size = vp.get_visible_rect().size
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
 func bind(pm: ProfileManager, loader: DataLoader, save_mgr: SaveManager = null) -> void:

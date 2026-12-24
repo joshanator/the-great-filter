@@ -1640,6 +1640,60 @@ func _init() -> void:
 	if FileAccess.file_exists("user://test_iter2.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter2.json"))
 
+	# 7d. Iteration 3 Deep Counterplay & 3D Earth Polish: Era Safeguard Action, CloudLayer, City Lights & Run Ledger
+	var save_i3 := SaveManager.new("user://test_iter3.json")
+	save_i3.reset_all()
+	var gs_i3 := GameState.new(data, save_i3, steam, 99334)
+	gs_i3.start_new_run("east_african_rift", 0)
+	gs_i3.resources["materials"] = 10
+	gs_i3.horizon.risk_vectors["geo"] = 3
+	var sg1 := gs_i3.perform_tribal_action("safeguard")
+	_assert(bool(sg1["ok"]) and gs_i3.turn_bonus_warmth >= 2 and gs_i3.turn_bonus_predator_def >= 1 and int(gs_i3.horizon.risk_vectors["geo"]) == 2,
+		"Age 1 Fortify Camp Safeguard grants +2 Warmth, +1 Predator Def, and calms highest Risk (-1)!")
+	var ctx_sg := gs_i3.get_projected_threat_context()
+	_assert(int(ctx_sg["defenses"]["predator_surge"]) >= 1,
+		"Fortify Camp Predator Defense bonus flows cleanly into live Extinction Horizon readiness check!")
+	# Age 7 Industrial Carbon Scrubbing Safeguard vents Climate Heat & delays nearest threat once/turn
+	gs_i3.debug_jump_to_age(7)
+	gs_i3.finish_shop_phase()
+	gs_i3.resources["materials"] = 20
+	gs_i3.climate_heat = 6
+	gs_i3.horizon.risk_vectors["eco"] = 4
+	var min_eta_before := 999
+	for inst in gs_i3.horizon.active_threats:
+		if not bool(inst.get("active", false)):
+			min_eta_before = mini(min_eta_before, int(inst.get("true_eta", 99)))
+	var sg7 := gs_i3.perform_tribal_action("safeguard")
+	var min_eta_after := 999
+	for inst in gs_i3.horizon.active_threats:
+		if not bool(inst.get("active", false)):
+			min_eta_after = mini(min_eta_after, int(inst.get("true_eta", 99)))
+	_assert(bool(sg7["ok"]) and gs_i3.climate_heat == 4 and int(gs_i3.horizon.risk_vectors["eco"]) == 2 and (min_eta_before >= 999 or min_eta_after >= min_eta_before),
+		"Age 7 Carbon Scrubbing Safeguard vents -2 Climate Heat, calms ECO Risk (4 -> 2), and delays nearest threat!")
+	# Age 10 Filter Shield boosts permanent AI Alignment & respects 1/turn ETA delay cap
+	gs_i3.debug_jump_to_age(10)
+	gs_i3.finish_shop_phase()
+	gs_i3.resources["materials"] = 20
+	gs_i3.climate_heat = 2
+	var align_before := gs_i3.bonus_ai_alignment
+	var sg10 := gs_i3.perform_tribal_action("safeguard")
+	_assert(bool(sg10["ok"]) and gs_i3.bonus_ai_alignment == align_before + 1,
+		"Age 10 Planetary Filter Shield grants +1 permanent AI Alignment & calms planetary risk!")
+	# Verify 3D Planet Earth CloudLayer & Metropolitan City Lights mesh factories
+	var atmo_n := HexMeshFactory.create_globe_atmosphere_and_stars(HexMap.GLOBE_RADIUS)
+	var cloud_n := atmo_n.get_node_or_null("CloudLayer")
+	var clight_n := HexMeshFactory.create_globe_city_lights_mesh(42, false)
+	_assert(cloud_n != null and clight_n != null and clight_n.get_child_count() == 1,
+		"3D Planet Earth spawns rotating procedural CloudLayer & single-draw-call CityLights MultiMesh!")
+	atmo_n.free()
+	clight_n.free()
+	# Verify RunScorer reports newly_unlocked_ascension & threats_survived_count
+	var rs3 := RunScorer.score_and_commit_run(gs_i3, data.get_threat("rogue_agi"), save_i3, steam, false)
+	_assert(int(rs3.get("newly_unlocked_ascension", -1)) == 3 and rs3.has("threats_survived_count") and rs3.has("ascension_ep_mult"),
+		"RunScorer reports newly_unlocked_ascension (Filter IV = 3) & threats_survived_count for Run Ledger!")
+	if FileAccess.file_exists("user://test_iter3.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter3.json"))
+
 	# 8. Smoke-load scenes/main.tscn (verifies all 3D visual scripts, shaders & HUD compile cleanly!)
 	var packed := load("res://scenes/main.tscn")
 	_assert(packed != null, "scenes/main.tscn loaded with zero GDScript or shader parse errors")

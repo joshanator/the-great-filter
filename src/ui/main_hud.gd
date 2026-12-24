@@ -11,6 +11,7 @@ extends Control
 
 signal open_genome_requested()
 signal open_home_requested()
+signal open_codex_requested(tab: String)
 signal card_selected_for_preview(hand_index: int)
 
 const GameIconsScript := preload("res://src/ui/game_icons.gd")
@@ -70,6 +71,7 @@ var tribal_drawer: PanelContainer
 var tribal_forage_btn: Button
 var tribal_scout_btn: Button
 var tribal_observe_btn: Button
+var tribal_safeguard_btn: Button
 var research_lbl: Label
 var research_bar: ProgressBar
 var keystone_pill: PanelContainer
@@ -189,7 +191,7 @@ func _ready() -> void:
 	theme = ThemeFactory.build_global_theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_sync_viewport_size()
+	call_deferred("_sync_viewport_size")
 	get_viewport().size_changed.connect(_sync_viewport_size)
 	_build_ui()
 
@@ -238,7 +240,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					_refresh_hex_inspector()
 				return
 
-			# Quick HUD toggle hotkeys when no modal blocks input
+			# Quick HUD toggle & power-user hotkeys when no modal blocks input (WASD/QE kept free for 3D camera!)
 			var any_modal := (
 				(card_inspect_backdrop != null and card_inspect_backdrop.visible)
 				or (vignette_modal != null and vignette_modal.visible)
@@ -257,7 +259,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					KEY_H:
 						horizon_visible = not horizon_visible
 						_apply_panel_toggles()
-					KEY_A:
+					KEY_X:
 						tribal_visible = not tribal_visible
 						_apply_panel_toggles()
 					KEY_L:
@@ -271,7 +273,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					KEY_C:
 						hand_visible = not hand_visible
 						_apply_panel_toggles()
-					KEY_S:
+					KEY_K:
 						open_soul_chronicle()
 					KEY_T:
 						if state != null and not state.in_shop_phase and state.run_active:
@@ -295,11 +297,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _sync_viewport_size() -> void:
-	var vp := get_viewport()
-	if vp != null:
-		position = Vector2.ZERO
-		size = vp.get_visible_rect().size
-		_layout_hand_cards(_hand_hovered_index, false)
+	_layout_hand_cards(_hand_hovered_index, false)
 
 
 func bind(game_state: GameState, world: DioramaWorld) -> void:
@@ -498,7 +496,7 @@ func refresh() -> void:
 			for d in act_docs:
 				dt_lines.append("• %s — %s" % [String(d["name"]), String(d["effect_short"])])
 			doc_tip = "ACTIVE DOCTRINES:\n" + "\n".join(dt_lines)
-		soul_btn.tooltip_text = "%s\nClick or press S to open Civilization Soul & Living Chronicle (%d chapters)\n\n%s" % [
+		soul_btn.tooltip_text = "%s\nClick or press K to open Civilization Soul & Living Chronicle (%d chapters)\n\n%s" % [
 			civ_title.to_upper(), state.soul.chronicle.size(), doc_tip
 		]
 
@@ -790,24 +788,31 @@ func refresh() -> void:
 		var mg := 1 + era_step
 		var flbl := String(prof["forage_name"])
 		if bool(prof["food_retired"]):
-			tribal_forage_btn.text = "%s (1 AP) · +%d %s" % [flbl, fg + mg, String(prof["mat_short"])]
+			tribal_forage_btn.text = "%s · +%d %s" % [flbl, fg + mg, String(prof["mat_short"])]
 			tribal_forage_btn.tooltip_text = "%s (1 AP): Immediately synthesize +%d %s." % [flbl, fg + mg, String(prof["mat_name"])]
 		else:
-			tribal_forage_btn.text = "%s (1 AP) · +%d/%d" % [flbl, fg, mg]
+			tribal_forage_btn.text = "%s · +%d/%d" % [flbl, fg, mg]
 			tribal_forage_btn.tooltip_text = "%s (1 AP): Immediately gather +%d %s & +%d %s." % [flbl, fg, String(prof["food_name"]), mg, String(prof["mat_name"])]
 	if tribal_scout_btn != null:
 		tribal_scout_btn.disabled = tribal_locked
 		var hand_full_s := state.deck.hand.size() >= state.get_max_hand_size()
 		var slbl := String(prof["scout_name"])
 		var salv := 2 + era_step * 2
-		tribal_scout_btn.text = "%s (1 AP) · %s" % [slbl, "+%d %s" % [salv, String(prof["mat_short"])] if hand_full_s else "+1 Card"]
+		tribal_scout_btn.text = "%s · %s" % [slbl, "+%d %s" % [salv, String(prof["mat_short"])] if hand_full_s else "+1 Card"]
 		tribal_scout_btn.tooltip_text = "%s (1 AP): %s & +15%% Horizon Clarity this turn!" % [slbl, ("Hand full → +%d %s" % [salv, String(prof["mat_name"])]) if hand_full_s else "Draw +1 Card"]
 	if tribal_observe_btn != null:
 		tribal_observe_btn.disabled = tribal_locked
 		var ig := (3 if not state.population.geniuses.is_empty() else 2) + era_step * 2
 		var olbl := String(prof["observe_name"])
-		tribal_observe_btn.text = "%s (1 AP) · +%d %s" % [olbl, ig, String(prof["ins_short"])]
+		tribal_observe_btn.text = "%s · +%d %s" % [olbl, ig, String(prof["ins_short"])]
 		tribal_observe_btn.tooltip_text = "%s (1 AP): Immediately gain +%d %s toward Active Research!" % [olbl, ig, String(prof["ins_name"])]
+	if tribal_safeguard_btn != null:
+		var sg := state.get_safeguard_action_info()
+		var scost := int(sg["mat_cost"])
+		var can_sg := (not tribal_locked) and int(state.resources.get("materials", 0)) >= scost
+		tribal_safeguard_btn.disabled = not can_sg
+		tribal_safeguard_btn.text = "%s (%dM) · %s" % [String(sg["name"]), scost, String(sg["short"])]
+		tribal_safeguard_btn.tooltip_text = String(sg["tooltip"])
 
 	var can_win := state.can_transcend_victory()
 	var can_adv := state.can_advance_current_age()
@@ -889,12 +894,12 @@ func _apply_panel_toggles() -> void:
 	if tribal_toggle_btn != null:
 		var empty_ap := state != null and state.deck.hand.is_empty() and state.ap > 0 and not state.in_shop_phase
 		tribal_toggle_btn.text = "▾" if tribal_visible else "▸"
-		tribal_toggle_btn.tooltip_text = "Show/Hide 1 AP %s drawer (Hotkey: A)" % act_group
+		tribal_toggle_btn.tooltip_text = "Show/Hide 1 AP %s drawer (Hotkey: X)" % act_group
 		ThemeFactory.apply_button_style(tribal_toggle_btn, "active_tab" if (tribal_visible or empty_ap) else "ghost")
 	if tribal_corner_toggle_btn != null:
 		var empty_ap2 := state != null and state.deck.hand.is_empty() and state.ap > 0 and not state.in_shop_phase
 		tribal_corner_toggle_btn.text = "%s %s" % [act_group, "▾" if tribal_visible else "▴"]
-		tribal_corner_toggle_btn.tooltip_text = "Toggle 1 AP %s (Hotkey: A)" % act_group
+		tribal_corner_toggle_btn.tooltip_text = "Toggle 1 AP %s (Hotkey: X)" % act_group
 		ThemeFactory.apply_button_style(tribal_corner_toggle_btn, "active_tab" if (tribal_visible or empty_ap2) else "stone")
 
 	if log_toggle_btn != null and state != null:
@@ -1057,6 +1062,8 @@ func _rebuild_hex_staffing_overlays() -> void:
 				hex_overlay_widgets[coord] = {"panel": fpill, "world_pos": fwp, "normal": fnrm, "is_feature": true}
 			continue
 		var card := state.data.get_card(bid)
+		if card.is_empty():
+			continue
 		var lvl := int(t["level"])
 		var era_eff := HexMap.get_building_era_efficiency(int(card.get("age", 1)), state.current_age)
 		var is_outdated := era_eff < 1.0
@@ -2560,12 +2567,24 @@ func _on_run_ended(summary: Dictionary) -> void:
 		]
 		txt += "Base EP: +%d%s\n" % [int(summary["base_ep"]), new_ext]
 
+	var asc_tier := int(summary.get("ascension_tier", 0))
+	var asc_mult := float(summary.get("ascension_ep_mult", 1.0))
+	var new_asc := int(summary.get("newly_unlocked_ascension", -1))
+	var surv_cnt := int(summary.get("threats_survived_count", 0))
+	if surv_cnt > 0:
+		txt += "Horizon Threats Survived: [b]%d[/b] (Logged in Extinction Archive!)\n" % surv_cnt
+	if asc_tier > 0:
+		var ainfo := GameState.get_ascension_info(asc_tier)
+		txt += "[color=#fb923c]Difficulty Bonus (%s): %.2fx Evolution Points![/color]\n" % [String(ainfo["short"]), asc_mult]
 	if int(summary.get("milestone_ep", 0)) > 0:
 		txt += "Run Legacy Milestones (%d): +%d EP\n" % [int(summary.get("milestone_count", 0)), int(summary.get("milestone_ep", 0))]
 	if int(summary["new_chronicle_count"]) > 0:
 		txt += "New Chronicle Discoveries (%d): +%d EP\n" % [int(summary["new_chronicle_count"]), int(summary["new_chronicle_ep"])]
 	if int(summary["ach_ep"]) > 0:
 		txt += "Steam Achievements Unlocked: +%d EP\n" % int(summary["ach_ep"])
+	if new_asc > 0:
+		var uinfo := GameState.get_ascension_info(new_asc)
+		txt += "\n[color=#38bdf8]★ NEW DIFFICULTY UNLOCKED: %s! ★[/color]" % String(uinfo["name"]).to_upper()
 	txt += "\n[font_size=22][color=#fde047]TOTAL EARNED: +%d EVOLUTION POINTS[/color][/font_size][/center]" % int(summary["total_ep_earned"])
 	summary_text.text = txt
 
@@ -3329,9 +3348,9 @@ func _build_ui() -> void:
 	turn_corner.anchor_right = 1.0
 	turn_corner.anchor_top = 1.0
 	turn_corner.anchor_bottom = 1.0
-	turn_corner.offset_left = -222
+	turn_corner.offset_left = -254
 	turn_corner.offset_right = -14
-	turn_corner.offset_top = -270
+	turn_corner.offset_top = -300
 	turn_corner.offset_bottom = -10
 	turn_corner.alignment = BoxContainer.ALIGNMENT_END
 	turn_corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -3410,10 +3429,24 @@ func _build_ui() -> void:
 	)
 	tdv.add_child(tribal_observe_btn)
 
+	tribal_safeguard_btn = Button.new()
+	tribal_safeguard_btn.name = "TribalSafeguardBtn"
+	tribal_safeguard_btn.text = "Fortify Camp (1 AP, 2 Mat) · +2 Warm, +1 Def"
+	tribal_safeguard_btn.custom_minimum_size = Vector2(0, 28)
+	tribal_safeguard_btn.add_theme_font_size_override("font_size", 11)
+	ThemeFactory.apply_button_style(tribal_safeguard_btn, "cyan")
+	ThemeFactory.apply_icon_to_button(tribal_safeguard_btn, "threats", 15)
+	tribal_safeguard_btn.pressed.connect(func():
+		if sfx != null:
+			sfx.play("discover")
+		state.perform_tribal_action("safeguard")
+	)
+	tdv.add_child(tribal_safeguard_btn)
+
 	tribal_corner_toggle_btn = Button.new()
 	tribal_corner_toggle_btn.name = "TribalCornerToggleBtn"
 	tribal_corner_toggle_btn.text = "Tribal Actions ▴"
-	tribal_corner_toggle_btn.tooltip_text = "Toggle 1 AP Tribal Actions: Forage, Scout, Observe (Hotkey: A)"
+	tribal_corner_toggle_btn.tooltip_text = "Toggle 1 AP Era Actions: Forage, Scout, Observe, Safeguard (Hotkey: X)"
 	tribal_corner_toggle_btn.custom_minimum_size = Vector2(0, 28)
 	tribal_corner_toggle_btn.add_theme_font_size_override("font_size", 11)
 	ThemeFactory.apply_button_style(tribal_corner_toggle_btn, "stone")
@@ -3732,16 +3765,33 @@ func _build_modals() -> void:
 	summary_text.bbcode_enabled = true
 	summary_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	sumv.add_child(summary_text)
+	var sum_footer := HBoxContainer.new()
+	sum_footer.add_theme_constant_override("separation", 12)
+	sumv.add_child(sum_footer)
+
+	var go_hall := Button.new()
+	go_hall.name = "SummaryHallBtn"
+	go_hall.text = "HALL & EXTINCTION ARCHIVE"
+	go_hall.custom_minimum_size = Vector2(236, 50)
+	go_hall.add_theme_font_size_override("font_size", 13)
+	ThemeFactory.apply_button_style(go_hall, "cyan")
+	go_hall.pressed.connect(func():
+		open_codex_requested.emit("hall")
+	)
+	sum_footer.add_child(go_hall)
+
 	var go_dna := Button.new()
+	go_dna.name = "SummaryGenomeBtn"
 	go_dna.text = "ENTER 3D HUMAN GENOME HELIX  ▶"
+	go_dna.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	go_dna.custom_minimum_size = Vector2(0, 50)
-	go_dna.add_theme_font_size_override("font_size", 18)
+	go_dna.add_theme_font_size_override("font_size", 17)
 	ThemeFactory.apply_button_style(go_dna, "gold")
 	go_dna.pressed.connect(func():
 		summary_modal.visible = false
 		open_genome_requested.emit()
 	)
-	sumv.add_child(go_dna)
+	sum_footer.add_child(go_dna)
 
 	# First Dependent Born Tutorial Modal (fires once when the first Dependent is born)
 	dependent_modal = _make_modal("A DEPENDENT WAS BORN", 640, 355, false)

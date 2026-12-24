@@ -94,12 +94,14 @@ static func score_and_commit_run(
 			doc_names.append(String(d["name"]))
 
 	# Unlock higher Great Filter Ascension Tiers on progress/victory!
+	var prev_asc := save.highest_ascension_unlocked
 	if is_victory or state.current_age >= 10:
 		save.highest_ascension_unlocked = maxi(save.highest_ascension_unlocked, 3)
 	elif state.current_age >= 6:
 		save.highest_ascension_unlocked = maxi(save.highest_ascension_unlocked, 2)
 	elif state.current_age >= 3:
 		save.highest_ascension_unlocked = maxi(save.highest_ascension_unlocked, 1)
+	var newly_unlocked_asc := save.highest_ascension_unlocked if save.highest_ascension_unlocked > prev_asc else -1
 
 	# Commit to SaveManager & Hall of Civilizations Run History (most recent first, max 30!)
 	save.evolution_points += total_ep_earned
@@ -147,6 +149,9 @@ static func score_and_commit_run(
 		"newly_unlocked_achs": newly_unlocked_achs,
 		"total_ep_earned": total_ep_earned,
 		"ascension_tier": state.ascension_tier,
+		"ascension_ep_mult": asc_ep_mult,
+		"newly_unlocked_ascension": newly_unlocked_asc,
+		"threats_survived_count": state.horizon.crises_survived + state.horizon.filters_averted,
 		"civ_title": civ_title,
 		"active_doctrines": doc_names,
 		"fatal_threat_name": fatal_name,

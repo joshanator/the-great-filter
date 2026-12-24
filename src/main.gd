@@ -104,6 +104,7 @@ func _ready() -> void:
 
 	main_hud.open_genome_requested.connect(_show_genome_screen)
 	main_hud.open_home_requested.connect(_show_home_screen)
+	main_hud.open_codex_requested.connect(_open_codex)
 	main_hud.card_selected_for_preview.connect(diorama_world.set_preview_card)
 	diorama_world.globe_mode_changed.connect(_on_globe_mode_changed)
 	state.state_changed.connect(_update_era_atmosphere)

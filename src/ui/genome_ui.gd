@@ -56,8 +56,6 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	theme = ThemeFactory.build_global_theme()
-	_sync_viewport_size()
-	get_viewport().size_changed.connect(_sync_viewport_size)
 	_build_layout()
 
 
@@ -85,10 +83,7 @@ func set_run_active(active: bool) -> void:
 
 
 func _sync_viewport_size() -> void:
-	var vp := get_viewport()
-	if vp != null:
-		position = Vector2.ZERO
-		size = vp.get_visible_rect().size
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
 func bind(genome_tree: GenomeTree, loader: DataLoader, save_mgr: SaveManager, helix: GenomeHelix3D) -> void:

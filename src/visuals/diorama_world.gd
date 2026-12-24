@@ -402,7 +402,7 @@ func sync_visuals() -> void:
 			card = state.data.get_card(bid)
 			var max_slots := state.population.get_max_slots_for_tile(t, card)
 			staffed = (max_slots <= 0) or ((int(t["staffed_normals"]) + int(t["staffed_specialists"])) > 0)
-			desired_sig = "B|%s|%d|%d|%s|%d" % [bid, int(t["level"]), 1 if staffed else 0, fid, 1 if is_globe else 0]
+			desired_sig = "B|%s|%d|%d|%s|%d|%d" % [bid, int(t["level"]), 1 if staffed else 0, fid, 1 if is_globe else 0, 1 if state.current_age >= 11 else 0]
 		elif bool(t.get("is_capital", false)) and state.current_age >= 2:
 			desired_sig = "CAP|%d" % (1 if is_globe else 0)
 
@@ -415,6 +415,9 @@ func sync_visuals() -> void:
 
 			if has_bldg:
 				var bnode := HexMeshFactory.create_building_mesh(String(card.get("mesh_type", "camp")), int(t["level"]), staffed)
+				if is_globe:
+					var clights := HexMeshFactory.create_globe_city_lights_mesh(coord.x * 73856093 ^ coord.y * 19349663 ^ state.current_age, state.current_age >= 11)
+					bnode.add_child(clights)
 				var b_scale := 1.08 if is_globe else 1.0
 				var target_scale := Vector3.ONE * ((0.90 if not fid.is_empty() else 1.0) * b_scale)
 				if not fid.is_empty():
@@ -685,6 +688,10 @@ func _process(delta: float) -> void:
 	cam_distance = lerpf(cam_distance, target_cam_distance, delta * 5.0)
 	if orbital_ring_root != null and orbital_ring_root.get_child_count() > 0:
 		orbital_ring_root.rotation.y += delta * 0.14
+	if globe and globe_atmo_root != null and globe_atmo_root.get_child_count() > 0:
+		var cl: Node3D = globe_atmo_root.get_child(0).get_node_or_null("CloudLayer")
+		if cl != null:
+			cl.rotation.y += delta * 0.042
 
 	# Subtle live animations on placed 3D structures (hearth flames, windmill blades, fusion plasma, Dyson orbs!)
 	for coord in building_nodes:

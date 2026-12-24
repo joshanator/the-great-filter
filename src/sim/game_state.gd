@@ -79,12 +79,14 @@ var resources: Dictionary = {
 var ap: int = 3
 var max_ap: int = 3
 var turn_bonus_warmth: int = 0
+var turn_bonus_predator_def: int = 0
 var turn_bonus_clarity: float = 0.0
 var golden_age_meter: int = 0       # 0..100 -> crossing 100 triggers a 3-turn GOLDEN AGE!
 var golden_age_turns: int = 0       # Remaining turns of active Golden Age (+1 AP, +25% yields, +25% Genius!)
 var golden_ages_triggered: int = 0
 var bonus_ai_alignment: int = 0     # Permanent run AI Alignment from Policies, Relics & Dilemmas
 var _evo_leap_used_this_turn: bool = false
+var _safeguard_delay_used_this_turn: bool = false
 var reformation_modernized: bool = false
 
 var last_dawn_summary: Dictionary = {}
@@ -407,12 +409,14 @@ func start_new_run(chosen_region_id: String = "", p_ascension_tier: int = 0) -> 
 	climate_heat = 0
 	victory_achieved = false
 	turn_bonus_warmth = 0
+	turn_bonus_predator_def = 0
 	turn_bonus_clarity = 0.0
 	golden_age_meter = 0
 	golden_age_turns = 0
 	golden_ages_triggered = 0
 	bonus_ai_alignment = 0
 	_evo_leap_used_this_turn = false
+	_safeguard_delay_used_this_turn = false
 	reformation_modernized = false
 	last_dawn_summary.clear()
 	active_dilemma.clear()
@@ -1356,6 +1360,65 @@ func perform_tribal_action(action_id: String) -> Dictionary:
 			_apply_accumulated_insight()
 			_log("%s (1 AP): Gathered +%d %s toward active research!" % [o_lbl, ins_gain, String(prof["ins_name"])], "info")
 			harvest_popup.emit(home_c, "%s: +%d %s" % [o_lbl, ins_gain, String(prof["ins_short"])], Color(0.56, 0.88, 1.0))
+		"safeguard":
+			var sinfo := get_safeguard_action_info()
+			var mat_cost := int(sinfo["mat_cost"])
+			if int(resources.get("materials", 0)) < mat_cost:
+				return {"ok": false, "reason": "Need %d %s" % [mat_cost, String(prof["mat_name"])]}
+			ap -= 1
+			resources["materials"] = maxi(0, int(resources["materials"]) - mat_cost)
+			var sname := String(sinfo["name"])
+			var outcomes: Array[String] = []
+			if current_age <= 2:
+				turn_bonus_warmth += 2
+				turn_bonus_predator_def += 1
+				outcomes.append("+2 Warmth")
+				outcomes.append("+1 Predator Def")
+				var cr := horizon.calm_highest_risk(1)
+				if int(cr["reduced"]) > 0:
+					outcomes.append("-%d %s Risk" % [int(cr["reduced"]), String(cr["vector"]).to_upper()])
+			elif current_age <= 6:
+				var cr := horizon.calm_highest_risk(2, ["soc", "bio", "eco"])
+				if int(cr["reduced"]) > 0:
+					outcomes.append("-%d %s Risk" % [int(cr["reduced"]), String(cr["vector"]).to_upper()])
+				add_golden_age_momentum(10, sname)
+				outcomes.append("+10% GA")
+				if not _safeguard_delay_used_this_turn:
+					var dl := horizon.delay_nearest_threat(1)
+					if bool(dl["delayed"]):
+						_safeguard_delay_used_this_turn = true
+						outcomes.append("+1t Delay (%s)" % String(dl["name"]))
+			elif current_age <= 8:
+				var cooled := mini(2, climate_heat)
+				climate_heat = maxi(0, climate_heat - 2)
+				if cooled > 0:
+					outcomes.append("-%d CO2 Heat" % cooled)
+				var cr := horizon.calm_highest_risk(2, ["eco", "geo", "soc"])
+				if int(cr["reduced"]) > 0:
+					outcomes.append("-%d %s Risk" % [int(cr["reduced"]), String(cr["vector"]).to_upper()])
+				if not _safeguard_delay_used_this_turn:
+					var dl := horizon.delay_nearest_threat(1)
+					if bool(dl["delayed"]):
+						_safeguard_delay_used_this_turn = true
+						outcomes.append("+1t Delay (%s)" % String(dl["name"]))
+			else:
+				if climate_heat > 4:
+					climate_heat = maxi(0, climate_heat - 2)
+					outcomes.append("-2 CO2 Heat")
+				else:
+					bonus_ai_alignment += 1
+					outcomes.append("+1 AI Alignment")
+				var cr := horizon.calm_highest_risk(2, ["ai", "hub", "eco", "cos"])
+				if int(cr["reduced"]) > 0:
+					outcomes.append("-%d %s Risk" % [int(cr["reduced"]), String(cr["vector"]).to_upper()])
+				if not _safeguard_delay_used_this_turn:
+					var dl := horizon.delay_nearest_threat(1)
+					if bool(dl["delayed"]):
+						_safeguard_delay_used_this_turn = true
+						outcomes.append("+1t Delay (%s)" % String(dl["name"]))
+			var out_str := ", ".join(outcomes) if not outcomes.is_empty() else "Defenses Reinforced"
+			_log("★ %s (1 AP, -%d %s): %s!" % [sname, mat_cost, String(prof["mat_short"]), out_str], "good")
+			harvest_popup.emit(home_c, "%s: %s" % [sname, out_str], Color(0.46, 0.94, 0.88))
 		_:
 			return {"ok": false, "reason": "Unknown era action"}
 
@@ -1363,6 +1426,40 @@ func perform_tribal_action(action_id: String) -> Dictionary:
 	save_active_run()
 	state_changed.emit()
 	return {"ok": true, "action": action_id}
+
+
+func get_safeguard_action_info() -> Dictionary:
+	var prof := get_era_resource_profile()
+	var mn := String(prof["mat_name"])
+	if current_age <= 2:
+		return {
+			"name": "Fortify Camp",
+			"mat_cost": 2,
+			"short": "+2W +1Def",
+			"tooltip": "Fortify Camp (1 AP, 2 %s): Immediately gain +2 Turn Warmth, +1 Predator Defense this turn, and calm your highest Extinction Risk Vector by -1." % mn,
+		}
+	elif current_age <= 6:
+		return {
+			"name": "Civic Relief",
+			"mat_cost": 3,
+			"short": "-2Risk +1t",
+			"tooltip": "Civic Relief (1 AP, 3 %s): Calm your highest Extinction Risk Vector by -2, gain +10%% Golden Age Momentum, and push back the nearest incoming Threat by +1 turn (1/turn)." % mn,
+		}
+	elif current_age <= 8:
+		return {
+			"name": "Carbon Scrub",
+			"mat_cost": 4,
+			"short": "-2CO2 +1t",
+			"tooltip": "Carbon Scrubbing (1 AP, 4 %s): Vent -2 Planetary Climate Heat, calm ECO/GEO Risk by -2, and delay the nearest incoming Threat by +1 turn (1/turn)." % mn,
+		}
+	else:
+		var focus := "-2CO2" if climate_heat > 4 else "+1Align"
+		return {
+			"name": "Filter Shield",
+			"mat_cost": 5,
+			"short": "%s +1t" % focus,
+			"tooltip": "Planetary Filter Shield (1 AP, 5 %s): Gain %s, calm your highest planetary Risk Vector by -2, and delay the nearest incoming Great Filter by +1 turn (1/turn)." % [mn, "-2 Climate Heat" if climate_heat > 4 else "+1 permanent AI Alignment"],
+		}
 
 
 func resolve_dilemma(choice_index: int) -> Dictionary:
@@ -2074,6 +2171,8 @@ func end_turn() -> void:
 		add_golden_age_momentum(12, "Prosperous Turn")
 
 	_evo_leap_used_this_turn = false
+	_safeguard_delay_used_this_turn = false
+	turn_bonus_predator_def = 0
 	max_ap = get_effective_max_ap()
 	ap = max_ap
 	var max_h := get_max_hand_size()
@@ -2607,7 +2706,7 @@ func _build_threat_context(mods: Dictionary, tech_eff: Dictionary) -> Dictionary
 	var nan_tech := int(tech_eff.get("nanite_defense", 0))
 	var cos_tech := int(tech_eff.get("cosmic_defense", 0))
 	var defenses: Dictionary = {
-		"predator_surge": int(tech_eff["predator_defense"]),
+		"predator_surge": int(tech_eff["predator_defense"]) + turn_bonus_predator_def,
 		"zoonotic_plague": plague_tech,
 		"antonine_plague": plague_tech,
 		"black_death": plague_tech,
@@ -2814,12 +2913,14 @@ func save_active_run() -> void:
 		"ap": ap,
 		"max_ap": max_ap,
 		"turn_bonus_warmth": turn_bonus_warmth,
+		"turn_bonus_predator_def": turn_bonus_predator_def,
 		"turn_bonus_clarity": turn_bonus_clarity,
 		"golden_age_meter": golden_age_meter,
 		"golden_age_turns": golden_age_turns,
 		"golden_ages_triggered": golden_ages_triggered,
 		"bonus_ai_alignment": bonus_ai_alignment,
 		"evo_leap_used_this_turn": _evo_leap_used_this_turn,
+		"safeguard_delay_used_this_turn": _safeguard_delay_used_this_turn,
 		"reformation_modernized": reformation_modernized,
 		"last_dawn_summary": last_dawn_summary.duplicate(true),
 		"active_dilemma": active_dilemma.duplicate(true),
@@ -2920,12 +3021,14 @@ func restore_active_run() -> bool:
 	ap = int(snap.get("ap", 3))
 	max_ap = int(snap.get("max_ap", 3))
 	turn_bonus_warmth = int(snap.get("turn_bonus_warmth", 0))
+	turn_bonus_predator_def = int(snap.get("turn_bonus_predator_def", 0))
 	turn_bonus_clarity = float(snap.get("turn_bonus_clarity", 0.0))
 	golden_age_meter = int(snap.get("golden_age_meter", 0))
 	golden_age_turns = int(snap.get("golden_age_turns", 0))
 	golden_ages_triggered = int(snap.get("golden_ages_triggered", 0))
 	bonus_ai_alignment = int(snap.get("bonus_ai_alignment", 0))
 	_evo_leap_used_this_turn = bool(snap.get("evo_leap_used_this_turn", false))
+	_safeguard_delay_used_this_turn = bool(snap.get("safeguard_delay_used_this_turn", false))
 	reformation_modernized = bool(snap.get("reformation_modernized", false))
 	last_dawn_summary = snap.get("last_dawn_summary", {}).duplicate(true)
 	active_dilemma = snap.get("active_dilemma", {}).duplicate(true)
