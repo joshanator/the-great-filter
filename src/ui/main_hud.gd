@@ -1209,6 +1209,23 @@ static func format_research_eta(prog: float, cost: float, rate: int) -> String:
 	return "1t!" if turns == 1 else "%dt" % turns
 
 
+static func format_origin_capital_heritage(bonuses: Dictionary, prof: Dictionary = {}) -> String:
+	var parts: Array[String] = []
+	var f_val := int(bonuses.get("food", 0))
+	var m_val := int(bonuses.get("materials", 0))
+	var i_val := int(bonuses.get("insight", 0))
+	var w_val := int(bonuses.get("warmth", 0))
+	if f_val > 0 and not bool(prof.get("food_retired", false)):
+		parts.append("+%d %s/t" % [f_val, String(prof.get("food_short", "Food"))])
+	if m_val > 0:
+		parts.append("+%d %s/t" % [m_val, String(prof.get("mat_short", "Mat"))])
+	if i_val > 0:
+		parts.append("+%d %s/t" % [i_val, String(prof.get("ins_short", "Ins"))])
+	if w_val > 0 and bool(prof.get("warmth_active", true)):
+		parts.append("+%d Warmth/t" % w_val)
+	return " · ".join(parts)
+
+
 func _format_tile_output_line(coord: Vector2i, proj: Dictionary) -> String:
 	var per_tile: Dictionary = proj.get("per_tile", {})
 	var per_bd: Dictionary = proj.get("per_tile_breakdown", {})
@@ -2265,7 +2282,9 @@ func _refresh_hex_inspector() -> void:
 			feat_txt = "\n★ %s: %s" % [String(finfo["name"]), String(finfo["summary"])]
 		var cap_txt := ""
 		if bool(t.get("is_capital", false)) and state.current_age >= 2:
-			cap_txt = "\nOrigin Capital Heritage: " + str(state.hex_map.origin_capital_bonuses)
+			var heritage_str := format_origin_capital_heritage(state.hex_map.origin_capital_bonuses, state.get_era_resource_profile())
+			if not heritage_str.is_empty():
+				cap_txt = "\n★ Origin Capital Legacy: " + heritage_str
 		var fw_txt := "\n~ Canal Irrigated: Chained Fresh Water & permanent Rich Soil (3/3)!" if canal_irr else ("\n~ Fresh Water edge: +1 Food for Forager Camps; unlocks River Farmstead & Irrigation." if fresh else "")
 		hex_info_lbl.text = "Empty %s terrain (Frost: %d%%). Select a Structure card to build here.%s%s%s%s" % [
 			biome, int(round(float(t.get("frost", 0.0)) * 100.0)), soil_line, feat_txt, fw_txt, cap_txt
@@ -5572,10 +5591,10 @@ func _build_modals() -> void:
 	card_inspect_modal.anchor_right = 0.5
 	card_inspect_modal.anchor_top = 0.5
 	card_inspect_modal.anchor_bottom = 0.5
-	card_inspect_modal.offset_left = -430
-	card_inspect_modal.offset_right = 430
-	card_inspect_modal.offset_top = -254
-	card_inspect_modal.offset_bottom = 254
+	card_inspect_modal.offset_left = -460
+	card_inspect_modal.offset_right = 460
+	card_inspect_modal.offset_top = -280
+	card_inspect_modal.offset_bottom = 280
 	card_inspect_modal.mouse_filter = Control.MOUSE_FILTER_STOP
 	var cim_sb := ThemeFactory.modal_panel(12)
 	cim_sb.content_margin_left = 20
@@ -5586,17 +5605,17 @@ func _build_modals() -> void:
 	card_inspect_backdrop.add_child(card_inspect_modal)
 
 	var cim_row := HBoxContainer.new()
-	cim_row.add_theme_constant_override("separation", 22)
+	cim_row.add_theme_constant_override("separation", 24)
 	card_inspect_modal.add_child(cim_row)
 
-	# Left column: 1.32x Enlarged Card Preview
+	# Left column: 1.18x Enlarged Card Preview (zero right-edge clipping!)
 	var left_col := VBoxContainer.new()
 	left_col.add_theme_constant_override("separation", 10)
 	left_col.alignment = BoxContainer.ALIGNMENT_CENTER
 	cim_row.add_child(left_col)
 
 	card_inspect_preview_slot = Control.new()
-	card_inspect_preview_slot.custom_minimum_size = Vector2(332, 368)
+	card_inspect_preview_slot.custom_minimum_size = Vector2(344, 372)
 	card_inspect_preview_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	left_col.add_child(card_inspect_preview_slot)
 
@@ -5641,7 +5660,7 @@ func _build_modals() -> void:
 		if idx >= 0 and state != null and idx < state.deck.hand.size():
 			var r := state.recycle_hand_card(idx)
 			if bool(r.get("ok", false)) and sfx != null:
-				sfx.play("buy")
+				sfx.play("salvage", 0.04)
 			if armed_card_index == idx:
 				armed_card_index = -1
 				card_selected_for_preview.emit(-1)
@@ -5706,14 +5725,14 @@ func _open_card_inspector(card: Dictionary, hand_idx: int = -1) -> void:
 	for ch in card_inspect_details_box.get_children():
 		ch.queue_free()
 
-	# 1. Enlarged crisp CardWidget (up to 248x276 @ 1.25x = 310x345 with clean margin inside 332x368 slot!)
+	# 1. Enlarged crisp CardWidget scaled cleanly inside 344x372 slot with zero right-edge overlap!
 	var big := CardWidget.new()
 	big.inspect_mode = true
 	big.setup(-1, card, false, true, state.ap, state.resources, state.data, state.population.cohort_scale, state.current_age)
-	big.custom_minimum_size = Vector2(226, 272)
-	big.size = Vector2(226, 272)
-	big.scale = Vector2(1.25, 1.25)
-	big.position = Vector2(4.0, 10.0)
+	big.custom_minimum_size = Vector2(272, 290)
+	big.size = Vector2(272, 290)
+	big.scale = Vector2(1.18, 1.18)
+	big.position = Vector2(10.0, 12.0)
 	card_inspect_preview_slot.add_child(big)
 
 	# 2. Header & Badges

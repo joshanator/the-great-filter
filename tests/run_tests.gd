@@ -2800,6 +2800,19 @@ func _init() -> void:
 	if FileAccess.file_exists("user://test_iter31_save.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter31_save.json"))
 
+	# 7ay. Iteration 32 — Origin Capital Heritage Formatter (zero raw dict strings!) & Era-Retired Resource Filtering!
+	var her_zero := MainHUD.format_origin_capital_heritage({"food": 0, "materials": 0, "insight": 0, "warmth": 0})
+	var her_age4 := MainHUD.format_origin_capital_heritage(
+		{"food": 4, "materials": 6, "insight": 3, "warmth": 2},
+		{"food_short": "Food", "mat_short": "Mat", "ins_short": "Sci", "warmth_active": false, "food_retired": false}
+	)
+	var her_age12 := MainHUD.format_origin_capital_heritage(
+		{"food": 4, "materials": 6, "insight": 3, "warmth": 2},
+		{"food_short": "Food", "mat_short": "Mass", "ins_short": "Sci", "warmth_active": false, "food_retired": true}
+	)
+	_assert(her_zero == "" and her_age4 == "+4 Food/t · +6 Mat/t · +3 Sci/t" and her_age12 == "+6 Mass/t · +3 Sci/t",
+		"MainHUD.format_origin_capital_heritage() suppresses all-zero dicts and respects retired Era resources ('%s' | '%s')!" % [her_age4, her_age12])
+
 	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD, GenomeUI, SettingsModal, CodexModal & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script
 	var hud_script := load("res://src/ui/main_hud.gd") as Script
