@@ -331,7 +331,7 @@ func _unhandled_input(event: InputEvent) -> void:
 							if int(state.get_obsolete_hand_summary()["count"]) > 0:
 								var rres := state.recycle_all_obsolete_in_hand()
 								if bool(rres.get("ok", false)) and sfx != null:
-									sfx.play("discover", 0.20)
+									sfx.play("salvage", 0.04)
 					KEY_T:
 						if state != null and not state.in_shop_phase and state.run_active:
 							_open_tech_modal()
@@ -1608,7 +1608,7 @@ func _focus_threat_target(threat_inst: Dictionary) -> void:
 	_refresh_hex_inspector()
 	_apply_panel_toggles()
 	if sfx != null:
-		sfx.play("click", 0.14)
+		sfx.play("click", 0.03)
 	var t := state.hex_map.get_tile(target)
 	var bname := String(state.data.get_card(String(t.get("building_id", ""))).get("name", "Structure"))
 	var tname := String(threat_inst.get("name", "Threat"))
@@ -1685,7 +1685,7 @@ func _focus_era_system(sys_key: String) -> void:
 	_refresh_hex_inspector()
 	_apply_panel_toggles()
 	if sfx != null:
-		sfx.play("click", 0.14)
+		sfx.play("click", 0.03)
 	var t := state.hex_map.get_tile(target)
 	var bname := String(state.data.get_card(String(t.get("building_id", ""))).get("name", "Structure"))
 	var sev := "good"
@@ -2243,7 +2243,11 @@ func _refresh_hex_inspector() -> void:
 			btn_n.text = "+Normal" if p_scale == 1 else "+%s Normal" % step_str
 			ThemeFactory.apply_button_style(btn_n, "emerald")
 			btn_n.disabled = state.in_shop_phase or (slot_type == "specialist") or (state.population.get_idle_normals(state.hex_map) <= 0)
-			btn_n.pressed.connect(func(): state.assign_human(selected_hex, "normal", false))
+			btn_n.pressed.connect(func():
+				var ares := state.assign_human(selected_hex, "normal", false)
+				if bool(ares.get("ok", false)) and sfx != null:
+					sfx.play("assign", 0.04)
+			)
 			hex_staff_box.add_child(btn_n)
 
 			var btn_s := Button.new()
@@ -2252,7 +2256,9 @@ func _refresh_hex_inspector() -> void:
 			btn_s.disabled = state.in_shop_phase or (state.population.get_idle_specialists(state.hex_map) <= 0)
 			btn_s.pressed.connect(func():
 				var res := state.assign_human(selected_hex, "specialist", false)
-				if bool(res.get("needs_downgrade_confirm", false)):
+				if bool(res.get("ok", false)) and sfx != null:
+					sfx.play("assign", 0.04)
+				elif bool(res.get("needs_downgrade_confirm", false)):
 					_pending_downgrade_hex = selected_hex
 					downgrade_dialog.dialog_text = "Assigning %s trained Specialist%s to this Normal slot will PERMANENTLY DOWNGRADE them into Normal %s.\n\nProceed?" % [
 						step_str, "" if p_scale == 1 else "s", state.population.get_unit_noun(1).to_lower()
@@ -2265,7 +2271,10 @@ func _refresh_hex_inspector() -> void:
 			btn_u.text = "-Unassign" if p_scale == 1 else "-%s" % step_str
 			btn_u.disabled = state.in_shop_phase
 			ThemeFactory.apply_button_style(btn_u, "stone")
-			btn_u.pressed.connect(func(): state.unassign_human(selected_hex))
+			btn_u.pressed.connect(func():
+				if state.unassign_human(selected_hex) and sfx != null:
+					sfx.play("unassign", 0.03)
+			)
 			hex_staff_box.add_child(btn_u)
 
 	var dec_info := state.get_decommission_refund(selected_hex)
@@ -2295,12 +2304,12 @@ func _refresh_hex_inspector() -> void:
 				var dres := state.decommission_tile(target_c)
 				if bool(dres.get("ok", false)):
 					if sfx != null:
-						sfx.play("build", 0.16)
+						sfx.play("salvage", 0.04)
 			else:
 				_pending_decommission_hex = target_c
 				_decommission_confirm_timer = 4.0
 				if sfx != null:
-					sfx.play("click", 0.12)
+					sfx.play("click", 0.03)
 				_on_tile_event_triggered("CONFIRM SALVAGE", "Click again within 4s to dismantle %s (+%d %s · 0 AP)." % [String(dec_info["card_name"]), mat_ref, String(prof_d["mat_short"])], "warn")
 				_refresh_hex_inspector()
 		)
@@ -4348,7 +4357,7 @@ func _build_ui() -> void:
 			return
 		var res := state.recycle_all_obsolete_in_hand()
 		if bool(res.get("ok", false)) and sfx != null:
-			sfx.play("discover", 0.20)
+			sfx.play("salvage", 0.04)
 	)
 	add_child(salvage_all_btn)
 
@@ -5642,8 +5651,9 @@ func _refresh_deck_modal() -> void:
 		)
 		deck_tabs_box.add_child(btn)
 
-	# Analyze active deck composition & Era Modernity curve!
+	# Analyze active deck composition, Era Modernity curve & AT-RISK Horizon Threat Counters!
 	var all_active := state.deck.get_all_deck_cards()
+	var proj_ctx := state.get_projected_threat_context()
 	var cnt_struct := 0
 	var cnt_policy := 0
 	var cnt_counter := 0
@@ -5651,6 +5661,7 @@ func _refresh_deck_modal() -> void:
 	var cnt_burden := 0
 	var cnt_outdated := 0
 	var cnt_modern := 0
+	var cnt_threat_answers := 0
 	for cid_all in all_active:
 		var c_all := state.data.get_card(cid_all)
 		var ct_all := String(c_all.get("type", "STRUCTURE"))
@@ -5664,6 +5675,8 @@ func _refresh_deck_modal() -> void:
 			cnt_outdated += 1
 		elif ct_all != "BURDEN":
 			cnt_modern += 1
+		if not state.get_card_threat_counter_tags(c_all, proj_ctx).is_empty():
+			cnt_threat_answers += 1
 
 	if deck_summary_row != null:
 		for ch in deck_summary_row.get_children():
@@ -5673,6 +5686,8 @@ func _refresh_deck_modal() -> void:
 			{"id": "structure", "label": "Structures (%d)" % cnt_struct, "style": "stone"},
 			{"id": "action", "label": "Policies & Counters (%d)" % (cnt_policy + cnt_counter), "style": "stone"},
 		]
+		if cnt_threat_answers > 0:
+			filters.append({"id": "threat_counter", "label": "★ Counters (%d)" % cnt_threat_answers, "style": "emerald"})
 		if cnt_relic > 0:
 			filters.append({"id": "relic", "label": "★ Relics (%d)" % cnt_relic, "style": "stone"})
 		if cnt_outdated > 0:
@@ -5689,6 +5704,8 @@ func _refresh_deck_modal() -> void:
 			ThemeFactory.apply_button_style(fbtn, "gold" if _deck_modal_filter == fid else String(flt["style"]))
 			if fid == "outdated":
 				fbtn.tooltip_text = "Filter to cards from earlier Ages — recycle them in Hand for 0 AP (+Materials & +5%% GA)!"
+			elif fid == "threat_counter":
+				fbtn.tooltip_text = "Filter to cards in your deck that directly counter a currently visible AT-RISK Extinction Horizon threat!"
 			fbtn.pressed.connect(func():
 				_deck_modal_filter = fid
 				_refresh_deck_modal()
@@ -5737,11 +5754,16 @@ func _refresh_deck_modal() -> void:
 		tail_lbl.add_theme_color_override("font_color", Color(0.98, 0.64, 0.54) if cnt_burden > 0 else (Color(0.96, 0.80, 0.42) if cnt_outdated > 0 else Color(0.56, 0.96, 0.72)))
 		deck_curve_bar.add_child(tail_lbl)
 
+	var dfc := state.get_draw_pile_forecast()
+	var fc_tail := "  ·  Next Dawn: Draw %d/%d" % [int(dfc["next_draw"]), int(dfc["max_hand"])]
+	if int(dfc["counter_cards"]) > 0:
+		fc_tail += " (★ %d%% AT-RISK Counter odds)" % int(dfc["counter_draw_pct"])
+
 	var entries: Array = [] # Array of {cid: String, zone: String}
 	match _deck_modal_tab:
 		"full":
-			deck_subtitle_lbl.text = "Full Active Deck (%d cards across Draw, Hand & Discard — excludes %d Burned cards). Click any card to enlarge." % [
-				full_count, state.deck.exhaust_pile.size()
+			deck_subtitle_lbl.text = "Full Active Deck (%d cards — excludes %d Burned)%s. Click any card to enlarge." % [
+				full_count, state.deck.exhaust_pile.size(), fc_tail
 			]
 			for cid in state.deck.draw_pile:
 				entries.append({"cid": cid, "zone": "DRAW"})
@@ -5757,7 +5779,7 @@ func _refresh_deck_modal() -> void:
 				return na < nb
 			)
 		"draw":
-			deck_subtitle_lbl.text = "Draw Pile (%d cards) — Sorted alphabetically so exact top-of-deck order stays hidden. Click any card to enlarge." % state.deck.draw_pile.size()
+			deck_subtitle_lbl.text = "Draw Pile (%d cards, alphabetical)%s. Click any card to enlarge." % [state.deck.draw_pile.size(), fc_tail]
 			var sorted_draw: Array[String] = state.deck.draw_pile.duplicate()
 			sorted_draw.sort_custom(func(a: String, b: String) -> bool:
 				return String(state.data.get_card(a).get("name", a)) < String(state.data.get_card(b).get("name", b))
@@ -5784,6 +5806,7 @@ func _refresh_deck_modal() -> void:
 			match _deck_modal_filter:
 				"structure": keep = (ft == "STRUCTURE")
 				"action": keep = (ft == "POLICY" or ft == "COUNTERMEASURE")
+				"threat_counter": keep = not state.get_card_threat_counter_tags(fc, proj_ctx).is_empty()
 				"relic": keep = (ft == "RELIC")
 				"outdated": keep = (ft != "RELIC" and ft != "BURDEN" and fage < state.current_age)
 				"burden": keep = (ft == "BURDEN")
@@ -5806,6 +5829,16 @@ func _refresh_deck_modal() -> void:
 		var slot := VBoxContainer.new()
 		slot.add_theme_constant_override("separation", 4)
 		deck_cards_grid.add_child(slot)
+
+		var c_tags := state.get_card_threat_counter_tags(card, proj_ctx)
+		if not c_tags.is_empty():
+			var c_pill := ThemeFactory.make_chip("★ COUNTERS: " + c_tags[0], Color(0.08, 0.24, 0.16, 0.94), Color(0.42, 0.96, 0.68, 0.85), Color(0.78, 1.0, 0.86), 9, 6, 2)
+			c_pill.custom_minimum_size = Vector2(0, 20)
+			slot.add_child(c_pill)
+		elif cnt_threat_answers > 0:
+			var pad := Control.new()
+			pad.custom_minimum_size = Vector2(0, 20)
+			slot.add_child(pad)
 
 		var cw := CardWidget.new()
 		cw.setup(-1, card, false, true, 99, {}, state.data, state.population.cohort_scale, state.current_age)

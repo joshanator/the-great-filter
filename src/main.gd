@@ -103,6 +103,11 @@ func _ready() -> void:
 	state.tech_discovered.connect(func(_t: Dictionary, eureka: bool, _by: String): sfx.play("eureka" if eureka else "discover"))
 	state.milestone_unlocked.connect(func(_title: String, _ep: int): sfx.play("milestone"))
 	state.deck_reshuffled.connect(func(_cnt: int): sfx.play("card"))
+	state.dilemma_triggered.connect(func(_d: Dictionary): sfx.play("dilemma", 0.02))
+	state.vfx_event_triggered.connect(func(_c: Vector2i, kind: String):
+		if kind == "defense_beam" or kind == "safeguard" or kind == "countermeasure":
+			sfx.play("shield", 0.03)
+	)
 	state.tile_event_triggered.connect(func(_t: String, _m: String, sev: String): sfx.play("danger" if sev == "danger" else "eureka"))
 	state.age_zoomed_out.connect(func(_a: int, _b: Dictionary): sfx.play("era"))
 	state.dramatic_event_triggered.connect(func(kind: String, _t: String, _s: String):

@@ -3498,6 +3498,9 @@ func get_card_threat_counter_tags(card: Dictionary, proj_ctx_override: Dictionar
 	var c_targets: Array = card.get("counter_targets", [])
 	var warmth_ok := is_warmth_relevant()
 
+	var generic_matched: Array[String] = []
+	var has_delay_all := int(eff.get("delay_all_threats", 0)) > 0
+
 	for inst in horizon.active_threats:
 		var disp := horizon.get_display_window(inst, clarity)
 		if bool(disp.get("hidden", false)):
@@ -3510,49 +3513,54 @@ func get_card_threat_counter_tags(card: Dictionary, proj_ctx_override: Dictionar
 
 		var tid := String(inst.get("id", ""))
 		var tname := String(inst.get("name", tid))
-		var helps := false
-
-		if tid in c_targets or int(eff.get("delay_all_threats", 0)) > 0:
-			helps = true
+		var direct := (tid in c_targets)
 
 		var thresh: Dictionary = inst.get("threshold", {})
 		var ttype := "resource" if tid == "starvation_cascade" else String(thresh.get("type", ""))
 		var tkey := "food" if tid == "starvation_cascade" else String(thresh.get("key", ""))
 
-		if not helps and ttype == "defense":
+		if not direct and ttype == "defense":
 			for df in ["threat_defense", "defense_bonus", "defends"]:
 				var td: Dictionary = card.get(df, {})
 				if int(td.get(tkey, 0)) > 0 or int(td.get(tid, 0)) > 0:
-					helps = true
+					direct = true
 					break
-		elif not helps and ttype == "resource":
+		elif not direct and ttype == "resource":
 			if tkey == "warmth":
 				if warmth_ok and (int(yields.get("warmth", 0)) > 0 or int(card.get("warmth_bonus", 0)) > 0 or int(card.get("warmth_passive", 0)) > 0 or int(eff.get("turn_warmth", 0)) > 0 or int(eff.get("warmth", 0)) > 0):
-					helps = true
+					direct = true
 			elif tkey == "food":
 				if int(yields.get("food", 0)) > 0 or int(eff.get("food", 0)) > 0:
-					helps = true
+					direct = true
 			elif tkey == "materials":
 				if int(yields.get("materials", 0)) > 0 or int(eff.get("materials", 0)) > 0:
-					helps = true
-		elif not helps and ttype == "climate_max":
+					direct = true
+		elif not direct and ttype == "climate_max":
 			if int(card.get("carbon_per_turn", 0)) < 0 or int(eff.get("climate_cool", 0)) > 0:
-				helps = true
+				direct = true
 			else:
 				for df in ["threat_defense", "defense_bonus", "defends"]:
 					var td2: Dictionary = card.get(df, {})
 					if int(td2.get("climate_tipping", 0)) > 0 or int(td2.get("coal_smog", 0)) > 0 or int(td2.get("ozone_collapse", 0)) > 0:
-						helps = true
+						direct = true
 						break
-		elif not helps and ttype == "ai_aligned":
+		elif not direct and ttype == "ai_aligned":
 			if int(card.get("alignment_output", 0)) > 0 or int(eff.get("alignment_boost", 0)) > 0:
-				helps = true
-		elif not helps and ttype == "population":
+				direct = true
+		elif not direct and ttype == "population":
 			if int(card.get("housing", card.get("housing_cap", 0))) > 0 or int(yields.get("food", 0)) > 0 or int(eff.get("spawn_normal", 0)) > 0:
-				helps = true
+				direct = true
 
-		if helps and not (tname in matched):
-			matched.append(tname)
+		if direct:
+			if not (tname in matched):
+				matched.append(tname)
+		elif has_delay_all:
+			if not (tname in generic_matched):
+				generic_matched.append(tname)
+
+	for gn in generic_matched:
+		if not (gn in matched):
+			matched.append(gn)
 
 	return matched
 

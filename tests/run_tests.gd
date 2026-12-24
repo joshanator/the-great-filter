@@ -2552,6 +2552,18 @@ func _init() -> void:
 	if FileAccess.file_exists("user://test_iter22_save.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter22_save.json"))
 
+	# 7aq. Iteration 23 — Complete 20-Stream Acoustic SFX Suite (assign, unassign, salvage, shield, dilemma) & Pitch Calibration!
+	var sfx23 := SfxManager.new()
+	sfx23._ready()
+	var req_sfx := ["click", "hover", "card", "assign", "unassign", "salvage", "shield", "dilemma", "build", "buy", "harvest", "discover", "eureka", "golden", "era", "milestone", "warn", "danger", "dna", "victory"]
+	var missing_sfx: Array[String] = []
+	for sid in req_sfx:
+		if not sfx23._streams.has(sid):
+			missing_sfx.append(sid)
+	_assert(missing_sfx.is_empty() and sfx23._streams.size() >= 20,
+		"SfxManager synthesizes all %d tactile acoustic SFX streams (including assign, unassign, salvage, shield & dilemma; 0 missing)!" % sfx23._streams.size())
+	sfx23.free()
+
 	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD, GenomeUI, SettingsModal, CodexModal & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script
 	var hud_script := load("res://src/ui/main_hud.gd") as Script
