@@ -1860,12 +1860,17 @@ func _init() -> void:
 	var sfx7_script := preload("res://src/audio/sfx_manager.gd")
 	var sfx7: SfxManager = sfx7_script.new()
 	sfx7._ready()
-	var has_all_moods: bool = sfx7._amb_streams.has("cosmic") and sfx7._amb_streams.has("dawn") and sfx7._amb_streams.has("industrial") and sfx7._amb_streams.has("orbital")
-	var loop_ok: bool = (sfx7._amb_streams["orbital"] as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_FORWARD
+	var lazy_boot_ok: bool = sfx7._amb_streams.is_empty()
+	var w_cos := sfx7.get_ambient_stream("cosmic")
+	var w_dwn := sfx7.get_ambient_stream("dawn")
+	var w_ind := sfx7.get_ambient_stream("industrial")
+	var w_orb := sfx7.get_ambient_stream("orbital")
+	var has_all_moods: bool = w_cos != null and w_dwn != null and w_ind != null and w_orb != null
+	var loop_ok: bool = w_orb != null and w_orb.loop_mode == AudioStreamWAV.LOOP_FORWARD and w_orb.mix_rate == SfxManager.AMB_SAMPLE_RATE
 	sfx7.apply_settings(sm7_rel)
 	sfx7.set_ambient_mood("orbital")
-	_assert(has_all_moods and loop_ok and sfx7._current_mood == "orbital",
-		"SfxManager synthesizes all 4 seamless LOOP_FORWARD Era Ambient Soundscapes (cosmic, dawn, industrial, orbital)!")
+	_assert(lazy_boot_ok and has_all_moods and loop_ok and sfx7._current_mood == "orbital",
+		"SfxManager defers ambient synthesis lazily off boot & builds all 4 seamless LOOP_FORWARD Era beds!")
 	sfx7.free()
 	var cw_rel := CardWidget.new()
 	cw_rel.setup(-1, data.get_card("relic_first_flame"), false, true, 99, {}, data, 1)
@@ -2028,6 +2033,28 @@ func _init() -> void:
 		"Smart End-Turn Guard warns when an AT-RISK Threat strikes NEXT TURN (ETA 1) with AP remaining!")
 	if FileAccess.file_exists("user://test_iter10_save.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter10_save.json"))
+
+	# 7ae. Iteration 11 — 3D Planet Earth Orbital Satellite & Interplanetary Spacecraft Fleet!
+	var fleet9 := HexMeshFactory.create_globe_orbital_fleet(HexMap.GLOBE_RADIUS, 9)
+	var f9a := fleet9.get_node_or_null("OrbitalFleetA")
+	var f9b := fleet9.get_node_or_null("OrbitalFleetB")
+	var f9_cnt := 0
+	if f9a != null and f9a.get_child_count() > 0:
+		f9_cnt += (f9a.get_child(0) as MultiMeshInstance3D).multimesh.instance_count
+	if f9b != null and f9b.get_child_count() > 0:
+		f9_cnt += (f9b.get_child(0) as MultiMeshInstance3D).multimesh.instance_count
+	_assert(f9a != null and f9b != null and f9_cnt == 22,
+		"Age 9 3D Planet Earth spawns 2 counter-inclined Orbital Satellite shells (22 craft, 2 MultiMeshes)!")
+	var fleet11 := HexMeshFactory.create_globe_orbital_fleet(HexMap.GLOBE_RADIUS, 11)
+	var f11_cnt := 0
+	for sh_n in ["OrbitalFleetA", "OrbitalFleetB"]:
+		var sn := fleet11.get_node_or_null(sh_n)
+		if sn != null and sn.get_child_count() > 0:
+			f11_cnt += (sn.get_child(0) as MultiMeshInstance3D).multimesh.instance_count
+	_assert(f11_cnt == 36,
+		"Age 11+ Interplanetary Planet Earth upgrades Orbital Fleet to 36 cyan-gold deep-space vessels!")
+	fleet9.free()
+	fleet11.free()
 
 	# 8. Smoke-load scenes/main.tscn & verify src/main.gd compiles cleanly!
 	var main_script := load("res://src/main.gd") as Script

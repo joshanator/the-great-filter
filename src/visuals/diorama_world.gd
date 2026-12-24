@@ -350,7 +350,9 @@ func _sync_orbital_ring() -> void:
 	var age_data := state.data.get_age(state.current_age)
 	var want_ring := bool(age_data.get("orbital_ring", false))
 	var want_dyson := bool(age_data.get("dyson_halo", false))
-	var key := "%s_%s_%s" % [str(state.hex_map.is_globe), str(want_ring), str(want_dyson)]
+	var want_fleet := state.hex_map.is_globe and state.current_age >= 9
+	var fleet_tier := 2 if state.current_age >= 11 else (1 if want_fleet else 0)
+	var key := "%s_%s_%s_%d" % [str(state.hex_map.is_globe), str(want_ring), str(want_dyson), fleet_tier]
 	if _orbital_ring_key == key:
 		return
 	_orbital_ring_key = key
@@ -361,6 +363,8 @@ func _sync_orbital_ring() -> void:
 			orbital_ring_root.add_child(HexMeshFactory.create_globe_orbital_ring(HexMap.GLOBE_RADIUS, want_dyson))
 		else:
 			orbital_ring_root.add_child(HexMeshFactory.create_orbital_dyson_ring(state.hex_map.radius))
+	if want_fleet:
+		orbital_ring_root.add_child(HexMeshFactory.create_globe_orbital_fleet(HexMap.GLOBE_RADIUS, state.current_age))
 
 
 func sync_visuals() -> void:
@@ -766,7 +770,15 @@ func _process(delta: float) -> void:
 
 	cam_distance = lerpf(cam_distance, target_cam_distance, delta * 5.0)
 	if orbital_ring_root != null and orbital_ring_root.get_child_count() > 0:
-		orbital_ring_root.rotation.y += delta * 0.14
+		orbital_ring_root.rotation.y += delta * 0.10
+		var fleet: Node3D = orbital_ring_root.get_node_or_null("OrbitalFleet")
+		if fleet != null:
+			var fa: Node3D = fleet.get_node_or_null("OrbitalFleetA")
+			var fb: Node3D = fleet.get_node_or_null("OrbitalFleetB")
+			if fa != null:
+				fa.rotate_object_local(Vector3.UP, delta * 0.24)
+			if fb != null:
+				fb.rotate_object_local(Vector3.UP, -delta * 0.19)
 	if globe and globe_atmo_root != null and globe_atmo_root.get_child_count() > 0:
 		var cl: Node3D = globe_atmo_root.get_child(0).get_node_or_null("CloudLayer")
 		if cl != null:

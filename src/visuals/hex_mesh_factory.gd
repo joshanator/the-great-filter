@@ -991,6 +991,56 @@ static func create_globe_orbital_ring(globe_radius: float = 5.4, is_dyson: bool 
 	return root
 
 
+static func create_globe_orbital_fleet(globe_radius: float = 5.4, age: int = 9) -> Node3D:
+	## Two counter-inclined low-draw-call MultiMesh orbital shells of sunlit satellites (Ages 9-10)
+	## evolving into radiant cyan-gold interplanetary vessels & light-sails (Ages 11-12)!
+	var root := Node3D.new()
+	root.name = "OrbitalFleet"
+	var is_inter := age >= 11
+	var cnt_a := 18 if is_inter else 12
+	var cnt_b := 18 if is_inter else 10
+	var craft_mesh := BoxMesh.new()
+	craft_mesh.size = Vector3(0.24, 0.05, 0.08) if is_inter else Vector3(0.18, 0.045, 0.065)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.vertex_color_use_as_albedo = true
+
+	for shell_idx in range(2):
+		var shell := Node3D.new()
+		shell.name = "OrbitalFleetA" if shell_idx == 0 else "OrbitalFleetB"
+		shell.rotation_degrees = Vector3(24.0, 0.0, 14.0) if shell_idx == 0 else Vector3(-36.0, 18.0, -22.0)
+		var cnt := cnt_a if shell_idx == 0 else cnt_b
+		var r_base := globe_radius + (0.82 if shell_idx == 0 else 1.08)
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.instance_count = cnt
+		mm.mesh = craft_mesh
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 20269901 + shell_idx * 1337 + age * 17
+		for i in range(cnt):
+			var ang := float(i) * (TAU / float(cnt)) + rng.randf_range(-0.14, 0.14)
+			var r := r_base + rng.randf_range(-0.07, 0.09)
+			var y_off := rng.randf_range(-0.22, 0.22)
+			var pos := Vector3(cos(ang) * r, y_off, sin(ang) * r)
+			var tangent := Vector3(-sin(ang), 0.0, cos(ang)).normalized()
+			var up_v := pos.normalized()
+			var right_v := tangent.cross(up_v).normalized()
+			var b := Basis(tangent, up_v, right_v)
+			var sc := rng.randf_range(0.85, 1.35)
+			mm.set_instance_transform(i, Transform3D(b.scaled(Vector3.ONE * sc), pos))
+			var col := Color(0.75, 1.25, 1.42) if (i % 2 == 0) else Color(1.38, 1.12, 0.48)
+			if not is_inter:
+				col = Color(0.92, 1.08, 1.28) if (i % 3 != 0) else Color(0.45, 1.15, 1.38)
+			mm.set_instance_color(i, col)
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.material_override = mat
+		shell.add_child(mmi)
+		root.add_child(shell)
+	return root
+
+
 static func create_synergy_arc_mesh(p_start: Vector3, p_end: Vector3, up_vec: Vector3 = Vector3.UP) -> Node3D:
 	# Glowing golden quadratic Bezier energy arc connecting synergistic neighboring hexes during placement preview!
 	var root := Node3D.new()

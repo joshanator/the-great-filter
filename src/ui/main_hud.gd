@@ -169,6 +169,7 @@ var _deck_modal_tab: String = "full"
 var soul_modal: PanelContainer
 var soul_title_lbl: Label
 var soul_sub_lbl: Label
+var soul_timeline_box: HBoxContainer
 var soul_ethos_box: VBoxContainer
 var soul_doctrines_box: HFlowContainer
 var soul_geniuses_box: VBoxContainer
@@ -4498,6 +4499,15 @@ func _build_modals() -> void:
 	)
 	sm_hdr_row.add_child(prologue_btn)
 
+	# 12-Era Civilization Journey Timeline Strip (click any reached Age to re-read its poetic Era Prologue!)
+	var timeline_panel := PanelContainer.new()
+	timeline_panel.name = "SoulEraTimelinePanel"
+	timeline_panel.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(Color(0.045, 0.052, 0.072, 0.94), Color(0.52, 0.46, 0.30, 0.40), 7, 10, 6))
+	smv.add_child(timeline_panel)
+	soul_timeline_box = HBoxContainer.new()
+	soul_timeline_box.add_theme_constant_override("separation", 4)
+	timeline_panel.add_child(soul_timeline_box)
+
 	# Upper split: Ethos & Doctrines (left) | Living Named Geniuses & Auras (right)
 	var sm_top := HBoxContainer.new()
 	sm_top.add_theme_constant_override("separation", 12)
@@ -5289,15 +5299,59 @@ func _refresh_soul_modal() -> void:
 	var age_data := state.data.get_age(state.current_age)
 	var prof := state.get_era_resource_profile()
 	soul_title_lbl.text = state.get_civilization_title()
-	soul_sub_lbl.text = "Age %d — %s  ·  Birthplace: %s  ·  Turn %d  ·  Era Resources: %s, %s, %s" % [
+	soul_sub_lbl.text = "Age %d — %s  ·  Birthplace: %s  ·  Seed: %s  ·  Turn %d  ·  Resources: %s, %s, %s" % [
 		state.current_age,
 		String(age_data.get("name", "Dawn Age")),
 		String(state.current_region.get("name", "Earth")),
+		state.get_seed_display_text(),
 		state.turn_number,
 		String(prof["food_name"]),
 		String(prof["mat_name"]),
 		String(prof["ins_name"]),
 	]
+
+	if soul_timeline_box != null:
+		for ch in soul_timeline_box.get_children():
+			ch.queue_free()
+		var age_turn_map: Dictionary = {1: 1}
+		for ent in state.soul.chronicle:
+			var ea := int(ent.get("age", 1))
+			var et := int(ent.get("turn", 1))
+			if not age_turn_map.has(ea) or et < int(age_turn_map[ea]):
+				age_turn_map[ea] = et
+		var civ_t_now := state.get_civilization_title()
+		for aid in range(1, 13):
+			var ad := state.data.get_age(aid)
+			var aname := String(ad.get("name", "Age %d" % aid))
+			var reached := aid <= state.current_age
+			var is_cur := aid == state.current_age
+			var eb := Button.new()
+			eb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			eb.custom_minimum_size = Vector2(0, 26)
+			eb.add_theme_font_size_override("font_size", 10)
+			if is_cur:
+				eb.text = "★ A%d" % aid
+				ThemeFactory.apply_button_style(eb, "gold")
+			elif reached:
+				eb.text = "✓ A%d" % aid
+				ThemeFactory.apply_button_style(eb, "emerald")
+			else:
+				eb.text = "A%d" % aid
+				ThemeFactory.apply_button_style(eb, "ghost")
+				eb.disabled = true
+			var t_str := (" (Entered Turn %d)" % int(age_turn_map[aid])) if age_turn_map.has(aid) else (" (Current Era)" if is_cur else " (Upcoming Era)")
+			var earth_tag := " · 3D Planet Earth" if aid >= 9 else ""
+			eb.tooltip_text = "Age %d — %s%s%s%s" % [
+				aid, aname, t_str, earth_tag,
+				"\nClick to re-read this Era's Awakening Prologue!" if reached else ""
+			]
+			if reached:
+				var cap_aid := aid
+				var cap_civ := civ_t_now
+				eb.pressed.connect(func():
+					open_era_vignette(CivilizationSoul.get_era_vignette(cap_aid, cap_civ))
+				)
+			soul_timeline_box.add_child(eb)
 
 	for ch in soul_ethos_box.get_children():
 		ch.queue_free()
