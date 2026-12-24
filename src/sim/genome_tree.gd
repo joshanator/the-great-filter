@@ -62,6 +62,37 @@ func can_purchase(node_id: String) -> bool:
 	return can_afford_node(node_id)
 
 
+func get_affordable_unlocks(limit: int = 3) -> Array:
+	## Returns unlocked, non-maxed DNA upgrades affordable with current EP, prioritizing new traits & lowest cost!
+	var out: Array = []
+	if data == null or save == null:
+		return out
+	for n in data.genome_nodes:
+		var nid := String(n["id"])
+		if not can_afford_node(nid):
+			continue
+		var rank := get_rank(nid)
+		var max_r := int(n.get("max_rank", 1))
+		var cost := get_next_cost(nid)
+		out.append({
+			"id": nid,
+			"name": String(n.get("name", nid)),
+			"cost": cost,
+			"is_new": rank == 0,
+			"next_rank": rank + 1,
+			"max_rank": max_r,
+			"description": String(n.get("description", "")),
+		})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if bool(a["is_new"]) != bool(b["is_new"]):
+			return bool(a["is_new"])
+		return int(a["cost"]) < int(b["cost"])
+	)
+	if limit > 0 and out.size() > limit:
+		return out.slice(0, limit)
+	return out
+
+
 func purchase(node_id: String) -> bool:
 	if not can_purchase(node_id):
 		return false

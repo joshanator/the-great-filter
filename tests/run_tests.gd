@@ -2223,6 +2223,23 @@ func _init() -> void:
 	if FileAccess.file_exists("user://test_iter14_save.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter14_save.json"))
 
+	# 7ai. Iteration 15 — Run-End Genome Unlock Preview & Full 20-Hotkey PC Controls Reference!
+	var save_i15 := SaveManager.new("user://test_iter15_save.json")
+	save_i15.reset_all()
+	var gt15 := GenomeTree.new(data, save_i15)
+	_assert(gt15.get_affordable_unlocks(3).is_empty(),
+		"GenomeTree.get_affordable_unlocks() returns empty when 0 EP are banked")
+	save_i15.evolution_points = 65
+	var aff_top3 := gt15.get_affordable_unlocks(3)
+	var aff_all := gt15.get_affordable_unlocks(0)
+	var sorted_ok := aff_top3.size() == 3 and aff_all.size() >= 3 and int(aff_top3[0]["cost"]) <= int(aff_top3[1]["cost"]) and int(aff_top3[1]["cost"]) <= int(aff_top3[2]["cost"]) and bool(aff_top3[0]["is_new"])
+	_assert(sorted_ok,
+		"GenomeTree.get_affordable_unlocks() returns prioritized new traits sorted by EP cost (%d total affordable at 65 EP)!" % aff_all.size())
+	_assert(SettingsModal.HOTKEYS.size() >= 20,
+		"SettingsModal.HOTKEYS documents all %d PC controls including F/R/V & Click Horizon Threat!" % SettingsModal.HOTKEYS.size())
+	if FileAccess.file_exists("user://test_iter15_save.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter15_save.json"))
+
 	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script
 	var hud_script := load("res://src/ui/main_hud.gd") as Script

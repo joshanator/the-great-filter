@@ -1,28 +1,28 @@
 # The Great Filter
 
-An incremental roguelike hex-map deckbuilder built in **Godot 4.3** for PC (Steam).
+An incremental roguelike hex-map deckbuilder built in **Godot 4.3** (`GL Compatibility`) for PC (Steam).
 
-Lead humanity from **Adam & Eve** on a randomized stylized 3D Earth valley through **9 Ages of real human history**—allocating **Normal citizens, trained Specialists, burn-on-discovery Named Geniuses, and Dependents** across evolving hex buildings while surviving overlapping existential threats on the **Extinction Horizon**. Every extinction converts your civilization's legacy into **Evolution Points (EP)** to sequence an interactive **3D Human Genome Double Helix** for future runs—until humanity reaches the **Post-Human Age** and transcends this dimension.
+Lead humanity from **Adam & Eve** across **12 complete Ages of real human history**—from Paleolithic campfires and Neolithic river canals to the Industrial Power Grid, Atomic Deterrence, **full 3D Planet Earth**, AI Alignment, Interplanetary Expansion, and **Post-Human Transcendence**. Allocate **Normal citizens, trained Specialists, Named Geniuses, and Dependents** across evolving 3D hex settlements while bracing against **53 escalating Extinction Horizon threats**. Every extinction converts your civilization's legacy into **Evolution Points (EP)** to sequence an interactive **3D Human Genome Double Helix** for future runs—until humanity constructs all 3 Kardashev-II Megaprojects and steps beyond 3D spacetime.
 
-## Milestone 1 (Playable Vertical Slice — Ages 1–2)
-- **Stylized 3D Earth Hex Diorama:** Procedural beveled hex island with elevation, animated water shader, waterfalls, creeping Ice Age frost, modular Lv 1–3 3D buildings, and bouncy animated tiny 3D humans (including glowing golden Named Geniuses).
-- **Powers-of-Ten Age Zoom-Out:** Transition seamlessly from the **19-hex Dawn Age Home Valley** (individual humans) to the **37-hex Agrarian Age Sub-Region** (`10x` Cohorts) while your starting settlement condenses into an **Origin Capital** with inherited bonuses.
-- **Deckbuilder + Sticky Allocation:** Persistent building cards that place, stack (`Lv 1 → 3`), or evolve older buildings; per-turn **Wealth Shop** with Reroll, Card Pruning & Freeze; free Age-Transition Reformation; sticky human allocation with an amber warning safeguard before downgrading a **Specialist → Normal**.
-- **Real Historical Achievements (18 Milestones in M1):** 9 Dawn Age + 9 Agrarian Age techs, 2-of-3 Keystone Age Advancement, Discipline-matched Genius burn-on-discovery Eureka bonuses.
-- **Extinction Horizon & 6-Vector Choice-Driven Risk Engine:** 12 early-era threats (Starvation, Apex Predators, Glacial Snap, Genetic Bottleneck, Flash Flood, Wildfire, Megadrought, Major Glaciation, Toba Supervolcano, Zoonotic Plague, Soil Salinization, Tribal Raids) weighted dynamically by your biome & building choices.
-- **Interactive 3D Human Genome Helix:** Rotatable glowing 3D DNA double-helix with 16 Milestone 1 DNA nodes across 4 strands + 2 Gold Hydrogen Bridges, persistent save/load, Extinction Archive first-discovery bonuses, and Steamworks abstraction (`src/platform/steam_bridge.gd`).
+## Key Features
+- **12 Historical Ages & Powers-of-Ten Scale:** Progress seamlessly from the 19-hex Paleolithic valley (`1x` individuals) through expanding regional dioramas (`10x` → `250K` metros) into a **92-tile 3D Goldberg Planet Earth Globe** (`10M` → `1B` cohorts) complete with clouds, city lights, orbiting LEO satellite fleets, and progressive **Dyson Swarm / Matrioshka Brain / Transcendence Conduit** orbital rings.
+- **170 Real Historical Technologies:** Branching era tech tree with **Genius Breakthrough Walls** (spend Named Geniuses for `+1` chip or `+2` discipline-matched **Eureka**), **Historical Knowledge Diffusion** on past-era walls, clickable Card Unlock previews, and automatic Prototype Blueprints on new structure inventions.
+- **Tactical Deckbuilder + Sticky Allocation:** Hand-crafted cards with era-authentic stats, overlapping fan rack, **Deck Viewer** with quick-filters and **Era Health** modernity bar, **0-AP Batch Obsolete Salvage**, Building-to-Building Hex Adjacency Synergies with 3D energy arcs, and sticky staffing with permanent Specialist-to-Normal downgrade confirmation.
+- **53 Extinction Horizon Threats & Interactive 3D Map Scan:** Live readiness meters (`READY` vs `AT RISK`), multi-turn Cataclysms with 3D atmospheric Snow / Volcanic Ash / Plague particle fields, hoverable threat highlighting (Cyan counters · Amber unstaffed · Crimson hazards), and **1-click Threat Camera Focus**.
+- **5 Earth Cradles, Great Filter Ascension Tiers I–IV & Shareable Seeds:** Choose from 5 historic starting cradles (*East African Rift*, *Mesopotamian Bend*, *Aegean & Levant*, *Yellow River*, *Andean Highlands*), climb **Filter I–IV** ascension difficulties, share deterministic **Run Seeds**, or play the global UTC **Daily Earth Challenge**.
+- **Interactive 3D Human Genome Double Helix & Steam Progression:** Rotatable 3D DNA helix meta-tree with Ready filter & active bonuses readout, 4-tab **Extinction Archive & Codex** (including **Hall of Civilizations**, **Chronicle of Science**, and **12 Steam Achievements**), multi-profile Save/Load, **Procedural Era Ambient Soundscapes**, and Steamworks bridge (`src/platform/steam_bridge.gd`).
 
 ## Running Locally
 1. Install **Godot 4.3+** (Standard edition).
 2. Open `project.godot` in Godot and press **F5** (Play).
 
-## Running Automated Headless Simulation Tests
+## Running Automated Headless Simulation Tests (365+ Assertions)
 ```bash
-godot4 --headless --path . --script res://tests/run_tests.gd
+godot4 --headless --audio-driver Dummy --path . -s res://tests/run_tests.gd
 ```
 
 ## Design Documentation
-See `docs/` for the full living design suite:
+See `docs/` for the living design suite:
 - `docs/game_design_document.md`
 - `docs/design_tech_tree.md`
 - `docs/design_extinction_horizon.md`

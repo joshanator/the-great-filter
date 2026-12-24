@@ -267,6 +267,17 @@ func _unhandled_input(event: InputEvent) -> void:
 					_refresh_hex_inspector()
 				return
 
+			# Toggle-close hotkeys for T (Tech Tree), K (Civilization Soul), V (Deck Viewer) even while open!
+			if ke.keycode == KEY_T and tech_modal != null and tech_modal.visible:
+				tech_modal.visible = false
+				return
+			if ke.keycode == KEY_K and soul_modal != null and soul_modal.visible:
+				soul_modal.visible = false
+				return
+			if ke.keycode == KEY_V and deck_modal != null and deck_modal.visible:
+				deck_modal.visible = false
+				return
+
 			# Quick HUD toggle & power-user hotkeys when no modal blocks input (WASD/QE kept free for 3D camera!)
 			var any_modal := (
 				(card_inspect_backdrop != null and card_inspect_backdrop.visible)
@@ -302,6 +313,21 @@ func _unhandled_input(event: InputEvent) -> void:
 						_apply_panel_toggles()
 					KEY_K:
 						open_soul_chronicle()
+					KEY_V:
+						_open_deck_viewer("full")
+					KEY_F:
+						if state != null and state.run_active and not state.in_shop_phase and not state.awaiting_reformation:
+							var cnt_as := state.auto_staff_idle()
+							if cnt_as > 0:
+								if sfx != null:
+									sfx.play("assign")
+								_on_tile_event_triggered("AUTO-STAFFED", "Assigned %d idle worker%s to open slots!" % [cnt_as, "s" if cnt_as != 1 else ""], "good")
+					KEY_R:
+						if state != null and state.run_active and not state.in_shop_phase and not state.awaiting_reformation:
+							if int(state.get_obsolete_hand_summary()["count"]) > 0:
+								var rres := state.recycle_all_obsolete_in_hand()
+								if bool(rres.get("ok", false)) and sfx != null:
+									sfx.play("discover", 0.20)
 					KEY_T:
 						if state != null and not state.in_shop_phase and state.run_active:
 							tech_modal.visible = true
@@ -2963,7 +2989,21 @@ func _on_run_ended(summary: Dictionary) -> void:
 	if new_asc > 0:
 		var uinfo := GameState.get_ascension_info(new_asc)
 		txt += "\n[color=#38bdf8]★ NEW DIFFICULTY UNLOCKED: %s! ★[/color]" % String(uinfo["name"]).to_upper()
-	txt += "\n[font_size=22][color=#fde047]TOTAL EARNED: +%d EVOLUTION POINTS[/color][/font_size][/center]" % int(summary["total_ep_earned"])
+	txt += "\n[font_size=22][color=#fde047]TOTAL EARNED: +%d EVOLUTION POINTS[/color][/font_size]" % int(summary["total_ep_earned"])
+	if state != null and state.genome != null:
+		var all_aff := state.genome.get_affordable_unlocks(0)
+		var ep_now := state.save.evolution_points if state.save != null else 0
+		if not all_aff.is_empty():
+			var top_aff := all_aff.slice(0, mini(3, all_aff.size()))
+			var aff_parts: Array[String] = []
+			for u in top_aff:
+				var r_tag := "NEW" if bool(u["is_new"]) else ("R%d" % int(u["next_rank"]))
+				aff_parts.append("[color=#a7f3d0]◆ %s[/color] (%d EP · %s)" % [String(u["name"]), int(u["cost"]), r_tag])
+			var more_str := ("  ·  +%d more" % (all_aff.size() - top_aff.size())) if all_aff.size() > top_aff.size() else ""
+			txt += "\n\n[color=#67e8f9]★ READY TO SEQUENCE IN 3D GENOME (%d Available · Bank: %d EP):[/color]\n%s%s" % [
+				all_aff.size(), ep_now, "   ".join(aff_parts), more_str
+			]
+	txt += "[/center]"
 	summary_text.text = txt
 
 

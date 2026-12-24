@@ -21,9 +21,12 @@ var _suppress_signals: bool = false
 
 const HOTKEYS: Array = [
 	["1 – 9", "Arm / Play Card 1–9 in Hand"],
-	["Space", "End Turn (Protected if AP > 0)"],
-	["T", "Open Historical Tech Tree"],
-	["K", "Open Civilization Soul & Chronicle"],
+	["Space", "End Turn (Smart Misclick Guard)"],
+	["F", "Auto-Staff All Idle Workers"],
+	["R", "Salvage All Obsolete Hand Cards (0 AP)"],
+	["T", "Toggle Historical Tech Tree"],
+	["K", "Toggle Civilization Soul & Chronicle"],
+	["V", "Toggle Civilization Deck Viewer"],
 	["G", "Inspect 3D Human Genome Helix"],
 	["X", "Toggle 1 AP Era Actions Drawer"],
 	["H", "Toggle Extinction Horizon Panel"],
@@ -33,6 +36,7 @@ const HOTKEYS: Array = [
 	["W A S D / Arrows", "Pan Map (or Orbit 3D Earth)"],
 	["Q / E / Right-Drag", "Rotate 3D Camera Orbit"],
 	["Scroll Wheel", "Zoom 3D Diorama / Planet Earth"],
+	["Click Horizon Threat", "Fly 3D Camera to Counter / Hazard Tile"],
 	["Right-Click Card", "Inspect / Recycle Outdated Card"],
 	["F1", "Open Settings & Controls"],
 	["ESC", "Cancel Arm / Close Active Modal"],
