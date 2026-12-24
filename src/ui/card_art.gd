@@ -92,7 +92,9 @@ static func _resolve_curated_art_key(card: Dictionary) -> String:
 			return "art_posthuman_conduit"
 		if cid.contains("ai") or cid.contains("turing") or cid.contains("align") or cid.contains("neural"):
 			return "art_singularity_ai_safety"
-		if cid.contains("quantum") or cid.contains("photonic") or cid.contains("wafer") or cid.contains("silicon"):
+		if cid.contains("wafer") or cid.contains("silicon"):
+			return "art_atomic_cleanroom"
+		if cid.contains("quantum") or cid.contains("photonic"):
 			return "art_quantum_nexus"
 		if cid.contains("aslov") or cid.contains("compact") or cid.contains("treaty") or cid.contains("accord") or cid.contains("pax") or cid.contains("medici"):
 			return "art_counter_treaty"
@@ -100,7 +102,9 @@ static func _resolve_curated_art_key(card: Dictionary) -> String:
 			return "art_info_datacenter"
 		if cid.contains("elevator") or cid.contains("ring") or cid.contains("seed"):
 			return "art_interplanetary_elevator"
-		if cid.contains("dynamo") or cid.contains("steam") or cid.contains("watt") or cid.contains("engine") or cid.contains("rail"):
+		if cid.contains("dynamo"):
+			return "art_industrial_dynamo"
+		if cid.contains("steam") or cid.contains("watt") or cid.contains("engine") or cid.contains("rail"):
 			return "art_industrial_rail"
 		if cid.contains("bessemer"):
 			return "art_industrial_foundry"
@@ -167,13 +171,23 @@ static func _resolve_curated_art_key(card: Dictionary) -> String:
 		return "art_policy_charter"
 
 	# High-specificity Structure overrides across Eras
+	if cid.contains("amphitheater") or cid.contains("colosseum") or cid.contains("agora"):
+		return "art_classical_amphitheater"
 	if cid.contains("lighthouse"):
 		return "art_classical_lighthouse"
 	if cid.contains("guildhall") or cid.contains("guild") or cid.contains("clocktower"):
 		return "art_medieval_guildhall"
 	if cid.contains("shipyard") or cid.contains("oceanic"):
 		return "art_renaissance_caravel"
-	if cid.contains("nanofab") or cid.contains("synth_biosphere") or cid.contains("connectome") or cid.contains("molecular") or cid.contains("venus_aerostat"):
+	if cid.contains("turbine") or cid.contains("telegraph") or cid.contains("broadcast") or cid.contains("dynamo"):
+		return "art_industrial_dynamo"
+	if cid.contains("silicon_fab") or cid.contains("robotic_mega") or cid.contains("semiconductor"):
+		return "art_atomic_cleanroom"
+	if cid.contains("venus_aerostat") or cid.contains("aerostat"):
+		return "art_interplanetary_venus"
+	if cid.contains("penrose") or cid.contains("zero_point") or cid.contains("kugelblitz"):
+		return "art_posthuman_penrose"
+	if cid.contains("nanofab") or cid.contains("synth_biosphere") or cid.contains("connectome") or cid.contains("molecular"):
 		return "art_singularity_nanofab"
 	if cid.contains("matrioshka"):
 		return "art_posthuman_matrioshka"

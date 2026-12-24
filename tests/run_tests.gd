@@ -3574,6 +3574,25 @@ func _init() -> void:
 		if FileAccess.file_exists("user://test_iter51_save.json" + suf51):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter51_save.json" + suf51))
 
+	# 7bs. Iteration 52 — 5 More Bespoke Painterly Era Card Artworks (73 Total!) & Relic Routing!
+	var new_arts52: Array[String] = ["art_classical_amphitheater", "art_industrial_dynamo", "art_atomic_cleanroom", "art_interplanetary_venus", "art_posthuman_penrose"]
+	var miss_arts52: Array[String] = []
+	for ak52 in new_arts52:
+		if CardArt._get_card_texture(ak52) == null:
+			miss_arts52.append(ak52)
+	_assert(miss_arts52.is_empty(),
+		"All 5 new bespoke Era artworks load cleanly via CardArt._get_card_texture() (73 total artworks, missing: %s)!" % str(miss_arts52))
+
+	var r_amphi := CardArt._resolve_curated_art_key(data.get_card("grand_amphitheater"))
+	var r_dyn := CardArt._resolve_curated_art_key(data.get_card("turbine_station"))
+	var r_rel_dyn := CardArt._resolve_curated_art_key(data.get_card("relic_dynamo"))
+	var r_fab := CardArt._resolve_curated_art_key(data.get_card("silicon_fab"))
+	var r_rel_waf := CardArt._resolve_curated_art_key(data.get_card("relic_silicon_wafer"))
+	var r_venus := CardArt._resolve_curated_art_key(data.get_card("venus_aerostat"))
+	var r_pen := CardArt._resolve_curated_art_key(data.get_card("penrose_engine"))
+	_assert(r_amphi == "art_classical_amphitheater" and r_dyn == "art_industrial_dynamo" and r_rel_dyn == "art_industrial_dynamo" and r_fab == "art_atomic_cleanroom" and r_rel_waf == "art_atomic_cleanroom" and r_venus == "art_interplanetary_venus" and r_pen == "art_posthuman_penrose",
+		"All 5 landmark structures & Faraday/Wafer Relics route cleanly to their new bespoke paintings (%s | %s | %s | %s | %s)!" % [r_amphi, r_dyn, r_fab, r_venus, r_pen])
+
 
 	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD, GenomeUI, SettingsModal, CodexModal & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script
