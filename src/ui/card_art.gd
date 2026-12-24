@@ -118,7 +118,9 @@ static func _resolve_curated_art_key(card: Dictionary) -> String:
 			return "art_classical_aqueduct"
 		if cid.contains("alexandria") or cid.contains("library") or cid.contains("codex"):
 			return "art_classical_library"
-		if cid.contains("uluburun") or cid.contains("compass") or cid.contains("caravel") or cid.contains("trireme") or cid.contains("harbor"):
+		if cid.contains("compass") or cid.contains("caravel"):
+			return "art_renaissance_caravel"
+		if cid.contains("uluburun") or cid.contains("trireme") or cid.contains("harbor"):
 			return "art_classical_harbor"
 		if cid.contains("magna") or cid.contains("cathedral") or cid.contains("charter"):
 			return "art_medieval_cathedral"
@@ -148,6 +150,10 @@ static func _resolve_curated_art_key(card: Dictionary) -> String:
 	if ctype == "POLICY":
 		if age <= 2:
 			return "supply_forage" if cid.contains("forage") or cid.contains("harvest") or cid.contains("barter") else "spark_of_curiosity"
+		if cid.contains("guild") or cid.contains("merchant"):
+			return "art_medieval_guildhall"
+		if cid.contains("caravel") or cid.contains("maritime") or cid.contains("ocean") or cid.contains("voyage"):
+			return "art_renaissance_caravel"
 		if cid in ["lunar_mission"]:
 			return "art_interplanetary_lunar"
 		if cid in ["torchship_fleet", "deep_space_beacon"]:
@@ -161,6 +167,16 @@ static func _resolve_curated_art_key(card: Dictionary) -> String:
 		return "art_policy_charter"
 
 	# High-specificity Structure overrides across Eras
+	if cid.contains("lighthouse"):
+		return "art_classical_lighthouse"
+	if cid.contains("guildhall") or cid.contains("guild") or cid.contains("clocktower"):
+		return "art_medieval_guildhall"
+	if cid.contains("shipyard") or cid.contains("oceanic"):
+		return "art_renaissance_caravel"
+	if cid.contains("nanofab") or cid.contains("synth_biosphere") or cid.contains("connectome") or cid.contains("molecular") or cid.contains("venus_aerostat"):
+		return "art_singularity_nanofab"
+	if cid.contains("matrioshka"):
+		return "art_posthuman_matrioshka"
 	if cid.contains("hydro") or cid.contains("dam") or cid.contains("tidal") or cid.contains("desalin") or cid.contains("geotherm"):
 		return "art_industrial_hydro"
 	if cid.contains("lunar") or cid.contains("mass_driver") or cid.contains("asteroid") or cid.contains("mercury_mass"):
@@ -181,6 +197,8 @@ static func _resolve_curated_art_key(card: Dictionary) -> String:
 		"aqueduct":
 			return "art_classical_aqueduct"
 		"port":
+			if age >= 5 and age <= 7:
+				return "art_renaissance_caravel"
 			return "art_classical_harbor" if age <= 8 else "art_interplanetary_mars"
 		"castle":
 			return "art_medieval_citadel"
@@ -193,7 +211,7 @@ static func _resolve_curated_art_key(card: Dictionary) -> String:
 				return "clay_archive"
 			return "art_renaissance_observatory" if age <= 7 else "art_atomic_satellite"
 		"bank":
-			return "art_classical_library" if age <= 4 else "art_renaissance_press"
+			return "art_classical_library" if age <= 4 else "art_medieval_guildhall"
 		"university":
 			if age <= 5:
 				return "art_medieval_cathedral"
@@ -209,7 +227,7 @@ static func _resolve_curated_art_key(card: Dictionary) -> String:
 				return "art_industrial_rail"
 			if age <= 9:
 				return "art_industrial_foundry"
-			return "art_interplanetary_mars"
+			return "art_singularity_nanofab" if age == 10 else "art_interplanetary_mars"
 		"hospital":
 			return "art_industrial_hospital"
 		"biotech":
@@ -242,7 +260,9 @@ static func _resolve_curated_art_key(card: Dictionary) -> String:
 			return "art_atomic_satellite"
 		"dyson":
 			return "art_posthuman_dyson"
-		"matrioshka", "conduit":
+		"matrioshka":
+			return "art_posthuman_matrioshka"
+		"conduit":
 			return "art_posthuman_conduit"
 		"archive":
 			return "clay_archive" if age <= 2 else ("art_classical_library" if age <= 6 else "art_posthuman_conduit")
@@ -250,9 +270,9 @@ static func _resolve_curated_art_key(card: Dictionary) -> String:
 			if age <= 2:
 				return "watchtower"
 			if age <= 4:
-				return "art_classical_harbor"
+				return "art_classical_lighthouse"
 			if cid.contains("clock"):
-				return "art_renaissance_observatory"
+				return "art_medieval_guildhall"
 			if age <= 6:
 				return "art_medieval_citadel"
 			return "art_info_datacenter"
@@ -262,7 +282,7 @@ static func _resolve_curated_art_key(card: Dictionary) -> String:
 			if age <= 3:
 				return "art_bronze_forge"
 			if cid.contains("lens") or cid.contains("clock"):
-				return "art_renaissance_observatory"
+				return "art_medieval_guildhall"
 			return "art_renaissance_press"
 		"farm", "granary", "canal":
 			if age <= 2:
@@ -275,7 +295,7 @@ static func _resolve_curated_art_key(card: Dictionary) -> String:
 				return "art_medieval_windmill"
 			return "art_green_agribusiness"
 		"hall":
-			return "elder_hall" if age <= 2 else ("art_bronze_ziggurat" if age == 3 else ("art_medieval_cathedral" if age == 5 else "art_policy_charter"))
+			return "elder_hall" if age <= 2 else ("art_bronze_ziggurat" if age == 3 else ("art_classical_lighthouse" if age == 4 else ("art_medieval_guildhall" if age == 5 else "art_policy_charter")))
 		"camp":
 			return "forager_camp"
 

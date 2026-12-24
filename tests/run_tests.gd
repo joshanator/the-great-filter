@@ -3464,6 +3464,25 @@ func _init() -> void:
 		"CodexModal.switch_tab() cycles cleanly across all 4 numbered hotkey tabs (1-4)!")
 	cm48.free()
 
+	# 7bp. Iteration 49 — 5 New Bespoke Era Card Artworks (68 Total!) & 3/3 Unique Post-Human Victory Megaproject Artworks!
+	var new_arts49: Array[String] = ["art_classical_lighthouse", "art_medieval_guildhall", "art_renaissance_caravel", "art_singularity_nanofab", "art_posthuman_matrioshka"]
+	var miss_arts49: Array[String] = []
+	for ak49 in new_arts49:
+		if CardArt._get_card_texture(ak49) == null:
+			miss_arts49.append(ak49)
+	_assert(miss_arts49.is_empty(),
+		"All 5 new bespoke Era artworks load cleanly via CardArt._get_card_texture() (68 total artworks, missing: %s)!" % str(miss_arts49))
+
+	var r_pharos := CardArt._resolve_curated_art_key(data.get_card("great_lighthouse"))
+	var r_guild := CardArt._resolve_curated_art_key(data.get_card("guildhall"))
+	var r_ship := CardArt._resolve_curated_art_key(data.get_card("grand_shipyard"))
+	var r_nano := CardArt._resolve_curated_art_key(data.get_card("nanofab_forge"))
+	var r_dyson := CardArt._resolve_curated_art_key(data.get_card("dyson_collector"))
+	var r_matri := CardArt._resolve_curated_art_key(data.get_card("matrioshka_brain"))
+	var r_cond := CardArt._resolve_curated_art_key(data.get_card("transcendence_conduit"))
+	_assert(r_pharos == "art_classical_lighthouse" and r_guild == "art_medieval_guildhall" and r_ship == "art_renaissance_caravel" and r_nano == "art_singularity_nanofab" and r_dyson == "art_posthuman_dyson" and r_matri == "art_posthuman_matrioshka" and r_cond == "art_posthuman_conduit",
+		"5 landmark cards & all 3 Post-Human Victory Megaprojects route to distinct bespoke paintings (%s | %s | %s | %s | %s)!" % [r_pharos, r_guild, r_ship, r_nano, r_matri])
+
 
 	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD, GenomeUI, SettingsModal, CodexModal & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script
