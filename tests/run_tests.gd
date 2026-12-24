@@ -1770,6 +1770,52 @@ func _init() -> void:
 	if FileAccess.file_exists("user://test_iter4.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter4.json"))
 
+	# 7y. Iteration 5 — Dramatic Event Banner signals, Age 1-2 Threat/Tech Balance Tuning & CardWidget Recycle Badge!
+	var save_i5 := SaveManager.new("user://test_iter5.json")
+	save_i5.reset_all()
+	var gs_i5 := GameState.new(data, save_i5, steam, 55005)
+	var dram_events: Array = []
+	gs_i5.dramatic_event_triggered.connect(func(kind: String, title: String, sub: String):
+		dram_events.append({"kind": kind, "title": title, "sub": sub})
+	)
+	gs_i5.start_new_run("yellow_river_valley", 0)
+	# Verify Age 1 & 2 balance tuning
+	var th_glac := data.get_threat("glacial_snap")
+	var th_toba := data.get_threat("supervolcano")
+	_assert(absf(float(th_glac.get("threshold", {}).get("per_pop", 1.0)) - 0.65) < 0.01 and int(th_toba.get("active_event", {}).get("duration", 5)) == 3,
+		"Age 1 Glacial Snap (0.65/pop) and Age 2 Toba Supervolcano (3-turn duration) balance curves verified!")
+	_assert(int(data.get_tech("controlled_fire").get("insight_cost", 99)) == 10 and int(data.get_tech("spoken_language").get("insight_cost", 99)) == 10,
+		"Age 1 foundation tech Insight costs tuned for crisp 10-14 turn survival pacing!")
+	# Verify dramatic_event_triggered fires for golden_age, filter_averted & cataclysm_erupted
+	gs_i5.golden_age_turns = 0
+	gs_i5.golden_age_meter = 95
+	gs_i5.add_golden_age_momentum(20, "Test Spark")
+	var saw_ga_ev := false
+	for dev in dram_events:
+		if String(dev["kind"]) == "golden_age":
+			saw_ga_ev = true
+	_assert(saw_ga_ev, "Golden Age ignition emits dramatic_event_triggered('golden_age', ...)!")
+	# Trigger Cataclysm eruption & Countermeasure neutralization dramatic events
+	gs_i5.resources["food"] = 30
+	gs_i5.horizon.active_threats.clear()
+	var glac_inst := gs_i5.horizon._spawn_threat_instance(th_glac)
+	glac_inst["true_eta"] = 1
+	gs_i5.end_turn()
+	gs_i5.finish_shop_phase()
+	var saw_erupt_ev := false
+	for dev in dram_events:
+		if String(dev["kind"]) == "cataclysm_erupted":
+			saw_erupt_ev = true
+	_assert(saw_erupt_ev, "Multi-turn Cataclysm eruption emits dramatic_event_triggered('cataclysm_erupted', ...)!")
+	# Verify CardWidget accepts current_age and adds outdated recycle tooltip on Age 1 card in Age 5
+	var cw_old := CardWidget.new()
+	cw_old.setup(0, data.get_card("forager_camp"), false, true, 3, {"materials": 10}, data, 10000, 5)
+	_assert(cw_old.tooltip_text.find("RECYCLE") >= 0 and cw_old.tooltip_text.find("+6 Materials") >= 0,
+		"CardWidget highlights outdated Age 1 hand cards in Age 5 with Recycle (+6 Materials, 0 AP) badge & tooltip!")
+	cw_old.free()
+	if FileAccess.file_exists("user://test_iter5.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter5.json"))
+
 	# 8. Smoke-load scenes/main.tscn (verifies all 3D visual scripts, shaders & HUD compile cleanly!)
 	var packed := load("res://scenes/main.tscn")
 	_assert(packed != null, "scenes/main.tscn loaded with zero GDScript or shader parse errors")

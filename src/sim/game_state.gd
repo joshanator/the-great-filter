@@ -16,6 +16,7 @@ signal harvest_popup(coord: Vector2i, text: String, color: Color)
 signal milestone_unlocked(title: String, ep: int)
 signal dilemma_triggered(dilemma: Dictionary)
 signal era_vignette_ready(vignette: Dictionary)
+signal dramatic_event_triggered(kind: String, title: String, subtitle: String)
 signal run_ended(summary: Dictionary)
 
 var data: DataLoader
@@ -393,6 +394,7 @@ func add_golden_age_momentum(raw_amount: int, reason: String = "") -> bool:
 			])
 		harvest_popup.emit(home_c, "★ GOLDEN AGE! +1 AP, +25% Yields!", Color(1.0, 0.90, 0.34))
 		tile_event_triggered.emit("★ GOLDEN AGE!", "3 Turns of +1 AP/turn, +25%% Food/Mat/Insight, and +25%% Genius Chance!", "gold")
+		dramatic_event_triggered.emit("golden_age", "★ GOLDEN AGE #%d IGNITED! ★" % golden_ages_triggered, "3 Turns: +1 AP/t  ·  +25%% All Yields  ·  +25%% Genius Birth Chance!")
 		return true
 	return false
 
@@ -1224,9 +1226,11 @@ func play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999)) -> 
 			var act := String(cm_res["action"])
 			if act == "neutralized":
 				_log("%s NEUTRALIZED %s!" % [String(card["name"]), th_name], "gold")
+				dramatic_event_triggered.emit("filter_averted", "★ THREAT NEUTRALIZED: %s ★" % th_name, "%s averted disaster!  ·  +20%% Golden Age Momentum!" % String(card["name"]))
 				add_golden_age_momentum(20, "Neutralized " + th_name)
 			elif act == "ended_early":
 				_log("%s BROKE %s early — humanity survived the storm!" % [String(card["name"]), th_name], "gold")
+				dramatic_event_triggered.emit("filter_averted", "★ STORM BROKEN: %s ★" % th_name, "%s ended the cataclysm early!  ·  +20%% Golden Age Momentum!" % String(card["name"]))
 				add_golden_age_momentum(20, "Broke " + th_name)
 			elif act == "shortened":
 				_log("%s shortened active %s by %d turns!" % [String(card["name"]), th_name, int(cm_res["turns"])], "gold")
@@ -2127,10 +2131,15 @@ func end_turn() -> void:
 			_log(String(ev["message"]), "gold")
 			dawn_highlights.append("Survived %s" % th_name)
 			soul.add_chronicle(turn_number, current_age, "filter", "Defied %s" % th_name, String(ev["message"]))
+			var hdr := "★ STORM ENDURED: %s ★" % th_name if outcome == "cataclysm_survived" else ("★ GREAT FILTER AVERTED: %s ★" % th_name if bool(th.get("is_great_filter", false)) else "★ CRISIS AVERTED: %s ★" % th_name)
+			dramatic_event_triggered.emit("filter_averted", hdr, "+20%% Golden Age Momentum  ·  %s" % String(ev["message"]))
 			add_golden_age_momentum(20, "Survived " + th_name)
 		elif outcome == "cataclysm_started":
 			_log(String(ev["message"]), "danger")
 			dawn_highlights.append("%s Erupted!" % th_name)
+			var dur_c := int(ev.get("duration", 3))
+			var ae_sum := String(th.get("active_event", {}).get("summary", "Severe multi-turn depletion!"))
+			dramatic_event_triggered.emit("cataclysm_erupted", "⚠ CATACLYSM ERUPTED: %s! ⚠" % th_name.to_upper(), "%d TURNS  ·  %s" % [dur_c, ae_sum])
 		elif outcome == "cataclysm_tick_hold":
 			_log(String(ev["message"]), "warn")
 		elif outcome == "cataclysm_tick_fail":
@@ -2497,6 +2506,7 @@ func complete_reformation(chosen_relic_id: String) -> void:
 	var vig := get_current_era_vignette()
 	soul.add_chronicle(turn_number, current_age, "era", "%s — %s" % [String(vig["epoch"]), String(vig["headline"])], String(vig["prose"]))
 	age_zoomed_out.emit(current_age, cap_bonuses)
+	dramatic_event_triggered.emit("age_advanced", "★ ENTERED AGE %d: %s ★" % [current_age, String(age_data["name"]).to_upper()], "%s  ·  Population Scale: %s" % [String(age_data.get("subtitle", "")), String(age_data.get("cohort_label", ""))])
 	era_vignette_ready.emit(vig)
 	save_active_run()
 	state_changed.emit()

@@ -19,6 +19,7 @@ var hand_managed: bool = false
 var inspect_mode: bool = false
 var _is_playable: bool = true
 var _cohort_scale: int = 1
+var _current_age: int = 1
 var _base_border: Color = Color(0.84, 0.66, 0.32)
 var _card_bg: Color = Color(0.14, 0.12, 0.10, 0.98)
 var _inspect_btn: Button
@@ -32,13 +33,15 @@ func setup(
 	player_ap: int = 99,
 	player_resources: Dictionary = {},
 	data_loader: DataLoader = null,
-	cohort_scale: int = 1
+	cohort_scale: int = 1,
+	current_age: int = 1
 ) -> void:
 	hand_index = p_hand_index
 	card_data = p_card
 	is_selected = selected
 	_is_playable = playable
 	_cohort_scale = maxi(1, cohort_scale)
+	_current_age = maxi(1, current_age)
 
 	custom_minimum_size = Vector2(206, 238)
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -176,6 +179,20 @@ func setup(
 		_inspect_btn.mouse_entered.connect(_on_mouse_entered)
 		_inspect_btn.mouse_exited.connect(_on_mouse_exited)
 		art.add_child(_inspect_btn)
+
+		if hand_index >= 0:
+			var card_age_top := int(card_data.get("age", 1))
+			if ctype == "BURDEN":
+				var b_tag := _make_pill("✕ PURGE (1 AP)", Color(0.42, 0.08, 0.14, 0.94), Color(1.0, 0.72, 0.76), 9)
+				b_tag.position = Vector2(4, 3)
+				art.add_child(b_tag)
+				tooltip_text = "Burden card — Right-Click or click ⊕ to Purge permanently (1 AP)."
+			elif card_age_top < _current_age and ctype != "RELIC":
+				var mat_g := 2 + (_current_age - card_age_top)
+				var r_tag := _make_pill("↻ OLD +%dM" % mat_g, Color(0.06, 0.28, 0.18, 0.94), Color(0.58, 1.0, 0.76), 9)
+				r_tag.position = Vector2(4, 3)
+				art.add_child(r_tag)
+				tooltip_text = "Outdated Age %d card — Right-Click or click ⊕ to RECYCLE for +%d Materials & +5%% GA (0 AP)!" % [card_age_top, mat_g]
 
 	# 3. REFINED TYPE, RARITY & BURN RIBBON
 	var ribbon := HBoxContainer.new()

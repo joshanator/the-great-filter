@@ -60,7 +60,7 @@
       "threshold": {
         "type": "resource",
         "key": "warmth",
-        "per_pop": 1.0,
+        "per_pop": 0.65,
         "min_flat": 4
       },
       "active_event": {
@@ -71,9 +71,9 @@
           "materials": 1
         },
         "fail_casualty_ratio": 0.25,
-        "summary": "Food -50% · -2 Food/t · -1 Mat/t · Need Warmth >= 4 (1/pop)/t"
+        "summary": "Food -50% · -2 Food/t · -1 Mat/t · Need Warmth >= 4 (0.65/pop)/t"
       },
-      "counter_hint": "3 TURNS: Food -50%, -2 Food/t, -1 Mat/t, Warmth >= 4 (1/pop). Stockpile or shorten with Great Bonfire.",
+      "counter_hint": "3 TURNS: Food -50%, -2 Food/t, -1 Mat/t, Warmth >= 4 (0.65/pop). Build Hearths/Clothing or use Fortify Camp.",
       "visual_tag": "frost",
       "epitaph": "A brutal multi-turn glacial advance drained humanity's stores and froze the cradle of life.",
       "archive_ep": 30
@@ -171,15 +171,15 @@
         "amount": 4
       },
       "active_event": {
-        "duration": 4,
-        "food_yield_mult": 0.4,
+        "duration": 3,
+        "food_yield_mult": 0.5,
         "drain": {
-          "food": 3
+          "food": 2
         },
         "fail_casualty_ratio": 0.25,
-        "summary": "Food -60% \u00b7 -3 Food/t \u00b7 Drought Def >= 4 prevents drought casualties"
+        "summary": "Food -50% · -2 Food/t · Drought Def >= 4 prevents drought casualties"
       },
-      "counter_hint": "LASTS 4 TURNS: Food -60% & -3 Food/t! Stockpile Food + Granaries/Irrigation (Def >= 4) or shorten with Emergency Reservoir.",
+      "counter_hint": "LASTS 3 TURNS: Food -50% & -2 Food/t! Stockpile Food + Granaries/Irrigation (Def >= 4) or shorten with Emergency Reservoir.",
       "visual_tag": "drought",
       "epitaph": "Relentless drought parched every field and emptied humanity's granaries.",
       "archive_ep": 40
@@ -201,20 +201,20 @@
       "threshold": {
         "type": "resource",
         "key": "warmth",
-        "per_pop": 1.0,
-        "min_flat": 7
+        "per_pop": 0.7,
+        "min_flat": 6
       },
       "active_event": {
         "duration": 3,
-        "food_yield_mult": 0.45,
+        "food_yield_mult": 0.5,
         "drain": {
-          "food": 3,
+          "food": 2,
           "materials": 1
         },
-        "fail_casualty_ratio": 0.35,
-        "summary": "Food -55% \u00b7 -3 Food/t \u00b7 -1 Mat/t \u00b7 Need Warmth >= 7 (1.0/pop)/t"
+        "fail_casualty_ratio": 0.3,
+        "summary": "Food -50% · -2 Food/t · -1 Mat/t · Need Warmth >= 6 (0.7/pop)/t"
       },
-      "counter_hint": "LASTS 4 TURNS: Food -65%, -4 Food/t, -2 Mat/t, & Warmth >= 12 (1.6/pop) every turn! Build huge reserves before it strikes!",
+      "counter_hint": "LASTS 3 TURNS: Food -50%, -2 Food/t, -1 Mat/t, & Warmth >= 6 (0.7/pop)/t! Build Hearths, Shelters & Food reserves!",
       "visual_tag": "frost",
       "epitaph": "Kilometer-thick glaciers exhausted every reserve and swallowed the Neolithic heartland.",
       "archive_ep": 50
@@ -240,17 +240,17 @@
         "amount": 5
       },
       "active_event": {
-        "duration": 5,
-        "food_yield_mult": 0.3,
-        "warmth_penalty": 3,
+        "duration": 3,
+        "food_yield_mult": 0.45,
+        "warmth_penalty": 2,
         "drain": {
-          "food": 3,
-          "materials": 2
+          "food": 2,
+          "materials": 1
         },
         "fail_casualty_ratio": 0.25,
-        "summary": "Food -70% \u00b7 -3 Warmth \u00b7 -3 Food/t \u00b7 -2 Mat/t \u00b7 Volcanic Def >= 5"
+        "summary": "Food -55% · -2 Warmth · -2 Food/t · -1 Mat/t · Volcanic Def >= 5"
       },
-      "counter_hint": "LASTS 5 TURNS (Volcanic Winter): Food -70%, -3 Warmth, -3 Food/t, -2 Mat/t! Stack Stone Shelters & Granaries (Def >= 5)!",
+      "counter_hint": "LASTS 3 TURNS (Volcanic Winter): Food -55%, -2 Warmth, -2 Food/t, -1 Mat/t! Stack Stone Shelters & Granaries (Def >= 5)!",
       "visual_tag": "ash",
       "epitaph": "A supervolcanic eruption plunged Earth into a multi-turn volcanic winter that starved the world.",
       "archive_ep": 65

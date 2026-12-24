@@ -104,6 +104,16 @@ func _ready() -> void:
 	state.deck_reshuffled.connect(func(_cnt: int): sfx.play("card"))
 	state.tile_event_triggered.connect(func(_t: String, _m: String, sev: String): sfx.play("danger" if sev == "danger" else "eureka"))
 	state.age_zoomed_out.connect(func(_a: int, _b: Dictionary): sfx.play("era"))
+	state.dramatic_event_triggered.connect(func(kind: String, _t: String, _s: String):
+		if kind == "golden_age":
+			sfx.play("golden")
+		elif kind == "filter_averted":
+			sfx.play("eureka")
+		elif kind == "cataclysm_erupted":
+			sfx.play("danger")
+			if diorama_world != null:
+				diorama_world.add_camera_shake(0.45)
+	)
 	state.run_ended.connect(func(s: Dictionary): sfx.play("milestone" if bool(s.get("victory", false)) else "danger"))
 
 	# Wire transitions

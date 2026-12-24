@@ -80,6 +80,15 @@ var genius_ready_pill: PanelContainer
 var toast_panel: PanelContainer
 var toast_lbl: Label
 var _toast_timer: float = 0.0
+var event_banner_panel: PanelContainer
+var event_banner_title_lbl: Label
+var event_banner_sub_lbl: Label
+var _event_banner_timer: float = 0.0
+var _event_banner_duration: float = 4.2
+var screen_flash_rect: ColorRect
+var _screen_flash_timer: float = 0.0
+var _screen_flash_duration: float = 0.65
+var _screen_flash_color: Color = Color(1.0, 0.85, 0.30)
 var peek_banner: PanelContainer
 var cataclysm_banner: PanelContainer
 var cataclysm_lbl: Label
@@ -142,6 +151,7 @@ var _inspected_tech_id: String = ""
 
 var deck_modal: PanelContainer
 var deck_tabs_box: HBoxContainer
+var deck_summary_row: HFlowContainer
 var deck_subtitle_lbl: Label
 var deck_cards_grid: GridContainer
 var _deck_modal_tab: String = "full"
@@ -313,6 +323,7 @@ func bind(game_state: GameState, world: DioramaWorld) -> void:
 	state.harvest_popup.connect(_on_harvest_popup)
 	state.milestone_unlocked.connect(_on_milestone_unlocked)
 	state.era_vignette_ready.connect(open_era_vignette)
+	state.dramatic_event_triggered.connect(_on_dramatic_event)
 	state.run_ended.connect(_on_run_ended)
 	diorama.hex_clicked.connect(_on_hex_clicked)
 	diorama.hex_hovered.connect(_on_hex_hovered)
@@ -324,6 +335,25 @@ func _process(delta: float) -> void:
 		_toast_timer -= delta
 		if _toast_timer <= 0.0 and toast_panel != null:
 			toast_panel.visible = false
+	if _event_banner_timer > 0.0 and event_banner_panel != null:
+		_event_banner_timer -= delta
+		if _event_banner_timer <= 0.0:
+			event_banner_panel.visible = false
+		else:
+			var elapsed := _event_banner_duration - _event_banner_timer
+			var alpha := 1.0
+			if elapsed < 0.25:
+				alpha = clampf(elapsed / 0.25, 0.0, 1.0)
+			elif _event_banner_timer < 0.65:
+				alpha = clampf(_event_banner_timer / 0.65, 0.0, 1.0)
+			event_banner_panel.modulate = Color(1.0, 1.0, 1.0, alpha)
+	if _screen_flash_timer > 0.0 and screen_flash_rect != null:
+		_screen_flash_timer -= delta
+		if _screen_flash_timer <= 0.0:
+			screen_flash_rect.visible = false
+		else:
+			var t := clampf(_screen_flash_timer / maxf(0.01, _screen_flash_duration), 0.0, 1.0)
+			screen_flash_rect.color = Color(_screen_flash_color.r, _screen_flash_color.g, _screen_flash_color.b, t * t * 0.24)
 
 	# Keep floating over-structure staffing pills locked cleanly above each 3D building!
 	if not visible or diorama == null or diorama.camera == null or hex_overlays_layer == null:
@@ -1440,7 +1470,7 @@ func _refresh_hand() -> void:
 			playable = state.can_play_card(i)["ok"]
 		var cw := CardWidget.new()
 		cw.hand_managed = true
-		cw.setup(i, card, i == armed_card_index, playable, state.ap, state.resources, state.data, state.population.cohort_scale)
+		cw.setup(i, card, i == armed_card_index, playable, state.ap, state.resources, state.data, state.population.cohort_scale, state.current_age)
 		cw.size = cw.custom_minimum_size
 		cw.card_clicked.connect(_on_card_clicked)
 		cw.card_hovered.connect(_on_hand_card_hovered)
@@ -2036,6 +2066,12 @@ func _on_hex_clicked(coord: Vector2i) -> void:
 
 func _refresh_shop_modal() -> void:
 	var max_h := state.get_max_hand_size()
+	var shop_proj := state.get_projected_yields()
+	var shop_prof := state.get_era_resource_profile()
+	var food_retired := bool(shop_prof.get("food_retired", false))
+	var food_now := int(state.resources["food"])
+	var food_net_turn := int(shop_proj["food"]) - int(shop_proj["food_upkeep"])
+	var food_upkeep := int(shop_proj["food_upkeep"])
 	if shop_stats_row != null:
 		for ch in shop_stats_row.get_children():
 			ch.queue_free()
@@ -2043,8 +2079,19 @@ func _refresh_shop_modal() -> void:
 			"AGE %d · T%d" % [state.current_age, state.turn_number],
 			Color(0.24, 0.18, 0.08, 0.96), Color(0.96, 0.78, 0.36, 0.92), Color(1.0, 0.92, 0.62), 12, 9, 3
 		))
-		var sf := ThemeFactory.make_icon_chip("food", "%d" % int(state.resources["food"]), Color(0.08, 0.21, 0.14, 0.94), Color(0.38, 0.90, 0.58, 0.88), Color(0.76, 1.0, 0.84), 12, 16, 8, 3)
-		sf.tooltip_text = "Food Stockpile: %d" % int(state.resources["food"])
+		var food_chip_txt := "%d (%+d/t)" % [food_now, food_net_turn] if not food_retired else "∞"
+		var food_tight := (not food_retired) and (food_now + food_net_turn <= 2)
+		var sf := ThemeFactory.make_icon_chip(
+			"food",
+			food_chip_txt,
+			Color(0.26, 0.11, 0.08, 0.95) if food_tight else Color(0.08, 0.21, 0.14, 0.94),
+			Color(1.0, 0.56, 0.30, 0.92) if food_tight else Color(0.38, 0.90, 0.58, 0.88),
+			Color(1.0, 0.84, 0.62) if food_tight else Color(0.76, 1.0, 0.84),
+			12, 16, 8, 3
+		)
+		sf.tooltip_text = "Food Stockpile: %d  |  Projected This Turn: +%d Harvest - %d Upkeep (%+d Net) -> %d Post-Turn Food" % [
+			food_now, int(shop_proj["food"]), food_upkeep, food_net_turn, food_now + food_net_turn
+		]
 		shop_stats_row.add_child(sf)
 		var sm := ThemeFactory.make_icon_chip("materials", "%d" % int(state.resources["materials"]), Color(0.20, 0.16, 0.10, 0.94), Color(0.86, 0.70, 0.38, 0.88), Color(0.98, 0.90, 0.68), 12, 16, 8, 3)
 		sm.tooltip_text = "Materials Stockpile: %d" % int(state.resources["materials"])
@@ -2174,13 +2221,28 @@ func _refresh_shop_modal() -> void:
 		btn_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		box.add_child(btn_spacer)
 
+		var fcost := int(cost_dict.get("food", 0))
+		var post_buy_food := food_now - fcost + food_net_turn
+		var upkeep_risk := (not bool(offer["sold"])) and (not food_retired) and fcost > 0 and state.can_afford(cost_dict) and (post_buy_food <= 0)
+		if upkeep_risk:
+			var warn_chip := ThemeFactory.make_chip(
+				"⚠ UPKEEP RISK (Post-Turn: %d Food)" % post_buy_food,
+				Color(0.32, 0.11, 0.08, 0.95), Color(1.0, 0.48, 0.28, 0.94), Color(1.0, 0.82, 0.62), 9, 6, 2
+			)
+			warn_chip.tooltip_text = "STARVATION WARNING: Buying this for %d Food leaves %d Food now and %d Food after this turn's +%d Harvest / -%d Upkeep! Keep enough Food to avoid Starvation Cascade." % [
+				fcost, food_now - fcost, post_buy_food, int(shop_proj["food"]), food_upkeep
+			]
+			box.add_child(warn_chip)
+
 		var buy := Button.new()
 		buy.custom_minimum_size = Vector2(206, 34)
 		buy.add_theme_font_size_override("font_size", 12)
 		var cost_label := DeckManager.format_cost(cost_dict)
-		buy.text = "✓ SOLD" if bool(offer["sold"]) else "Buy · %s" % cost_label
+		buy.text = "✓ SOLD" if bool(offer["sold"]) else ("⚠ Buy · %s" % cost_label if upkeep_risk else "Buy · %s" % cost_label)
 		buy.disabled = bool(offer["sold"]) or not state.can_afford(cost_dict)
-		ThemeFactory.apply_button_style(buy, "gold")
+		ThemeFactory.apply_button_style(buy, "danger" if upkeep_risk else "gold")
+		if upkeep_risk:
+			buy.tooltip_text = "Warning: Drops projected post-upkeep Food to %d!" % post_buy_food
 		buy.pressed.connect(func():
 			state.buy_shop_card(i)
 			_refresh_shop_modal()
@@ -2529,6 +2591,61 @@ func _on_milestone_unlocked(title: String, ep: int) -> void:
 	toast_lbl.add_theme_color_override("font_color", Color(1.0, 0.94, 0.64))
 	toast_panel.visible = true
 	_toast_timer = 4.2
+
+
+func _on_dramatic_event(kind: String, title: String, subtitle: String) -> void:
+	if event_banner_panel == null or event_banner_title_lbl == null or event_banner_sub_lbl == null:
+		return
+	var bg := Color(0.14, 0.11, 0.05, 0.96)
+	var border := Color(1.0, 0.86, 0.34, 0.98)
+	var title_col := Color(1.0, 0.95, 0.66)
+	var sub_col := Color(0.95, 0.90, 0.78)
+	var flash_col := Color(1.0, 0.86, 0.34)
+	var dur := 4.4
+	match kind:
+		"golden_age":
+			bg = Color(0.18, 0.13, 0.04, 0.96)
+			border = Color(1.0, 0.88, 0.30, 1.0)
+			title_col = Color(1.0, 0.96, 0.62)
+			flash_col = Color(1.0, 0.86, 0.30)
+			dur = 4.6
+		"filter_averted":
+			bg = Color(0.05, 0.15, 0.11, 0.96)
+			border = Color(0.42, 0.96, 0.66, 0.98)
+			title_col = Color(0.76, 1.0, 0.86)
+			flash_col = Color(0.36, 0.94, 0.62)
+			dur = 4.2
+		"cataclysm_erupted":
+			bg = Color(0.19, 0.05, 0.06, 0.97)
+			border = Color(1.0, 0.36, 0.28, 1.0)
+			title_col = Color(1.0, 0.78, 0.72)
+			sub_col = Color(1.0, 0.88, 0.84)
+			flash_col = Color(1.0, 0.28, 0.22)
+			dur = 5.0
+		"age_advanced":
+			bg = Color(0.06, 0.12, 0.20, 0.96)
+			border = Color(0.48, 0.88, 1.0, 0.98)
+			title_col = Color(0.76, 0.96, 1.0)
+			flash_col = Color(0.42, 0.86, 1.0)
+			dur = 4.4
+	var sb := ThemeFactory.accent_card(bg, border, true, 12, 22, 10)
+	sb.shadow_color = Color(0.0, 0.0, 0.0, 0.76)
+	sb.shadow_size = 24
+	event_banner_panel.add_theme_stylebox_override("panel", sb)
+	event_banner_title_lbl.text = title
+	event_banner_title_lbl.add_theme_color_override("font_color", title_col)
+	event_banner_sub_lbl.text = subtitle
+	event_banner_sub_lbl.add_theme_color_override("font_color", sub_col)
+	event_banner_panel.modulate = Color(1.0, 1.0, 1.0, 0.0)
+	event_banner_panel.visible = true
+	_event_banner_duration = dur
+	_event_banner_timer = dur
+	if screen_flash_rect != null:
+		_screen_flash_color = flash_col
+		_screen_flash_duration = 0.75 if kind == "cataclysm_erupted" else 0.60
+		_screen_flash_timer = _screen_flash_duration
+		screen_flash_rect.color = Color(flash_col.r, flash_col.g, flash_col.b, 0.24)
+		screen_flash_rect.visible = true
 
 
 func _on_run_ended(summary: Dictionary) -> void:
@@ -3051,6 +3168,45 @@ func _build_ui() -> void:
 		_toast_timer = 0.0
 	)
 	toast_row.add_child(toast_close)
+
+	# Full-screen subtle atmospheric pulse & Theatrical Crisis/Golden Age Banner (non-blocking!)
+	screen_flash_rect = ColorRect.new()
+	screen_flash_rect.name = "DramaticScreenFlash"
+	screen_flash_rect.visible = false
+	screen_flash_rect.z_index = 84
+	screen_flash_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	screen_flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	screen_flash_rect.color = Color(1.0, 0.86, 0.34, 0.0)
+	add_child(screen_flash_rect)
+
+	event_banner_panel = PanelContainer.new()
+	event_banner_panel.name = "DramaticEventBanner"
+	event_banner_panel.visible = false
+	event_banner_panel.z_index = 92
+	event_banner_panel.anchor_left = 0.5
+	event_banner_panel.anchor_right = 0.5
+	event_banner_panel.offset_left = -360
+	event_banner_panel.offset_right = 360
+	event_banner_panel.offset_top = 144
+	event_banner_panel.offset_bottom = 208
+	event_banner_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(event_banner_panel)
+	var eb_v := VBoxContainer.new()
+	eb_v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	eb_v.add_theme_constant_override("separation", 3)
+	event_banner_panel.add_child(eb_v)
+	event_banner_title_lbl = Label.new()
+	event_banner_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	event_banner_title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ThemeFactory.apply_display_font(event_banner_title_lbl, 17, Color(1.0, 0.95, 0.66))
+	eb_v.add_child(event_banner_title_lbl)
+	event_banner_sub_lbl = Label.new()
+	event_banner_sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	event_banner_sub_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	event_banner_sub_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	event_banner_sub_lbl.add_theme_font_size_override("font_size", 12)
+	event_banner_sub_lbl.add_theme_color_override("font_color", Color(0.94, 0.90, 0.80))
+	eb_v.add_child(event_banner_sub_lbl)
 
 	# Shop Peek Banner (shown when hiding Beginning-of-Turn Shop to inspect map!)
 	peek_banner = PanelContainer.new()
@@ -4013,6 +4169,12 @@ func _build_modals() -> void:
 	deck_tabs_box.add_theme_constant_override("separation", 8)
 	dkv.add_child(deck_tabs_box)
 
+	deck_summary_row = HFlowContainer.new()
+	deck_summary_row.name = "DeckSummaryRow"
+	deck_summary_row.add_theme_constant_override("h_separation", 6)
+	deck_summary_row.add_theme_constant_override("v_separation", 4)
+	dkv.add_child(deck_summary_row)
+
 	deck_subtitle_lbl = Label.new()
 	deck_subtitle_lbl.add_theme_font_size_override("font_size", 12)
 	deck_subtitle_lbl.add_theme_color_override("font_color", Color(0.86, 0.82, 0.72))
@@ -4567,6 +4729,38 @@ func _refresh_deck_modal() -> void:
 			_refresh_deck_modal()
 		)
 		deck_tabs_box.add_child(btn)
+
+	if deck_summary_row != null:
+		for ch in deck_summary_row.get_children():
+			ch.queue_free()
+		var cnt_struct := 0
+		var cnt_policy := 0
+		var cnt_counter := 0
+		var cnt_relic := 0
+		var cnt_burden := 0
+		var cnt_outdated := 0
+		for cid_all in state.deck.get_all_deck_cards():
+			var c_all := state.data.get_card(cid_all)
+			var ct_all := String(c_all.get("type", "STRUCTURE"))
+			match ct_all:
+				"STRUCTURE": cnt_struct += 1
+				"POLICY": cnt_policy += 1
+				"COUNTERMEASURE": cnt_counter += 1
+				"RELIC": cnt_relic += 1
+				"BURDEN": cnt_burden += 1
+			if ct_all != "RELIC" and ct_all != "BURDEN" and int(c_all.get("age", 1)) < state.current_age:
+				cnt_outdated += 1
+		deck_summary_row.add_child(ThemeFactory.make_chip("Structures: %d" % cnt_struct, Color(0.18, 0.14, 0.08, 0.94), Color(0.86, 0.68, 0.34, 0.78), Color(0.98, 0.90, 0.66), 11, 8, 2))
+		deck_summary_row.add_child(ThemeFactory.make_chip("Policies: %d" % cnt_policy, Color(0.08, 0.14, 0.22, 0.94), Color(0.38, 0.76, 0.96, 0.78), Color(0.76, 0.92, 1.0), 11, 8, 2))
+		deck_summary_row.add_child(ThemeFactory.make_chip("Countermeasures: %d" % cnt_counter, Color(0.22, 0.10, 0.09, 0.94), Color(0.96, 0.44, 0.28, 0.78), Color(1.0, 0.78, 0.66), 11, 8, 2))
+		if cnt_relic > 0:
+			deck_summary_row.add_child(ThemeFactory.make_chip("★ Relics: %d" % cnt_relic, Color(0.24, 0.18, 0.06, 0.95), Color(1.0, 0.86, 0.34, 0.88), Color(1.0, 0.94, 0.62), 11, 8, 2))
+		if cnt_outdated > 0:
+			var out_chip := ThemeFactory.make_chip("↻ %d Outdated (Recycle in Hand · 0 AP)" % cnt_outdated, Color(0.07, 0.22, 0.15, 0.95), Color(0.42, 0.94, 0.66, 0.88), Color(0.74, 1.0, 0.84), 11, 8, 2)
+			out_chip.tooltip_text = "You have %d card(s) from earlier Ages. Right-Click or click ⊕ on them when drawn in Hand to Recycle them for free Materials & +5%% Golden Age Momentum!" % cnt_outdated
+			deck_summary_row.add_child(out_chip)
+		if cnt_burden > 0:
+			deck_summary_row.add_child(ThemeFactory.make_chip("⚠ Burdens: %d (Purge in Hand · 1 AP)" % cnt_burden, Color(0.26, 0.09, 0.18, 0.95), Color(0.90, 0.38, 0.66, 0.88), Color(1.0, 0.76, 0.88), 11, 8, 2))
 
 	var entries: Array = [] # Array of {cid: String, zone: String}
 	match _deck_modal_tab:
