@@ -1570,6 +1570,76 @@ func _init() -> void:
 	if FileAccess.file_exists("user://test_iter1.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter1.json"))
 
+	# 7c. Iteration 2 Steam Replayability: 5 Earth Cradles, Ascension Tiers, Per-Age Threat Gate, Yield Preview & CodexModal
+	var save_i2 := SaveManager.new("user://test_iter2.json")
+	save_i2.reset_all()
+	var gs_i2 := GameState.new(data, save_i2, steam, 88223)
+	_assert(data.regions.size() >= 5, "Earth Cradle catalog now offers >= 5 iconic starting regions (got %d)" % data.regions.size())
+	gs_i2.start_new_run("yellow_river_valley", 0)
+	_assert(gs_i2.get_civilization_title() == "The First Tribe of the Yellow River",
+		"Yellow River Loess Valley resolves clean title ('The First Tribe of the Yellow River')")
+	var yr_eff := gs_i2.get_region_trait_effects()
+	_assert(float(yr_eff.get("insight_mult", 0.0)) >= 0.14 and int(yr_eff.get("freshwater_food_bonus", 0)) >= 1,
+		"Yellow River trait grants +15% Insight and +1 Fresh Water Food")
+	gs_i2.start_new_run("andean_highlands", 0)
+	_assert(gs_i2.get_civilization_title() == "The First Tribe of the Andes",
+		"Andean Highland Terraces resolves clean title ('The First Tribe of the Andes')")
+	var and_proj := gs_i2.get_projected_yields()
+	_assert(int(and_proj["warmth"]) >= 1, "Andean Highland Terraces grants +1 passive Base Warmth even before building a Hearth!")
+
+	# Verify Placement Yield Preview returns accurate positive yield + tags on a valid hex
+	var prev_coord := Vector2i(999, 999)
+	for c in gs_i2.hex_map.tiles:
+		var t: Dictionary = gs_i2.hex_map.tiles[c]
+		if String(t["building_id"]).is_empty() and String(t["biome"]) in ["plains", "forest"]:
+			prev_coord = c
+			break
+	var yprev := gs_i2.get_placement_yield_preview(prev_coord, "forager_camp")
+	_assert(int(yprev["food"]) >= 2 and bool(yprev["per_worker"]),
+		"get_placement_yield_preview() projects exact per-worker yield for Forager Camp (+%d Food/t)" % int(yprev["food"]))
+
+	# Verify Great Filter Ascension Tier ETA acceleration, EP scaling & Save/Load persistence
+	gs_i2.start_new_run("east_african_rift", 2) # Filter III: -1t ETA, 1.55x EP
+	_assert(gs_i2.ascension_tier == 2 and gs_i2.horizon.ascension_tier == 2,
+		"Starting Filter III run propagates ascension_tier=2 to both GameState & ExtinctionHorizon")
+	gs_i2.save_active_run()
+	var gs_i2_rel := GameState.new(data, save_i2, steam, 88223)
+	_assert(gs_i2_rel.restore_active_run() and gs_i2_rel.ascension_tier == 2 and gs_i2_rel.horizon.ascension_tier == 2,
+		"Save/Load restores Great Filter Ascension Tier intact!")
+
+	# Verify Per-Age Threat Survival Gate in Age 9 (cannot skip 3D Planet Earth in 1 turn!)
+	gs_i2.debug_jump_to_age(9)
+	gs_i2.finish_shop_phase()
+	for t in data.techs:
+		if int(t.get("age", 1)) == 9:
+			gs_i2.tech_tree.discovered[String(t["id"])] = true
+	_assert(not gs_i2.can_advance_current_age(),
+		"Per-Age Threat Gate prevents skipping Age 9 Planet Earth before surviving a Horizon threat!")
+	gs_i2.horizon.threats_survived_this_age = 1
+	_assert(gs_i2.can_advance_current_age(),
+		"Surviving 1 Horizon threat in Age 9 unlocks Age 10 advancement cleanly!")
+
+	# Verify Ascension unlock & Hall of Civilizations + Extinction Archive recording via RunScorer
+	gs_i2.horizon.survived_threat_ids.append("climate_tipping")
+	var score_f3 := RunScorer.score_and_commit_run(gs_i2, data.get_threat("rogue_agi"), save_i2, steam, false)
+	_assert(int(score_f3.get("ascension_tier", 0)) == 2 and int(score_f3.get("total_ep_earned", 0)) > int(score_f3.get("base_ep", 0)),
+		"Filter III commits Ascension Tier 2 with boosted Evolution Points (%d EP earned)" % int(score_f3.get("total_ep_earned", 0)))
+	_assert(save_i2.highest_ascension_unlocked >= 2,
+		"Reaching Age 9 automatically unlocks up to Filter III (highest_ascension_unlocked=%d)" % save_i2.highest_ascension_unlocked)
+	_assert(save_i2.run_history.size() == 1 and save_i2.threats_survived_archive.has("climate_tipping"),
+		"RunScorer commits run to Hall of Civilizations and records survived Filter badges!")
+	var codex_test := CodexModal.new()
+	codex_test.bind(data, save_i2)
+	codex_test._build_ui()
+	codex_test.open("archive")
+	codex_test.open("hall")
+	codex_test.open("techs")
+	_assert(codex_test._content_box.get_child_count() > 0,
+		"CodexModal instantiates & renders Extinction Archive, Hall of Civilizations, and Chronicle of Science cleanly!")
+	codex_test.free()
+	if FileAccess.file_exists("user://test_iter2.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter2.json"))
+
 	# 8. Smoke-load scenes/main.tscn (verifies all 3D visual scripts, shaders & HUD compile cleanly!)
 	var packed := load("res://scenes/main.tscn")
 	_assert(packed != null, "scenes/main.tscn loaded with zero GDScript or shader parse errors")

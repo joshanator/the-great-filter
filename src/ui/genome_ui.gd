@@ -3,9 +3,10 @@ extends Control
 
 ## Bioluminescent cosmic glass overlay for the 3D Human Genome Helix screen.
 
-signal next_run_requested(region_id: String)
+signal next_run_requested(region_id: String, ascension_tier: int)
 signal return_to_game_requested()
 signal open_home_requested()
+signal open_codex_requested(tab: String)
 
 const FILTER_DEFS: Array = [
 	["all", "All"],
@@ -42,6 +43,8 @@ var toggle_btn: Button
 
 var region_picker: OptionButton
 var region_row: HBoxContainer
+var ascension_picker: OptionButton
+var ascension_row: HBoxContainer
 var return_btn: Button
 var next_btn: Button
 var selected_node_id: String = ""
@@ -100,6 +103,7 @@ func bind(genome_tree: GenomeTree, loader: DataLoader, save_mgr: SaveManager, he
 	if not data.genome_nodes.is_empty():
 		selected_node_id = String(data.genome_nodes[0]["id"])
 	_populate_regions()
+	_populate_ascensions()
 	refresh()
 
 
@@ -125,31 +129,51 @@ func _style_filter_buttons() -> void:
 		fb.add_theme_color_override("font_hover_color", Color(1.0, 1.0, 1.0))
 
 
+func _make_codex_chip_btn(label: String, bg: Color, border: Color, fg: Color, tab: String, tip: String) -> Button:
+	var btn := Button.new()
+	btn.text = label
+	btn.tooltip_text = tip
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	btn.add_theme_font_size_override("font_size", 11)
+	btn.add_theme_color_override("font_color", fg)
+	btn.add_theme_color_override("font_hover_color", Color(1.0, 1.0, 1.0))
+	btn.add_theme_stylebox_override("normal", _cosmic_btn_box(bg, border, 1, 10, 10, 3))
+	btn.add_theme_stylebox_override("hover", _cosmic_btn_box(bg.lightened(0.14), border.lightened(0.22), 1, 10, 10, 3))
+	btn.add_theme_stylebox_override("pressed", _cosmic_btn_box(bg.darkened(0.12), border, 1, 10, 10, 3))
+	btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	btn.pressed.connect(func(): open_codex_requested.emit(tab))
+	return btn
+
+
 func refresh() -> void:
 	if genome == null or data == null:
 		return
 
 	ep_label.text = "★  %d EP" % save.evolution_points
+	_populate_ascensions()
 
-	# Top stat chips
+	# Top interactive Codex & stats chips
 	if stats_chips_row != null:
 		for ch in stats_chips_row.get_children():
 			ch.queue_free()
-		stats_chips_row.add_child(ThemeFactory.make_chip(
-			"RUNS  %d" % save.total_runs,
-			Color(0.08, 0.14, 0.24, 0.90), Color(0.36, 0.62, 0.88, 0.65), Color(0.84, 0.92, 1.0), 11, 9, 3
+		stats_chips_row.add_child(_make_codex_chip_btn(
+			"RUNS  %d ↗" % save.total_runs,
+			Color(0.08, 0.14, 0.24, 0.90), Color(0.36, 0.62, 0.88, 0.65), Color(0.84, 0.92, 1.0),
+			"hall", "Open Hall of Civilizations (past runs, epitaphs & scores)"
 		))
 		stats_chips_row.add_child(ThemeFactory.make_chip(
 			"BEST SCORE  %d" % save.best_score,
 			Color(0.18, 0.14, 0.06, 0.90), Color(0.92, 0.74, 0.30, 0.72), Color(1.0, 0.90, 0.56), 11, 9, 3
 		))
-		stats_chips_row.add_child(ThemeFactory.make_chip(
-			"EXTINCTIONS  %d/%d" % [save.extinction_archive.size(), data.threats.size()],
-			Color(0.22, 0.08, 0.10, 0.90), Color(0.88, 0.36, 0.34, 0.68), Color(1.0, 0.78, 0.74), 11, 9, 3
+		stats_chips_row.add_child(_make_codex_chip_btn(
+			"EXTINCTIONS  %d/%d ↗" % [save.extinction_archive.size(), data.threats.size()],
+			Color(0.22, 0.08, 0.10, 0.90), Color(0.88, 0.36, 0.34, 0.68), Color(1.0, 0.78, 0.74),
+			"archive", "Open Extinction Archive Codex (all %d Great Filters & survival badges)" % data.threats.size()
 		))
-		stats_chips_row.add_child(ThemeFactory.make_chip(
-			"CHRONICLE  %d/%d" % [save.tech_chronicle.size(), data.techs.size()],
-			Color(0.07, 0.18, 0.22, 0.90), Color(0.34, 0.82, 0.92, 0.68), Color(0.76, 0.96, 1.0), 11, 9, 3
+		stats_chips_row.add_child(_make_codex_chip_btn(
+			"CHRONICLE  %d/%d ↗" % [save.tech_chronicle.size(), data.techs.size()],
+			Color(0.07, 0.18, 0.22, 0.90), Color(0.34, 0.82, 0.92, 0.68), Color(0.76, 0.96, 1.0),
+			"techs", "Open Chronicle of Science (%d technologies across 12 Ages)" % data.techs.size()
 		))
 
 	_style_filter_buttons()
@@ -400,6 +424,28 @@ func _populate_regions() -> void:
 		var tshort := String(reg.get("trait", {}).get("short", ""))
 		var label := String(reg["name"]) + (" (%s)" % tshort if not tshort.is_empty() else "")
 		region_picker.add_item(label, i + 1)
+
+
+func _populate_ascensions() -> void:
+	if ascension_picker == null or save == null:
+		return
+	var max_u := save.highest_ascension_unlocked
+	if ascension_row != null:
+		ascension_row.visible = max_u > 0
+	var prev_sel := ascension_picker.selected
+	ascension_picker.clear()
+	for i in range(GameState.ASCENSION_TIERS.size()):
+		var info: Dictionary = GameState.ASCENSION_TIERS[i]
+		var unlocked := i <= max_u
+		var lbl := String(info["short"]) + (" (+%d%% EP)" % int(round((float(info["ep_mult"]) - 1.0) * 100.0)) if i > 0 else "")
+		if not unlocked:
+			lbl += " [Locked]"
+		ascension_picker.add_item(lbl, i)
+		ascension_picker.set_item_disabled(i, not unlocked)
+	if prev_sel >= 0 and prev_sel <= max_u and prev_sel < ascension_picker.item_count:
+		ascension_picker.select(prev_sel)
+	else:
+		ascension_picker.select(0)
 
 
 func _build_layout() -> void:
@@ -679,6 +725,21 @@ func _build_layout() -> void:
 	region_row.add_child(region_picker)
 	launch_box.add_child(region_row)
 
+	ascension_row = HBoxContainer.new()
+	ascension_row.visible = false
+	ascension_row.add_theme_constant_override("separation", 6)
+	var albl := Label.new()
+	albl.text = "Filter:"
+	albl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	albl.add_theme_font_size_override("font_size", 12)
+	albl.add_theme_color_override("font_color", Color(0.98, 0.72, 0.46))
+	ascension_row.add_child(albl)
+	ascension_picker = OptionButton.new()
+	ascension_picker.custom_minimum_size = Vector2(150, 42)
+	ThemeFactory.apply_button_style(ascension_picker, "stone")
+	ascension_row.add_child(ascension_picker)
+	launch_box.add_child(ascension_row)
+
 	var home_btn := Button.new()
 	home_btn.name = "GenomeHomeBtn"
 	home_btn.text = "HOME / PROFILES"
@@ -709,7 +770,10 @@ func _build_layout() -> void:
 			var idx := region_picker.selected - 1
 			if idx >= 0 and idx < data.regions.size():
 				rid = String(data.regions[idx]["id"])
-		next_run_requested.emit(rid)
+		var atier := 0
+		if ascension_row.visible and ascension_picker.selected >= 0:
+			atier = clampi(ascension_picker.selected, 0, save.highest_ascension_unlocked if save != null else 0)
+		next_run_requested.emit(rid, atier)
 	)
 	launch_box.add_child(next_btn)
 

@@ -23,6 +23,7 @@ var sfx: Node
 var home_screen: HomeScreen
 var main_hud: MainHUD
 var genome_ui: GenomeUI
+var codex_modal: CodexModal
 
 
 func _ready() -> void:
@@ -78,7 +79,12 @@ func _ready() -> void:
 	home_screen = HomeScreen.new()
 	home_screen.name = "HomeScreen"
 	ui_layer.add_child(home_screen)
-	home_screen.bind(profile_mgr, data)
+	home_screen.bind(profile_mgr, data, save)
+
+	codex_modal = CodexModal.new()
+	codex_modal.name = "CodexModal"
+	ui_layer.add_child(codex_modal)
+	codex_modal.bind(data, save)
 
 	# Wire procedural SFX to key game simulation milestones & events
 	state.tech_discovered.connect(func(_t: Dictionary, eureka: bool, _by: String): sfx.play("eureka" if eureka else "discover"))
@@ -92,6 +98,7 @@ func _ready() -> void:
 	home_screen.continue_run_requested.connect(_continue_saved_run)
 	home_screen.new_run_requested.connect(_start_fresh_run)
 	home_screen.open_genome_requested.connect(_show_genome_screen)
+	home_screen.open_codex_requested.connect(_open_codex)
 	home_screen.profile_changed.connect(_on_profile_changed)
 	home_screen.quit_requested.connect(func(): get_tree().quit())
 
@@ -104,6 +111,7 @@ func _ready() -> void:
 	genome_ui.next_run_requested.connect(_start_run_from_genome)
 	genome_ui.return_to_game_requested.connect(_show_diorama_screen)
 	genome_ui.open_home_requested.connect(_show_home_screen)
+	genome_ui.open_codex_requested.connect(_open_codex)
 
 	# Boot onto the atmospheric Home Screen & Profile Manager!
 	_show_home_screen()
@@ -227,7 +235,14 @@ func _build_environments() -> void:
 	cosmic_env.glow_hdr_threshold = 1.05
 
 
+func _open_codex(tab: String = "archive") -> void:
+	if codex_modal != null:
+		codex_modal.open(tab)
+
+
 func _show_home_screen() -> void:
+	if codex_modal != null:
+		codex_modal.close()
 	# Persist active run cleanly before returning to Home!
 	if state != null and state.run_active:
 		state.save_active_run()
@@ -242,6 +257,8 @@ func _show_home_screen() -> void:
 
 
 func _show_diorama_screen() -> void:
+	if codex_modal != null:
+		codex_modal.close()
 	_apply_diorama_environment()
 	genome_helix.set_active(false)
 	diorama_world.set_active(true)
@@ -252,6 +269,8 @@ func _show_diorama_screen() -> void:
 
 
 func _show_genome_screen() -> void:
+	if codex_modal != null:
+		codex_modal.close()
 	if state != null and state.run_active:
 		state.save_active_run()
 	shared_world_env.environment = cosmic_env
@@ -272,6 +291,8 @@ func _on_profile_changed(profile_id: String) -> void:
 	genome_helix.refresh_node_states()
 	genome_ui.refresh()
 	home_screen.refresh()
+	if codex_modal != null and codex_modal.visible:
+		codex_modal.refresh()
 
 
 func _continue_saved_run() -> void:
@@ -282,13 +303,13 @@ func _continue_saved_run() -> void:
 		_start_fresh_run()
 
 
-func _start_fresh_run() -> void:
-	state.start_new_run()
+func _start_fresh_run(region_id: String = "", ascension_tier: int = 0) -> void:
+	state.start_new_run(region_id, ascension_tier)
 	diorama_world.rebuild_map(true)
 	_show_diorama_screen()
 
 
-func _start_run_from_genome(region_id: String) -> void:
-	state.start_new_run(region_id)
+func _start_run_from_genome(region_id: String, ascension_tier: int = 0) -> void:
+	state.start_new_run(region_id, ascension_tier)
 	diorama_world.rebuild_map(true)
 	_show_diorama_screen()

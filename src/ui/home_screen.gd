@@ -5,20 +5,27 @@ extends Control
 ## Renders cleanly over the live rotating 3D Human Genome Helix in cosmic space.
 
 signal continue_run_requested()
-signal new_run_requested()
+signal new_run_requested(region_id: String, ascension_tier: int)
 signal open_genome_requested()
+signal open_codex_requested(tab: String)
 signal profile_changed(profile_id: String)
 signal quit_requested()
 
 var profile_mgr: ProfileManager
 var data: DataLoader
+var save: SaveManager
 
 var active_name_lbl: Label
 var active_status_lbl: Label
 var active_stats_lbl: Label
+var cradle_picker: OptionButton
+var cradle_trait_lbl: Label
+var ascension_picker: OptionButton
+var ascension_info_lbl: Label
 var continue_btn: Button
 var new_run_btn: Button
 var genome_btn: Button
+var codex_btn: Button
 var profiles_list_box: VBoxContainer
 var new_profile_input: LineEdit
 var create_btn: Button
@@ -42,15 +49,107 @@ func _sync_viewport_size() -> void:
 		size = vp.get_visible_rect().size
 
 
-func bind(pm: ProfileManager, loader: DataLoader) -> void:
+func bind(pm: ProfileManager, loader: DataLoader, save_mgr: SaveManager = null) -> void:
 	profile_mgr = pm
 	data = loader
+	save = save_mgr
+	_populate_cradles()
+	_populate_ascensions()
 	refresh()
+
+
+func _populate_cradles() -> void:
+	if cradle_picker == null or data == null:
+		return
+	var prev_sel := cradle_picker.selected
+	cradle_picker.clear()
+	cradle_picker.add_item("Random Earth Cradle", 0)
+	for i in range(data.regions.size()):
+		var reg: Dictionary = data.regions[i]
+		cradle_picker.add_item(String(reg.get("name", "Region")), i + 1)
+	if prev_sel >= 0 and prev_sel < cradle_picker.item_count:
+		cradle_picker.select(prev_sel)
+	else:
+		cradle_picker.select(0)
+	_update_cradle_trait_label()
+
+
+func _update_cradle_trait_label() -> void:
+	if cradle_trait_lbl == null or cradle_picker == null or data == null:
+		return
+	if cradle_picker.selected <= 0:
+		cradle_trait_lbl.text = "Randomly select one of %d historic Earth cradles (each grants unique biome & starting traits)." % data.regions.size()
+		cradle_trait_lbl.add_theme_color_override("font_color", Color(0.72, 0.78, 0.86))
+	else:
+		var idx := cradle_picker.selected - 1
+		if idx >= 0 and idx < data.regions.size():
+			var reg: Dictionary = data.regions[idx]
+			var tshort := String(reg.get("trait", {}).get("short", ""))
+			cradle_trait_lbl.text = "★ " + (tshort if not tshort.is_empty() else String(reg.get("description", "")))
+			cradle_trait_lbl.add_theme_color_override("font_color", Color(0.98, 0.88, 0.56))
+
+
+func _populate_ascensions() -> void:
+	if ascension_picker == null:
+		return
+	var prev_sel := ascension_picker.selected
+	var max_u := save.highest_ascension_unlocked if save != null else 0
+	ascension_picker.clear()
+	for i in range(GameState.ASCENSION_TIERS.size()):
+		var info: Dictionary = GameState.ASCENSION_TIERS[i]
+		var unlocked := i <= max_u
+		var lbl := String(info["name"])
+		if i > 0:
+			lbl += " (+%d%% EP)" % int(round((float(info["ep_mult"]) - 1.0) * 100.0))
+		if not unlocked:
+			lbl += " [LOCKED]"
+		ascension_picker.add_item(lbl, i)
+		ascension_picker.set_item_disabled(i, not unlocked)
+	if prev_sel >= 0 and prev_sel <= max_u and prev_sel < ascension_picker.item_count:
+		ascension_picker.select(prev_sel)
+	else:
+		ascension_picker.select(0)
+	_update_ascension_label()
+
+
+func _update_ascension_label() -> void:
+	if ascension_info_lbl == null or ascension_picker == null:
+		return
+	var tier := clampi(ascension_picker.selected, 0, GameState.ASCENSION_TIERS.size() - 1)
+	var info := GameState.get_ascension_info(tier)
+	var max_u := save.highest_ascension_unlocked if save != null else 0
+	var next_hint := ""
+	if max_u == 0:
+		next_hint = "  ·  Reach Age 3 to unlock Filter II"
+	elif max_u == 1:
+		next_hint = "  ·  Reach Age 6 to unlock Filter III"
+	elif max_u == 2:
+		next_hint = "  ·  Reach Age 10 to unlock Filter IV"
+	ascension_info_lbl.text = String(info.get("desc", "")) + next_hint
+	ascension_info_lbl.add_theme_color_override("font_color", Color(0.98, 0.72, 0.46) if tier > 0 else Color(0.72, 0.80, 0.88))
+
+
+func _get_selected_region_id() -> String:
+	if cradle_picker == null or data == null or cradle_picker.selected <= 0:
+		return ""
+	var idx := cradle_picker.selected - 1
+	if idx >= 0 and idx < data.regions.size():
+		return String(data.regions[idx]["id"])
+	return ""
+
+
+func _get_selected_ascension_tier() -> int:
+	if ascension_picker == null:
+		return 0
+	var max_u := save.highest_ascension_unlocked if save != null else 0
+	return clampi(ascension_picker.selected, 0, max_u)
 
 
 func refresh() -> void:
 	if profile_mgr == null:
 		return
+	_populate_ascensions()
+	_update_cradle_trait_label()
 	var active := profile_mgr.get_active_profile()
 	var active_id := String(active.get("id", ""))
 	var summ := profile_mgr.get_profile_summary(active_id)
@@ -72,8 +171,11 @@ func refresh() -> void:
 		continue_btn.visible = false
 		new_run_btn.text = "▶  START NEW RUN"
 
-	var total_threats := data.threats.size() if data != null else 12
-	active_stats_lbl.text = "Evolution Points: %d EP   ·   DNA Ranks: %d\nRuns Played: %d   ·   Best Score: %d\nHighest Age: %d   ·   Extinctions Archived: %d / %d" % [
+	var total_threats := data.threats.size() if data != null else 53
+	var total_techs := data.techs.size() if data != null else 170
+	var surv_cnt := save.threats_survived_archive.size() if save != null else 0
+	var tech_cnt := save.tech_chronicle.size() if save != null else 0
+	active_stats_lbl.text = "Evolution Points: %d EP   ·   DNA Ranks: %d\nRuns Played: %d   ·   Best Score: %d   ·   Highest Age: %d\nArchive: %d/%d Filters Seen (%d Survived)   ·   Techs: %d/%d" % [
 		int(summ["evolution_points"]),
 		int(summ["dna_ranks"]),
 		int(summ["total_runs"]),
@@ -81,7 +183,15 @@ func refresh() -> void:
 		int(summ["highest_age_reached"]),
 		int(summ["extinctions_archived"]),
 		total_threats,
+		surv_cnt,
+		tech_cnt,
+		total_techs,
 	]
+	if codex_btn != null:
+		var hist_cnt := save.run_history.size() if save != null else 0
+		codex_btn.text = "EXTINCTION ARCHIVE & CODEX  (%d/%d · %d Runs)" % [
+			int(summ["extinctions_archived"]), total_threats, hist_cnt
+		]
 
 	# Rebuild Save Profiles list
 	for ch in profiles_list_box.get_children():
@@ -178,15 +288,15 @@ func _build_ui() -> void:
 	title_box.anchor_right = 0.5
 	title_box.offset_left = -520
 	title_box.offset_right = 520
-	title_box.offset_top = 42
-	title_box.offset_bottom = 148
+	title_box.offset_top = 28
+	title_box.offset_bottom = 132
 	title_box.add_theme_constant_override("separation", 4)
 	add_child(title_box)
 
 	var main_title := Label.new()
 	main_title.text = "THE GREAT FILTER"
 	main_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ThemeFactory.apply_display_font(main_title, 48, Color(0.99, 0.91, 0.62))
+	ThemeFactory.apply_display_font(main_title, 46, Color(0.99, 0.91, 0.62))
 	main_title.add_theme_color_override("font_shadow_color", Color(0.01, 0.02, 0.05, 0.92))
 	main_title.add_theme_constant_override("shadow_offset_x", 0)
 	main_title.add_theme_constant_override("shadow_offset_y", 3)
@@ -212,16 +322,16 @@ func _build_ui() -> void:
 	card.anchor_right = 0.5
 	card.anchor_top = 0.5
 	card.anchor_bottom = 0.5
-	card.offset_left = -530
-	card.offset_right = 530
-	card.offset_top = -236
-	card.offset_bottom = 294
+	card.offset_left = -560
+	card.offset_right = 560
+	card.offset_top = -278
+	card.offset_bottom = 352
 	var csb := ThemeFactory.modal_panel(14)
 	csb.bg_color = Color(0.055, 0.068, 0.095, 0.92)
 	csb.content_margin_left = 24
 	csb.content_margin_right = 24
-	csb.content_margin_top = 22
-	csb.content_margin_bottom = 22
+	csb.content_margin_top = 18
+	csb.content_margin_bottom = 18
 	card.add_theme_stylebox_override("panel", csb)
 	add_child(card)
 
@@ -229,10 +339,10 @@ func _build_ui() -> void:
 	cols.add_theme_constant_override("separation", 24)
 	card.add_child(cols)
 
-	# --- LEFT COLUMN: Active Lineage + Play Buttons ---
+	# --- LEFT COLUMN: Active Lineage + Run Setup + Play Buttons ---
 	var left := VBoxContainer.new()
-	left.custom_minimum_size = Vector2(440, 0)
-	left.add_theme_constant_override("separation", 12)
+	left.custom_minimum_size = Vector2(490, 0)
+	left.add_theme_constant_override("separation", 8)
 	cols.add_child(left)
 
 	var l_hdr := Label.new()
@@ -242,21 +352,71 @@ func _build_ui() -> void:
 
 	active_name_lbl = Label.new()
 	active_name_lbl.text = "LINEAGE 1"
-	ThemeFactory.apply_display_font(active_name_lbl, 28, Color(0.98, 0.91, 0.62))
+	ThemeFactory.apply_display_font(active_name_lbl, 24, Color(0.98, 0.91, 0.62))
 	left.add_child(active_name_lbl)
 
 	active_status_lbl = Label.new()
 	active_status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	active_status_lbl.add_theme_font_size_override("font_size", 13)
+	active_status_lbl.add_theme_font_size_override("font_size", 12)
 	left.add_child(active_status_lbl)
 
 	var stats_box := PanelContainer.new()
-	stats_box.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(Color(0.04, 0.05, 0.08, 0.86), Color(0.42, 0.46, 0.56, 0.30), 8, 14, 12))
+	stats_box.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(Color(0.04, 0.05, 0.08, 0.86), Color(0.42, 0.46, 0.56, 0.30), 8, 12, 8))
 	left.add_child(stats_box)
 	active_stats_lbl = Label.new()
-	active_stats_lbl.add_theme_font_size_override("font_size", 13)
+	active_stats_lbl.add_theme_font_size_override("font_size", 12)
 	active_stats_lbl.add_theme_color_override("font_color", Color(0.88, 0.86, 0.82))
 	stats_box.add_child(active_stats_lbl)
+
+	# New Run Setup Well: Earth Starting Cradle & Great Filter Ascension Tier!
+	var setup_box := PanelContainer.new()
+	setup_box.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(Color(0.045, 0.058, 0.09, 0.90), Color(0.68, 0.56, 0.30, 0.36), 8, 12, 8))
+	left.add_child(setup_box)
+	var sv := VBoxContainer.new()
+	sv.add_theme_constant_override("separation", 5)
+	setup_box.add_child(sv)
+
+	var c_row := HBoxContainer.new()
+	c_row.add_theme_constant_override("separation", 8)
+	sv.add_child(c_row)
+	var c_lbl := Label.new()
+	c_lbl.text = "CRADLE"
+	c_lbl.custom_minimum_size = Vector2(76, 0)
+	ThemeFactory.apply_bold_font(c_lbl, 11, Color(0.86, 0.78, 0.54))
+	c_row.add_child(c_lbl)
+	cradle_picker = OptionButton.new()
+	cradle_picker.name = "HomeCradlePicker"
+	cradle_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cradle_picker.custom_minimum_size = Vector2(0, 30)
+	ThemeFactory.apply_button_style(cradle_picker, "stone")
+	cradle_picker.item_selected.connect(func(_i: int): _update_cradle_trait_label())
+	c_row.add_child(cradle_picker)
+
+	cradle_trait_lbl = Label.new()
+	cradle_trait_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	cradle_trait_lbl.add_theme_font_size_override("font_size", 11)
+	sv.add_child(cradle_trait_lbl)
+
+	var a_row := HBoxContainer.new()
+	a_row.add_theme_constant_override("separation", 8)
+	sv.add_child(a_row)
+	var a_lbl := Label.new()
+	a_lbl.text = "FILTER TIER"
+	a_lbl.custom_minimum_size = Vector2(76, 0)
+	ThemeFactory.apply_bold_font(a_lbl, 11, Color(0.96, 0.64, 0.42))
+	a_row.add_child(a_lbl)
+	ascension_picker = OptionButton.new()
+	ascension_picker.name = "HomeAscensionPicker"
+	ascension_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ascension_picker.custom_minimum_size = Vector2(0, 30)
+	ThemeFactory.apply_button_style(ascension_picker, "stone")
+	ascension_picker.item_selected.connect(func(_i: int): _update_ascension_label())
+	a_row.add_child(ascension_picker)
+
+	ascension_info_lbl = Label.new()
+	ascension_info_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ascension_info_lbl.add_theme_font_size_override("font_size", 10)
+	sv.add_child(ascension_info_lbl)
 
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -265,8 +425,8 @@ func _build_ui() -> void:
 	continue_btn = Button.new()
 	continue_btn.name = "ContinueRunBtn"
 	continue_btn.text = "▶  CONTINUE RUN"
-	continue_btn.custom_minimum_size = Vector2(0, 50)
-	ThemeFactory.apply_display_font(continue_btn, 16, Color(0.90, 0.98, 0.92))
+	continue_btn.custom_minimum_size = Vector2(0, 44)
+	ThemeFactory.apply_display_font(continue_btn, 15, Color(0.90, 0.98, 0.92))
 	ThemeFactory.apply_button_style(continue_btn, "emerald")
 	continue_btn.pressed.connect(func(): continue_run_requested.emit())
 	left.add_child(continue_btn)
@@ -274,25 +434,40 @@ func _build_ui() -> void:
 	new_run_btn = Button.new()
 	new_run_btn.name = "NewRunBtn"
 	new_run_btn.text = "▶  START NEW RUN"
-	new_run_btn.custom_minimum_size = Vector2(0, 48)
+	new_run_btn.custom_minimum_size = Vector2(0, 44)
 	ThemeFactory.apply_display_font(new_run_btn, 15, Color(1.0, 0.95, 0.80))
 	ThemeFactory.apply_button_style(new_run_btn, "gold")
-	new_run_btn.pressed.connect(func(): new_run_requested.emit())
+	new_run_btn.pressed.connect(func(): new_run_requested.emit(_get_selected_region_id(), _get_selected_ascension_tier()))
 	left.add_child(new_run_btn)
+
+	var meta_row := HBoxContainer.new()
+	meta_row.add_theme_constant_override("separation", 8)
+	left.add_child(meta_row)
 
 	genome_btn = Button.new()
 	genome_btn.name = "HomeGenomeBtn"
-	genome_btn.text = "3D HUMAN GENOME HELIX"
-	genome_btn.custom_minimum_size = Vector2(0, 42)
-	genome_btn.add_theme_font_size_override("font_size", 13)
-	ThemeFactory.apply_button_style(genome_btn, "stone")
+	genome_btn.text = "3D GENOME HELIX"
+	genome_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	genome_btn.custom_minimum_size = Vector2(0, 38)
+	genome_btn.add_theme_font_size_override("font_size", 12)
+	ThemeFactory.apply_button_style(genome_btn, "cyan")
 	genome_btn.pressed.connect(func(): open_genome_requested.emit())
-	left.add_child(genome_btn)
+	meta_row.add_child(genome_btn)
+
+	codex_btn = Button.new()
+	codex_btn.name = "HomeCodexBtn"
+	codex_btn.text = "EXTINCTION ARCHIVE & CODEX"
+	codex_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	codex_btn.custom_minimum_size = Vector2(0, 38)
+	codex_btn.add_theme_font_size_override("font_size", 11)
+	ThemeFactory.apply_button_style(codex_btn, "stone")
+	codex_btn.pressed.connect(func(): open_codex_requested.emit("archive"))
+	meta_row.add_child(codex_btn)
 
 	var quit_btn := Button.new()
 	quit_btn.name = "QuitBtn"
 	quit_btn.text = "Quit to Desktop"
-	quit_btn.custom_minimum_size = Vector2(0, 34)
+	quit_btn.custom_minimum_size = Vector2(0, 30)
 	ThemeFactory.apply_button_style(quit_btn, "ghost")
 	quit_btn.pressed.connect(func(): quit_requested.emit())
 	left.add_child(quit_btn)

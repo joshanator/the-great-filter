@@ -48,11 +48,22 @@ const RUN_MILESTONES: Array = [
 	{"id": "post_human_dawn", "title": "Orbital & Post-Human", "desc": "Reach Age 11+ (Interplanetary / Post-Human)", "ep": 60},
 ]
 
+const ASCENSION_TIERS: Array = [
+	{"tier": 0, "name": "Filter I · Standard", "short": "Filter I", "ep_mult": 1.0, "desc": "Canonical Great Filter balance (1.0x EP)."},
+	{"tier": 1, "name": "Filter II · Harsh Earth", "short": "Filter II", "ep_mult": 1.25, "desc": "Threats arrive 1 turn faster & +12% Crisis lethality (+25% EP!)."},
+	{"tier": 2, "name": "Filter III · Great Bottleneck", "short": "Filter III", "ep_mult": 1.55, "desc": "Threats 1t faster, +24% lethality, -10% Insight speed, +0.08 Mortality (+55% EP!)."},
+	{"tier": 3, "name": "Filter IV · Relentless Cosmos", "short": "Filter IV", "ep_mult": 2.00, "desc": "Threats 2t faster, +36% lethality, -18% Insight speed, +0.15 Mortality (+100% EP!)."},
+]
+
+static func get_ascension_info(tier: int) -> Dictionary:
+	return ASCENSION_TIERS[clampi(tier, 0, ASCENSION_TIERS.size() - 1)]
+
 var run_active: bool = false
 var awaiting_reformation: bool = false
 var in_shop_phase: bool = false
 var turn_number: int = 1
 var current_age: int = 1
+var ascension_tier: int = 0
 var season_index: int = 0 # 0=Spring, 1=Summer, 2=Autumn, 3=Winter (active in Age 2+)
 var current_region: Dictionary = {}
 var climate_heat: int = 0 # Age 4+ accumulated planetary carbon heat (>6 speeds up Climate Tipping!)
@@ -383,7 +394,7 @@ func add_golden_age_momentum(raw_amount: int, reason: String = "") -> bool:
 	return false
 
 
-func start_new_run(chosen_region_id: String = "") -> void:
+func start_new_run(chosen_region_id: String = "", p_ascension_tier: int = 0) -> void:
 	var mods := genome.get_modifiers()
 	run_active = true
 	genome.run_in_progress = true
@@ -391,6 +402,7 @@ func start_new_run(chosen_region_id: String = "") -> void:
 	in_shop_phase = false
 	turn_number = 1
 	current_age = 1
+	ascension_tier = clampi(p_ascension_tier, 0, 3)
 	season_index = 0
 	climate_heat = 0
 	victory_achieved = false
@@ -425,7 +437,7 @@ func start_new_run(chosen_region_id: String = "") -> void:
 	population.reset(start_humans)
 	deck.reset(data.starter_deck, int(mods["hand_size_bonus"]))
 	tech_tree.reset()
-	horizon.reset(current_region)
+	horizon.reset(current_region, ascension_tier)
 	soul.reset()
 	soul.add_chronicle(1, 1, "era", "The Spark Ignites in %s" % String(current_region["name"]),
 		"With %d souls and bare hands beneath an unforgiving sky, %s began its long march across the Great Filters." % [
@@ -802,10 +814,13 @@ func get_projected_yields() -> Dictionary:
 		out["per_tile_breakdown"][c] = bd_parts
 
 	var ga_mult := 1.25 if golden_age_turns > 0 else 1.0
+	var asc_ins_pen := 0.10 if ascension_tier == 2 else (0.18 if ascension_tier >= 3 else 0.0)
 	out["food"] = int(round(float(out["food"]) * (1.0 + float(tech_eff["food_mult"]) + float(doc_mods["food_mult"]) + float(g_auras["food_mult"])) * ga_mult))
 	out["materials"] = int(round(float(out["materials"]) * (1.0 + float(tech_eff.get("materials_mult", 0.0)) + float(mods.get("materials_mult", 0.0)) + float(doc_mods["materials_mult"]) + float(g_auras["materials_mult"])) * ga_mult))
 	var compute_ins_mult := float(era_sys["compute"]) * 0.04
-	out["insight"] = int(round(float(out["insight"]) * (1.0 + float(tech_eff["insight_mult"]) + float(mods["insight_mult"]) + compute_ins_mult + float(doc_mods["insight_mult"]) + float(g_auras["insight_mult"])) * ga_mult))
+	out["insight"] = int(round(float(out["insight"]) * maxf(0.5, 1.0 + float(tech_eff["insight_mult"]) + float(mods["insight_mult"]) + float(reg_eff.get("insight_mult", 0.0)) + compute_ins_mult + float(doc_mods["insight_mult"]) + float(g_auras["insight_mult"]) - asc_ins_pen) * ga_mult))
+	if int(reg_eff.get("base_warmth", 0)) > 0:
+		out["warmth"] = int(out["warmth"]) + int(reg_eff.get("base_warmth", 0))
 
 	# Age 3-6 Civic Cohesion Modifier (Harmony +12% Mat / +15% Ins vs Unrest -15%!)
 	if current_age >= 3 and current_age <= 6:
@@ -845,6 +860,115 @@ func get_projected_yields() -> Dictionary:
 	return out
 
 
+func get_placement_yield_preview(coord: Vector2i, card_id: String) -> Dictionary:
+	## Projects exact per-turn yield and era-system impact if card_id is placed/stacked on coord (assuming 1 worker if staffed).
+	var empty := {"food": 0, "materials": 0, "warmth": 0, "insight": 0, "tags": []}
+	if not hex_map.has_tile(coord):
+		return empty
+	var card := data.get_card(card_id)
+	if card.is_empty() or String(card.get("type", "")) != "STRUCTURE":
+		return empty
+
+	var t := hex_map.get_tile(coord)
+	var biome := String(t["biome"])
+	var tech_eff := tech_tree.get_aggregate_effects()
+	var reg_eff := get_region_trait_effects()
+	var era_sys := get_era_systems_status()
+	var prof := get_era_resource_profile()
+	var grid_powered := bool(era_sys["grid_powered"])
+	var era_eff := HexMap.get_building_era_efficiency(int(card.get("age", 1)), current_age)
+	var slots := int(card.get("slots", 0))
+	var uses_power := int(card.get("power_demand", 0)) > 0
+	var power_mult := (1.5 if grid_powered else 0.5) if uses_power else 1.0
+
+	var res := {"food": 0, "materials": 0, "warmth": 0, "insight": 0, "tags": []}
+	var tags: Array[String] = []
+
+	var yields: Dictionary = card.get("yields", {})
+	for rkey in yields:
+		if not res.has(rkey):
+			continue
+		var val := float(yields[rkey]) * power_mult
+		if card_id == "hearth_fire" and rkey == "warmth":
+			val += float(tech_eff["hearth_warmth_bonus"])
+		if card_id == "stone_gatherer" and rkey == "materials":
+			val += float(tech_eff["gatherer_materials_bonus"])
+		if card_id == "forager_camp" and rkey == "food":
+			val += float(tech_eff["forager_food_bonus"])
+		if rkey == "food" and biome == "plains":
+			val += float(tech_eff["plains_food_bonus"]) + float(reg_eff.get("plains_food_bonus", 0))
+		if rkey == "materials" and (biome == "hills" or biome == "coast"):
+			val += float(reg_eff.get("hills_coast_mat_bonus", 0))
+		if rkey == "food" and current_age >= 2 and HexMap.is_soil_farming_building(card_id):
+			var sinfo := HexMap.get_soil_info(int(t.get("soil", 3)))
+			val = maxf(1.0, val + float(sinfo["food_delta"]))
+		if rkey == "food" and hex_map.is_freshwater(coord):
+			val += float(reg_eff.get("freshwater_food_bonus", 0))
+			val *= (1.0 + float(tech_eff["river_food_mult"]))
+		if rkey == "food" and float(t.get("frost", 0.0)) >= 0.45:
+			val = maxf(0.0, val - 1.0)
+		val *= era_eff
+		res[rkey] = int(res[rkey]) + int(round(val))
+
+	# Biome adjacency bonus
+	var adj: Dictionary = card.get("adjacency_bonus", {})
+	if not adj.is_empty():
+		var ab := String(adj["biome"])
+		if biome == ab or hex_map.has_adjacent_biome(coord, ab):
+			var ar := String(adj["resource"])
+			if res.has(ar):
+				var aa := int(floor(float(int(adj["amount"])) * era_eff))
+				res[ar] = int(res[ar]) + aa
+
+	# Building-to-building adjacency synergies
+	var syn := hex_map.get_adjacency_synergies(coord, card_id, data)
+	for sk: String in ["food", "materials", "insight", "warmth"]:
+		var sv := int(floor(float(int(syn.get(sk, 0))) * era_eff))
+		if sv > 0:
+			res[sk] = int(res[sk]) + sv
+
+	# Compatible bountiful resource feature yields
+	var fid := String(t.get("feature", ""))
+	if not fid.is_empty() and not HexMap.is_dangerous_feature(fid) and HexMap.is_building_compatible_with_feature(fid, card_id):
+		var finfo := HexMap.get_feature_info(fid)
+		var fyields: Dictionary = finfo.get("yields", {})
+		for frk in fyields:
+			if res.has(frk):
+				res[frk] = int(res[frk]) + int(fyields[frk])
+
+	if not bool(prof["warmth_active"]):
+		res["warmth"] = 0
+	if bool(prof["food_retired"]):
+		res["food"] = 0
+
+	if int(card.get("housing_bonus", 0)) > 0:
+		tags.append("+%s Housing" % population.format_units(int(card["housing_bonus"])))
+	if int(card.get("specialist_convert_per_turn", 0)) > 0:
+		tags.append("+%s Spec/t" % population.format_units(int(card["specialist_convert_per_turn"])))
+	if int(card.get("power_gen", 0)) > 0:
+		tags.append("+%d⚡ Power" % int(card["power_gen"]))
+	if int(card.get("power_demand", 0)) > 0:
+		tags.append("-%d⚡ Demand" % int(card["power_demand"]))
+	if int(card.get("carbon_per_turn", 0)) != 0 and bool(prof["climate_active"]):
+		var cp := int(card["carbon_per_turn"])
+		tags.append("%+d CO2/t" % cp)
+	if int(card.get("compute_gen", 0)) > 0 and bool(prof["compute_active"]):
+		tags.append("+%d Compute" % int(card["compute_gen"]))
+	if int(card.get("alignment_gen", 0)) > 0 and bool(prof["compute_active"]):
+		tags.append("+%d Alignment" % int(card["alignment_gen"]))
+	if int(card.get("cohesion_gen", 0)) > 0 and bool(prof["cohesion_active"]):
+		tags.append("+%d Cohesion" % int(card["cohesion_gen"]))
+	if int(card.get("food_cap_bonus", 0)) > 0 and is_agrarian_mechanics_active():
+		tags.append("+%d Granary Cap" % int(card["food_cap_bonus"]))
+	if int(card.get("max_hand_size_bonus", 0)) > 0:
+		tags.append("+%d Max Hand" % int(card["max_hand_size_bonus"]))
+	if bool(card.get("trade_node", false)) and current_age >= 3:
+		tags.append("⚓ Trade Port")
+	res["tags"] = tags
+	res["per_worker"] = slots > 0
+	return res
+
+
 func get_projected_demographics(yields_override: Dictionary = {}) -> Dictionary:
 	var yields: Dictionary = yields_override if not yields_override.is_empty() else get_projected_yields()
 	var mods := genome.get_modifiers()
@@ -862,11 +986,12 @@ func get_projected_demographics(yields_override: Dictionary = {}) -> Dictionary:
 			cold_exposure = true
 		if vtag == "plague" or vtag == "ash":
 			plague_or_ash = true
+	var asc_mort_pen := 0.08 if ascension_tier == 2 else (0.15 if ascension_tier >= 3 else 0.0)
 	return population.project_demographics(
 		food_after,
 		hex_map,
 		(float(mods["growth_mult"]) + float(reg_eff.get("growth_mult", 0.0))) * float(yields.get("season_growth_mult", 1.0)),
-		float(yields.get("mortality_reduction", 0.0)),
+		float(yields.get("mortality_reduction", 0.0)) - asc_mort_pen,
 		cold_exposure,
 		plague_or_ash,
 		current_age
@@ -1995,8 +2120,8 @@ func get_age_advance_status() -> Dictionary:
 	var next_ready := (not next_age.is_empty()) and bool(next_age.get("implemented", true))
 	var k_have := tech_tree.count_keystones_for_age(current_age)
 	var k_need := int(age_data.get("keystones_required", 3))
-	var t_have := horizon.filters_averted + horizon.crises_survived
-	var t_need := int(age_data.get("min_threats_survived", 1))
+	var t_have := (horizon.filters_averted + horizon.crises_survived) if current_age <= 1 else horizon.threats_survived_this_age
+	var t_need := int(age_data.get("min_threats_survived", 1)) if current_age <= 1 else 1
 	var ok := next_ready and k_have >= k_need and t_have >= t_need
 	return {
 		"can_advance": ok,
@@ -2083,6 +2208,7 @@ func complete_reformation(chosen_relic_id: String) -> void:
 
 	current_age += 1
 	season_index = 0
+	horizon.threats_survived_this_age = 0
 	awaiting_reformation = false
 	reformation_modernized = false
 	var age_data := data.get_age(current_age)
@@ -2239,6 +2365,7 @@ func debug_jump_to_age(target_age: int) -> bool:
 	in_shop_phase = false
 	current_age = target_age
 	season_index = 0
+	horizon.threats_survived_this_age = 0
 	if target_age < 7:
 		climate_heat = 0
 
@@ -2520,6 +2647,7 @@ func _build_threat_context(mods: Dictionary, tech_eff: Dictionary) -> Dictionary
 		if int(syn.get("predator_def", 0)) > 0 and era_eff >= 1.0:
 			defenses["predator_surge"] = int(defenses.get("predator_surge", 0)) + int(syn["predator_def"])
 
+	var reg_eff := get_region_trait_effects()
 	var era_sys := get_era_systems_status()
 	var doc_mods := soul.get_doctrine_modifiers()
 	return {
@@ -2536,7 +2664,7 @@ func _build_threat_context(mods: Dictionary, tech_eff: Dictionary) -> Dictionary
 		"built_biomes": hex_map.get_distinct_built_biomes(),
 		"discovered_techs": tech_tree.discovered,
 		"defenses": defenses,
-		"cold_resistance": float(tech_eff["cold_resistance"]) + (0.30 if int(mods["cold_adaptation"]) > 0 else 0.0),
+		"cold_resistance": float(tech_eff["cold_resistance"]) + (0.30 if int(mods["cold_adaptation"]) > 0 else 0.0) + float(reg_eff.get("cold_resistance", 0.0)),
 		"disaster_resistance": float(tech_eff["disaster_resistance"]) + (0.25 if int(mods["physical_fortitude"]) > 0 else 0.0) + float(mods.get("disaster_resistance", 0.0)) + float(doc_mods["disaster_resistance"]),
 		"bio_resistance": float(mods["bio_resistance"]),
 	}
@@ -2677,6 +2805,7 @@ func save_active_run() -> void:
 		"in_shop_phase": in_shop_phase,
 		"turn_number": turn_number,
 		"current_age": current_age,
+		"ascension_tier": ascension_tier,
 		"season_index": season_index,
 		"climate_heat": climate_heat,
 		"current_region_id": String(current_region.get("id", "")),
@@ -2753,6 +2882,8 @@ func save_active_run() -> void:
 			"recent_threat_cooldowns": horizon.recent_threat_cooldowns.duplicate(true),
 			"crises_survived": horizon.crises_survived,
 			"filters_averted": horizon.filters_averted,
+			"threats_survived_this_age": horizon.threats_survived_this_age,
+			"survived_threat_ids": horizon.survived_threat_ids.duplicate(),
 			"starvation_turns": horizon.starvation_turns,
 		},
 		"soul": soul.serialize(),
@@ -2917,6 +3048,10 @@ func restore_active_run() -> bool:
 	horizon.recent_threat_cooldowns = hz.get("recent_threat_cooldowns", {}).duplicate(true)
 	horizon.crises_survived = int(hz.get("crises_survived", 0))
 	horizon.filters_averted = int(hz.get("filters_averted", 0))
+	horizon.threats_survived_this_age = int(hz.get("threats_survived_this_age", 0))
+	horizon.survived_threat_ids = hz.get("survived_threat_ids", []).duplicate()
+	ascension_tier = clampi(int(snap.get("ascension_tier", 0)), 0, 3)
+	horizon.ascension_tier = ascension_tier
 	horizon.starvation_turns = int(hz.get("starvation_turns", 0))
 	hex_map.update_frost_overlay(get_effective_frost_intensity())
 	enforce_hand_limit("save restored")

@@ -40,7 +40,7 @@ func setup(
 	_is_playable = playable
 	_cohort_scale = maxi(1, cohort_scale)
 
-	custom_minimum_size = Vector2(206, 256)
+	custom_minimum_size = Vector2(206, 238)
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 	var ctype := String(card_data.get("type", "STRUCTURE"))
@@ -64,7 +64,7 @@ func setup(
 	_apply_card_frame(false)
 
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 5)
+	v.add_theme_constant_override("separation", 4)
 	add_child(v)
 
 	# 1. HEADER: Circular AP Medallion + Title + Material Cost Pill
@@ -238,6 +238,7 @@ func setup(
 		var biome_lbl := Label.new()
 		var fw_suffix := " · ~Water/Canal" if bool(card_data.get("requires_freshwater", false)) else ""
 		biome_lbl.text = "Land: " + ("Any" if b_pretty.is_empty() else " · ".join(b_pretty)) + fw_suffix
+		biome_lbl.custom_minimum_size = Vector2(174, 0)
 		biome_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		biome_lbl.add_theme_font_size_override("font_size", 10)
 		biome_lbl.add_theme_color_override("font_color", Color(0.56, 0.92, 0.96) if bool(card_data.get("requires_freshwater", false)) else Color(0.64, 0.92, 0.72))
@@ -274,6 +275,7 @@ func setup(
 				dparts.append("+%d vs %s" % [int(td[dk]), String(dk).replace("_", " ").capitalize()])
 			var dlbl := Label.new()
 			dlbl.text = ", ".join(dparts)
+			dlbl.custom_minimum_size = Vector2(174, 0)
 			dlbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			dlbl.add_theme_font_size_override("font_size", 10)
 			dlbl.add_theme_color_override("font_color", Color(1.0, 0.78, 0.44))
@@ -288,6 +290,7 @@ func setup(
 					tnames.append(String(tid).replace("_", " ").capitalize())
 			var cm_lbl := Label.new()
 			cm_lbl.text = "Targets: " + (", ".join(tnames) if not tnames.is_empty() else "Active Threat")
+			cm_lbl.custom_minimum_size = Vector2(174, 0)
 			cm_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			cm_lbl.add_theme_font_size_override("font_size", 10)
 			cm_lbl.add_theme_color_override("font_color", Color(1.0, 0.72, 0.45))
@@ -295,6 +298,7 @@ func setup(
 
 		var desc := Label.new()
 		desc.text = _clean_short_desc(String(card_data.get("description", "")))
+		desc.custom_minimum_size = Vector2(174, 0)
 		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		desc.add_theme_font_size_override("font_size", 10)
 		desc.add_theme_color_override("font_color", Color(0.88, 0.86, 0.80))

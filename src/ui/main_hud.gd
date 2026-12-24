@@ -273,6 +273,25 @@ func _unhandled_input(event: InputEvent) -> void:
 						_apply_panel_toggles()
 					KEY_S:
 						open_soul_chronicle()
+					KEY_T:
+						if state != null and not state.in_shop_phase and state.run_active:
+							tech_modal.visible = true
+							_refresh_tech_modal()
+					KEY_G:
+						open_genome_requested.emit()
+					KEY_SPACE:
+						if state != null and state.run_active and not state.in_shop_phase and not state.awaiting_reformation:
+							if state.ap <= 0:
+								armed_card_index = -1
+								card_selected_for_preview.emit(-1)
+								state.end_turn()
+							else:
+								_on_tile_event_triggered("AP REMAINING", "You still have %d AP left! Spend AP or click END TURN to pass early." % state.ap, "gold")
+					KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
+						if state != null and state.run_active and not state.in_shop_phase:
+							var idx := int(ke.keycode) - int(KEY_1)
+							if idx >= 0 and idx < state.deck.hand.size():
+								_on_card_clicked(idx)
 
 
 func _sync_viewport_size() -> void:
@@ -383,15 +402,23 @@ func refresh() -> void:
 	var p_scale := state.population.cohort_scale
 	if age_badge_lbl != null:
 		var scale_badge := " %s" % PopulationManager.format_scale_tag(p_scale) if p_scale > 1 else ""
-		age_badge_lbl.text = "AGE %d%s · T%d" % [state.current_age, scale_badge, state.turn_number]
+		var asc_badge := ""
+		if state.ascension_tier > 0:
+			asc_badge = " · %s" % String(GameState.get_ascension_info(state.ascension_tier)["short"]).to_upper()
+		age_badge_lbl.text = "AGE %d%s · T%d%s" % [state.current_age, scale_badge, state.turn_number, asc_badge]
 	if age_pill != null:
-		age_pill.tooltip_text = "AGE %d — %s (%s · ±%s pop/increment)\nBirthplace: %s%s\n%s" % [
+		var asc_note := ""
+		if state.ascension_tier > 0:
+			var ainfo := GameState.get_ascension_info(state.ascension_tier)
+			asc_note = "\n⚠ %s: %s" % [String(ainfo.get("name", "Filter")), String(ainfo.get("desc", ""))]
+		age_pill.tooltip_text = "AGE %d — %s (%s · ±%s pop/increment)\nBirthplace: %s%s%s\n%s" % [
 			state.current_age,
 			String(age_data.get("name", "Dawn Age")),
 			String(age_data.get("cohort_label", "1x")),
 			PopulationManager.format_pop(p_scale),
 			String(state.current_region.get("name", "Earth")),
 			("\n★ Trait: " + t_short) if not t_short.is_empty() else "",
+			asc_note,
 			String(state.current_region.get("description", "")),
 		]
 	if season_pill != null:
@@ -1633,6 +1660,22 @@ func _refresh_hover_tooltip() -> void:
 				border = Color(0.38, 0.96, 0.62)
 				bg = Color(0.10, 0.22, 0.14, 0.96)
 				txt = "✓ BUILD %s on %s%s  [%s]" % [String(card["name"]), bname, fw_tag, cost_str]
+			var yprev := state.get_placement_yield_preview(hovered_hex, cid)
+			var yprof := state.get_era_resource_profile()
+			var yparts: Array[String] = []
+			if int(yprev.get("food", 0)) > 0:
+				yparts.append("+%d %s/t" % [int(yprev["food"]), String(yprof["food_short"])])
+			if int(yprev.get("materials", 0)) > 0:
+				yparts.append("+%d %s/t" % [int(yprev["materials"]), String(yprof["mat_short"])])
+			if int(yprev.get("warmth", 0)) > 0:
+				yparts.append("+%d Warm/t" % int(yprev["warmth"]))
+			if int(yprev.get("insight", 0)) > 0:
+				yparts.append("+%d %s/t" % [int(yprev["insight"]), String(yprof["ins_short"])])
+			for ytag in yprev.get("tags", []):
+				yparts.append(String(ytag))
+			if not yparts.is_empty():
+				var wnote := " (per worker)" if bool(yprev.get("per_worker", false)) else " (passive)"
+				txt += "\n⚡ YIELD HERE%s: %s" % [wnote, " · ".join(yparts)]
 			var sprev := state.hex_map.get_placement_synergy_preview(hovered_hex, cid, state.data)
 			var slinks: Array = sprev.get("links", [])
 			if not slinks.is_empty():
@@ -3033,7 +3076,7 @@ func _build_ui() -> void:
 	horizon_panel.offset_left = -338
 	horizon_panel.offset_right = -14
 	horizon_panel.offset_top = 94
-	horizon_panel.offset_bottom = 318
+	horizon_panel.offset_bottom = 378
 	var hor_sb := ThemeFactory.accent_card(Color(0.058, 0.064, 0.082, 0.91), Color(0.84, 0.36, 0.28, 0.72), false, 10, 12, 10)
 	hor_sb.shadow_color = Color(0.0, 0.0, 0.0, 0.56)
 	hor_sb.shadow_size = 18

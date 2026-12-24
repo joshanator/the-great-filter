@@ -18,6 +18,9 @@ var active_threats: Array = [] # Array of threat instance Dictionaries
 var recent_threat_cooldowns: Dictionary = {} # threat_id -> turns remaining before it can respawn
 var crises_survived: int = 0
 var filters_averted: int = 0
+var threats_survived_this_age: int = 0
+var survived_threat_ids: Array = [] # Unique threat IDs humanity survived this run (feeds Extinction Archive Codex!)
+var ascension_tier: int = 0         # 0=Standard, 1=Filter II, 2=Filter III, 3=Filter IV
 var starvation_turns: int = 0
 
 var data: DataLoader
@@ -29,7 +32,7 @@ func _init(loader: DataLoader, random_gen: RandomNumberGenerator) -> void:
 	rng = random_gen
 
 
-func reset(region: Dictionary) -> void:
+func reset(region: Dictionary, p_ascension_tier: int = 0) -> void:
 	risk_vectors = {"eco": 0, "bio": 0, "soc": 0, "hub": 0, "geo": 0, "cos": 0, "ai": 0}
 	var bias: Dictionary = region.get("risk_bias", {})
 	for k in bias:
@@ -39,7 +42,21 @@ func reset(region: Dictionary) -> void:
 	recent_threat_cooldowns.clear()
 	crises_survived = 0
 	filters_averted = 0
+	threats_survived_this_age = 0
+	survived_threat_ids.clear()
+	ascension_tier = clampi(p_ascension_tier, 0, 3)
 	starvation_turns = 0
+
+
+func _record_threat_survival(inst: Dictionary, force_crisis: bool = false) -> void:
+	if not force_crisis and String(inst.get("severity", "")) == "FILTER":
+		filters_averted += 1
+	else:
+		crises_survived += 1
+	threats_survived_this_age += 1
+	var tid := String(inst.get("id", ""))
+	if not tid.is_empty() and not (tid in survived_threat_ids):
+		survived_threat_ids.append(tid)
 
 
 func add_risk(delta: Dictionary) -> void:
@@ -215,10 +232,7 @@ func apply_countermeasure(card: Dictionary) -> Dictionary:
 				var removed := inst
 				active_threats.remove_at(i)
 				recent_threat_cooldowns[String(removed["id"])] = 3
-				if String(removed["severity"]) == "FILTER":
-					filters_averted += 1
-				else:
-					crises_survived += 1
+				_record_threat_survival(removed)
 				return {"ok": true, "action": "neutralized", "threat": removed}
 			elif bool(inst.get("active", false)):
 				var cut := maxi(1, delay_turns - 1)
@@ -227,10 +241,7 @@ func apply_countermeasure(card: Dictionary) -> Dictionary:
 					var finished := inst
 					active_threats.remove_at(i)
 					recent_threat_cooldowns[String(finished["id"])] = 3
-					if String(finished["severity"]) == "FILTER":
-						filters_averted += 1
-					else:
-						crises_survived += 1
+					_record_threat_survival(finished)
 					return {"ok": true, "action": "ended_early", "threat": finished, "turns": cut}
 				return {"ok": true, "action": "shortened", "threat": inst, "turns": cut}
 			else:
@@ -293,10 +304,7 @@ func tick_dawn(current_age: int, context: Dictionary) -> Array:
 
 			if rem <= 0:
 				to_remove.append(i)
-				if String(inst["severity"]) == "FILTER":
-					filters_averted += 1
-				else:
-					crises_survived += 1
+				_record_threat_survival(inst)
 				events.append({
 					"threat": inst,
 					"outcome": "cataclysm_survived",
@@ -387,10 +395,7 @@ func _resolve_threat(inst: Dictionary, ctx: Dictionary) -> Dictionary:
 		return {"threat": inst, "outcome": "extinction", "casualties": 999, "message": String(inst.get("epitaph", "Starvation wiped out humanity."))}
 
 	if passed:
-		if severity == "FILTER":
-			filters_averted += 1
-		else:
-			crises_survived += 1
+		_record_threat_survival(inst)
 		return {
 			"threat": inst,
 			"outcome": "averted",
@@ -427,12 +432,12 @@ func _resolve_threat(inst: Dictionary, ctx: Dictionary) -> Dictionary:
 		}
 
 	# CRISIS: severe casualties + collateral damage (razes a building, drains Food, injects Burden!)
-	var base_ratio := float(inst.get("casualty_ratio", 0.55))
+	var base_ratio := float(inst.get("casualty_ratio", 0.55)) * (1.0 + 0.12 * float(ascension_tier))
 	var resist := float(ctx.get("disaster_resistance", 0.0))
 	if String(inst.get("vector", "")) == "bio":
 		resist += float(ctx.get("bio_resistance", 0.0))
-	var final_ratio := clampf(base_ratio * (1.0 - resist), 0.15, 0.90)
-	crises_survived += 1
+	var final_ratio := clampf(base_ratio * (1.0 - resist), 0.15, 0.92)
+	_record_threat_survival(inst, true)
 	return {
 		"threat": inst,
 		"outcome": "survived",
@@ -599,8 +604,9 @@ func _weighted_pick(pool: Array) -> Dictionary:
 
 
 func _spawn_threat_instance(th: Dictionary) -> Dictionary:
-	var eta_lo := int(th.get("eta_min", 5))
-	var eta_hi := int(th.get("eta_max", 9))
+	var eta_cut := 0 if ascension_tier <= 0 else (1 if ascension_tier <= 2 else 2)
+	var eta_lo := maxi(3, int(th.get("eta_min", 5)) - eta_cut)
+	var eta_hi := maxi(eta_lo + 1, int(th.get("eta_max", 9)) - eta_cut)
 	var true_eta := rng.randi_range(eta_lo, eta_hi)
 	var inst := th.duplicate(true)
 	inst["true_eta"] = true_eta

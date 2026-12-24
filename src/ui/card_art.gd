@@ -46,7 +46,7 @@ func setup(card: Dictionary, accent: Color) -> void:
 	_art_tex = _get_card_texture(card_id)
 	if _art_tex == null:
 		_art_tex = _get_card_texture(_resolve_curated_art_key(card))
-	custom_minimum_size = Vector2(0, 94)
+	custom_minimum_size = Vector2(0, 84)
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	queue_redraw()

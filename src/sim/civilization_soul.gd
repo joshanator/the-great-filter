@@ -239,6 +239,10 @@ func get_civilization_title(age: int, region_name: String = "Earth") -> String:
 		short_place = "Tigris-Euphrates"
 	elif lower.contains("aegean") or lower.contains("levant") or lower.contains("mediterranean"):
 		short_place = "the Aegean"
+	elif lower.contains("yellow"):
+		short_place = "the Yellow River"
+	elif lower.contains("andean") or lower.contains("andes"):
+		short_place = "the Andes"
 	elif short_place.is_empty():
 		short_place = "Terra"
 	var adj := "Enduring"

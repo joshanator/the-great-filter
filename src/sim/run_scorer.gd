@@ -72,17 +72,17 @@ static func score_and_commit_run(
 
 	var tech_eff := state.tech_tree.get_aggregate_effects()
 	var genome_mods := state.genome.get_modifiers()
-	var ep_mult := 1.0 + float(tech_eff.get("ep_bonus_mult", 0.0)) + float(genome_mods.get("ep_bonus_mult", 0.0))
+	var asc_info := GameState.get_ascension_info(state.ascension_tier)
+	var asc_ep_mult := float(asc_info.get("ep_mult", 1.0))
+	var ep_mult := (1.0 + float(tech_eff.get("ep_bonus_mult", 0.0)) + float(genome_mods.get("ep_bonus_mult", 0.0))) * asc_ep_mult
 	var milestone_ep := state.milestone_ep_earned
 	var total_ep_earned := int(round(float(base_ep + new_archive_ep + new_chronicle_ep + ach_ep + milestone_ep + victory_ep) * ep_mult))
 
-	# Commit to SaveManager
-	save.evolution_points += total_ep_earned
-	save.lifetime_ep += total_ep_earned
-	save.total_runs += 1
-	save.best_score = max(save.best_score, total_score)
-	save.highest_age_reached = max(save.highest_age_reached, state.current_age)
-	save.save_to_disk()
+	# Merge all threats humanity survived during this run into the persistent Codex archive!
+	for sid in state.horizon.survived_threat_ids:
+		var s_str := String(sid)
+		if not s_str.is_empty() and not (s_str in save.threats_survived_archive):
+			save.threats_survived_archive.append(s_str)
 
 	var region_name := String(state.current_region.get("name", "Earth"))
 	var fatal_name := "DIMENSIONAL TRANSCENDENCE" if is_victory else String(fatal_threat.get("name", "Extinction"))
@@ -92,6 +92,40 @@ static func score_and_commit_run(
 	if state.soul != null:
 		for d in state.soul.get_active_doctrines():
 			doc_names.append(String(d["name"]))
+
+	# Unlock higher Great Filter Ascension Tiers on progress/victory!
+	if is_victory or state.current_age >= 10:
+		save.highest_ascension_unlocked = maxi(save.highest_ascension_unlocked, 3)
+	elif state.current_age >= 6:
+		save.highest_ascension_unlocked = maxi(save.highest_ascension_unlocked, 2)
+	elif state.current_age >= 3:
+		save.highest_ascension_unlocked = maxi(save.highest_ascension_unlocked, 1)
+
+	# Commit to SaveManager & Hall of Civilizations Run History (most recent first, max 30!)
+	save.evolution_points += total_ep_earned
+	save.lifetime_ep += total_ep_earned
+	save.total_runs += 1
+	save.best_score = max(save.best_score, total_score)
+	save.highest_age_reached = max(save.highest_age_reached, state.current_age)
+	save.run_history.push_front({
+		"run_number": save.total_runs,
+		"civ_title": civ_title,
+		"region_name": region_name,
+		"age_reached": state.current_age,
+		"turns_survived": state.turn_number,
+		"peak_pop": peak_pop,
+		"techs_discovered": state.tech_tree.discovered.size(),
+		"total_score": total_score,
+		"total_ep_earned": total_ep_earned,
+		"victory": is_victory,
+		"fatal_threat_name": fatal_name,
+		"ascension_tier": state.ascension_tier,
+		"doctrines": doc_names.duplicate(),
+		"epitaph": soul_epitaph,
+	})
+	while save.run_history.size() > 30:
+		save.run_history.pop_back()
+	save.save_to_disk()
 
 	return {
 		"victory": is_victory,
@@ -112,6 +146,7 @@ static func score_and_commit_run(
 		"milestone_count": state.claimed_milestones.size(),
 		"newly_unlocked_achs": newly_unlocked_achs,
 		"total_ep_earned": total_ep_earned,
+		"ascension_tier": state.ascension_tier,
 		"civ_title": civ_title,
 		"active_doctrines": doc_names,
 		"fatal_threat_name": fatal_name,

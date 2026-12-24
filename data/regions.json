@@ -83,6 +83,62 @@
       "desert_count": 1,
       "risk_bias": {"geo": 1, "soc": 0},
       "cold_modifier": 0.1
+    },
+    {
+      "id": "yellow_river_valley",
+      "name": "Yellow River Loess Valley",
+      "subtitle": "Golden Silt Plains & Ancient Rivers",
+      "description": "Fertile wind-blown loess terraces carved by mighty rivers — accelerates scholarship and early statecraft, though monsoons test embankments.",
+      "start_bonus": {"food": 2, "insight": 2},
+      "trait": {
+        "name": "Loess Scholarship",
+        "badge": "★ Loess Scholarship: +15% Insight · +1 Fresh Water Food",
+        "short": "+15% Insight, +1 Water Food",
+        "effects": {"insight_mult": 0.15, "freshwater_food_bonus": 1}
+      },
+      "biome_weights": {
+        "plains": 0.36,
+        "hills": 0.20,
+        "forest": 0.18,
+        "mountain": 0.10,
+        "lake": 0.06,
+        "desert": 0.06,
+        "coast": 0.04
+      },
+      "ocean_count": 2,
+      "lake_count": 1,
+      "mountain_count": 2,
+      "desert_count": 1,
+      "risk_bias": {"geo": 1, "soc": 1},
+      "cold_modifier": 0.05
+    },
+    {
+      "id": "andean_highlands",
+      "name": "Andean Highland Terraces",
+      "subtitle": "Cloud Peaks & Stone Plateaus",
+      "description": "High-altitude valleys and mineral-rich stone crags — breeds cold-adapted mountaineers and master stonemasons.",
+      "start_bonus": {"materials": 3, "warmth": 2},
+      "trait": {
+        "name": "Alpine Resilience",
+        "badge": "★ Alpine Resilience: +1 Base Warmth · +1 Hills/Coast Mat · +15% Cold Resist",
+        "short": "+1 Warmth, +1 Hills Mat, +15% Cold Res",
+        "effects": {"base_warmth": 1, "hills_coast_mat_bonus": 1, "cold_resistance": 0.15}
+      },
+      "biome_weights": {
+        "hills": 0.30,
+        "mountain": 0.18,
+        "plains": 0.22,
+        "forest": 0.14,
+        "coast": 0.08,
+        "lake": 0.05,
+        "desert": 0.03
+      },
+      "ocean_count": 2,
+      "lake_count": 1,
+      "mountain_count": 3,
+      "desert_count": 0,
+      "risk_bias": {"geo": 2, "eco": 0},
+      "cold_modifier": 0.15
     }
   ]
 }

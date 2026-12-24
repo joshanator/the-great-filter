@@ -13,8 +13,11 @@ var highest_age_reached: int = 1
 var genome_ranks: Dictionary = {}        # node_id -> int rank
 var genome_disabled: Dictionary = {}     # node_id -> bool (toggleable challenge mode)
 var extinction_archive: Array = []       # threat_ids humanity has died to
+var threats_survived_archive: Array = [] # threat_ids humanity has survived/averted
 var tech_chronicle: Array = []           # tech_ids ever discovered
 var steam_achievements: Array = []       # unlocked achievement IDs
+var run_history: Array = []              # Recent completed runs for Hall of Civilizations Codex (max 30)
+var highest_ascension_unlocked: int = 0  # 0=Standard, 1=Filter II, 2=Filter III, 3=Filter IV
 var seen_dependent_tutorial: bool = false
 var active_run: Dictionary = {}          # Mid-run snapshot for Continue Run & profile switching
 
@@ -49,8 +52,11 @@ func _reset_memory_fields() -> void:
 	genome_ranks.clear()
 	genome_disabled.clear()
 	extinction_archive.clear()
+	threats_survived_archive.clear()
 	tech_chronicle.clear()
 	steam_achievements.clear()
+	run_history.clear()
+	highest_ascension_unlocked = 0
 	seen_dependent_tutorial = false
 	active_run.clear()
 
@@ -74,8 +80,19 @@ func load_save() -> void:
 	genome_ranks = parsed.get("genome_ranks", {}).duplicate(true)
 	genome_disabled = parsed.get("genome_disabled", {}).duplicate(true)
 	extinction_archive = parsed.get("extinction_archive", []).duplicate()
+	threats_survived_archive = parsed.get("threats_survived_archive", []).duplicate()
 	tech_chronicle = parsed.get("tech_chronicle", []).duplicate()
 	steam_achievements = parsed.get("steam_achievements", []).duplicate()
+	var raw_hist = parsed.get("run_history", [])
+	if typeof(raw_hist) == TYPE_ARRAY:
+		run_history = raw_hist.duplicate(true)
+	highest_ascension_unlocked = clampi(int(parsed.get("highest_ascension_unlocked", 0)), 0, 3)
+	if highest_age_reached >= 10:
+		highest_ascension_unlocked = maxi(highest_ascension_unlocked, 3)
+	elif highest_age_reached >= 6:
+		highest_ascension_unlocked = maxi(highest_ascension_unlocked, 2)
+	elif highest_age_reached >= 3:
+		highest_ascension_unlocked = maxi(highest_ascension_unlocked, 1)
 	seen_dependent_tutorial = bool(parsed.get("seen_dependent_tutorial", false))
 	var raw_run = parsed.get("active_run", {})
 	if typeof(raw_run) == TYPE_DICTIONARY:
@@ -84,7 +101,7 @@ func load_save() -> void:
 
 func save_to_disk() -> bool:
 	var payload := {
-		"version": 2,
+		"version": 3,
 		"evolution_points": evolution_points,
 		"lifetime_ep": lifetime_ep,
 		"total_runs": total_runs,
@@ -93,8 +110,11 @@ func save_to_disk() -> bool:
 		"genome_ranks": genome_ranks,
 		"genome_disabled": genome_disabled,
 		"extinction_archive": extinction_archive,
+		"threats_survived_archive": threats_survived_archive,
 		"tech_chronicle": tech_chronicle,
 		"steam_achievements": steam_achievements,
+		"run_history": run_history,
+		"highest_ascension_unlocked": highest_ascension_unlocked,
 		"seen_dependent_tutorial": seen_dependent_tutorial,
 		"active_run": active_run,
 	}
