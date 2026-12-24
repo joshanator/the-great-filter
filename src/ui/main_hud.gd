@@ -3346,13 +3346,18 @@ func _refresh_reformation_modal() -> void:
 		var cnt := int(ent["count"])
 		var is_b := bool(ent["is_burden"])
 		var is_o := bool(ent["is_outdated"]) or (int(ent["age"]) <= next_age - 2)
+		var is_prot := state.is_card_protected_from_prune(cid)
 		var cnt_tag := " ×%d" % cnt if cnt > 1 else ""
-		var prefix := "⚠ " if is_b else ("↻ [A%d] " % int(ent["age"]) if is_o else "✕ ")
+		var prefix := "🔒 " if is_prot else ("⚠ " if is_b else ("↻ [A%d] " % int(ent["age"]) if is_o else "✕ "))
 		var pb := Button.new()
 		pb.text = "%s%s%s" % [prefix, String(ent["name"]), cnt_tag]
-		pb.disabled = state.deck.free_purges_remaining <= 0
+		pb.disabled = is_prot or state.deck.free_purges_remaining <= 0
+		if is_prot:
+			pb.tooltip_text = "PROTECTED WIN CONDITION: %s is your sole copy of an unbuilt Age 12 Transcendence Megaproject!" % String(ent["name"])
 		ThemeFactory.apply_button_style(pb, "danger" if is_b else ("gold" if is_o else "stone"))
 		pb.pressed.connect(func():
+			if sfx != null:
+				sfx.play("buy", 0.08)
 			state.prune_deck_card(cid, true)
 			_refresh_reformation_modal()
 		)
@@ -3363,21 +3368,24 @@ func _refresh_reformation_modal() -> void:
 	for rid in state.deck.reformation_choices:
 		var card := state.data.get_card(rid)
 		var vb := VBoxContainer.new()
+		vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		vb.add_theme_constant_override("separation", 6)
 		reform_relic_box.add_child(vb)
 		var cw := CardWidget.new()
+		cw.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		cw.setup(-1, card, false, true, 99, {}, state.data, next_scale, next_age)
 		cw.card_inspect_requested.connect(_open_card_inspector)
 		cw.card_clicked.connect(func(_idx: int): _open_card_inspector(card, -1))
 		vb.add_child(cw)
-		var r_spacer := Control.new()
-		r_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		vb.add_child(r_spacer)
 		var pick := Button.new()
 		pick.text = "Draft & Enter Age %d ▶" % next_age
 		pick.custom_minimum_size = Vector2(206, 36)
 		ThemeFactory.apply_button_style(pick, "gold")
-		pick.pressed.connect(func(): state.complete_reformation(rid))
+		pick.pressed.connect(func():
+			if sfx != null:
+				sfx.play("age_up")
+			state.complete_reformation(rid)
+		)
 		vb.add_child(pick)
 
 
@@ -3407,7 +3415,7 @@ func _refresh_dilemma_modal() -> void:
 	if hdr_lbl != null:
 		hdr_lbl.text = _get_era_council_title(state.current_age)
 	var choices_n := (d.get("choices", []) as Array).size()
-	var modal_h := 510.0 if choices_n >= 3 else 435.0
+	var modal_h := 495.0 if choices_n >= 3 else 415.0
 	dilemma_modal.offset_top = -modal_h * 0.5
 	dilemma_modal.offset_bottom = modal_h * 0.5
 	dilemma_sub_lbl.text = String(d.get("subtitle", "ERA DILEMMA")).to_upper()
@@ -3423,37 +3431,130 @@ func _refresh_dilemma_modal() -> void:
 		var eff: Dictionary = c.get("effects", {})
 		var ap_need := int(eff.get("ap_cost", 0))
 		var affordable := state.can_afford(cost) and state.ap >= ap_need
+		var cost_parts: Array[String] = []
 		var missing_parts: Array[String] = []
-		if state.ap < ap_need:
-			missing_parts.append("%d AP" % ap_need)
+		if ap_need > 0:
+			cost_parts.append("%d AP" % ap_need)
+			if state.ap < ap_need:
+				missing_parts.append("%d AP" % ap_need)
 		for rk in cost:
 			var need := int(cost[rk])
+			if need <= 0:
+				continue
+			var rname := String(prof["food_short"]) if String(rk) == "food" else (String(prof["mat_short"]) if String(rk) == "materials" else String(rk).capitalize())
+			cost_parts.append("%d %s" % [need, rname])
 			if int(state.resources.get(rk, 0)) < need:
-				var rname := String(prof["food_short"]) if String(rk) == "food" else (String(prof["mat_short"]) if String(rk) == "materials" else String(rk).capitalize())
 				missing_parts.append("%d %s" % [need, rname])
+
 		var ethos_deltas := CivilizationSoul.preview_dilemma_ethos(c)
 		var ethos_tags := CivilizationSoul.format_ethos_tags(ethos_deltas)
+
+		# Layered Choice Card: native full-rect Button beneath a mouse-ignoring rich VBox layout
+		var card_wrap := PanelContainer.new()
+		card_wrap.name = "DilemmaChoiceCard_%d" % i
+		card_wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var empty_sb := StyleBoxEmpty.new()
+		card_wrap.add_theme_stylebox_override("panel", empty_sb)
+
 		var btn := Button.new()
 		btn.name = "DilemmaChoice_%d" % i
-		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		btn.custom_minimum_size = Vector2(0, 68 if not ethos_tags.is_empty() else 56)
-		btn.add_theme_font_size_override("font_size", 12)
-		var title_line := String(c.get("label", "Choose"))
-		if not missing_parts.is_empty():
-			title_line += "   [NEED %s]" % ", ".join(missing_parts)
-		var text_lines := "%s\n   %s" % [title_line, String(c.get("summary", ""))]
-		if not ethos_tags.is_empty():
-			text_lines += "\n   ◆ Soul Ethos: " + "  ·  ".join(ethos_tags)
-		btn.text = text_lines
+		btn.text = ""
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		btn.disabled = not affordable
-		ThemeFactory.apply_button_style(btn, String(c.get("accent", "stone")))
+		btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if affordable else Control.CURSOR_FORBIDDEN
+		var accent_k := String(c.get("accent", "stone"))
+		ThemeFactory.apply_button_style(btn, accent_k)
 		var idx := i
 		btn.pressed.connect(func():
 			if sfx != null:
 				sfx.play("buy")
 			state.resolve_dilemma(idx)
 		)
-		dilemma_choices_box.add_child(btn)
+		card_wrap.add_child(btn)
+
+		var mc := MarginContainer.new()
+		mc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		mc.add_theme_constant_override("margin_left", 14)
+		mc.add_theme_constant_override("margin_right", 14)
+		mc.add_theme_constant_override("margin_top", 10)
+		mc.add_theme_constant_override("margin_bottom", 10)
+		card_wrap.add_child(mc)
+
+		var cv := VBoxContainer.new()
+		cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cv.add_theme_constant_override("separation", 5)
+		mc.add_child(cv)
+
+		# Top row: Choice Title + Cost / Free / Missing Pill
+		var top_row := HBoxContainer.new()
+		top_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		top_row.add_theme_constant_override("separation", 8)
+		cv.add_child(top_row)
+
+		var title_col := Color(0.62, 0.56, 0.54) if not affordable else (Color(1.0, 0.94, 0.68) if accent_k == "gold" else (Color(0.76, 1.0, 0.86) if accent_k == "emerald" else (Color(1.0, 0.82, 0.78) if accent_k == "danger" else Color(0.96, 0.94, 0.88))))
+		var t_lbl := Label.new()
+		t_lbl.text = String(c.get("label", "Choose"))
+		t_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		t_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		t_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ThemeFactory.apply_bold_font(t_lbl, 14, title_col)
+		top_row.add_child(t_lbl)
+
+		if not missing_parts.is_empty():
+			var miss_chip := ThemeFactory.make_chip("⚠ NEED %s" % ", ".join(missing_parts), Color(0.36, 0.09, 0.10, 0.95), Color(0.98, 0.42, 0.36, 0.92), Color(1.0, 0.78, 0.74), 10, 8, 2)
+			miss_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			top_row.add_child(miss_chip)
+		elif not cost_parts.is_empty():
+			var cost_chip := ThemeFactory.make_chip("Cost: %s" % " · ".join(cost_parts), Color(0.24, 0.17, 0.07, 0.94), Color(0.96, 0.78, 0.36, 0.88), Color(1.0, 0.92, 0.64), 10, 8, 2)
+			cost_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			top_row.add_child(cost_chip)
+		else:
+			var free_chip := ThemeFactory.make_chip("FREE · 0 AP", Color(0.08, 0.22, 0.14, 0.94), Color(0.40, 0.92, 0.62, 0.86), Color(0.78, 1.0, 0.86), 10, 8, 2)
+			free_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			top_row.add_child(free_chip)
+
+		# Middle row: Clean wrapped consequence summary
+		var sum_lbl := Label.new()
+		sum_lbl.text = String(c.get("summary", ""))
+		sum_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		sum_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sum_lbl.add_theme_font_size_override("font_size", 12)
+		sum_lbl.add_theme_color_override("font_color", Color(0.58, 0.56, 0.54) if not affordable else Color(0.90, 0.88, 0.82))
+		cv.add_child(sum_lbl)
+
+		# Bottom row: Color-coded Civilization Soul Ethos shift chips
+		if not ethos_tags.is_empty():
+			var eth_row := HFlowContainer.new()
+			eth_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			eth_row.add_theme_constant_override("h_separation", 6)
+			eth_row.add_theme_constant_override("v_separation", 4)
+			cv.add_child(eth_row)
+			for etag in ethos_tags:
+				var e_bg := Color(0.08, 0.17, 0.24, 0.92)
+				var e_bd := Color(0.44, 0.82, 1.0, 0.76)
+				var e_fg := Color(0.80, 0.96, 1.0)
+				if "Steward" in etag:
+					e_bg = Color(0.07, 0.21, 0.14, 0.92)
+					e_bd = Color(0.38, 0.92, 0.62, 0.80)
+					e_fg = Color(0.76, 1.0, 0.86)
+				elif "Extractor" in etag:
+					e_bg = Color(0.24, 0.13, 0.06, 0.92)
+					e_bd = Color(0.98, 0.62, 0.30, 0.80)
+					e_fg = Color(1.0, 0.86, 0.64)
+				elif "Vanguard" in etag:
+					e_bg = Color(0.22, 0.10, 0.20, 0.92)
+					e_bd = Color(0.94, 0.54, 0.82, 0.80)
+					e_fg = Color(1.0, 0.84, 0.94)
+				elif "Memory" in etag:
+					e_bg = Color(0.22, 0.17, 0.06, 0.92)
+					e_bd = Color(0.98, 0.82, 0.38, 0.80)
+					e_fg = Color(1.0, 0.94, 0.68)
+				var echip := ThemeFactory.make_chip("◆ " + etag, e_bg, e_bd, e_fg, 10, 7, 1)
+				echip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				eth_row.add_child(echip)
+
+		dilemma_choices_box.add_child(card_wrap)
 
 
 func _on_harvest_popup(coord: Vector2i, text: String, col: Color) -> void:
@@ -5116,6 +5217,8 @@ func _build_modals() -> void:
 	reform_modernize_btn.custom_minimum_size = Vector2(0, 34)
 	reform_modernize_btn.visible = false
 	reform_modernize_btn.pressed.connect(func():
+		if sfx != null:
+			sfx.play("tech")
 		state.modernize_deck_in_reformation()
 		_refresh_reformation_modal()
 	)
@@ -5137,6 +5240,7 @@ func _build_modals() -> void:
 	dlbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.42))
 	rv.add_child(dlbl)
 	reform_relic_box = HBoxContainer.new()
+	reform_relic_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	reform_relic_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	reform_relic_box.add_theme_constant_override("separation", 18)
 	rv.add_child(reform_relic_box)
@@ -5371,19 +5475,19 @@ func _build_modals() -> void:
 	help_grid.add_child(btn_shop)
 
 	# Tribal Survival Dilemma Modal (Intentional Genius Mentorship & Frostpunk Crisis Choices!)
-	dilemma_modal = _make_modal("TRIBAL COUNCIL DILEMMA", 680, 525, false)
+	dilemma_modal = _make_modal("TRIBAL COUNCIL DILEMMA", 740, 565, false)
 	dilemma_modal.name = "DilemmaModal"
 	dilemma_modal.z_index = 78
 	var dil_v: VBoxContainer = dilemma_modal.get_node("Body")
 	dil_v.add_theme_constant_override("separation", 10)
 
 	var dil_sub_chip := ThemeFactory.make_chip("SURVIVAL DILEMMA", Color(0.24, 0.16, 0.08, 0.94), Color(0.96, 0.78, 0.34, 0.88), Color(1.0, 0.90, 0.56), 10, 10, 3)
+	dil_sub_chip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	dilemma_sub_lbl = dil_sub_chip.get_node("Label") as Label
 	dil_v.add_child(dil_sub_chip)
 
 	dilemma_title_lbl = Label.new()
-	dilemma_title_lbl.add_theme_font_size_override("font_size", 22)
-	dilemma_title_lbl.add_theme_color_override("font_color", Color(1.0, 0.94, 0.74))
+	ThemeFactory.apply_display_font(dilemma_title_lbl, 22, Color(1.0, 0.94, 0.74))
 	dil_v.add_child(dilemma_title_lbl)
 
 	var dil_well := PanelContainer.new()
@@ -5396,10 +5500,16 @@ func _build_modals() -> void:
 	dilemma_body_lbl.add_theme_color_override("font_color", Color(0.92, 0.90, 0.84))
 	dil_well.add_child(dilemma_body_lbl)
 
+	var dil_sc := ScrollContainer.new()
+	dil_sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	dil_sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	dil_v.add_child(dil_sc)
+
 	dilemma_choices_box = VBoxContainer.new()
+	dilemma_choices_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	dilemma_choices_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	dilemma_choices_box.add_theme_constant_override("separation", 8)
-	dil_v.add_child(dilemma_choices_box)
+	dilemma_choices_box.add_theme_constant_override("separation", 9)
+	dil_sc.add_child(dilemma_choices_box)
 
 
 	# Tabbed Civilization Deck Viewer Modal (Full Deck, Draw Pile, Discard Pile, Burned)

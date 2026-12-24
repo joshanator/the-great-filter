@@ -3087,6 +3087,13 @@ func _init() -> void:
 	if FileAccess.file_exists("user://test_iter38_save.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter38_save.json"))
 
+	# 7bf. Iteration 39 — Distinct Age 9 Reformation Relic Artworks & Dilemma/Reformation Modal Polish!
+	var r9_arp := CardArt._resolve_curated_art_key(data.get_card("relic_arpanet_packet"))
+	var r9_cri := CardArt._resolve_curated_art_key(data.get_card("relic_crispr_key"))
+	var r9_waf := CardArt._resolve_curated_art_key(data.get_card("relic_silicon_wafer"))
+	_assert(r9_arp != r9_cri and r9_arp != r9_waf and r9_cri != r9_waf,
+		"All 3 Age 9 Reformation Relics resolve to 3 distinct painterly artworks (%s | %s | %s)!" % [r9_arp, r9_cri, r9_waf])
+
 	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD, GenomeUI, SettingsModal, CodexModal & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script
 	var hud_script := load("res://src/ui/main_hud.gd") as Script

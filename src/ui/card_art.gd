@@ -71,11 +71,11 @@ static func _resolve_curated_art_key(card: Dictionary) -> String:
 			return "art_posthuman_conduit"
 		if cid.contains("ai") or cid.contains("turing") or cid.contains("align") or cid.contains("neural"):
 			return "art_singularity_ai_safety"
-		if cid.contains("quantum"):
+		if cid.contains("quantum") or cid.contains("photonic") or cid.contains("wafer") or cid.contains("silicon"):
 			return "art_quantum_nexus"
 		if cid.contains("aslov") or cid.contains("compact") or cid.contains("treaty") or cid.contains("accord"):
 			return "art_counter_treaty"
-		if cid.contains("internet") or cid.contains("silicon") or cid.contains("web") or cid.contains("arpanet"):
+		if cid.contains("internet") or cid.contains("web") or cid.contains("arpanet"):
 			return "art_info_datacenter"
 		if cid.contains("elevator") or cid.contains("ring") or cid.contains("seed"):
 			return "art_interplanetary_elevator"
