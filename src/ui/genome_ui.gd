@@ -153,12 +153,18 @@ func refresh() -> void:
 	ep_label.text = "★  %d EP" % save.evolution_points
 	_populate_ascensions()
 
-	# Top interactive Codex & stats chips
+	# Top interactive Codex & stats chips (consistent with HomeScreen & CodexModal!)
 	if stats_chips_row != null:
 		for ch in stats_chips_row.get_children():
 			ch.queue_free()
+		var display_runs := maxi(save.total_runs, save.run_history.size())
+		var seen_filters := {}
+		for tid in save.extinction_archive:
+			seen_filters[String(tid)] = true
+		for sid in save.threats_survived_archive:
+			seen_filters[String(sid)] = true
 		stats_chips_row.add_child(_make_codex_chip_btn(
-			"RUNS  %d ↗" % save.total_runs,
+			"RUNS  %d ↗" % display_runs,
 			Color(0.08, 0.14, 0.24, 0.90), Color(0.36, 0.62, 0.88, 0.65), Color(0.84, 0.92, 1.0),
 			"hall", "Open Hall of Civilizations (past runs, epitaphs & scores)"
 		))
@@ -167,9 +173,9 @@ func refresh() -> void:
 			Color(0.18, 0.14, 0.06, 0.90), Color(0.92, 0.74, 0.30, 0.72), Color(1.0, 0.90, 0.56), 11, 9, 3
 		))
 		stats_chips_row.add_child(_make_codex_chip_btn(
-			"EXTINCTIONS  %d/%d ↗" % [save.extinction_archive.size(), data.threats.size()],
+			"FILTERS  %d/%d ↗" % [seen_filters.size(), data.threats.size()],
 			Color(0.22, 0.08, 0.10, 0.90), Color(0.88, 0.36, 0.34, 0.68), Color(1.0, 0.78, 0.74),
-			"archive", "Open Extinction Archive Codex (all %d Great Filters & survival badges)" % data.threats.size()
+			"archive", "Open Extinction Archive Codex (%d seen · %d survived · %d extinctions logged)" % [seen_filters.size(), save.threats_survived_archive.size(), save.extinction_archive.size()]
 		))
 		stats_chips_row.add_child(_make_codex_chip_btn(
 			"CHRONICLE  %d/%d ↗" % [save.tech_chronicle.size(), data.techs.size()],

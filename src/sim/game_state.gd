@@ -1111,15 +1111,33 @@ func get_projected_demographics(yields_override: Dictionary = {}) -> Dictionary:
 		if vtag == "plague" or vtag == "ash":
 			plague_or_ash = true
 	var asc_mort_pen := 0.08 if ascension_tier == 2 else (0.15 if ascension_tier >= 3 else 0.0)
+	var eff_growth_delta := (1.0 + float(mods["growth_mult"]) + float(reg_eff.get("growth_mult", 0.0))) * float(yields.get("season_growth_mult", 1.0)) - 1.0
 	return population.project_demographics(
 		food_after,
 		hex_map,
-		(float(mods["growth_mult"]) + float(reg_eff.get("growth_mult", 0.0))) * float(yields.get("season_growth_mult", 1.0)),
+		eff_growth_delta,
 		float(yields.get("mortality_reduction", 0.0)) - asc_mort_pen,
 		cold_exposure,
 		plague_or_ash,
 		current_age
 	)
+
+
+func has_visible_at_risk_threat() -> bool:
+	if horizon == null:
+		return false
+	var ctx := get_projected_threat_context()
+	var clarity := get_horizon_clarity()
+	for inst in horizon.active_threats:
+		var disp := horizon.get_display_window(inst, clarity)
+		if bool(disp.get("hidden", false)):
+			continue
+		if bool(inst.get("active", false)):
+			return true
+		var st := horizon.get_threshold_status(inst, ctx)
+		if bool(st.get("has_check", false)) and not bool(st.get("passed", true)):
+			return true
+	return false
 
 
 func can_afford(cost: Dictionary) -> bool:

@@ -24,6 +24,7 @@ var _cb_tex_on: ImageTexture
 
 const HOTKEYS: Array = [
 	["1 – 9", "Arm / Play Card 1–9 in Hand"],
+	["Shift + 1 – 4", "Run 1-AP Era Action (Forage / Scout / Observe / Safeguard)"],
 	["Space", "End Turn (Smart Misclick Guard)"],
 	["F", "Auto-Staff All Idle Workers"],
 	["R", "Salvage All Obsolete Hand Cards (0 AP)"],

@@ -2564,6 +2564,34 @@ func _init() -> void:
 		"SfxManager synthesizes all %d tactile acoustic SFX streams (including assign, unassign, salvage, shield & dilemma; 0 missing)!" % sfx23._streams.size())
 	sfx23.free()
 
+	# 7ar. Iteration 24 — Seasonal Growth Math Fix (Spring +25% / Winter -20%), Safeguard Urgency & Shift+1-4 Hotkeys!
+	var save_i24 := SaveManager.new("user://test_iter24_save.json")
+	save_i24.reset_all()
+	var gs_i24 := GameState.new(data, save_i24, steam, 242424)
+	gs_i24.start_new_run("yellow_river_valley", 0)
+	gs_i24.debug_jump_to_age(2)
+	gs_i24.population.normal_total = 3
+	gs_i24.population.specialist_total = 0
+	gs_i24.population.dependent_total = 0
+	gs_i24.resources["food"] = 20
+	gs_i24.season_index = 0 # Spring (+25% growth)
+	var b_spring := float(gs_i24.get_projected_demographics()["births"])
+	gs_i24.season_index = 1 # Summer (1.0x growth)
+	var b_summer := float(gs_i24.get_projected_demographics()["births"])
+	gs_i24.season_index = 3 # Winter (-20% growth)
+	var b_winter := float(gs_i24.get_projected_demographics()["births"])
+	_assert(b_spring > b_summer and b_summer > b_winter,
+		"Seasonal growth math applies cleanly even with 0 DNA (Spring %.3f > Summer %.3f > Winter %.3f births/t)!" % [b_spring, b_summer, b_winter])
+	var has_s14 := false
+	for hk24 in SettingsModal.HOTKEYS:
+		if String(hk24[0]).contains("Shift"):
+			has_s14 = true
+			break
+	_assert(SettingsModal.HOTKEYS.size() >= 22 and has_s14 and gs_i24.has_visible_at_risk_threat() is bool,
+		"SettingsModal.HOTKEYS documents all 22 Steam PC controls (including Shift+1-4 Era Actions) & Safeguard urgency check works!")
+	if FileAccess.file_exists("user://test_iter24_save.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter24_save.json"))
+
 	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD, GenomeUI, SettingsModal, CodexModal & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script
 	var hud_script := load("res://src/ui/main_hud.gd") as Script

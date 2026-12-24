@@ -348,7 +348,13 @@ func _unhandled_input(event: InputEvent) -> void:
 					KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
 						if state != null and state.run_active and not state.in_shop_phase:
 							var idx := int(ke.keycode) - int(KEY_1)
-							if idx >= 0 and idx < state.deck.hand.size():
+							if ke.shift_pressed and idx >= 0 and idx < 4 and not state.awaiting_reformation:
+								var act_ids := ["forage", "scout", "observe", "safeguard"]
+								var act_sfx := ["harvest", "card", "click", "shield"]
+								var ares := state.perform_tribal_action(act_ids[idx])
+								if bool(ares.get("ok", false)) and sfx != null:
+									sfx.play(act_sfx[idx], 0.04)
+							elif idx >= 0 and idx < state.deck.hand.size():
 								_on_card_clicked(idx)
 
 
@@ -925,31 +931,33 @@ func refresh() -> void:
 		var mg := 1 + era_step
 		var flbl := String(prof["forage_name"])
 		if bool(prof["food_retired"]):
-			tribal_forage_btn.text = "%s · +%d %s" % [flbl, fg + mg, String(prof["mat_short"])]
-			tribal_forage_btn.tooltip_text = "%s (1 AP): Immediately synthesize +%d %s." % [flbl, fg + mg, String(prof["mat_name"])]
+			tribal_forage_btn.text = "[S1] %s · +%d %s" % [flbl, fg + mg, String(prof["mat_short"])]
+			tribal_forage_btn.tooltip_text = "%s (1 AP · Hotkey: Shift+1): Immediately synthesize +%d %s." % [flbl, fg + mg, String(prof["mat_name"])]
 		else:
-			tribal_forage_btn.text = "%s · +%d/%d" % [flbl, fg, mg]
-			tribal_forage_btn.tooltip_text = "%s (1 AP): Immediately gather +%d %s & +%d %s." % [flbl, fg, String(prof["food_name"]), mg, String(prof["mat_name"])]
+			tribal_forage_btn.text = "[S1] %s · +%d/%d" % [flbl, fg, mg]
+			tribal_forage_btn.tooltip_text = "%s (1 AP · Hotkey: Shift+1): Immediately gather +%d %s & +%d %s." % [flbl, fg, String(prof["food_name"]), mg, String(prof["mat_name"])]
 	if tribal_scout_btn != null:
 		tribal_scout_btn.disabled = tribal_locked
 		var hand_full_s := state.deck.hand.size() >= state.get_max_hand_size()
 		var slbl := String(prof["scout_name"])
 		var salv := 2 + era_step * 2
-		tribal_scout_btn.text = "%s · %s" % [slbl, "+%d %s" % [salv, String(prof["mat_short"])] if hand_full_s else "+1 Card"]
-		tribal_scout_btn.tooltip_text = "%s (1 AP): %s & +15%% Horizon Clarity this turn!" % [slbl, ("Hand full → +%d %s" % [salv, String(prof["mat_name"])]) if hand_full_s else "Draw +1 Card"]
+		tribal_scout_btn.text = "[S2] %s · %s" % [slbl, "+%d %s" % [salv, String(prof["mat_short"])] if hand_full_s else "+1 Card"]
+		tribal_scout_btn.tooltip_text = "%s (1 AP · Hotkey: Shift+2): %s & +15%% Horizon Clarity this turn!" % [slbl, ("Hand full → +%d %s" % [salv, String(prof["mat_name"])]) if hand_full_s else "Draw +1 Card"]
 	if tribal_observe_btn != null:
 		tribal_observe_btn.disabled = tribal_locked
 		var ig := (3 if not state.population.geniuses.is_empty() else 2) + era_step * 2
 		var olbl := String(prof["observe_name"])
-		tribal_observe_btn.text = "%s · +%d %s" % [olbl, ig, String(prof["ins_short"])]
-		tribal_observe_btn.tooltip_text = "%s (1 AP): Immediately gain +%d %s toward Active Research!" % [olbl, ig, String(prof["ins_name"])]
+		tribal_observe_btn.text = "[S3] %s · +%d %s" % [olbl, ig, String(prof["ins_short"])]
+		tribal_observe_btn.tooltip_text = "%s (1 AP · Hotkey: Shift+3): Immediately gain +%d %s toward Active Research!" % [olbl, ig, String(prof["ins_name"])]
 	if tribal_safeguard_btn != null:
 		var sg := state.get_safeguard_action_info()
 		var scost := int(sg["mat_cost"])
 		var can_sg := (not tribal_locked) and int(state.resources.get("materials", 0)) >= scost
+		var urgent_sg := can_sg and state.has_visible_at_risk_threat()
 		tribal_safeguard_btn.disabled = not can_sg
-		tribal_safeguard_btn.text = "%s (%dM) · %s" % [String(sg["name"]), scost, String(sg["short"])]
-		tribal_safeguard_btn.tooltip_text = String(sg["tooltip"])
+		tribal_safeguard_btn.text = "[S4] %s%s (%dM) · %s" % ["★ " if urgent_sg else "", String(sg["name"]), scost, String(sg["short"])]
+		tribal_safeguard_btn.tooltip_text = String(sg["tooltip"]) + "\n\nHotkey: Shift+4"
+		ThemeFactory.apply_button_style(tribal_safeguard_btn, "gold" if urgent_sg else "cyan")
 
 	var can_win := state.can_transcend_victory()
 	var can_adv := state.can_advance_current_age()
