@@ -61,31 +61,104 @@ func _reset_memory_fields() -> void:
 	active_run.clear()
 
 
+static func _parse_json_dict(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return {}
+	var txt := f.get_as_text()
+	f.close()
+	if txt.strip_edges().is_empty():
+		return {}
+	var parsed: Variant = JSON.parse_string(txt)
+	if typeof(parsed) == TYPE_DICTIONARY:
+		return parsed as Dictionary
+	return {}
+
+
+static func read_json_dict_with_backup(path: String) -> Dictionary:
+	var primary := _parse_json_dict(path)
+	if not primary.is_empty():
+		return primary
+	return _parse_json_dict(path + ".bak")
+
+
+static func write_json_atomic(path: String, text: String, keep_backup: bool = true) -> bool:
+	var tmp_path := path + ".tmp"
+	var tf := FileAccess.open(tmp_path, FileAccess.WRITE)
+	if tf == null:
+		var df := FileAccess.open(path, FileAccess.WRITE)
+		if df == null:
+			return false
+		df.store_string(text)
+		df.close()
+		return true
+	tf.store_string(text)
+	tf.flush()
+	tf.close()
+
+	var abs_target := ProjectSettings.globalize_path(path)
+	var abs_tmp := ProjectSettings.globalize_path(tmp_path)
+	if keep_backup and FileAccess.file_exists(path) and not _parse_json_dict(path).is_empty():
+		var abs_bak := ProjectSettings.globalize_path(path + ".bak")
+		var old_f := FileAccess.open(path, FileAccess.READ)
+		if old_f != null:
+			var old_txt := old_f.get_as_text()
+			old_f.close()
+			var bf := FileAccess.open(path + ".bak", FileAccess.WRITE)
+			if bf != null:
+				bf.store_string(old_txt)
+				bf.flush()
+				bf.close()
+		elif FileAccess.file_exists(abs_bak):
+			pass
+
+	var err := DirAccess.rename_absolute(abs_tmp, abs_target)
+	if err != OK:
+		# Fallback if filesystem refuses overwrite-rename directly
+		var df2 := FileAccess.open(path, FileAccess.WRITE)
+		if df2 == null:
+			return false
+		df2.store_string(text)
+		df2.close()
+		if FileAccess.file_exists(tmp_path):
+			DirAccess.remove_absolute(abs_tmp)
+	return true
+
+
 func load_save() -> void:
 	_reset_memory_fields()
-	if not FileAccess.file_exists(save_path):
+	var parsed := read_json_dict_with_backup(save_path)
+	if parsed.is_empty():
 		return
-	var f := FileAccess.open(save_path, FileAccess.READ)
-	if f == null:
-		return
-	var parsed = JSON.parse_string(f.get_as_text())
-	f.close()
-	if typeof(parsed) != TYPE_DICTIONARY:
-		return
-	evolution_points = int(parsed.get("evolution_points", 0))
-	lifetime_ep = int(parsed.get("lifetime_ep", 0))
-	total_runs = int(parsed.get("total_runs", 0))
-	best_score = int(parsed.get("best_score", 0))
-	highest_age_reached = int(parsed.get("highest_age_reached", 1))
-	genome_ranks = parsed.get("genome_ranks", {}).duplicate(true)
-	genome_disabled = parsed.get("genome_disabled", {}).duplicate(true)
-	extinction_archive = parsed.get("extinction_archive", []).duplicate()
-	threats_survived_archive = parsed.get("threats_survived_archive", []).duplicate()
-	tech_chronicle = parsed.get("tech_chronicle", []).duplicate()
-	steam_achievements = parsed.get("steam_achievements", []).duplicate()
-	var raw_hist = parsed.get("run_history", [])
+	evolution_points = maxi(0, int(parsed.get("evolution_points", 0)))
+	lifetime_ep = maxi(evolution_points, int(parsed.get("lifetime_ep", 0)))
+	total_runs = maxi(0, int(parsed.get("total_runs", 0)))
+	best_score = maxi(0, int(parsed.get("best_score", 0)))
+	highest_age_reached = clampi(int(parsed.get("highest_age_reached", 1)), 1, 12)
+	var raw_gr: Variant = parsed.get("genome_ranks", {})
+	if typeof(raw_gr) == TYPE_DICTIONARY:
+		genome_ranks = (raw_gr as Dictionary).duplicate(true)
+	var raw_gd: Variant = parsed.get("genome_disabled", {})
+	if typeof(raw_gd) == TYPE_DICTIONARY:
+		genome_disabled = (raw_gd as Dictionary).duplicate(true)
+	var raw_ext: Variant = parsed.get("extinction_archive", [])
+	if typeof(raw_ext) == TYPE_ARRAY:
+		extinction_archive = (raw_ext as Array).duplicate()
+	var raw_surv: Variant = parsed.get("threats_survived_archive", [])
+	if typeof(raw_surv) == TYPE_ARRAY:
+		threats_survived_archive = (raw_surv as Array).duplicate()
+	var raw_tech: Variant = parsed.get("tech_chronicle", [])
+	if typeof(raw_tech) == TYPE_ARRAY:
+		tech_chronicle = (raw_tech as Array).duplicate()
+	var raw_ach: Variant = parsed.get("steam_achievements", [])
+	if typeof(raw_ach) == TYPE_ARRAY:
+		steam_achievements = (raw_ach as Array).duplicate()
+	var raw_hist: Variant = parsed.get("run_history", [])
 	if typeof(raw_hist) == TYPE_ARRAY:
-		run_history = raw_hist.duplicate(true)
+		run_history = (raw_hist as Array).duplicate(true)
+	total_runs = maxi(total_runs, run_history.size())
 	highest_ascension_unlocked = clampi(int(parsed.get("highest_ascension_unlocked", 0)), 0, 3)
 	if highest_age_reached >= 10:
 		highest_ascension_unlocked = maxi(highest_ascension_unlocked, 3)
@@ -94,9 +167,9 @@ func load_save() -> void:
 	elif highest_age_reached >= 3:
 		highest_ascension_unlocked = maxi(highest_ascension_unlocked, 1)
 	seen_dependent_tutorial = bool(parsed.get("seen_dependent_tutorial", false))
-	var raw_run = parsed.get("active_run", {})
+	var raw_run: Variant = parsed.get("active_run", {})
 	if typeof(raw_run) == TYPE_DICTIONARY:
-		active_run = raw_run.duplicate(true)
+		active_run = (raw_run as Dictionary).duplicate(true)
 
 
 func save_to_disk() -> bool:
@@ -118,12 +191,7 @@ func save_to_disk() -> bool:
 		"seen_dependent_tutorial": seen_dependent_tutorial,
 		"active_run": active_run,
 	}
-	var f := FileAccess.open(save_path, FileAccess.WRITE)
-	if f == null:
-		return false
-	f.store_string(JSON.stringify(payload))
-	f.close()
-	return true
+	return write_json_atomic(save_path, JSON.stringify(payload), true)
 
 
 func reset_all() -> void:

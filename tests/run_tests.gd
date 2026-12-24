@@ -3299,6 +3299,69 @@ func _init() -> void:
 		"All %d sfx.play() call sites across src/ resolve to valid SfxManager streams (missing: %s)!" % [checked_calls, str(missing_sfx_calls)])
 	sfx44.free()
 
+	# 7bl. Iteration 45 — Crash-Safe Atomic Save & .bak Auto-Recovery, SteamBridge Offline Sync & Edge-Case Fuzz Resilience!
+	var save45_path := "user://test_iter45_atomic.json"
+	for suf45 in ["", ".bak", ".tmp"]:
+		if FileAccess.file_exists(save45_path + suf45):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(save45_path + suf45))
+	var sm45 := SaveManager.new(save45_path)
+	sm45.evolution_points = 777
+	sm45.lifetime_ep = 1234
+	sm45.highest_age_reached = 9
+	sm45.genome_ranks = {"metabolic_efficiency": 2}
+	sm45.steam_achievements = ["first_fire", "reach_orbital"]
+	sm45.save_to_disk()
+	# Second write creates .bak of previous valid commit, then corrupt the primary save with truncated garbage!
+	sm45.evolution_points = 888
+	sm45.save_to_disk()
+	var cf45 := FileAccess.open(save45_path, FileAccess.WRITE)
+	cf45.store_string("{TRUNCATED_CORRUPT_POWER_LOSS")
+	cf45.close()
+	var sm45_rec := SaveManager.new(save45_path)
+	sm45_rec.load_save()
+	var bak_ok := sm45_rec.evolution_points == 777 and int(sm45_rec.genome_ranks.get("metabolic_efficiency", 0)) == 2 and sm45_rec.highest_age_reached == 9
+	# Malformed JSON types & out-of-range values must safely sanitize without crashing!
+	var mf45_path := "user://test_iter45_malformed.json"
+	var mf45 := FileAccess.open(mf45_path, FileAccess.WRITE)
+	mf45.store_string("{\"evolution_points\": -42, \"highest_age_reached\": 99, \"genome_ranks\": null, \"extinction_archive\": \"bad\"}")
+	mf45.close()
+	var sm45_mal := SaveManager.new(mf45_path)
+	sm45_mal.load_save()
+	var mal_ok := sm45_mal.evolution_points == 0 and sm45_mal.highest_age_reached == 12 and sm45_mal.genome_ranks.is_empty() and sm45_mal.extinction_archive.is_empty()
+	_assert(bak_ok and mal_ok,
+		"Crash-safe SaveManager recovers seamlessly from .bak on corrupted primary file and safely sanitizes malformed JSON fields!")
+	for suf45b in ["", ".bak", ".tmp"]:
+		if FileAccess.file_exists(save45_path + suf45b):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(save45_path + suf45b))
+		if FileAccess.file_exists(mf45_path + suf45b):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(mf45_path + suf45b))
+
+	var sb45 := SteamBridge.new()
+	var syn1 := sb45.sync_saved_achievements(["first_fire", "reach_orbital", "", "first_fire"])
+	var syn2 := sb45.sync_saved_achievements(["first_fire", "transcendence_win"])
+	_assert(syn1 == 2 and syn2 == 1 and sb45.unlocked_local.size() == 3,
+		"SteamBridge.sync_saved_achievements() cleanly deduplicates and syncs offline achievements (%d + %d = %d)!" % [syn1, syn2, sb45.unlocked_local.size()])
+
+	# Edge-case simulation fuzz: 0-AP guard, strict max_hand_size cap under forced draws & Daily Earth UTC determinism!
+	var save45_sim := SaveManager.new("user://test_iter45_sim.json")
+	save45_sim.reset_all()
+	var gs45 := GameState.new(data, save45_sim, sb45, 454545)
+	gs45.start_new_run("east_african_rift", 0)
+	gs45.ap = 0
+	var zero_ap_blocked := not bool(gs45.can_play_card(0, Vector2i.ZERO).get("ok", true))
+	var max_h45 := gs45.get_max_hand_size()
+	gs45.deck.draw_cards(25, max_h45)
+	var hand_capped45 := gs45.deck.hand.size() <= max_h45
+	var d_a := GameState.get_daily_challenge_config(data, {"year": 2026, "month": 12, "day": 25})
+	var d_b := GameState.get_daily_challenge_config(data, {"year": 2026, "month": 12, "day": 25})
+	var d_c := GameState.get_daily_challenge_config(data, {"year": 2026, "month": 12, "day": 26})
+	var daily_det := int(d_a["seed"]) == int(d_b["seed"]) and String(d_a["region_id"]) == String(d_b["region_id"]) and int(d_a["seed"]) != int(d_c["seed"])
+	_assert(zero_ap_blocked and hand_capped45 and daily_det,
+		"Edge-case fuzz passed: 0-AP play blocked, forced 25-draw strictly capped at max_hand=%d (%d), and Daily Earth UTC seeds deterministic!" % [max_h45, gs45.deck.hand.size()])
+	for suf45c in ["", ".bak", ".tmp"]:
+		if FileAccess.file_exists("user://test_iter45_sim.json" + suf45c):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter45_sim.json" + suf45c))
+
 	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD, GenomeUI, SettingsModal, CodexModal & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script
 	var hud_script := load("res://src/ui/main_hud.gd") as Script

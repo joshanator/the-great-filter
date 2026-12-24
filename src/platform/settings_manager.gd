@@ -22,16 +22,9 @@ func _init(path: String = "user://settings.json") -> void:
 
 
 func load_settings() -> void:
-	if not FileAccess.file_exists(settings_path):
+	var d := SaveManager.read_json_dict_with_backup(settings_path)
+	if d.is_empty():
 		return
-	var f := FileAccess.open(settings_path, FileAccess.READ)
-	if f == null:
-		return
-	var parsed: Variant = JSON.parse_string(f.get_as_text())
-	f.close()
-	if not (parsed is Dictionary):
-		return
-	var d: Dictionary = parsed
 	sfx_muted = bool(d.get("sfx_muted", false))
 	sfx_volume = clampf(float(d.get("sfx_volume", 0.75)), 0.0, 1.0)
 	ambience_enabled = bool(d.get("ambience_enabled", true))
@@ -53,10 +46,7 @@ func save_settings() -> void:
 		"auto_staff_on_build": auto_staff_on_build,
 		"fullscreen": fullscreen,
 	}
-	var f := FileAccess.open(settings_path, FileAccess.WRITE)
-	if f != null:
-		f.store_string(JSON.stringify(payload, "\t"))
-		f.close()
+	SaveManager.write_json_atomic(settings_path, JSON.stringify(payload, "\t"), true)
 	settings_changed.emit()
 
 

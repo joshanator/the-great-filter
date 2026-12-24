@@ -44,6 +44,7 @@ func _ready() -> void:
 	settings.load_settings()
 	steam = SteamBridge.new()
 	steam.initialize()
+	steam.sync_saved_achievements(save.steam_achievements)
 
 	state = GameState.new(data, save, steam)
 
@@ -405,6 +406,7 @@ func _show_genome_screen() -> void:
 
 func _on_profile_changed(profile_id: String) -> void:
 	save.switch_path(profile_mgr.get_save_path(profile_id))
+	steam.sync_saved_achievements(save.steam_achievements)
 	state.run_active = false
 	state.genome.run_in_progress = false
 	genome_helix.refresh_node_states()

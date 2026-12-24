@@ -26,14 +26,12 @@ func load_index() -> void:
 	profiles.clear()
 	active_profile_id = ""
 
-	if FileAccess.file_exists(index_path):
-		var f := FileAccess.open(index_path, FileAccess.READ)
-		if f != null:
-			var parsed = JSON.parse_string(f.get_as_text())
-			f.close()
-			if typeof(parsed) == TYPE_DICTIONARY:
-				profiles = parsed.get("profiles", []).duplicate(true)
-				active_profile_id = String(parsed.get("active_profile_id", ""))
+	var parsed := SaveManager.read_json_dict_with_backup(index_path)
+	if not parsed.is_empty():
+		var raw_p: Variant = parsed.get("profiles", [])
+		if typeof(raw_p) == TYPE_ARRAY:
+			profiles = (raw_p as Array).duplicate(true)
+		active_profile_id = String(parsed.get("active_profile_id", ""))
 
 	# First boot: create default Lineage 1 (and seamlessly migrate any legacy single-file save!)
 	if profiles.is_empty():
@@ -61,12 +59,7 @@ func save_index() -> bool:
 		"active_profile_id": active_profile_id,
 		"profiles": profiles,
 	}
-	var f := FileAccess.open(index_path, FileAccess.WRITE)
-	if f == null:
-		return false
-	f.store_string(JSON.stringify(payload, "  "))
-	f.close()
-	return true
+	return SaveManager.write_json_atomic(index_path, JSON.stringify(payload, "  "), true)
 
 
 func get_save_path(profile_id: String) -> String:
@@ -127,8 +120,9 @@ func delete_profile(profile_id: String) -> bool:
 		return false
 
 	var spath := get_save_path(profile_id)
-	if FileAccess.file_exists(spath):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(spath))
+	for suf in ["", ".bak", ".tmp"]:
+		if FileAccess.file_exists(spath + suf):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(spath + suf))
 	profiles.remove_at(idx)
 
 	if profiles.is_empty():
