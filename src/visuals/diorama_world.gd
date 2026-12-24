@@ -295,6 +295,14 @@ func rebuild_map(animate_pop: bool = true) -> void:
 			var mat := HexMeshFactory.create_hex_material(biome)
 			if biome == "ocean":
 				mat.set_shader_parameter("top_color", Color(0.06, 0.28, 0.56))
+			var inv_b := b.transposed()
+			var w_orig := n * outer_r
+			var max_cr := 0.95
+			for cp in corners:
+				var u: Vector3 = (cp as Vector3).normalized()
+				var lp := inv_b * (u * outer_r - w_orig)
+				max_cr = maxf(max_cr, Vector2(lp.x, lp.z).length())
+			mat.set_shader_parameter("tile_radius", max_cr)
 			mi.material_override = mat
 			hex_root.add_child(mi)
 
@@ -1425,9 +1433,9 @@ func _update_camera_transform() -> void:
 	if sun_light != null:
 		if _is_globe_mode():
 			# Keep the sunlit day hemisphere gently offset to the upper-right of the orbital camera
-			# so whichever continent the player spins to face is brightly lit with a dramatic limb!
-			var sun_yaw := cam_yaw + 0.48
-			var sun_pitch := clampf(cam_pitch + 0.34, -0.85, 1.05)
+			# so whichever continent the player spins to face has rich sculptural relief and zero glare!
+			var sun_yaw := cam_yaw + 0.64
+			var sun_pitch := clampf(cam_pitch + 0.36, -0.85, 1.05)
 			var sun_dir := Vector3(
 				sin(sun_yaw) * cos(sun_pitch),
 				sin(sun_pitch),
@@ -1446,7 +1454,7 @@ func _apply_dynamic_sun_mood() -> void:
 	if sun_light == null:
 		return
 	var is_globe := _is_globe_mode()
-	var base_energy := 1.08 if is_globe else 0.88
+	var base_energy := 0.96 if is_globe else 0.88
 	var sun_col := Color(1.0, 0.90, 0.74)
 	var fill_col := Color(0.45, 0.72, 1.0)
 	if state != null:

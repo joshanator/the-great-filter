@@ -151,7 +151,7 @@ func get_profile_summary(profile_id: String) -> Dictionary:
 	var has_run := sm.has_active_run()
 	return {
 		"evolution_points": sm.evolution_points,
-		"total_runs": sm.total_runs,
+		"total_runs": maxi(sm.total_runs, sm.run_history.size()),
 		"best_score": sm.best_score,
 		"highest_age_reached": sm.highest_age_reached,
 		"dna_ranks": dna_count,

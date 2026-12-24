@@ -798,13 +798,14 @@ void vertex() {
 	local_dir = normalize(VERTEX);
 }
 void fragment() {
-	vec3 p = local_dir * 3.4;
+	vec3 p = local_dir * 3.6;
 	float n1 = sin(p.x * 1.9 + cos(p.z * 2.3 + p.y * 1.4)) * cos(p.y * 2.6 + sin(p.x * 1.7));
 	float n2 = sin(p.z * 4.1 - p.x * 3.3 + cos(p.y * 3.8)) * 0.5;
-	float wisp = smoothstep(0.32, 0.92, n1 * 0.65 + n2 * 0.45 + 0.18);
-	float limb = 1.0 - pow(1.0 - abs(dot(NORMAL, VIEW)), 2.2) * 0.45;
-	ALBEDO = vec3(0.95, 0.98, 1.0);
-	ALPHA = clamp(wisp * 0.28 * limb, 0.0, 0.32);
+	float wisp = smoothstep(0.44, 0.94, n1 * 0.65 + n2 * 0.45 + 0.14);
+	float rim_factor = pow(1.0 - abs(dot(NORMAL, VIEW)), 1.55);
+	float limb_weight = mix(0.38, 1.0, rim_factor);
+	ALBEDO = vec3(0.92, 0.96, 1.0);
+	ALPHA = clamp(wisp * 0.24 * limb_weight, 0.0, 0.24);
 }
 """
 	var cmat := ShaderMaterial.new()
@@ -1668,14 +1669,17 @@ static func create_feature_mesh(feature_id: String) -> Node3D:
 			root.add_child(_cone(0.34, 0.30, basalt, Vector3(0.0, 0.15, 0.0)))
 			root.add_child(_cyl(0.14, 0.12, magma, Vector3(0.0, 0.28, 0.0)))
 		"cyber_deadzone":
-			var dark := _flat_mat(Color(0.12, 0.12, 0.16), 0.35, 0.70)
-			var red_ai := _emissive_mat(Color(1.0, 0.16, 0.32), 2.2)
-			root.add_child(_cyl(0.42, 0.03, dark, Vector3(0.0, 0.015, 0.0)))
-			root.add_child(_box(Vector3(0.16, 0.44, 0.16), dark, Vector3(0.0, 0.22, 0.0)))
-			root.add_child(_box(Vector3(0.22, 0.08, 0.22), red_ai, Vector3(0.0, 0.46, 0.0)))
+			var dark := _flat_mat(Color(0.24, 0.28, 0.38), 0.52, 0.28)
+			var mid_plate := _flat_mat(Color(0.34, 0.38, 0.48), 0.48, 0.24)
+			var red_ai := _emissive_mat(Color(1.0, 0.22, 0.36), 1.75)
+			root.add_child(_cyl(0.40, 0.04, dark, Vector3(0.0, 0.02, 0.0)))
+			root.add_child(_cyl(0.26, 0.07, mid_plate, Vector3(0.0, 0.05, 0.0)))
+			root.add_child(_box(Vector3(0.18, 0.42, 0.18), mid_plate, Vector3(0.0, 0.25, 0.0)))
+			root.add_child(_box(Vector3(0.24, 0.08, 0.24), red_ai, Vector3(0.0, 0.48, 0.0)))
 			for ci in range(4):
-				var ca := float(ci) * 1.57
-				root.add_child(_box(Vector3(0.06, 0.12, 0.06), red_ai, Vector3(cos(ca) * 0.38, 0.08, sin(ca) * 0.38)))
+				var ca := float(ci) * 1.57 + 0.4
+				root.add_child(_box(Vector3(0.07, 0.16, 0.07), dark, Vector3(cos(ca) * 0.34, 0.09, sin(ca) * 0.34)))
+				root.add_child(_box(Vector3(0.06, 0.06, 0.06), red_ai, Vector3(cos(ca) * 0.34, 0.19, sin(ca) * 0.34)))
 	return root
 
 
@@ -1729,8 +1733,8 @@ static func _cyl(rad: float, h: float, mat: Material, pos: Vector3) -> MeshInsta
 static func _flat_mat(col: Color, rough: float = 0.85, metal: float = 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = col
-	m.roughness = rough
-	m.metallic = metal
+	m.roughness = maxf(rough, 0.30)
+	m.metallic = minf(metal, 0.38)
 	return m
 
 

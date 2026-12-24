@@ -303,14 +303,21 @@ func refresh() -> void:
 		if data != null and save != null:
 			var gt := GenomeTree.new(data, save)
 			ready_dna = gt.get_affordable_unlocks(99).size()
-		var dna_line := "✦ %d DNA Upgrade%s Ready in 3D Helix! (%d EP banked)" % [ready_dna, "" if ready_dna == 1 else "s", ep_now] if ready_dna > 0 else ("○ %d EP banked — earn more EP to evolve DNA traits" % ep_now)
+		var dna_line := ""
+		if ready_dna > 0:
+			if has_run:
+				dna_line = "✦ %d DNA Upgrade%s Banked (%d EP · spend between runs)" % [ready_dna, "" if ready_dna == 1 else "s", ep_now]
+			else:
+				dna_line = "✦ %d DNA Upgrade%s Ready in 3D Helix! (%d EP banked)" % [ready_dna, "" if ready_dna == 1 else "s", ep_now]
+		else:
+			dna_line = "○ %d EP banked — earn more EP to evolve DNA traits" % ep_now
 		lineage_highlights_lbl.text = "%s\n★ Steam Achievements: %d / %d Unlocked   ·   Filter Tier Unlocked: %s" % [
 			dna_line,
 			ach_have,
 			ach_tot,
 			String(GameState.get_ascension_info(save.highest_ascension_unlocked if save != null else 0).get("short", "Filter I")),
 		]
-		lineage_highlights_lbl.add_theme_color_override("font_color", Color(0.76, 0.98, 0.86) if ready_dna > 0 else Color(0.76, 0.82, 0.90))
+		lineage_highlights_lbl.add_theme_color_override("font_color", Color(0.98, 0.88, 0.56) if (ready_dna > 0 and has_run) else (Color(0.76, 0.98, 0.86) if ready_dna > 0 else Color(0.76, 0.82, 0.90)))
 	if hall_record_lbl != null:
 		var best_run: Dictionary = {}
 		if save != null:

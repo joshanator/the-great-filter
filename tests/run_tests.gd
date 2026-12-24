@@ -2813,6 +2813,58 @@ func _init() -> void:
 	_assert(her_zero == "" and her_age4 == "+4 Food/t · +6 Mat/t · +3 Sci/t" and her_age12 == "+6 Mass/t · +3 Sci/t",
 		"MainHUD.format_origin_capital_heritage() suppresses all-zero dicts and respects retired Era resources ('%s' | '%s')!" % [her_age4, her_age12])
 
+	# 7az. Iteration 33 — Cosmic-Safe Stylized PBR Metallic Cap, 3D Helix Auto-Scroll & Profile Summary Runs Sync!
+	var mat_cap_ok := true
+	for mt33 in ["fusion", "datacenter", "dyson", "matrioshka", "conduit", "space_elevator", "planetary_laser"]:
+		var b33 := HexMeshFactory.create_building_mesh(mt33, 2, true)
+		for ch33 in b33.get_children():
+			if ch33 is MeshInstance3D:
+				var sm33 := (ch33 as MeshInstance3D).material_override as StandardMaterial3D
+				if sm33 != null and sm33.metallic > 0.40:
+					mat_cap_ok = false
+		b33.free()
+	var cz33 := HexMeshFactory.create_feature_mesh("cyber_deadzone")
+	for ch33 in cz33.get_children():
+		if ch33 is MeshInstance3D:
+			var sm33 := (ch33 as MeshInstance3D).material_override as StandardMaterial3D
+			if sm33 != null and sm33.metallic > 0.40:
+				mat_cap_ok = false
+	cz33.free()
+	_assert(mat_cap_ok,
+		"All late-game 3D structures & cyber_deadzone cap metallic <= 0.38 so no surface turns pitch-black in cosmic space!")
+
+	var hx33 := GenomeHelix3D.new()
+	hx33._ready()
+	var save_i33 := SaveManager.new("user://test_iter33_save.json")
+	save_i33.reset_all()
+	var gt33 := GenomeTree.new(data, save_i33)
+	hx33.bind_genome(gt33, data)
+	var first_nid := String(data.genome_nodes[0]["id"])
+	var last_nid := String(data.genome_nodes[data.genome_nodes.size() - 1]["id"])
+	hx33.select_node(first_nid)
+	var y_first := hx33.target_scroll_y
+	hx33.select_node(last_nid)
+	var y_last := hx33.target_scroll_y
+	hx33.free()
+	_assert(y_first != y_last and y_first > y_last,
+		"GenomeHelix3D.select_node() smoothly auto-scrolls target_scroll_y across the 3D Double Helix (%.2f -> %.2f)!" % [y_first, y_last])
+
+	save_i33.total_runs = 2
+	save_i33.run_history = [{"score": 100}, {"score": 200}, {"score": 300}, {"score": 400}]
+	save_i33.save_to_disk()
+	var pm33 := ProfileManager.new()
+	pm33.profiles = [{"id": "iter33_tmp", "name": "Iter33"}]
+	var orig_path_33 := pm33.get_save_path("iter33_tmp")
+	save_i33.save_path = orig_path_33
+	save_i33.save_to_disk()
+	var ps33 := pm33.get_profile_summary("iter33_tmp")
+	_assert(int(ps33["total_runs"]) == 4,
+		"ProfileManager.get_profile_summary() reconciles total_runs with run_history.size() (%d == 4)!" % int(ps33["total_runs"]))
+	if FileAccess.file_exists("user://test_iter33_save.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter33_save.json"))
+	if FileAccess.file_exists(orig_path_33):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(orig_path_33))
+
 	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD, GenomeUI, SettingsModal, CodexModal & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script
 	var hud_script := load("res://src/ui/main_hud.gd") as Script

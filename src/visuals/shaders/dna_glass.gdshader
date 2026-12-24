@@ -12,11 +12,11 @@ void fragment() {
 	if (pulse_speed > 0.01) {
 		pulse = 0.75 + 0.35 * sin(TIME * pulse_speed);
 	}
-	vec3 col = mix(base_color.rgb * 0.45, base_color.rgb * 1.25, fresnel);
-	vec3 wave_col = vec3(1.0, 0.94, 0.65) * wave_boost;
+	vec3 col = mix(base_color.rgb * 0.42, base_color.rgb * 1.18, fresnel);
+	vec3 wave_col = vec3(1.0, 0.92, 0.58) * wave_boost * 0.72;
 	ALBEDO = col;
-	ROUGHNESS = 0.14;
-	METALLIC = 0.1;
-	ALPHA = clamp(base_color.a + fresnel * 0.45, 0.18, 0.98);
-	EMISSION = (base_color.rgb * (0.45 + fresnel * 1.15) * glow_energy * pulse) + wave_col;
+	ROUGHNESS = 0.18;
+	METALLIC = 0.08;
+	ALPHA = clamp(base_color.a + fresnel * 0.42, 0.18, 0.96);
+	EMISSION = (base_color.rgb * (0.24 + fresnel * 0.92) * glow_energy * pulse) + wave_col;
 }

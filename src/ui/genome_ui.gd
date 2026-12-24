@@ -729,7 +729,7 @@ func _build_layout() -> void:
 
 	active_traits_panel = PanelContainer.new()
 	active_traits_panel.name = "ActiveGenomeTraitsPanel"
-	active_traits_panel.custom_minimum_size = Vector2(0, 148)
+	active_traits_panel.custom_minimum_size = Vector2(0, 98)
 	active_traits_panel.add_theme_stylebox_override("panel", _glass_box(Color(0.04, 0.08, 0.14, 0.90), Color(0.38, 0.84, 0.88, 0.62), 10, 14, 10))
 	right_col.add_child(active_traits_panel)
 
@@ -749,7 +749,7 @@ func _build_layout() -> void:
 	at_hdr.add_child(at_cnt_chip)
 
 	var at_scroll := ScrollContainer.new()
-	at_scroll.custom_minimum_size = Vector2(0, 96)
+	at_scroll.custom_minimum_size = Vector2(0, 54)
 	at_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	at_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	at_v.add_child(at_scroll)

@@ -10,6 +10,7 @@ uniform float soil_depletion : hint_range(0.0, 1.0) = 0.0;
 uniform float irrigated_lush : hint_range(0.0, 1.0) = 0.0;
 uniform vec4 highlight_color : source_color = vec4(1.0, 0.85, 0.35, 1.0);
 uniform float highlight_strength : hint_range(0.0, 1.0) = 0.0;
+uniform float tile_radius : hint_range(0.5, 2.5) = 0.95;
 
 varying vec3 local_pos;
 varying vec3 local_nrm;
@@ -28,10 +29,10 @@ void vertex() {
 void fragment() {
 	float grain = (hash21(floor(local_pos.xz * 10.0)) - 0.5) * 0.055;
 	float is_top = smoothstep(0.50, 0.78, local_nrm.y);
-	float dist_r = length(local_pos.xz);
+	float dist_norm = length(local_pos.xz) / max(tile_radius, 0.01);
 
 	// Crisp subtle hex-edge bevel shading so adjacent tiles read like a handcrafted diorama
-	float edge_shade = 1.0 - smoothstep(0.76, 0.96, dist_r) * 0.18;
+	float edge_shade = 1.0 - smoothstep(0.78, 0.98, dist_norm) * 0.18;
 
 	// Layered terracotta-to-dark-earth cliff strata on vertical sides
 	float stratum = smoothstep(-0.95, -0.02, local_pos.y);
@@ -57,14 +58,15 @@ void fragment() {
 	// Volcanic winter ash tint
 	surf_col = mix(surf_col, vec3(0.18, 0.17, 0.20), ash_amount * 0.65);
 
-	float pulse = 0.85 + 0.15 * sin(TIME * 4.5);
-	float rim_ring = smoothstep(0.68, 0.92, dist_r);
+	float pulse = 0.88 + 0.12 * sin(TIME * 4.5);
+	float rim_ring = smoothstep(0.68, 0.95, dist_norm);
 	float hl = highlight_strength * is_top;
 	vec3 final_albedo = mix(cliff_col, surf_col, is_top);
-	final_albedo = mix(final_albedo, highlight_color.rgb, hl * (0.35 + rim_ring * 0.45) * pulse);
+	// Crisp luminous perimeter highlight with gentle center tint so terrain & 3D buildings stay razor-sharp!
+	final_albedo = mix(final_albedo, highlight_color.rgb, hl * (0.14 + rim_ring * 0.54) * pulse);
 
 	ALBEDO = final_albedo;
 	ROUGHNESS = mix(0.92, 0.50, frost_mask * is_top * step(0.02, frost_amount));
 	METALLIC = 0.0;
-	EMISSION = highlight_color.rgb * hl * (0.28 + rim_ring * 0.55) * pulse;
+	EMISSION = highlight_color.rgb * hl * (0.05 + rim_ring * 0.42) * pulse;
 }

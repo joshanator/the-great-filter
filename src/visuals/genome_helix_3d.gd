@@ -59,6 +59,9 @@ func trigger_sequence_wave() -> void:
 
 func select_node(node_id: String) -> void:
 	selected_node_id = node_id
+	if node_visuals.has(node_id):
+		var ny := float(node_visuals[node_id].get("y", 0.0))
+		target_scroll_y = clampf(-ny, -_scroll_limit, _scroll_limit)
 	refresh_node_states()
 
 
@@ -85,37 +88,37 @@ func refresh_node_states() -> void:
 		var unlocked := genome.is_unlocked(nid)
 
 		var col := base_col
-		var energy := 0.35
+		var energy := 0.32
 		var pulse := 0.0
 
 		if rank > 0 and active:
-			# Sequenced: radiant golden-white blended with strand tint!
-			col = base_col.lerp(Color(1.0, 0.94, 0.68), 0.55)
-			col.a = 0.94
-			energy = 2.4
+			# Sequenced: luminous golden-tinted strand crystal without pure-white blowout!
+			col = base_col.lerp(Color(1.0, 0.90, 0.54), 0.42)
+			col.a = 0.92
+			energy = 1.28
 		elif rank > 0 and not active:
 			col = base_col * 0.45
 			col.a = 0.45
-			energy = 0.4
+			energy = 0.36
 		elif can_buy:
 			col = base_col
 			col.a = 0.88
-			energy = 1.85
-			pulse = 4.2
+			energy = 1.12
+			pulse = 3.8
 		elif unlocked:
 			col = base_col * 0.72
 			col.a = 0.62
-			energy = 0.75
+			energy = 0.65
 		else:
 			# Locked upper crystal glass
 			col = Color(0.28, 0.36, 0.48, 0.34)
-			energy = 0.25
+			energy = 0.24
 
 		if nid == selected_node_id:
-			energy += 1.2
-			col = col.lerp(Color(1.0, 1.0, 1.0), 0.25)
+			energy += 0.48
+			col = col.lerp(Color(1.0, 0.98, 0.92), 0.12)
 		elif nid == hovered_node_id:
-			energy += 0.65
+			energy += 0.28
 
 		mat.set_shader_parameter("base_color", col)
 		mat.set_shader_parameter("glow_energy", energy)

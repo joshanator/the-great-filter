@@ -265,7 +265,7 @@ func _update_era_atmosphere() -> void:
 	if is_ga:
 		cos_bg = cos_bg.lerp(Color(0.060, 0.046, 0.032), 0.38)
 	cosmic_env.background_color = cos_bg
-	cosmic_env.glow_bloom = 0.18 if (is_ga or age >= 12) else 0.12
+	cosmic_env.glow_bloom = 0.12 if (is_ga or age >= 12) else 0.08
 	if diorama_world != null and diorama_world.visible:
 		_sync_ambient_mood()
 
@@ -317,14 +317,14 @@ func _build_environments() -> void:
 	cosmic_env.background_mode = Environment.BG_COLOR
 	cosmic_env.background_color = Color(0.018, 0.028, 0.062)
 	cosmic_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	cosmic_env.ambient_light_color = Color(0.22, 0.32, 0.48)
-	cosmic_env.ambient_light_energy = 0.65
+	cosmic_env.ambient_light_color = Color(0.24, 0.34, 0.50)
+	cosmic_env.ambient_light_energy = 0.50
 	cosmic_env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	cosmic_env.tonemap_exposure = 1.05
+	cosmic_env.tonemap_exposure = 1.00
 	cosmic_env.glow_enabled = true
-	cosmic_env.glow_intensity = 0.58
-	cosmic_env.glow_bloom = 0.12
-	cosmic_env.glow_hdr_threshold = 1.05
+	cosmic_env.glow_intensity = 0.44
+	cosmic_env.glow_bloom = 0.08
+	cosmic_env.glow_hdr_threshold = 1.24
 
 
 func _open_codex(tab: String = "archive") -> void:
