@@ -1489,6 +1489,66 @@ func recycle_hand_card(hand_index: int) -> Dictionary:
 	return {"ok": true, "card_id": cid, "mat_gain": mat_gain}
 
 
+func get_obsolete_hand_summary() -> Dictionary:
+	## Summarizes all 0-AP recyclable outdated prior-Age cards currently in Hand (never includes 1-AP Burdens).
+	var indices: Array[int] = []
+	var total_mat := 0
+	var total_ga := 0
+	for i in range(deck.hand.size()):
+		var info := get_recycle_info(i)
+		if bool(info.get("can_recycle", false)) and not bool(info.get("is_burden", false)) and int(info.get("ap_cost", 0)) == 0:
+			indices.append(i)
+			total_mat += int(info.get("mat_gain", 0))
+			total_ga += int(info.get("ga_gain", 0))
+	return {
+		"count": indices.size(),
+		"total_mat": total_mat,
+		"total_ga": total_ga,
+		"indices": indices,
+	}
+
+
+func recycle_all_obsolete_in_hand() -> Dictionary:
+	## Permanently salvages all 0-AP outdated prior-Age cards in Hand in one click for Materials + Golden Age Momentum.
+	if not run_active or awaiting_reformation or in_shop_phase:
+		return {"ok": false, "reason": "Cannot recycle right now"}
+	var summ := get_obsolete_hand_summary()
+	var indices: Array = summ["indices"]
+	if indices.is_empty():
+		return {"ok": false, "reason": "No obsolete prior-Age cards in hand"}
+
+	var burned_names: Array[String] = []
+	var total_mat := 0
+	var total_ga := 0
+	for k in range(indices.size() - 1, -1, -1):
+		var idx := int(indices[k])
+		var info := get_recycle_info(idx)
+		var cid := deck.hand[idx]
+		var card := data.get_card(cid)
+		deck.hand.remove_at(idx)
+		deck.exhaust_pile.append(cid)
+		total_mat += int(info.get("mat_gain", 0))
+		total_ga += int(info.get("ga_gain", 0))
+		burned_names.append(String(card.get("name", cid)))
+
+	var prof := get_era_resource_profile()
+	var home_c := hex_map.globe_home_coord if hex_map.is_globe else Vector2i.ZERO
+	if total_mat > 0:
+		resources["materials"] = int(resources["materials"]) + total_mat
+	if total_ga > 0:
+		add_golden_age_momentum(total_ga, "Batch Deck Modernization")
+	_log("↻ Salvaged %d obsolete card%s (%s) for +%d %s & +%d%% GA!" % [
+		burned_names.size(), "s" if burned_names.size() != 1 else "",
+		", ".join(burned_names), total_mat, String(prof["mat_short"]), total_ga
+	], "good")
+	harvest_popup.emit(home_c, "↻ Salvaged %d: +%d %s" % [burned_names.size(), total_mat, String(prof["mat_short"])], Color(0.98, 0.88, 0.44))
+
+	check_milestones()
+	save_active_run()
+	state_changed.emit()
+	return {"ok": true, "count": burned_names.size(), "mat_gain": total_mat, "ga_gain": total_ga}
+
+
 func perform_tribal_action(action_id: String) -> Dictionary:
 	# Always-available 1 AP Era Actions (Tribal Actions -> Civic Decrees -> National Programs -> Planetary Protocols -> Cosmic Directives)
 	if not run_active or awaiting_reformation:

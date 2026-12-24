@@ -2118,11 +2118,71 @@ func _init() -> void:
 	if FileAccess.file_exists("user://test_iter12_save.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter12_save.json"))
 
-	# 8. Smoke-load scenes/main.tscn & verify src/main.gd compiles cleanly!
+	# 7ag. Iteration 13 — Batch Obsolete Salvage, Clickable Horizon Camera Focus (Flat + 3D Globe) & Age 7+ Card Chips!
+	var save_i13 := SaveManager.new("user://test_iter13_save.json")
+	save_i13.reset_all()
+	var gs_i13 := GameState.new(data, save_i13, steam, 131313)
+	gs_i13.start_new_run("east_african_rift", 0)
+	gs_i13.debug_jump_to_age(7)
+	gs_i13.finish_shop_phase()
+	gs_i13.deck.hand = ["forager_camp", "hearth_fire", "steel_factory", "relic_first_flame", "burden_famine_panic"]
+	var obs_sum := gs_i13.get_obsolete_hand_summary()
+	_assert(int(obs_sum["count"]) == 2 and int(obs_sum["total_mat"]) == 16 and int(obs_sum["total_ga"]) == 10,
+		"get_obsolete_hand_summary() finds 2 obsolete Age 1 cards (+16 Mat, +10%% GA) & excludes Relic, Burden & current-Age cards!")
+	var mat_pre13 := int(gs_i13.resources["materials"])
+	var ap_pre13 := gs_i13.ap
+	var salv_res := gs_i13.recycle_all_obsolete_in_hand()
+	_assert(bool(salv_res["ok"]) and int(salv_res["count"]) == 2 and gs_i13.ap == ap_pre13 and int(gs_i13.resources["materials"]) == mat_pre13 + 16 and gs_i13.deck.hand == ["steel_factory", "relic_first_flame", "burden_famine_panic"],
+		"recycle_all_obsolete_in_hand() burns both obsolete cards for 0 AP, grants +16 Mat, and preserves current-Age/Relic/Burden cards!")
+	# DioramaWorld.focus_on_hex works on BOTH Flat Diorama & 3D Planet Earth Globe!
+	var dw13 := DioramaWorld.new()
+	dw13.state = gs_i13
+	var flat_target := Vector2i(2, -1)
+	_assert(dw13.focus_on_hex(flat_target) and dw13.selected_hex == flat_target and dw13.cam_focus.distance_to(Vector3(HexMap.axial_to_world(flat_target, 1.0).x, -0.35, HexMap.axial_to_world(flat_target, 1.0).z + 0.55)) < 0.05,
+		"DioramaWorld.focus_on_hex() centers flat diorama camera smoothly onto target hex!")
+	gs_i13.debug_jump_to_age(10)
+	gs_i13.finish_shop_phase()
+	var globe_target := Vector2i(999, 999)
+	for gc13 in gs_i13.hex_map.tiles:
+		if gc13 != gs_i13.hex_map.globe_home_coord:
+			globe_target = gc13
+			break
+	var gn := gs_i13.hex_map.get_tile_surface_normal(globe_target).normalized()
+	_assert(dw13.focus_on_hex(globe_target) and dw13.selected_hex == globe_target and absf(wrapf(dw13.cam_yaw - atan2(gn.x, gn.z), -PI, PI)) < 0.02,
+		"DioramaWorld.focus_on_hex() orbits 3D Planet Earth Globe camera directly onto target continent normal!")
+	dw13.free()
+	# CardWidget Age 10 Bio-Arcology Dome hides obsolete Warmth chip & labels Food Storage as '+60 Store'!
+	var cw13 := CardWidget.new()
+	cw13.setup(0, data.get_card("arcology_dome"), false, true, 4, {}, data, 100000000, 10)
+	var found_store := false
+	var found_warmth := false
+	var stack13: Array[Node] = [cw13]
+	while not stack13.is_empty():
+		var nd: Node = stack13.pop_back()
+		if nd is Label:
+			var ltxt := (nd as Label).text
+			if ltxt.contains("+60 Store"):
+				found_store = true
+			if ltxt == "+14":
+				found_warmth = true
+		for ch13 in nd.get_children():
+			stack13.append(ch13)
+	_assert(found_store and not found_warmth,
+		"Age 10 Bio-Arcology Dome CardWidget labels storage as '+60 Store' & suppresses retired Warmth (+14) chip!")
+	cw13.free()
+	if FileAccess.file_exists("user://test_iter13_save.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter13_save.json"))
+
+	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script
+	var hud_script := load("res://src/ui/main_hud.gd") as Script
+	var dw_script := load("res://src/visuals/diorama_world.gd") as Script
 	var packed := load("res://scenes/main.tscn")
-	_assert(packed != null and main_script != null and main_script.can_instantiate(),
-		"scenes/main.tscn & src/main.gd compiled with zero GDScript or shader parse errors")
+	var hud_ok := hud_script != null and hud_script.can_instantiate() and hud_script.reload() == OK
+	var dw_ok := dw_script != null and dw_script.can_instantiate() and dw_script.reload() == OK
+	var main_ok := packed != null and main_script != null and main_script.can_instantiate() and main_script.reload() == OK
+	_assert(hud_ok and dw_ok and main_ok,
+		"scenes/main.tscn, src/main.gd, MainHUD & DioramaWorld compiled with zero GDScript or shader parse errors")
 
 	# Clean up temp test save
 	if FileAccess.file_exists(test_save_path):

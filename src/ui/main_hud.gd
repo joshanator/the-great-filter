@@ -162,9 +162,13 @@ var _inspected_tech_id: String = ""
 var deck_modal: PanelContainer
 var deck_tabs_box: HBoxContainer
 var deck_summary_row: HFlowContainer
+var deck_curve_bar: HBoxContainer
 var deck_subtitle_lbl: Label
 var deck_cards_grid: GridContainer
 var _deck_modal_tab: String = "full"
+var _deck_modal_filter: String = "all"
+var salvage_all_btn: Button
+var _threat_focus_cycle: Dictionary = {}
 
 var soul_modal: PanelContainer
 var soul_title_lbl: Label
@@ -1386,6 +1390,10 @@ func _refresh_horizon() -> void:
 		row.add_theme_stylebox_override("panel", ThemeFactory.accent_card(bg, border, true, 7, 10, 8))
 		row.mouse_filter = Control.MOUSE_FILTER_STOP
 		row.tooltip_text = String(inst.get("counter_hint", ""))
+		var scan_info: Dictionary = {} if is_hidden else state.get_threat_relevant_hexes(inst)
+		var has_scan_hexes := not is_hidden and not Dictionary(scan_info.get("hexes", {})).is_empty()
+		if has_scan_hexes:
+			row.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		if not is_hidden:
 			var cap_inst: Dictionary = inst
 			row.mouse_entered.connect(func():
@@ -1396,15 +1404,21 @@ func _refresh_horizon() -> void:
 				if diorama != null:
 					diorama.set_hovered_threat({})
 			)
+			row.gui_input.connect(func(ev: InputEvent):
+				if ev is InputEventMouseButton and ev.pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+					_focus_threat_target(cap_inst)
+			)
 		threats_box.add_child(row)
 
 		var rv := VBoxContainer.new()
 		rv.add_theme_constant_override("separation", 5)
+		rv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(rv)
 
 		# Header row: Severity Badge + Threat Name + ETA Pill
 		var top := HBoxContainer.new()
 		top.add_theme_constant_override("separation", 6)
+		top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		rv.add_child(top)
 
 		var badge_txt := "⚡ ACTIVE" if is_active else (sev if sev != "CASCADE" else "CASCADE %d/3" % int(inst.get("stage", 1)))
@@ -1441,8 +1455,6 @@ func _refresh_horizon() -> void:
 			bar.value = clampf(12.0 - float(inst["true_eta"]), 1.0, 12.0)
 		rv.add_child(bar)
 
-		var scan_info: Dictionary = {} if is_hidden else state.get_threat_relevant_hexes(inst)
-
 		# Live Readiness Status Pill + Live Fill Meter Bar (Warmth 2/5 ⚠ -> 5/5 ✓)!
 		if not is_hidden:
 			var rstat: Dictionary = state.horizon.get_threshold_status(inst, proj_ctx)
@@ -1451,6 +1463,7 @@ func _refresh_horizon() -> void:
 				var ratio := float(rstat.get("ratio", 1.0 if ok else 0.0))
 				var rrow := HBoxContainer.new()
 				rrow.add_theme_constant_override("separation", 6)
+				rrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 				rv.add_child(rrow)
 				var rchip := ThemeFactory.make_chip(
 					("✓ READY · " if ok else "⚠ AT RISK · ") + String(rstat["summary"]),
@@ -1491,7 +1504,8 @@ func _refresh_horizon() -> void:
 			hint_txt = String(inst.get("active_event", {}).get("summary", String(inst.get("counter_hint", ""))))
 		else:
 			hint_txt = String(inst.get("counter_hint", "")) if not is_hidden else "Build Watchtower or Solar Calendar to identify!"
-		var scan_line := ("\n" + String(scan_info.get("summary", "")) + "\n(Hover highlights Cyan=Counter · Gold=Unstaffed · Red=Hazard on 3D Earth)") if not is_hidden else ""
+		var click_note := " · Click to focus 3D camera" if has_scan_hexes else ""
+		var scan_line := ("\n" + String(scan_info.get("summary", "")) + "\n(Hover highlights Cyan=Counter · Gold=Unstaffed · Red=Hazard%s)" % click_note) if not is_hidden else ""
 		row.tooltip_text = "%s (%s)\n%s%s" % [String(win["label"]), String(win["eta_text"]), hint_txt, scan_line]
 		var hint := Label.new()
 		hint.text = hint_txt
@@ -1524,6 +1538,51 @@ func _refresh_horizon() -> void:
 		horizon_risk_pill.add_theme_stylebox_override("panel", ThemeFactory.pill_box(rbg, rbd, 6, 6, 1))
 		rlbl.add_theme_color_override("font_color", rfg)
 		horizon_risk_pill.tooltip_text = "6-VECTOR EXTINCTION RISK FOOTPRINT\n" + "  ·  ".join(rparts) + "\nHigher vectors raise the likelihood of matching catastrophes."
+
+
+func _focus_threat_target(threat_inst: Dictionary) -> void:
+	if state == null or diorama == null or threat_inst.is_empty():
+		return
+	var scan := state.get_threat_relevant_hexes(threat_inst)
+	var hmap: Dictionary = scan.get("hexes", {})
+	if hmap.is_empty():
+		_on_tile_event_triggered(String(threat_inst.get("name", "Threat")), "No relevant structures built yet — build or research counters from the Shop & Tech Tree!", "info")
+		return
+	# Priority ordering: 1) Unstaffed counters (amber), 2) Emitting hazards (crimson), 3) Active counters (cyan)
+	var ordered: Array[Vector2i] = []
+	for role_key: String in ["unstaffed_helper", "hazard", "helper"]:
+		for c in hmap:
+			if String(hmap[c]) == role_key:
+				ordered.append(c)
+	if ordered.is_empty():
+		return
+	var tid := String(threat_inst.get("id", ""))
+	var idx := int(_threat_focus_cycle.get(tid, 0)) % ordered.size()
+	_threat_focus_cycle[tid] = idx + 1
+	var target: Vector2i = ordered[idx]
+	var role := String(hmap[target])
+	diorama.set_hovered_threat(threat_inst)
+	diorama.focus_on_hex(target)
+	selected_hex = target
+	_refresh_hex_inspector()
+	_apply_panel_toggles()
+	if sfx != null:
+		sfx.play("click", 0.14)
+	var t := state.hex_map.get_tile(target)
+	var bname := String(state.data.get_card(String(t.get("building_id", ""))).get("name", "Structure"))
+	var tname := String(threat_inst.get("name", "Threat"))
+	var msg := ""
+	var sev := "info"
+	if role == "unstaffed_helper":
+		msg = "Focused UNSTAFFED %s — staff it to counter %s! (%d/%d)" % [bname, tname, idx + 1, ordered.size()]
+		sev = "warn"
+	elif role == "hazard":
+		msg = "Focused HAZARD %s — unstaff or replace to ease %s! (%d/%d)" % [bname, tname, idx + 1, ordered.size()]
+		sev = "danger"
+	else:
+		msg = "Focused active counter %s defending against %s (%d/%d)" % [bname, tname, idx + 1, ordered.size()]
+		sev = "good"
+	_on_tile_event_triggered("CAMERA FOCUS · " + tname, msg, sev)
 
 
 func _refresh_hand() -> void:
@@ -1584,6 +1643,19 @@ func _refresh_hand() -> void:
 		state.deck.hand.size(), max_h, " ".join(mh_parts), turn_draw
 	]
 	deck_counts_lbl.add_theme_color_override("font_color", Color(1.0, 0.72, 0.34) if hand_full else Color(0.84, 0.80, 0.72))
+	if salvage_all_btn != null:
+		var obs := state.get_obsolete_hand_summary()
+		var obs_cnt := int(obs["count"])
+		var show_salvage := state.run_active and not state.awaiting_reformation and not state.in_shop_phase and (obs_cnt >= 2 or (obs_cnt >= 1 and hand_full))
+		salvage_all_btn.visible = show_salvage
+		if show_salvage:
+			var prof := state.get_era_resource_profile()
+			salvage_all_btn.text = "↻ Salvage %d Obsolete (+%d %s · 0 AP)" % [
+				obs_cnt, int(obs["total_mat"]), String(prof["mat_short"])
+			]
+			salvage_all_btn.tooltip_text = "Permanently burn all %d outdated prior-Age cards in your hand for 0 AP.\nGrants +%d %s and +%d%% Golden Age Momentum (never touches Relics or 1-AP Burdens)." % [
+				obs_cnt, int(obs["total_mat"]), String(prof["mat_name"]), int(obs["total_ga"])
+			]
 	if deck_view_btn != null:
 		deck_view_btn.text = "%d" % state.deck.get_all_deck_cards().size()
 		deck_view_btn.tooltip_text = "Full Civilization Deck (%d cards)" % state.deck.get_all_deck_cards().size()
@@ -1633,19 +1705,20 @@ func _layout_hand_cards(hovered_idx: int = -1, animate: bool = false) -> void:
 	for cw_m in _hand_cards:
 		if cw_m != null and is_instance_valid(cw_m):
 			var ms := cw_m.get_combined_minimum_size()
-			card_w = clampf(maxf(card_w, maxf(ms.x, cw_m.size.x)), 214.0, 248.0)
-			card_h = clampf(maxf(card_h, maxf(ms.y, cw_m.size.y)), 260.0, 282.0)
+			card_w = maxf(card_w, maxf(ms.x, cw_m.size.x))
+			card_h = clampf(maxf(card_h, maxf(ms.y, cw_m.size.y)), 260.0, 286.0)
+	card_w = minf(card_w, 256.0)
 	var avail_w := hand_box.size.x
 	if avail_w < 100.0:
-		avail_w = maxf(260.0, size.x - 592.0)
+		avail_w = maxf(260.0, size.x - 620.0)
 	var avail_h := hand_box.size.y
 	if avail_h < 100.0:
 		avail_h = 278.0
 
-	var max_gap := 10.0
+	var max_gap := 8.0
 	var step := 0.0
 	if n > 1:
-		step = minf(card_w + max_gap, maxf(32.0, (avail_w - card_w) / float(n - 1)))
+		step = minf(card_w + max_gap, maxf(28.0, (avail_w - card_w) / float(n - 1)))
 	var total_w := card_w + step * float(maxi(0, n - 1))
 	var start_x := maxf(0.0, (avail_w - total_w) * 0.5)
 	var overlap_amt := maxf(0.0, card_w - step) if n > 1 else 0.0
@@ -1658,7 +1731,8 @@ func _layout_hand_cards(hovered_idx: int = -1, animate: bool = false) -> void:
 			continue
 		var norm_t := (float(i) / float(n - 1) - 0.5) * 2.0 if n > 1 else 0.0
 		var arch_y := absf(norm_t) * (6.0 if n >= 4 else 0.0)
-		var base_x := start_x + step * float(i)
+		var actual_cw := maxf(card_w, cw.size.x)
+		var base_x := clampf(start_x + step * float(i), 0.0, maxf(0.0, avail_w - actual_cw))
 		var base_y := maxf(0.0, avail_h - card_h - 6.0) + arch_y
 		var is_hov := (i == hovered_idx)
 		var is_arm := (i == armed_card_index)
@@ -1670,7 +1744,7 @@ func _layout_hand_cards(hovered_idx: int = -1, animate: bool = false) -> void:
 			if i < hovered_idx:
 				target_x = maxf(0.0, base_x - push)
 			else:
-				target_x = minf(maxf(0.0, avail_w - card_w), base_x + push)
+				target_x = minf(maxf(0.0, avail_w - actual_cw), base_x + push)
 
 		var target_y := base_y - (40.0 if is_hov else (16.0 if is_arm else 0.0))
 		var target_pos := Vector2(target_x, target_y)
@@ -3761,6 +3835,29 @@ func _build_ui() -> void:
 	deck_counts_lbl.add_theme_color_override("font_color", Color(0.76, 0.74, 0.68))
 	dcv.add_child(deck_counts_lbl)
 
+	# 1-Click Batch Salvage Pill docked cleanly above Deck Corner (only visible when 2+ obsolete cards in hand!)
+	salvage_all_btn = Button.new()
+	salvage_all_btn.name = "SalvageAllBtn"
+	salvage_all_btn.visible = false
+	salvage_all_btn.anchor_left = 0.0
+	salvage_all_btn.anchor_right = 0.0
+	salvage_all_btn.anchor_top = 1.0
+	salvage_all_btn.anchor_bottom = 1.0
+	salvage_all_btn.offset_left = 14
+	salvage_all_btn.offset_right = 336
+	salvage_all_btn.offset_top = -104
+	salvage_all_btn.offset_bottom = -76
+	salvage_all_btn.add_theme_font_size_override("font_size", 11)
+	ThemeFactory.apply_button_style(salvage_all_btn, "cyan")
+	salvage_all_btn.pressed.connect(func():
+		if state == null:
+			return
+		var res := state.recycle_all_obsolete_in_hand()
+		if bool(res.get("ok", false)) and sfx != null:
+			sfx.play("discover", 0.20)
+	)
+	add_child(salvage_all_btn)
+
 	# 4b. Bottom-Right Action Anchor: Age Advance + Collapsible Tribal Actions Drawer + Sculpted END TURN
 	var turn_corner := VBoxContainer.new()
 	turn_corner.name = "TurnCornerBox"
@@ -3893,8 +3990,8 @@ func _build_ui() -> void:
 	hand_center.anchor_right = 1.0
 	hand_center.anchor_top = 1.0
 	hand_center.anchor_bottom = 1.0
-	hand_center.offset_left = 326
-	hand_center.offset_right = -252
+	hand_center.offset_left = 348
+	hand_center.offset_right = -272
 	hand_center.offset_top = -292
 	hand_center.offset_bottom = -10
 	hand_center.clip_contents = false
@@ -4440,6 +4537,11 @@ func _build_modals() -> void:
 	deck_summary_row.add_theme_constant_override("v_separation", 4)
 	dkv.add_child(deck_summary_row)
 
+	deck_curve_bar = HBoxContainer.new()
+	deck_curve_bar.name = "DeckCurveBar"
+	deck_curve_bar.add_theme_constant_override("separation", 8)
+	dkv.add_child(deck_curve_bar)
+
 	deck_subtitle_lbl = Label.new()
 	deck_subtitle_lbl.add_theme_font_size_override("font_size", 12)
 	deck_subtitle_lbl.add_theme_color_override("font_color", Color(0.86, 0.82, 0.72))
@@ -4973,6 +5075,7 @@ func _open_deck_viewer(tab: String = "full") -> void:
 	if deck_modal == null or state == null:
 		return
 	_deck_modal_tab = tab
+	_deck_modal_filter = "all"
 	deck_modal.visible = true
 	_refresh_deck_modal()
 
@@ -5004,37 +5107,100 @@ func _refresh_deck_modal() -> void:
 		)
 		deck_tabs_box.add_child(btn)
 
+	# Analyze active deck composition & Era Modernity curve!
+	var all_active := state.deck.get_all_deck_cards()
+	var cnt_struct := 0
+	var cnt_policy := 0
+	var cnt_counter := 0
+	var cnt_relic := 0
+	var cnt_burden := 0
+	var cnt_outdated := 0
+	var cnt_modern := 0
+	for cid_all in all_active:
+		var c_all := state.data.get_card(cid_all)
+		var ct_all := String(c_all.get("type", "STRUCTURE"))
+		match ct_all:
+			"STRUCTURE": cnt_struct += 1
+			"POLICY": cnt_policy += 1
+			"COUNTERMEASURE": cnt_counter += 1
+			"RELIC": cnt_relic += 1
+			"BURDEN": cnt_burden += 1
+		if ct_all != "RELIC" and ct_all != "BURDEN" and int(c_all.get("age", 1)) < state.current_age:
+			cnt_outdated += 1
+		elif ct_all != "BURDEN":
+			cnt_modern += 1
+
 	if deck_summary_row != null:
 		for ch in deck_summary_row.get_children():
 			ch.queue_free()
-		var cnt_struct := 0
-		var cnt_policy := 0
-		var cnt_counter := 0
-		var cnt_relic := 0
-		var cnt_burden := 0
-		var cnt_outdated := 0
-		for cid_all in state.deck.get_all_deck_cards():
-			var c_all := state.data.get_card(cid_all)
-			var ct_all := String(c_all.get("type", "STRUCTURE"))
-			match ct_all:
-				"STRUCTURE": cnt_struct += 1
-				"POLICY": cnt_policy += 1
-				"COUNTERMEASURE": cnt_counter += 1
-				"RELIC": cnt_relic += 1
-				"BURDEN": cnt_burden += 1
-			if ct_all != "RELIC" and ct_all != "BURDEN" and int(c_all.get("age", 1)) < state.current_age:
-				cnt_outdated += 1
-		deck_summary_row.add_child(ThemeFactory.make_chip("Structures: %d" % cnt_struct, Color(0.18, 0.14, 0.08, 0.94), Color(0.86, 0.68, 0.34, 0.78), Color(0.98, 0.90, 0.66), 11, 8, 2))
-		deck_summary_row.add_child(ThemeFactory.make_chip("Policies: %d" % cnt_policy, Color(0.08, 0.14, 0.22, 0.94), Color(0.38, 0.76, 0.96, 0.78), Color(0.76, 0.92, 1.0), 11, 8, 2))
-		deck_summary_row.add_child(ThemeFactory.make_chip("Countermeasures: %d" % cnt_counter, Color(0.22, 0.10, 0.09, 0.94), Color(0.96, 0.44, 0.28, 0.78), Color(1.0, 0.78, 0.66), 11, 8, 2))
+		var filters: Array = [
+			{"id": "all", "label": "All (%d)" % full_count, "style": "stone"},
+			{"id": "structure", "label": "Structures (%d)" % cnt_struct, "style": "stone"},
+			{"id": "action", "label": "Policies & Counters (%d)" % (cnt_policy + cnt_counter), "style": "stone"},
+		]
 		if cnt_relic > 0:
-			deck_summary_row.add_child(ThemeFactory.make_chip("★ Relics: %d" % cnt_relic, Color(0.24, 0.18, 0.06, 0.95), Color(1.0, 0.86, 0.34, 0.88), Color(1.0, 0.94, 0.62), 11, 8, 2))
+			filters.append({"id": "relic", "label": "★ Relics (%d)" % cnt_relic, "style": "stone"})
 		if cnt_outdated > 0:
-			var out_chip := ThemeFactory.make_chip("↻ %d Outdated (Recycle in Hand · 0 AP)" % cnt_outdated, Color(0.07, 0.22, 0.15, 0.95), Color(0.42, 0.94, 0.66, 0.88), Color(0.74, 1.0, 0.84), 11, 8, 2)
-			out_chip.tooltip_text = "You have %d card(s) from earlier Ages. Right-Click or click ⊕ on them when drawn in Hand to Recycle them for free Materials & +5%% Golden Age Momentum!" % cnt_outdated
-			deck_summary_row.add_child(out_chip)
+			filters.append({"id": "outdated", "label": "↻ Outdated (%d)" % cnt_outdated, "style": "cyan"})
 		if cnt_burden > 0:
-			deck_summary_row.add_child(ThemeFactory.make_chip("⚠ Burdens: %d (Purge in Hand · 1 AP)" % cnt_burden, Color(0.26, 0.09, 0.18, 0.95), Color(0.90, 0.38, 0.66, 0.88), Color(1.0, 0.76, 0.88), 11, 8, 2))
+			filters.append({"id": "burden", "label": "⚠ Burdens (%d)" % cnt_burden, "style": "danger"})
+		for flt in filters:
+			var fid := String(flt["id"])
+			var fbtn := Button.new()
+			fbtn.name = "DeckFilter_%s" % fid
+			fbtn.text = String(flt["label"])
+			fbtn.custom_minimum_size = Vector2(0, 24)
+			fbtn.add_theme_font_size_override("font_size", 11)
+			ThemeFactory.apply_button_style(fbtn, "gold" if _deck_modal_filter == fid else String(flt["style"]))
+			if fid == "outdated":
+				fbtn.tooltip_text = "Filter to cards from earlier Ages — recycle them in Hand for 0 AP (+Materials & +5%% GA)!"
+			fbtn.pressed.connect(func():
+				_deck_modal_filter = fid
+				_refresh_deck_modal()
+			)
+			deck_summary_row.add_child(fbtn)
+
+	if deck_curve_bar != null:
+		for ch in deck_curve_bar.get_children():
+			ch.queue_free()
+		var tot_f := maxf(1.0, float(all_active.size()))
+		var mod_pct := int(round(float(cnt_modern) / tot_f * 100.0))
+		var out_pct := int(round(float(cnt_outdated) / tot_f * 100.0))
+		var curve_lbl := Label.new()
+		curve_lbl.text = "ERA HEALTH · Age %d Modern: %d%%" % [state.current_age, mod_pct]
+		curve_lbl.add_theme_font_size_override("font_size", 11)
+		curve_lbl.add_theme_color_override("font_color", Color(0.56, 0.94, 0.72) if mod_pct >= 65 else (Color(0.98, 0.84, 0.44) if mod_pct >= 40 else Color(1.0, 0.56, 0.46)))
+		deck_curve_bar.add_child(curve_lbl)
+
+		var bar_wrap := HBoxContainer.new()
+		bar_wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bar_wrap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		bar_wrap.custom_minimum_size = Vector2(180, 9)
+		bar_wrap.add_theme_constant_override("separation", 2)
+		deck_curve_bar.add_child(bar_wrap)
+
+		var segs := [
+			{"cnt": cnt_modern, "col": Color(0.32, 0.88, 0.62, 0.95)},
+			{"cnt": cnt_outdated, "col": Color(0.92, 0.68, 0.24, 0.92)},
+			{"cnt": cnt_burden, "col": Color(0.92, 0.30, 0.48, 0.95)},
+		]
+		for sg in segs:
+			var scnt := int(sg["cnt"])
+			if scnt <= 0:
+				continue
+			var seg_rect := ColorRect.new()
+			seg_rect.color = sg["col"]
+			seg_rect.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			seg_rect.size_flags_stretch_ratio = float(scnt)
+			seg_rect.custom_minimum_size = Vector2(4, 9)
+			bar_wrap.add_child(seg_rect)
+
+		var tail_lbl := Label.new()
+		var tail_status := "⚠ %d Burden" % cnt_burden if cnt_burden > 0 else ("↻ Recycle in Hand" if cnt_outdated > 0 else "Lean Deck ✓")
+		tail_lbl.text = "Outdated: %d%% · %s" % [out_pct, tail_status]
+		tail_lbl.add_theme_font_size_override("font_size", 11)
+		tail_lbl.add_theme_color_override("font_color", Color(0.98, 0.64, 0.54) if cnt_burden > 0 else (Color(0.96, 0.80, 0.42) if cnt_outdated > 0 else Color(0.56, 0.96, 0.72)))
+		deck_curve_bar.add_child(tail_lbl)
 
 	var entries: Array = [] # Array of {cid: String, zone: String}
 	match _deck_modal_tab:
@@ -5072,9 +5238,27 @@ func _refresh_deck_modal() -> void:
 			for cid in state.deck.exhaust_pile:
 				entries.append({"cid": cid, "zone": "BURNED"})
 
+	# Apply active Quick-Filter!
+	if _deck_modal_filter != "all":
+		var filtered: Array = []
+		for ent in entries:
+			var fc := state.data.get_card(String(ent["cid"]))
+			var ft := String(fc.get("type", "STRUCTURE"))
+			var fage := int(fc.get("age", 1))
+			var keep := false
+			match _deck_modal_filter:
+				"structure": keep = (ft == "STRUCTURE")
+				"action": keep = (ft == "POLICY" or ft == "COUNTERMEASURE")
+				"relic": keep = (ft == "RELIC")
+				"outdated": keep = (ft != "RELIC" and ft != "BURDEN" and fage < state.current_age)
+				"burden": keep = (ft == "BURDEN")
+			if keep:
+				filtered.append(ent)
+		entries = filtered
+
 	if entries.is_empty():
 		var empty_lbl := Label.new()
-		empty_lbl.text = "No cards in this pile right now."
+		empty_lbl.text = "No cards match this pile & filter right now."
 		empty_lbl.add_theme_font_size_override("font_size", 15)
 		empty_lbl.add_theme_color_override("font_color", Color(0.75, 0.72, 0.66))
 		deck_cards_grid.add_child(empty_lbl)
@@ -5089,7 +5273,7 @@ func _refresh_deck_modal() -> void:
 		deck_cards_grid.add_child(slot)
 
 		var cw := CardWidget.new()
-		cw.setup(-1, card, false, true, 99, {}, state.data, state.population.cohort_scale)
+		cw.setup(-1, card, false, true, 99, {}, state.data, state.population.cohort_scale, state.current_age)
 		cw.card_inspect_requested.connect(_open_card_inspector)
 		cw.card_clicked.connect(func(_idx: int): _open_card_inspector(card, -1))
 		slot.add_child(cw)

@@ -348,12 +348,14 @@ func setup(
 func _populate_stat_chips(flow: HFlowContainer) -> void:
 	if not String(card_data.get("megaproject_id", "")).is_empty():
 		flow.add_child(_make_pill("★ MEGAPROJECT", Color(0.34, 0.24, 0.06), Color(1.0, 0.90, 0.36), 10))
+	var card_age := int(card_data.get("age", 1))
+	var show_warmth := _current_age < 7 and card_age < 7
 	var yields: Dictionary = card_data.get("yields", {})
 	if yields.has("food"):
 		flow.add_child(_make_pill("+%d" % int(yields["food"]), Color(0.11, 0.26, 0.15), Color(0.48, 0.96, 0.62), 10, "food"))
 	if yields.has("materials"):
 		flow.add_child(_make_pill("+%d" % int(yields["materials"]), Color(0.24, 0.20, 0.13), Color(0.96, 0.84, 0.56), 10, "materials"))
-	if yields.has("warmth"):
+	if show_warmth and yields.has("warmth"):
 		flow.add_child(_make_pill("+%d" % int(yields["warmth"]), Color(0.32, 0.17, 0.08), Color(1.0, 0.72, 0.34), 10, "warmth"))
 	if yields.has("insight"):
 		flow.add_child(_make_pill("+%d" % int(yields["insight"]), Color(0.10, 0.20, 0.32), Color(0.54, 0.88, 1.0), 10, "insight"))
@@ -381,12 +383,12 @@ func _populate_stat_chips(flow: HFlowContainer) -> void:
 		var h_str := PopulationManager.format_pop(h_amt * _cohort_scale)
 		flow.add_child(_make_pill("+%s Cap" % h_str, Color(0.24, 0.20, 0.10), Color(1.0, 0.88, 0.44), 10, "population"))
 	if card_data.has("food_storage_cap"):
-		flow.add_child(_make_pill("+%d Cap" % int(card_data["food_storage_cap"]), Color(0.20, 0.22, 0.08), Color(0.96, 0.90, 0.44), 10, "food"))
+		flow.add_child(_make_pill("+%d Store" % int(card_data["food_storage_cap"]), Color(0.20, 0.22, 0.08), Color(0.96, 0.90, 0.44), 10, "food"))
 	if card_data.has("max_hand_size_bonus"):
 		flow.add_child(_make_pill("+%d Max" % int(card_data["max_hand_size_bonus"]), Color(0.10, 0.18, 0.28), Color(0.58, 0.90, 1.0), 10, "hand"))
 	if bool(card_data.get("irrigates_neighbors", false)) or bool(card_data.get("chains_freshwater", false)):
 		flow.add_child(_make_pill("~Chains Water", Color(0.08, 0.22, 0.28), Color(0.46, 0.94, 1.0)))
-	if card_data.has("warmth_passive"):
+	if show_warmth and card_data.has("warmth_passive"):
 		flow.add_child(_make_pill("+%d" % int(card_data["warmth_passive"]), Color(0.32, 0.17, 0.08), Color(1.0, 0.74, 0.38), 10, "warmth"))
 	if card_data.has("mortality_reduction"):
 		flow.add_child(_make_pill("-%.2f Mort" % float(card_data["mortality_reduction"]), Color(0.10, 0.26, 0.22), Color(0.46, 0.96, 0.82)))
@@ -408,7 +410,7 @@ func _populate_stat_chips(flow: HFlowContainer) -> void:
 		flow.add_child(_make_pill("%s%d" % ["+" if fv > 0 else "", fv], Color(0.11, 0.26, 0.15) if fv > 0 else Color(0.34, 0.12, 0.12), Color(0.48, 0.96, 0.62) if fv > 0 else Color(1.0, 0.46, 0.44), 10, "food"))
 	if eff.has("materials"):
 		flow.add_child(_make_pill("+%d" % int(eff["materials"]), Color(0.24, 0.20, 0.13), Color(0.96, 0.84, 0.56), 10, "materials"))
-	if eff.has("warmth"):
+	if show_warmth and eff.has("warmth"):
 		flow.add_child(_make_pill("+%d" % int(eff["warmth"]), Color(0.32, 0.17, 0.08), Color(1.0, 0.72, 0.34), 10, "warmth"))
 	if eff.has("insight"):
 		flow.add_child(_make_pill("+%d" % int(eff["insight"]), Color(0.10, 0.20, 0.32), Color(0.54, 0.88, 1.0), 10, "insight"))

@@ -154,6 +154,51 @@ func select_hex(coord: Vector2i) -> void:
 	_refresh_tile_highlights()
 
 
+func focus_on_hex(coord: Vector2i) -> bool:
+	## Smoothly pans the diorama camera (or rotates the 3D Planet Earth Globe) directly onto coord!
+	if state == null or not state.hex_map.has_tile(coord):
+		return false
+	selected_hex = coord
+	_refresh_tile_highlights()
+	if _is_globe_mode():
+		var n := state.hex_map.get_tile_surface_normal(coord).normalized()
+		var target_yaw := atan2(n.x, n.z)
+		var target_pitch := clampf(asin(clampf(n.y, -0.96, 0.96)), -1.12, 1.15)
+		var delta_yaw := wrapf(target_yaw - cam_yaw, -PI, PI)
+		var dest_yaw := cam_yaw + delta_yaw
+		var start_yaw := cam_yaw
+		var start_pitch := cam_pitch
+		if is_inside_tree():
+			var tw := _track_tween(create_tween())
+			tw.tween_method(func(t: float):
+				cam_yaw = lerpf(start_yaw, dest_yaw, t)
+				cam_pitch = lerpf(start_pitch, target_pitch, t)
+				_update_camera_transform()
+			, 0.0, 1.0, 0.42).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+		else:
+			cam_yaw = dest_yaw
+			cam_pitch = target_pitch
+			_update_camera_transform()
+	else:
+		var wp := HexMap.axial_to_world(coord, 1.00)
+		var start_focus := cam_focus
+		var dest_focus := Vector3(wp.x, -0.35, wp.z + 0.55)
+		var rad := state.hex_map.radius
+		var lim := maxf(6.5, float(rad) * 2.8 + 2.0)
+		dest_focus.x = clampf(dest_focus.x, -lim, lim)
+		dest_focus.z = clampf(dest_focus.z, -lim, lim)
+		if is_inside_tree():
+			var tw := _track_tween(create_tween())
+			tw.tween_method(func(t: float):
+				cam_focus = start_focus.lerp(dest_focus, t)
+				_update_camera_transform()
+			, 0.0, 1.0, 0.36).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+		else:
+			cam_focus = dest_focus
+			_update_camera_transform()
+	return true
+
+
 func _kill_world_tweens() -> void:
 	for tw in _world_tweens:
 		if tw != null and tw.is_valid():
