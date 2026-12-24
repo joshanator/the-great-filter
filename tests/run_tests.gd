@@ -1969,6 +1969,66 @@ func _init() -> void:
 	if FileAccess.file_exists("user://test_iter9b_save.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter9b_save.json"))
 
+	# 7ad. Iteration 10 — Interactive Horizon Threat Map Scan & Smart End-Turn Misclick Guard!
+	var save_i10 := SaveManager.new("user://test_iter10_save.json")
+	save_i10.reset_all()
+	var gs_i10 := GameState.new(data, save_i10, steam, 101010)
+	gs_i10.start_new_run("east_african_rift", 0)
+	var hearth_c10 := Vector2i(999, 999)
+	for c10 in gs_i10.hex_map.tiles:
+		var t10: Dictionary = gs_i10.hex_map.tiles[c10]
+		if String(t10.get("biome", "")) in ["plains", "forest", "hills"] and String(t10.get("building_id", "")).is_empty():
+			t10["building_id"] = "hearth_fire"
+			t10["level"] = 1
+			t10["staffed_normals"] = 0
+			hearth_c10 = c10
+			break
+	var glacial_def := data.get_threat("glacial_snap")
+	var scan_unstaffed := gs_i10.get_threat_relevant_hexes(glacial_def)
+	_assert(hearth_c10 != Vector2i(999, 999) and String(scan_unstaffed["hexes"].get(hearth_c10, "")) == "unstaffed_helper" and int(scan_unstaffed["unstaffed_helpers"]) == 1,
+		"Horizon Threat Map Scan detects unstaffed Hearth Fire as 'unstaffed_helper' for Glacial Snap!")
+	_assert(gs_i10.get_assignable_idle_worker_count() == 1,
+		"get_assignable_idle_worker_count() detects 1 idle worker ready to staff open Hearth slot!")
+	var et_warns := gs_i10.get_end_turn_warnings()
+	_assert(not et_warns.is_empty() and et_warns[0].find("idle worker") >= 0,
+		"Smart End-Turn Guard warns when idle workers can still staff open building slots!")
+	# Staff the Hearth -> scan upgrades from unstaffed_helper to active helper and idle warning clears!
+	gs_i10.auto_staff_idle()
+	var scan_staffed := gs_i10.get_threat_relevant_hexes(glacial_def)
+	_assert(String(scan_staffed["hexes"].get(hearth_c10, "")) == "helper" and int(scan_staffed["active_helpers"]) == 1 and int(scan_staffed["unstaffed_helpers"]) == 0,
+		"Staffing Hearth Fire upgrades Horizon Threat Map Scan from 'unstaffed_helper' to active 'helper'!")
+	# Test Climate Hazard detection (Coal Power Plant vs Carbon Scrubber) in Age 7!
+	gs_i10.debug_jump_to_age(7)
+	gs_i10.finish_shop_phase()
+	var coal_c10 := Vector2i(999, 999)
+	for c10b in gs_i10.hex_map.tiles:
+		var t10b: Dictionary = gs_i10.hex_map.tiles[c10b]
+		if String(t10b.get("biome", "")) in ["plains", "hills"] and String(t10b.get("building_id", "")).is_empty():
+			t10b["building_id"] = "coal_plant"
+			t10b["level"] = 1
+			t10b["staffed_normals"] = 1
+			coal_c10 = c10b
+			break
+	var clim_def := data.get_threat("climate_tipping")
+	var scan_clim := gs_i10.get_threat_relevant_hexes(clim_def)
+	_assert(coal_c10 != Vector2i(999, 999) and String(scan_clim["hexes"].get(coal_c10, "")) == "hazard" and int(scan_clim["hazards"]) >= 1,
+		"Horizon Threat Map Scan flags emitting Coal Power Plant as crimson 'hazard' for Climate Tipping!")
+	# Test Imminent AT-RISK Threat warning when ETA == 1 and AP > 0!
+	gs_i10.climate_heat = 10
+	gs_i10.horizon.active_threats = [clim_def.duplicate(true)]
+	gs_i10.horizon.active_threats[0]["true_eta"] = 1
+	gs_i10.horizon.active_threats[0]["active"] = false
+	gs_i10.ap = 2
+	var et_warns2 := gs_i10.get_end_turn_warnings()
+	var has_imminent_warn := false
+	for w in et_warns2:
+		if w.find("NEXT TURN") >= 0:
+			has_imminent_warn = true
+	_assert(has_imminent_warn,
+		"Smart End-Turn Guard warns when an AT-RISK Threat strikes NEXT TURN (ETA 1) with AP remaining!")
+	if FileAccess.file_exists("user://test_iter10_save.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter10_save.json"))
+
 	# 8. Smoke-load scenes/main.tscn & verify src/main.gd compiles cleanly!
 	var main_script := load("res://src/main.gd") as Script
 	var packed := load("res://scenes/main.tscn")

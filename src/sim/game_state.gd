@@ -2958,6 +2958,150 @@ func get_projected_threat_context() -> Dictionary:
 	return ctx
 
 
+func get_threat_relevant_hexes(threat_inst: Dictionary) -> Dictionary:
+	var hexes: Dictionary = {} # Vector2i -> "helper" | "unstaffed_helper" | "hazard"
+	var active_helpers := 0
+	var unstaffed_helpers := 0
+	var hazards := 0
+	if threat_inst.is_empty():
+		return {"hexes": hexes, "active_helpers": 0, "unstaffed_helpers": 0, "hazards": 0, "summary": ""}
+
+	var tid := String(threat_inst.get("id", ""))
+	var thresh: Dictionary = threat_inst.get("threshold", {})
+	var ttype := "resource" if tid == "starvation_cascade" else String(thresh.get("type", ""))
+	var tkey := "food" if tid == "starvation_cascade" else String(thresh.get("key", ""))
+
+	for c in hex_map.tiles:
+		var t: Dictionary = hex_map.tiles[c]
+		var bid := String(t.get("building_id", ""))
+		if bid.is_empty():
+			continue
+		var card := data.get_card(bid)
+		if card.is_empty():
+			continue
+		var staffed := _is_tile_staffed(t, card)
+		var is_helper := false
+		var is_hazard := false
+		var yields: Dictionary = card.get("yields", {})
+
+		if ttype == "resource":
+			if int(yields.get(tkey, 0)) > 0:
+				is_helper = true
+			if tkey == "warmth" and int(card.get("warmth_bonus", 0)) > 0:
+				is_helper = true
+		elif ttype == "defense":
+			for df in ["threat_defense", "defense_bonus", "defends"]:
+				var td: Dictionary = card.get(df, {})
+				if int(td.get(tkey, 0)) > 0:
+					is_helper = true
+					break
+			if not is_helper and tkey == "predator_surge":
+				var syn := hex_map.get_adjacency_synergies(c, bid, data)
+				if int(syn.get("predator_def", 0)) > 0:
+					is_helper = true
+		elif ttype == "climate_max":
+			var ch_val := int(card.get("carbon_per_turn", 0))
+			if ch_val < 0:
+				is_helper = true
+			elif ch_val > 0 and staffed:
+				is_hazard = true
+			else:
+				for df in ["threat_defense", "defense_bonus", "defends"]:
+					var td2: Dictionary = card.get(df, {})
+					if int(td2.get("climate_tipping", 0)) > 0 or int(td2.get("coal_smog", 0)) > 0 or int(td2.get("ozone_collapse", 0)) > 0:
+						is_helper = true
+						break
+		elif ttype == "ai_aligned":
+			var a_val := int(card.get("alignment_output", 0))
+			var c_val := int(card.get("compute_output", 0))
+			if a_val > 0:
+				is_helper = true
+			elif c_val > 0 and a_val <= 0 and staffed:
+				is_hazard = true
+		elif ttype == "population":
+			if int(card.get("housing_cap", 0)) > 0 or int(yields.get("food", 0)) > 0:
+				is_helper = true
+		elif ttype == "biome_diversity":
+			is_helper = true
+		elif ttype == "tech":
+			if int(yields.get("insight", 0)) > 0:
+				is_helper = true
+
+		if is_hazard:
+			hexes[c] = "hazard"
+			hazards += 1
+		elif is_helper:
+			if staffed:
+				hexes[c] = "helper"
+				active_helpers += 1
+			else:
+				hexes[c] = "unstaffed_helper"
+				unstaffed_helpers += 1
+
+	var parts: Array[String] = []
+	if active_helpers > 0:
+		parts.append("%d active counter-structure%s" % [active_helpers, "" if active_helpers == 1 else "s"])
+	if unstaffed_helpers > 0:
+		parts.append("%d UNSTAFFED counter%s (staff now!)" % [unstaffed_helpers, "" if unstaffed_helpers == 1 else "s"])
+	if hazards > 0:
+		parts.append("%d hazard tile%s worsening threat" % [hazards, "" if hazards == 1 else "s"])
+	var summary := ("Map Scan: " + " · ".join(parts)) if not parts.is_empty() else "Map Scan: No built counter-structures on the map yet."
+	return {
+		"hexes": hexes,
+		"active_helpers": active_helpers,
+		"unstaffed_helpers": unstaffed_helpers,
+		"hazards": hazards,
+		"summary": summary,
+	}
+
+
+func get_assignable_idle_worker_count() -> int:
+	if not run_active or in_shop_phase or awaiting_reformation:
+		return 0
+	var idle_n := population.get_idle_normals(hex_map)
+	var idle_s := population.get_idle_specialists(hex_map)
+	if idle_n <= 0 and idle_s <= 0:
+		return 0
+	var open_normal_slots := 0
+	var open_spec_slots := 0
+	for c in hex_map.tiles:
+		var t: Dictionary = hex_map.tiles[c]
+		var bid := String(t.get("building_id", ""))
+		if bid.is_empty():
+			continue
+		var card := data.get_card(bid)
+		var max_slots := population.get_max_slots_for_tile(t, card)
+		var cur_slots := int(t.get("staffed_normals", 0)) + int(t.get("staffed_specialists", 0))
+		var open_here := maxi(0, max_slots - cur_slots)
+		if open_here <= 0:
+			continue
+		if String(card.get("slot_type", "normal")) == "specialist":
+			open_spec_slots += open_here
+		else:
+			open_normal_slots += open_here
+	return mini(idle_n, open_normal_slots) + mini(idle_s, open_spec_slots)
+
+
+func get_end_turn_warnings() -> Array[String]:
+	var warns: Array[String] = []
+	if not run_active or in_shop_phase or awaiting_reformation:
+		return warns
+	var assignable := get_assignable_idle_worker_count()
+	if assignable > 0:
+		warns.append("%d idle worker%s can still staff open building slots (click Auto-Staff!)" % [assignable, "" if assignable == 1 else "s"])
+	if ap > 0:
+		var proj_ctx := get_projected_threat_context()
+		for inst in horizon.active_threats:
+			if bool(inst.get("active", false)):
+				continue
+			if int(inst.get("true_eta", 99)) <= 1:
+				var st := horizon.get_threshold_status(inst, proj_ctx)
+				if bool(st.get("has_check", false)) and not bool(st.get("passed", true)):
+					warns.append("%s strikes NEXT TURN (AT RISK: %s) with %d AP left!" % [String(inst.get("name", "Threat")), String(st.get("summary", "")), ap])
+					break
+	return warns
+
+
 func _is_tile_staffed(tile: Dictionary, card: Dictionary) -> bool:
 	var slots := population.get_max_slots_for_tile(tile, card)
 	if slots <= 0:

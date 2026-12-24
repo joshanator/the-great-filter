@@ -128,8 +128,24 @@ func add_camera_shake(amount: float) -> void:
 	_shake_trauma = clampf(_shake_trauma + amount, 0.0, 0.85)
 
 
+var _hovered_threat_hexes: Dictionary = {} # Vector2i -> "helper" | "unstaffed_helper" | "hazard"
+
+
 func set_preview_card(hand_index: int) -> void:
 	preview_card_index = hand_index
+	if hand_index >= 0:
+		_hovered_threat_hexes.clear()
+	_refresh_tile_highlights()
+
+
+func set_hovered_threat(threat_inst: Dictionary) -> void:
+	if state == null or threat_inst.is_empty():
+		if not _hovered_threat_hexes.is_empty():
+			_hovered_threat_hexes.clear()
+			_refresh_tile_highlights()
+		return
+	var scan := state.get_threat_relevant_hexes(threat_inst)
+	_hovered_threat_hexes = scan.get("hexes", {})
 	_refresh_tile_highlights()
 
 
@@ -589,12 +605,23 @@ func _refresh_tile_highlights() -> void:
 		preview_card = state.data.get_card(state.deck.hand[preview_card_index])
 	var is_struct_preview := String(preview_card.get("type", "")) == "STRUCTURE"
 	var synergy_neighbors: Dictionary = {}
+	var arc_source_id := ""
 	if is_struct_preview and state.hex_map.has_tile(hovered_hex):
 		var hchk := state.hex_map.can_place_structure(hovered_hex, preview_card, state.tech_tree.discovered, state.data)
 		if bool(hchk["ok"]):
-			var sprev := state.hex_map.get_placement_synergy_preview(hovered_hex, String(preview_card["id"]), state.data)
+			arc_source_id = String(preview_card["id"])
+			var sprev := state.hex_map.get_placement_synergy_preview(hovered_hex, arc_source_id, state.data)
 			for lnk in sprev.get("links", []):
 				synergy_neighbors[lnk["neighbor"]] = true
+	elif not is_struct_preview and _hovered_threat_hexes.is_empty() and state.hex_map.has_tile(hovered_hex):
+		# Hovering an already-built structure reveals its live 3D Synergy Energy Arcs to active neighbors!
+		var ht := state.hex_map.get_tile(hovered_hex)
+		var hbid := String(ht.get("building_id", ""))
+		if not hbid.is_empty():
+			arc_source_id = "built:" + hbid
+			var sprev2 := state.hex_map.get_placement_synergy_preview(hovered_hex, hbid, state.data)
+			for lnk2 in sprev2.get("links", []):
+				synergy_neighbors[lnk2["neighbor"]] = true
 
 	for coord in tile_nodes:
 		var mat: ShaderMaterial = tile_nodes[coord]["mat"]
@@ -629,10 +656,28 @@ func _refresh_tile_highlights() -> void:
 			elif coord == hovered_hex:
 				col = Color(0.95, 0.28, 0.25)
 				strength = 0.65
+		elif not _hovered_threat_hexes.is_empty():
+			# Interactive Extinction Horizon Map Scan Highlighting!
+			var role := String(_hovered_threat_hexes.get(coord, ""))
+			if role == "helper":
+				col = Color(0.28, 0.94, 1.0) # Luminous Cyan = Active counter-structure defending this Threat!
+				strength = 0.88
+			elif role == "unstaffed_helper":
+				col = Color(1.0, 0.84, 0.18) # Radiant Amber-Gold = Existing counter-structure waiting for workers!
+				strength = 0.96
+			elif role == "hazard":
+				col = Color(1.0, 0.22, 0.16) # Fiery Crimson = Structure actively worsening this Threat!
+				strength = 0.96
+			elif is_danger:
+				col = Color(0.96, 0.20, 0.16)
+				strength = 0.24
 		else:
 			if coord == selected_hex:
 				col = Color(1.0, 0.36, 0.22) if is_danger else Color(1.0, 0.84, 0.36)
 				strength = 0.78
+			elif synergy_neighbors.has(coord):
+				col = Color(1.0, 0.86, 0.28) # Warm Gold = Active Adjacency Synergy Partner of hovered building!
+				strength = 0.76
 			elif coord == hovered_hex:
 				var hb := String(t.get("biome", "plains"))
 				var unlock_info := HexMap.get_tile_unlock_info(hb, state.tech_tree.discovered)
@@ -656,13 +701,13 @@ func _refresh_tile_highlights() -> void:
 		mat.set_shader_parameter("highlight_color", col)
 		mat.set_shader_parameter("highlight_strength", strength)
 
-	# Render luminous 3D Synergy Energy Arcs between hovered build hex and its synergy neighbors!
-	var arc_key := "%d_%d_%s_%d" % [hovered_hex.x, hovered_hex.y, String(preview_card.get("id", "")), synergy_neighbors.size()]
+	# Render luminous 3D Synergy Energy Arcs between hovered hex (preview OR already-built!) and its synergy neighbors!
+	var arc_key := "%d_%d_%s_%d" % [hovered_hex.x, hovered_hex.y, arc_source_id, synergy_neighbors.size()]
 	if synergy_arcs_root != null and arc_key != _synergy_arc_key:
 		_synergy_arc_key = arc_key
 		for ch in synergy_arcs_root.get_children():
 			ch.queue_free()
-		if is_struct_preview and not synergy_neighbors.is_empty() and state.hex_map.has_tile(hovered_hex):
+		if not arc_source_id.is_empty() and not synergy_neighbors.is_empty() and state.hex_map.has_tile(hovered_hex):
 			var p_from := state.hex_map.get_tile_surface_pos(hovered_hex)
 			var up_from := state.hex_map.get_tile_surface_normal(hovered_hex) if _is_globe_mode() else Vector3.UP
 			for n_coord in synergy_neighbors:

@@ -85,6 +85,7 @@ var genius_ready_pill: PanelContainer
 var toast_panel: PanelContainer
 var toast_lbl: Label
 var _toast_timer: float = 0.0
+var _end_turn_confirm_timer: float = 0.0
 var event_banner_panel: PanelContainer
 var event_banner_title_lbl: Label
 var event_banner_sub_lbl: Label
@@ -304,17 +305,46 @@ func _unhandled_input(event: InputEvent) -> void:
 						open_genome_requested.emit()
 					KEY_SPACE:
 						if state != null and state.run_active and not state.in_shop_phase and not state.awaiting_reformation:
-							if state.ap <= 0:
-								armed_card_index = -1
-								card_selected_for_preview.emit(-1)
-								state.end_turn()
+							if state.ap <= 0 or _end_turn_confirm_timer > 0.0:
+								_request_end_turn()
 							else:
-								_on_tile_event_triggered("AP REMAINING", "You still have %d AP left! Spend AP or click END TURN to pass early." % state.ap, "gold")
+								_end_turn_confirm_timer = 4.5
+								_sync_end_turn_button(false)
+								_on_tile_event_triggered("AP REMAINING", "You still have %d AP left! Press SPACE or click END TURN again to pass early." % state.ap, "gold")
 					KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
 						if state != null and state.run_active and not state.in_shop_phase:
 							var idx := int(ke.keycode) - int(KEY_1)
 							if idx >= 0 and idx < state.deck.hand.size():
 								_on_card_clicked(idx)
+
+
+func _request_end_turn() -> void:
+	if state == null or not state.run_active or state.in_shop_phase or state.awaiting_reformation:
+		return
+	var warns := state.get_end_turn_warnings()
+	if not warns.is_empty() and _end_turn_confirm_timer <= 0.0:
+		_end_turn_confirm_timer = 4.5
+		_sync_end_turn_button(false)
+		_on_tile_event_triggered("WAIT — CHECK BEFORE ENDING TURN", warns[0] + " (Click END TURN again to proceed.)", "gold")
+		return
+	_end_turn_confirm_timer = 0.0
+	armed_card_index = -1
+	card_selected_for_preview.emit(-1)
+	if diorama != null:
+		diorama.set_hovered_threat({})
+	state.end_turn()
+
+
+func _sync_end_turn_button(locked_by_shop: bool) -> void:
+	if end_turn_btn == null or state == null:
+		return
+	end_turn_btn.disabled = locked_by_shop
+	if _end_turn_confirm_timer > 0.0 and not locked_by_shop:
+		end_turn_btn.text = "⚠ CONFIRM END TURN?"
+		ThemeFactory.apply_button_style(end_turn_btn, "danger")
+	else:
+		end_turn_btn.text = "END TURN ▶ (%d AP)" % state.ap if (state.ap > 0 and not locked_by_shop) else "END TURN  ▶"
+		ThemeFactory.apply_button_style(end_turn_btn, "gold")
 
 
 func _sync_viewport_size() -> void:
@@ -353,6 +383,11 @@ func _process(delta: float) -> void:
 		_toast_timer -= delta
 		if _toast_timer <= 0.0 and toast_panel != null:
 			toast_panel.visible = false
+	if _end_turn_confirm_timer > 0.0:
+		_end_turn_confirm_timer -= delta
+		if _end_turn_confirm_timer <= 0.0 and state != null:
+			var locked := state.in_shop_phase and state.run_active and not state.awaiting_reformation
+			_sync_end_turn_button(locked)
 	if _event_banner_timer > 0.0 and event_banner_panel != null:
 		_event_banner_timer -= delta
 		if _event_banner_timer <= 0.0:
@@ -825,13 +860,15 @@ func refresh() -> void:
 				parts.append("%s [%d TURN%s LEFT] — %s" % [String(cinst["name"]).to_upper(), rem, "S" if rem != 1 else "", summ])
 			cataclysm_lbl.text = "⚠ ACTIVE CATACLYSM:  " + "   |   ".join(parts)
 
+	_end_turn_confirm_timer = 0.0
+	var assignable_idle := state.get_assignable_idle_worker_count()
 	auto_staff_btn.disabled = locked_by_shop or (idle_tot <= 0)
-	auto_staff_btn.tooltip_text = "Auto-Staff (%s idle ready · ±%s/slot) — Automatically assign idle Normals & Specialists to open building slots." % [
+	ThemeFactory.apply_button_style(auto_staff_btn, "gold" if (assignable_idle > 0 and not locked_by_shop) else "ghost")
+	auto_staff_btn.tooltip_text = ("★ Auto-Staff: %d idle worker%s ready for open building slots! Click to assign now." % [assignable_idle, "" if assignable_idle == 1 else "s"]) if assignable_idle > 0 else ("Auto-Staff (%s idle · ±%s/slot) — Automatically assign idle Normals & Specialists to open building slots." % [
 		PopulationManager.format_pop(idle_tot * p_scale),
 		PopulationManager.format_pop(p_scale),
-	]
-	end_turn_btn.disabled = locked_by_shop
-	end_turn_btn.text = "END TURN ▶ (%d AP)" % state.ap if (state.ap > 0 and not locked_by_shop) else "END TURN  ▶"
+	])
+	_sync_end_turn_button(locked_by_shop)
 	tech_open_btn.disabled = locked_by_shop
 
 	var era_step := maxi(0, state.current_age - 1)
@@ -1311,6 +1348,8 @@ func _quick_add_staff(coord: Vector2i, slot_type: String) -> void:
 
 
 func _refresh_horizon() -> void:
+	if diorama != null:
+		diorama.set_hovered_threat({})
 	for ch in threats_box.get_children():
 		ch.queue_free()
 	var clarity := state.get_horizon_clarity()
@@ -1343,7 +1382,18 @@ func _refresh_horizon() -> void:
 
 		var row := PanelContainer.new()
 		row.add_theme_stylebox_override("panel", ThemeFactory.accent_card(bg, border, true, 7, 10, 8))
+		row.mouse_filter = Control.MOUSE_FILTER_STOP
 		row.tooltip_text = String(inst.get("counter_hint", ""))
+		if not is_hidden:
+			var cap_inst: Dictionary = inst
+			row.mouse_entered.connect(func():
+				if diorama != null and armed_card_index < 0:
+					diorama.set_hovered_threat(cap_inst)
+			)
+			row.mouse_exited.connect(func():
+				if diorama != null:
+					diorama.set_hovered_threat({})
+			)
 		threats_box.add_child(row)
 
 		var rv := VBoxContainer.new()
@@ -1389,6 +1439,8 @@ func _refresh_horizon() -> void:
 			bar.value = clampf(12.0 - float(inst["true_eta"]), 1.0, 12.0)
 		rv.add_child(bar)
 
+		var scan_info: Dictionary = {} if is_hidden else state.get_threat_relevant_hexes(inst)
+
 		# Live Readiness Status Pill + Live Fill Meter Bar (Warmth 2/5 ⚠ -> 5/5 ✓)!
 		if not is_hidden:
 			var rstat: Dictionary = state.horizon.get_threshold_status(inst, proj_ctx)
@@ -1410,13 +1462,22 @@ func _refresh_horizon() -> void:
 				rmeter.show_percentage = false
 				rmeter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				rmeter.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-				rmeter.custom_minimum_size = Vector2(60, 8)
+				rmeter.custom_minimum_size = Vector2(54, 8)
 				rmeter.max_value = 100.0
 				rmeter.value = roundf(clampf(ratio, 0.0, 1.0) * 100.0)
 				var rfill := Color(0.36, 0.94, 0.58) if ok else (Color(0.98, 0.68, 0.24) if ratio >= 0.5 else Color(0.98, 0.34, 0.28))
 				ThemeFactory.style_progress_bar(rmeter, rfill, Color(0.07, 0.06, 0.07, 0.94), rfill * 0.55, 3)
 				rrow.add_child(rmeter)
-				if is_active:
+				var unstaffed_cnt := int(scan_info.get("unstaffed_helpers", 0))
+				if unstaffed_cnt > 0 and not ok:
+					rrow.add_child(ThemeFactory.make_chip(
+						"⚠ %d IDLE" % unstaffed_cnt,
+						Color(0.28, 0.20, 0.05, 0.95),
+						Color(1.0, 0.82, 0.24, 0.92),
+						Color(1.0, 0.92, 0.56),
+						9, 5, 1
+					))
+				elif is_active:
 					var act_lbl := Label.new()
 					act_lbl.text = "Draining!"
 					act_lbl.add_theme_font_size_override("font_size", 10)
@@ -1428,7 +1489,8 @@ func _refresh_horizon() -> void:
 			hint_txt = String(inst.get("active_event", {}).get("summary", String(inst.get("counter_hint", ""))))
 		else:
 			hint_txt = String(inst.get("counter_hint", "")) if not is_hidden else "Build Watchtower or Solar Calendar to identify!"
-		row.tooltip_text = "%s (%s)\n%s" % [String(win["label"]), String(win["eta_text"]), hint_txt]
+		var scan_line := ("\n" + String(scan_info.get("summary", "")) + "\n(Hover highlights Cyan=Counter · Gold=Unstaffed · Red=Hazard on 3D Earth)") if not is_hidden else ""
+		row.tooltip_text = "%s (%s)\n%s%s" % [String(win["label"]), String(win["eta_text"]), hint_txt, scan_line]
 		var hint := Label.new()
 		hint.text = hint_txt
 		hint.clip_text = false
@@ -3264,7 +3326,7 @@ func _build_ui() -> void:
 	mv.add_child(ff_ext_btn)
 
 	var hotkey_lbl := Label.new()
-	hotkey_lbl.text = "Hotkeys: H Threats · A Actions · S Soul · L Log · M Labels · C Cards"
+	hotkey_lbl.text = "Hotkeys: H Threats · X Actions · K Soul · L Log · M Labels · C Cards"
 	hotkey_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hotkey_lbl.add_theme_font_size_override("font_size", 9)
 	hotkey_lbl.add_theme_color_override("font_color", Color(0.70, 0.66, 0.60))
@@ -3816,11 +3878,7 @@ func _build_ui() -> void:
 	end_turn_btn.custom_minimum_size = Vector2(0, 44)
 	ThemeFactory.apply_display_font(end_turn_btn, 14, Color(1.0, 0.96, 0.84))
 	ThemeFactory.apply_button_style(end_turn_btn, "gold")
-	end_turn_btn.pressed.connect(func():
-		armed_card_index = -1
-		card_selected_for_preview.emit(-1)
-		state.end_turn()
-	)
+	end_turn_btn.pressed.connect(_request_end_turn)
 	turn_corner.add_child(end_turn_btn)
 
 	# 4c. Bottom-Center: Bounded Overlapping Card Hand Rack (strictly between Deck Dock & End Turn!)
