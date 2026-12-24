@@ -1816,6 +1816,37 @@ func _init() -> void:
 	if FileAccess.file_exists("user://test_iter5.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter5.json"))
 
+	# 7z. Iteration 6 — GoldenAgeMotes MultiMesh, Genome Ready Filter & Active Genome Bonuses Summary!
+	var motes := HexMeshFactory.create_golden_age_motes()
+	_assert(motes != null and motes.multimesh != null and motes.multimesh.instance_count == 44 and not motes.visible,
+		"HexMeshFactory.create_golden_age_motes() builds single-draw-call 44-mote Golden Age MultiMesh!")
+	motes.free()
+
+	var save_i6 := SaveManager.new("user://test_iter6.json")
+	save_i6.reset_all()
+	save_i6.evolution_points = 400
+	var gt6 := GenomeTree.new(data, save_i6)
+	gt6.purchase("efficient_metabolism")
+	gt6.purchase("inquisitive_minds")
+	gt6.purchase("ancestral_memory")
+	var gui6 := GenomeUI.new()
+	gui6._build_layout()
+	var hx6 := GenomeHelix3D.new()
+	hx6.bind_genome(gt6, data)
+	gui6.bind(gt6, data, save_i6, hx6)
+	_assert(gui6.filter_buttons.has("ready") and String(gui6.filter_buttons["ready"].text).begins_with("★ Ready ("),
+		"GenomeUI adds dynamic '★ Ready (N)' affordability filter button!")
+	_assert(gui6.active_traits_flow != null and gui6.active_traits_flow.get_child_count() >= 3,
+		"GenomeUI Active Genome Bonuses card renders live modifier chips for all sequenced DNA traits!")
+	gui6.current_filter = "ready"
+	gui6.refresh()
+	_assert(gui6.strand_list_box.get_child_count() >= 1,
+		"GenomeUI 'ready' filter lists immediately sequenceable DNA nodes!")
+	gui6.free()
+	hx6.free()
+	if FileAccess.file_exists("user://test_iter6.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter6.json"))
+
 	# 8. Smoke-load scenes/main.tscn (verifies all 3D visual scripts, shaders & HUD compile cleanly!)
 	var packed := load("res://scenes/main.tscn")
 	_assert(packed != null, "scenes/main.tscn loaded with zero GDScript or shader parse errors")

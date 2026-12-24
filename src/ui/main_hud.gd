@@ -90,6 +90,9 @@ var _screen_flash_timer: float = 0.0
 var _screen_flash_duration: float = 0.65
 var _screen_flash_color: Color = Color(1.0, 0.85, 0.30)
 var peek_banner: PanelContainer
+var onboarding_strip: PanelContainer
+var onboarding_steps_box: HBoxContainer
+var _onboarding_dismissed: bool = false
 var cataclysm_banner: PanelContainer
 var cataclysm_lbl: Label
 
@@ -861,6 +864,7 @@ func refresh() -> void:
 	_refresh_hand()
 	_refresh_hex_inspector()
 	_refresh_log()
+	_refresh_onboarding_strip()
 	_apply_panel_toggles()
 
 	if shop_modal.visible:
@@ -2648,6 +2652,44 @@ func _on_dramatic_event(kind: String, title: String, subtitle: String) -> void:
 		screen_flash_rect.visible = true
 
 
+func _refresh_onboarding_strip() -> void:
+	if onboarding_strip == null or onboarding_steps_box == null or state == null:
+		return
+	var is_first_run := state.save != null and state.save.total_runs == 0
+	var should_show := is_first_run and state.run_active and state.current_age == 1 and state.turn_number <= 3 and (not state.in_shop_phase) and (not state.awaiting_reformation) and (not _onboarding_dismissed)
+	onboarding_strip.visible = should_show
+	if not should_show:
+		return
+
+	var built_ok := state.hex_map.get_built_tiles().size() >= 1
+	var staffed_ok := (state.population.get_assigned_normals(state.hex_map) + state.population.get_assigned_specialists(state.hex_map)) >= 1
+	var turn_ok := state.turn_number >= 2
+
+	for ch in onboarding_steps_box.get_children():
+		ch.queue_free()
+
+	var hdr := Label.new()
+	hdr.text = "FIRST DAWN:"
+	ThemeFactory.apply_bold_font(hdr, 10, Color(0.98, 0.86, 0.50))
+	onboarding_steps_box.add_child(hdr)
+
+	var steps := [
+		{"done": built_ok, "active": not built_ok, "txt": "1. Build Card on Hex", "tip": "Click a Structure card in your Hand (e.g. Forager Camp) and click a glowing green hex to build it."},
+		{"done": staffed_ok, "active": built_ok and not staffed_ok, "txt": "2. Staff Worker (▶)", "tip": "Click the ▶ arrow above your built structure (or the Auto-Staff button in the top bar) to put humans to work!"},
+		{"done": turn_ok, "active": built_ok and staffed_ok and not turn_ok, "txt": "3. Watch Horizon & End Turn", "tip": "Check approaching threats in the Extinction Horizon (top-right), then press END TURN (Space) to harvest & advance!"},
+	]
+	for st in steps:
+		var done := bool(st["done"])
+		var act := bool(st["active"])
+		var prefix := "✓ " if done else ("▶ " if act else "○ ")
+		var bg := Color(0.08, 0.24, 0.15, 0.94) if done else (Color(0.24, 0.18, 0.06, 0.94) if act else Color(0.10, 0.11, 0.14, 0.84))
+		var bd := Color(0.42, 0.94, 0.66, 0.88) if done else (Color(1.0, 0.86, 0.36, 0.92) if act else Color(0.36, 0.40, 0.48, 0.55))
+		var fg := Color(0.76, 1.0, 0.86) if done else (Color(1.0, 0.95, 0.68) if act else Color(0.72, 0.76, 0.82))
+		var chip := ThemeFactory.make_chip(prefix + String(st["txt"]), bg, bd, fg, 10, 7, 2)
+		chip.tooltip_text = String(st["tip"])
+		onboarding_steps_box.add_child(chip)
+
+
 func _on_run_ended(summary: Dictionary) -> void:
 	summary_modal.visible = true
 	var is_win := bool(summary.get("victory", false))
@@ -3207,6 +3249,39 @@ func _build_ui() -> void:
 	event_banner_sub_lbl.add_theme_font_size_override("font_size", 12)
 	event_banner_sub_lbl.add_theme_color_override("font_color", Color(0.94, 0.90, 0.80))
 	eb_v.add_child(event_banner_sub_lbl)
+
+	# Compact Non-Intrusive First-Run Guided Checklist Strip (Run 1, Turns 1-3, dismissible!)
+	onboarding_strip = PanelContainer.new()
+	onboarding_strip.name = "FirstRunGuideStrip"
+	onboarding_strip.visible = false
+	onboarding_strip.z_index = 42
+	onboarding_strip.anchor_left = 0.5
+	onboarding_strip.anchor_right = 0.5
+	onboarding_strip.offset_left = -295
+	onboarding_strip.offset_right = 295
+	onboarding_strip.offset_top = 48
+	onboarding_strip.offset_bottom = 84
+	onboarding_strip.add_theme_stylebox_override("panel", ThemeFactory.accent_card(Color(0.08, 0.11, 0.15, 0.92), Color(0.96, 0.80, 0.36, 0.75), true, 8, 10, 5))
+	add_child(onboarding_strip)
+	var og_row := HBoxContainer.new()
+	og_row.add_theme_constant_override("separation", 6)
+	onboarding_strip.add_child(og_row)
+	onboarding_steps_box = HBoxContainer.new()
+	onboarding_steps_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	onboarding_steps_box.add_theme_constant_override("separation", 6)
+	og_row.add_child(onboarding_steps_box)
+	var og_close := Button.new()
+	og_close.text = "✕"
+	og_close.tooltip_text = "Hide First Dawn Guide"
+	og_close.custom_minimum_size = Vector2(22, 22)
+	og_close.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	og_close.add_theme_font_size_override("font_size", 10)
+	ThemeFactory.apply_button_style(og_close, "ghost")
+	og_close.pressed.connect(func():
+		_onboarding_dismissed = true
+		onboarding_strip.visible = false
+	)
+	og_row.add_child(og_close)
 
 	# Shop Peek Banner (shown when hiding Beginning-of-Turn Shop to inspect map!)
 	peek_banner = PanelContainer.new()

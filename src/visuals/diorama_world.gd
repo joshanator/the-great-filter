@@ -25,7 +25,9 @@ var synergy_arcs_root: Node3D
 var vfx_root: Node3D
 var globe_atmo_root: Node3D
 var orbital_ring_root: Node3D
+var golden_motes_node: MultiMeshInstance3D
 var _orbital_ring_key: String = ""
+var _world_tweens: Array[Tween] = []
 
 var tile_nodes: Dictionary = {}      # Vector2i -> {root: Node3D, mesh: MeshInstance3D, mat: ShaderMaterial, water: MeshInstance3D}
 var feature_nodes: Dictionary = {}   # Vector2i -> {node: Node3D, fid: String, built: bool}
@@ -98,6 +100,9 @@ func _ready() -> void:
 	orbital_ring_root.name = "OrbitalRingRoot"
 	add_child(orbital_ring_root)
 
+	golden_motes_node = HexMeshFactory.create_golden_age_motes()
+	add_child(golden_motes_node)
+
 
 func bind_state(game_state: GameState) -> void:
 	state = game_state
@@ -133,9 +138,26 @@ func select_hex(coord: Vector2i) -> void:
 	_refresh_tile_highlights()
 
 
+func _kill_world_tweens() -> void:
+	for tw in _world_tweens:
+		if tw != null and tw.is_valid():
+			tw.kill()
+	_world_tweens.clear()
+
+
+func _track_tween(tw: Tween) -> Tween:
+	# Prune finished tweens lazily so the array stays tiny
+	for i in range(_world_tweens.size() - 1, -1, -1):
+		if _world_tweens[i] == null or not _world_tweens[i].is_valid():
+			_world_tweens.remove_at(i)
+	_world_tweens.append(tw)
+	return tw
+
+
 func rebuild_map(animate_pop: bool = true) -> void:
 	if state == null:
 		return
+	_kill_world_tweens()
 	for ch in tiles_root.get_children():
 		ch.queue_free()
 	for ch in rivers_root.get_children():
@@ -266,7 +288,7 @@ func rebuild_map(animate_pop: bool = true) -> void:
 
 			if animate_pop:
 				hex_root.scale = Vector3(0.01, 0.01, 0.01)
-				var tw := create_tween()
+				var tw := _track_tween(create_tween())
 				tw.tween_interval(float(HexMap.hex_distance(coord, Vector2i.ZERO)) * 0.055)
 				tw.tween_property(hex_root, "scale", Vector3.ONE, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			idx += 1
@@ -445,7 +467,7 @@ func sync_visuals() -> void:
 				var is_new_or_upgrade := _building_cache_warm and (prev_parts.size() < 3 or prev_parts[0] != "B" or prev_parts[1] != bid or int(prev_parts[2]) != int(t["level"]))
 				if is_new_or_upgrade:
 					bnode.scale = Vector3(target_scale.x * 1.18, 0.06, target_scale.z * 1.18)
-					var btw := create_tween()
+					var btw := _track_tween(create_tween())
 					btw.tween_property(bnode, "scale", target_scale, 0.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 					var rcol := Color(0.32, 0.94, 1.0) if (prev_parts.size() >= 2 and prev_parts[0] == "B") else Color(1.0, 0.86, 0.36)
 					_spawn_build_ripple(surf_pos, surf_basis, rcol)
@@ -485,7 +507,7 @@ func _spawn_build_ripple(surf_pos: Vector3, surf_basis: Basis, col: Color) -> vo
 	rip.basis = surf_basis
 	rip.scale = Vector3(0.35, 0.35, 0.35)
 	vfx_root.add_child(rip)
-	var tw := create_tween()
+	var tw := _track_tween(create_tween())
 	tw.set_parallel(true)
 	tw.tween_property(rip, "scale", Vector3(1.55, 1.0, 1.55), 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	var rmat := rip.material_override as StandardMaterial3D
@@ -727,6 +749,24 @@ func _process(delta: float) -> void:
 				bb.set_meta("base_y", bb.position.y)
 			bb.position.y = float(bb.get_meta("base_y")) + sin(phase * 2.4) * 0.055
 
+	# Living predatory motion on dangerous wildlife / storm tiles so danger hexes feel unmistakably alive!
+	for coord in feature_nodes:
+		var fentry: Dictionary = feature_nodes[coord]
+		var fid := String(fentry.get("fid", ""))
+		var fnode: Node3D = fentry.get("node") as Node3D
+		if fnode != null and is_instance_valid(fnode) and HexMap.is_dangerous_feature(fid):
+			var dphase := _anim_time * 2.4 + float(coord.x * 5 - coord.y * 9) * 0.41
+			var pulse := 1.0 + sin(dphase) * 0.045
+			fnode.scale = Vector3(pulse, 1.0 + sin(dphase * 1.5) * 0.06, pulse)
+
+	# Rising golden sunlight motes during an active Golden Age!
+	if golden_motes_node != null:
+		var show_motes := (not globe) and state != null and state.golden_age_turns > 0
+		golden_motes_node.visible = show_motes
+		if show_motes:
+			golden_motes_node.rotation.y += delta * 0.12
+			golden_motes_node.position.y = fmod(_anim_time * 0.35, 1.4) * 0.45
+
 	_update_camera_transform()
 
 
@@ -923,8 +963,8 @@ func _setup_environment() -> void:
 
 	# Cool space rim fill light (only enabled in 3D Planet Earth Globe mode!)
 	globe_fill_light = DirectionalLight3D.new()
-	globe_fill_light.light_color = Color(0.45, 0.72, 1.0)
-	globe_fill_light.light_energy = 0.42
+	globe_fill_light.light_color = Color(0.42, 0.70, 1.0)
+	globe_fill_light.light_energy = 0.24
 	globe_fill_light.shadow_enabled = false
 	globe_fill_light.visible = false
 	add_child(globe_fill_light)

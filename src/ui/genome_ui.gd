@@ -10,6 +10,7 @@ signal open_codex_requested(tab: String)
 
 const FILTER_DEFS: Array = [
 	["all", "All"],
+	["ready", "★ Ready"],
 	["physiology", "Phys"],
 	["cognition", "Cog"],
 	["demographics", "Demo"],
@@ -30,6 +31,9 @@ var sequenced_count_lbl: Label
 var filter_buttons: Dictionary = {} # strand_id -> Button
 var strand_list_box: VBoxContainer
 
+var active_traits_panel: PanelContainer
+var active_traits_count_lbl: Label
+var active_traits_flow: HFlowContainer
 var right_panel: PanelContainer
 var node_strand_chip: PanelContainer
 var node_state_chip: PanelContainer
@@ -105,6 +109,8 @@ func bind(genome_tree: GenomeTree, loader: DataLoader, save_mgr: SaveManager, he
 func _get_strand_color(strand_id: String) -> Color:
 	if strand_id == "all":
 		return Color(0.42, 0.88, 1.0)
+	if strand_id == "ready":
+		return Color(0.36, 0.96, 0.78)
 	return _strand_colors.get(strand_id, Color(0.42, 0.88, 1.0)) as Color
 
 
@@ -173,26 +179,39 @@ func refresh() -> void:
 
 	_style_filter_buttons()
 
-	# Sequenced total badge
+	# Sequenced total & affordable Ready count badges
 	var total_seq := 0
+	var ready_cnt := 0
 	for node in data.genome_nodes:
-		if genome.get_rank(String(node["id"])) > 0:
+		var nid_c := String(node["id"])
+		if genome.get_rank(nid_c) > 0:
 			total_seq += 1
+		if genome.is_unlocked(nid_c) and genome.can_afford_node(nid_c):
+			ready_cnt += 1
 	if sequenced_count_lbl != null:
 		sequenced_count_lbl.text = "%d / %d Sequenced" % [total_seq, data.genome_nodes.size()]
+	if filter_buttons.has("ready"):
+		var rbtn: Button = filter_buttons["ready"]
+		rbtn.text = "★ Ready (%d)" % ready_cnt
 
 	# Populate styled clickable strand node rows on left
 	for ch in strand_list_box.get_children():
 		ch.queue_free()
 
+	var shown_rows := 0
 	for node in data.genome_nodes:
 		var strand := String(node["strand"])
-		if current_filter != "all" and strand != current_filter:
-			continue
 		var nid := String(node["id"])
+		var can_buy := genome.can_purchase(nid)
+		var affordable_now := genome.is_unlocked(nid) and genome.can_afford_node(nid)
+		if current_filter == "ready":
+			if not affordable_now:
+				continue
+		elif current_filter != "all" and strand != current_filter:
+			continue
+		shown_rows += 1
 		var rank := genome.get_rank(nid)
 		var max_r := int(node.get("max_rank", 1))
-		var can_buy := genome.can_purchase(nid)
 		var is_unlocked := genome.is_unlocked(nid)
 		var is_sel := (nid == selected_node_id)
 		var scol := _get_strand_color(strand)
@@ -288,9 +307,20 @@ func refresh() -> void:
 
 		strand_list_box.add_child(row_btn)
 
+	if shown_rows == 0:
+		var empty_lbl := Label.new()
+		empty_lbl.text = "No genes ready to buy right now.\nComplete a run or switch to 'All' to inspect upcoming strands!"
+		empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		empty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		empty_lbl.add_theme_font_size_override("font_size", 12)
+		empty_lbl.add_theme_color_override("font_color", Color(0.68, 0.76, 0.86))
+		strand_list_box.add_child(empty_lbl)
+
 	var view_only := is_view_only()
 	if view_only_chip != null:
 		view_only_chip.visible = view_only
+
+	_refresh_active_traits_summary()
 
 	# Update right-side Nucleotide Inspector
 	var n := data.get_genome_node(selected_node_id)
@@ -409,6 +439,79 @@ func refresh() -> void:
 func _on_3d_node_selected(nid: String) -> void:
 	selected_node_id = nid
 	refresh()
+
+
+func _refresh_active_traits_summary() -> void:
+	if active_traits_flow == null or genome == null:
+		return
+	for ch in active_traits_flow.get_children():
+		ch.queue_free()
+	var mods := genome.get_modifiers()
+	var pills: Array = [] # {txt: String, col: Color}
+	if int(mods["extra_starting_human"]) > 0:
+		pills.append({"txt": "+%d Start Pop" % int(mods["extra_starting_human"]), "col": Color(0.42, 0.94, 0.68)})
+	if int(mods["starting_ap_bonus"]) > 0:
+		pills.append({"txt": "+%d Max AP" % int(mods["starting_ap_bonus"]), "col": Color(1.0, 0.88, 0.36)})
+	if int(mods["hand_size_bonus"]) > 0:
+		pills.append({"txt": "+%d Max Hand" % int(mods["hand_size_bonus"]), "col": Color(0.56, 0.84, 1.0)})
+	if absf(float(mods["food_upkeep_mult"])) > 0.001:
+		pills.append({"txt": "%+d%% Food Upk" % int(round(float(mods["food_upkeep_mult"]) * 100.0)), "col": Color(0.46, 0.94, 0.62)})
+	if int(mods["cold_adaptation"]) > 0:
+		pills.append({"txt": "+%d Base Warmth" % int(mods["cold_adaptation"]), "col": Color(1.0, 0.72, 0.36)})
+	if float(mods["insight_mult"]) > 0.001:
+		pills.append({"txt": "+%d%% Insight" % int(round(float(mods["insight_mult"]) * 100.0)), "col": Color(0.46, 0.88, 1.0)})
+	if float(mods["materials_mult"]) > 0.001:
+		pills.append({"txt": "+%d%% Materials" % int(round(float(mods["materials_mult"]) * 100.0)), "col": Color(0.96, 0.82, 0.52)})
+	if float(mods["growth_mult"]) > 0.001:
+		pills.append({"txt": "+%d%% Growth" % int(round(float(mods["growth_mult"]) * 100.0)), "col": Color(0.50, 0.96, 0.68)})
+	if float(mods["genius_chance_bonus"]) > 0.001:
+		pills.append({"txt": "+%d%% Genius" % int(round(float(mods["genius_chance_bonus"]) * 100.0)), "col": Color(0.88, 0.64, 1.0)})
+	if float(mods["horizon_clarity"]) > 0.001:
+		pills.append({"txt": "+%d%% Clarity" % int(round(float(mods["horizon_clarity"]) * 100.0)), "col": Color(0.52, 0.90, 1.0)})
+	if float(mods["bio_resistance"]) > 0.001:
+		pills.append({"txt": "-%d%% Plague" % int(round(float(mods["bio_resistance"]) * 100.0)), "col": Color(0.48, 0.92, 0.72)})
+	if float(mods["disaster_resistance"]) > 0.001:
+		pills.append({"txt": "-%d%% Disaster" % int(round(float(mods["disaster_resistance"]) * 100.0)), "col": Color(0.96, 0.74, 0.44)})
+	if float(mods["dependent_reduction"]) > 0.001:
+		pills.append({"txt": "-%d%% Dependents" % int(round(float(mods["dependent_reduction"]) * 100.0)), "col": Color(0.64, 0.88, 0.96)})
+	if float(mods["golden_age_rate"]) > 0.001:
+		pills.append({"txt": "+%d%% GA Rate" % int(round(float(mods["golden_age_rate"]) * 100.0)), "col": Color(1.0, 0.88, 0.36)})
+	if float(mods["shop_discount"]) > 0.001:
+		pills.append({"txt": "-%d%% Shop" % int(round(float(mods["shop_discount"]) * 100.0)), "col": Color(0.98, 0.86, 0.46)})
+	if float(mods["ep_bonus_mult"]) > 0.001:
+		pills.append({"txt": "+%d%% EP" % int(round(float(mods["ep_bonus_mult"]) * 100.0)), "col": Color(1.0, 0.90, 0.42)})
+	if int(mods["start_with_fire"]) > 0:
+		pills.append({"txt": "★ Start w/ Fire", "col": Color(1.0, 0.76, 0.36)})
+	if int(mods["start_with_genius"]) > 0:
+		pills.append({"txt": "★ T1 Genius", "col": Color(0.92, 0.70, 1.0)})
+	if int(mods["shop_freeze"]) > 0:
+		pills.append({"txt": "Shop Freeze", "col": Color(0.50, 0.90, 1.0)})
+	if int(mods["choose_region"]) > 0:
+		pills.append({"txt": "Choose Cradle", "col": Color(0.60, 0.94, 0.74)})
+	if int(mods["planetary_stewardship"]) > 0:
+		pills.append({"txt": "Stewardship", "col": Color(0.46, 0.96, 0.84)})
+
+	if active_traits_count_lbl != null:
+		active_traits_count_lbl.text = "%d Active" % pills.size()
+
+	if pills.is_empty():
+		var none_lbl := Label.new()
+		none_lbl.text = "No active DNA modifiers yet — sequence nucleotides to permanently empower every future run!"
+		none_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		none_lbl.custom_minimum_size = Vector2(330, 0)
+		none_lbl.add_theme_font_size_override("font_size", 11)
+		none_lbl.add_theme_color_override("font_color", Color(0.64, 0.72, 0.82))
+		active_traits_flow.add_child(none_lbl)
+	else:
+		for p in pills:
+			var c: Color = p["col"]
+			active_traits_flow.add_child(ThemeFactory.make_chip(
+				String(p["txt"]),
+				Color(c.r * 0.18, c.g * 0.18, c.b * 0.22, 0.92),
+				Color(c.r, c.g, c.b, 0.65),
+				c.lightened(0.24),
+				10, 7, 2
+			))
 
 
 func _populate_regions() -> void:
@@ -550,8 +653,7 @@ func _build_layout() -> void:
 	sequenced_count_lbl = seq_pill.get_node("Label") as Label
 	lh.add_child(seq_pill)
 
-	var filter_bar := GridContainer.new()
-	filter_bar.columns = 3
+	var filter_bar := HFlowContainer.new()
 	filter_bar.add_theme_constant_override("h_separation", 6)
 	filter_bar.add_theme_constant_override("v_separation", 6)
 	lv.add_child(filter_bar)
@@ -559,9 +661,8 @@ func _build_layout() -> void:
 		var fid := String(f[0])
 		var fb := Button.new()
 		fb.text = String(f[1])
-		fb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		fb.custom_minimum_size = Vector2(0, 30)
-		fb.add_theme_font_size_override("font_size", 12)
+		fb.custom_minimum_size = Vector2(76 if fid != "ready" else 108, 28)
+		fb.add_theme_font_size_override("font_size", 11)
 		fb.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		fb.pressed.connect(func():
 			current_filter = fid
@@ -585,18 +686,57 @@ func _build_layout() -> void:
 	strand_list_box.add_theme_constant_override("separation", 5)
 	scroll.add_child(strand_list_box)
 
-	# 3. Right Selected Nucleotide Inspector Card
+	# 3. Right Column: Active Genome Traits Summary Card + Selected Nucleotide Inspector Card
+	var right_col := VBoxContainer.new()
+	right_col.anchor_left = 1.0
+	right_col.anchor_right = 1.0
+	right_col.anchor_top = 0.0
+	right_col.anchor_bottom = 1.0
+	right_col.offset_left = -396
+	right_col.offset_right = -20
+	right_col.offset_top = 108
+	right_col.offset_bottom = -94
+	right_col.add_theme_constant_override("separation", 10)
+	right_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(right_col)
+
+	active_traits_panel = PanelContainer.new()
+	active_traits_panel.name = "ActiveGenomeTraitsPanel"
+	active_traits_panel.custom_minimum_size = Vector2(0, 148)
+	active_traits_panel.add_theme_stylebox_override("panel", _glass_box(Color(0.04, 0.08, 0.14, 0.90), Color(0.38, 0.84, 0.88, 0.62), 10, 14, 10))
+	right_col.add_child(active_traits_panel)
+
+	var at_v := VBoxContainer.new()
+	at_v.add_theme_constant_override("separation", 6)
+	active_traits_panel.add_child(at_v)
+
+	var at_hdr := HBoxContainer.new()
+	at_v.add_child(at_hdr)
+	var at_title := Label.new()
+	at_title.text = "ACTIVE GENOME BONUSES"
+	at_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ThemeFactory.apply_display_font(at_title, 12, Color(0.76, 0.94, 0.98))
+	at_hdr.add_child(at_title)
+	var at_cnt_chip := ThemeFactory.make_chip("0 Active", Color(0.07, 0.16, 0.22, 0.90), Color(0.36, 0.82, 0.88, 0.55), Color(0.76, 0.96, 1.0), 10, 7, 2)
+	active_traits_count_lbl = at_cnt_chip.get_node("Label") as Label
+	at_hdr.add_child(at_cnt_chip)
+
+	var at_scroll := ScrollContainer.new()
+	at_scroll.custom_minimum_size = Vector2(0, 96)
+	at_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	at_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	at_v.add_child(at_scroll)
+
+	active_traits_flow = HFlowContainer.new()
+	active_traits_flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	active_traits_flow.add_theme_constant_override("h_separation", 5)
+	active_traits_flow.add_theme_constant_override("v_separation", 5)
+	at_scroll.add_child(active_traits_flow)
+
 	right_panel = PanelContainer.new()
-	right_panel.anchor_left = 1.0
-	right_panel.anchor_right = 1.0
-	right_panel.anchor_top = 0.5
-	right_panel.anchor_bottom = 0.5
-	right_panel.offset_left = -396
-	right_panel.offset_right = -20
-	right_panel.offset_top = -194
-	right_panel.offset_bottom = 174
+	right_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	right_panel.add_theme_stylebox_override("panel", _glass_box(Color(0.05, 0.08, 0.14, 0.92), Color(0.86, 0.70, 0.34, 0.68), 10, 16, 14))
-	add_child(right_panel)
+	right_col.add_child(right_panel)
 
 	var rv := VBoxContainer.new()
 	rv.add_theme_constant_override("separation", 10)
@@ -639,14 +779,14 @@ func _build_layout() -> void:
 	rank_h.add_child(node_cost_label)
 
 	var desc_well := PanelContainer.new()
-	desc_well.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	desc_well.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	desc_well.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(Color(0.03, 0.05, 0.10, 0.88), Color(0.28, 0.44, 0.64, 0.28), 7, 12, 10))
 	rv.add_child(desc_well)
 
 	node_desc_label = Label.new()
 	node_desc_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	node_desc_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	node_desc_label.custom_minimum_size = Vector2(316, 68)
+	node_desc_label.custom_minimum_size = Vector2(316, 76)
 	node_desc_label.add_theme_font_size_override("font_size", 13)
 	node_desc_label.add_theme_color_override("font_color", Color(0.88, 0.92, 0.96))
 	desc_well.add_child(node_desc_label)

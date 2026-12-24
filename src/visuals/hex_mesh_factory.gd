@@ -863,13 +863,44 @@ static func create_globe_city_lights_mesh(seed_val: int, is_post_human: bool = f
 		var r := rng.randf_range(0.32, 0.72)
 		var sc := rng.randf_range(0.7, 1.35)
 		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3(sc, 1.0, sc)), Vector3(cos(a) * r, 0.025, sin(a) * r)))
-		var col := Color(0.42, 0.92, 1.0) if is_post_human else (Color(1.0, 0.82, 0.36) if (i % 3 != 0) else Color(1.0, 0.66, 0.24))
+		var col := Color(0.55, 1.28, 1.45) if is_post_human else (Color(1.42, 1.10, 0.45) if (i % 3 != 0) else Color(1.32, 0.82, 0.30))
 		mm.set_instance_color(i, col)
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
 	mmi.material_override = mat
 	root.add_child(mmi)
 	return root
+
+
+static func create_golden_age_motes() -> MultiMeshInstance3D:
+	## Single-draw-call rising golden sunlight motes floating above the 3D diorama during a Golden Age!
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.instance_count = 44
+	var mote := BoxMesh.new()
+	mote.size = Vector3(0.065, 0.065, 0.065)
+	mm.mesh = mote
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.vertex_color_use_as_albedo = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261224
+	for i in range(44):
+		var a := rng.randf_range(0.0, TAU)
+		var r := rng.randf_range(0.8, 7.2)
+		var y := rng.randf_range(0.4, 4.2)
+		var sc := rng.randf_range(0.6, 1.4)
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * sc), Vector3(cos(a) * r, y, sin(a) * r)))
+		var col := Color(1.0, 0.92, 0.46, 0.82) if (i % 3 != 0) else Color(1.0, 0.78, 0.28, 0.76)
+		mm.set_instance_color(i, col)
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "GoldenAgeMotes"
+	mmi.multimesh = mm
+	mmi.material_override = mat
+	mmi.visible = false
+	return mmi
 
 
 static func create_globe_orbital_ring(globe_radius: float = 5.4, is_dyson: bool = false) -> Node3D:

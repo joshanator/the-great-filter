@@ -123,6 +123,8 @@ func refresh_node_states() -> void:
 
 
 func _build_helix() -> void:
+	if helix_pivot == null:
+		return
 	for ch in helix_pivot.get_children():
 		ch.queue_free()
 	node_visuals.clear()
