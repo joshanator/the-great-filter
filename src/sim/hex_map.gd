@@ -673,6 +673,16 @@ func get_irrigated_hexes() -> Dictionary:
 
 
 func is_canal_irrigated(coord: Vector2i) -> bool:
+	if not tiles.has(coord):
+		return false
+	var near_canal := _is_water_chain_building(String(tiles[coord].get("building_id", "")))
+	if not near_canal:
+		for n in get_neighbors(coord):
+			if _is_water_chain_building(String(tiles[n].get("building_id", ""))):
+				near_canal = true
+				break
+	if not near_canal:
+		return false
 	return get_irrigated_hexes().has(coord)
 
 

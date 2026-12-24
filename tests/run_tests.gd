@@ -2056,6 +2056,68 @@ func _init() -> void:
 	fleet9.free()
 	fleet11.free()
 
+	# 7af. Iteration 12 — Full 12-Age Campaign Balance, Housing Cap, Dependent Upkeep, Historical Diffusion & Cataclysm Spacing!
+	var save_i12 := SaveManager.new("user://test_iter12_save.json")
+	save_i12.reset_all()
+	var gs_i12 := GameState.new(data, save_i12, steam, 121212)
+	gs_i12.start_new_run("east_african_rift", 0)
+	# (a) Dependent Food Upkeep Fix: Dependents MUST eat Food in Age 1 (not 0!), then halve after Age 8 Assistive Medicine!
+	gs_i12.population.normal_total = 2
+	gs_i12.population.dependent_total = 2
+	var upkeep_a1 := int(gs_i12.get_projected_yields()["food_upkeep"])
+	var raw_upkeep_a1 := gs_i12.population.get_food_upkeep(0.0)
+	_assert(upkeep_a1 == raw_upkeep_a1 and upkeep_a1 >= 5,
+		"Age 1 Dependents consume full Food upkeep (%d/%d) before Assistive Medicine!" % [upkeep_a1, raw_upkeep_a1])
+	gs_i12.tech_tree.force_unlock("assistive_medicine", 1)
+	var upkeep_assist := int(gs_i12.get_projected_yields()["food_upkeep"])
+	_assert(upkeep_assist < upkeep_a1,
+		"Unlocking Age 8 Assistive Medicine reduces Dependent Food upkeep (%d -> %d)!" % [upkeep_a1, upkeep_assist])
+	# (b) Historical Knowledge Diffusion: Age 1 wall=2 softens to 1 in Age 2 and dissolves to 0 in Age 3!
+	_assert(gs_i12.tech_tree.get_genius_wall("counting_tally", 1) == 2 and gs_i12.tech_tree.get_genius_wall("counting_tally", 2) == 1 and gs_i12.tech_tree.get_genius_wall("counting_tally", 3) == 0 and gs_i12.tech_tree.is_inspired("counting_tally", 3),
+		"Historical Knowledge Diffusion softens 1-Age-behind Breakthrough Walls (-1) & dissolves 2+-Age-behind walls to 0!")
+	# (c) Prototype Blueprint queued on top of Draw Pile when discovering an Age 2+ Structure tech!
+	gs_i12.debug_jump_to_age(2)
+	gs_i12.finish_shop_phase()
+	gs_i12.tech_tree.discovered.erase("pottery_storage")
+	gs_i12.tech_tree.invalidate_effects_cache()
+	gs_i12.tech_tree.progress["pottery_storage"] = 0.0
+	gs_i12.tech_tree.set_active_tech("pottery_storage", 2)
+	gs_i12.resources["insight"] = int(data.get_tech("pottery_storage").get("insight_cost", 20))
+	gs_i12._apply_accumulated_insight()
+	_assert(not gs_i12.deck.draw_pile.is_empty() and gs_i12.deck.draw_pile[0] == "granary",
+		"Discovering Age 2 Pottery queues a Prototype Granary blueprint on top of Draw Pile!")
+	# (d) Multi-Turn Cataclysm Spacing Guard prevents two multi-turn Cataclysms erupting simultaneously!
+	gs_i12.horizon.active_threats.clear()
+	var cat_a := gs_i12.horizon._spawn_threat_instance(data.get_threat("glacial_snap"))
+	cat_a["active"] = true
+	cat_a["turns_remaining"] = 2
+	cat_a["true_eta"] = 0
+	var cat_b := gs_i12.horizon._spawn_threat_instance(data.get_threat("supervolcano"))
+	cat_b["active"] = false
+	cat_b["true_eta"] = 1
+	gs_i12.horizon.tick_dawn(gs_i12.current_age, gs_i12.get_projected_threat_context())
+	_assert(not bool(cat_b.get("active", false)) and int(cat_b.get("true_eta", 0)) >= 2 and gs_i12.horizon.get_active_cataclysms().size() <= 1,
+		"Multi-Turn Cataclysm Spacing Guard delays 2nd erupting Cataclysm while 1st Cataclysm is active!")
+	# (e) housing_cap recognition on Age 10 Arcology Dome & Specialist training across Age 7-12!
+	gs_i12.debug_jump_to_age(10)
+	gs_i12.finish_shop_phase()
+	var hcap_before10 := gs_i12.population.get_housing_cap(gs_i12.hex_map, 10)
+	for c12 in gs_i12.hex_map.tiles:
+		var t12: Dictionary = gs_i12.hex_map.tiles[c12]
+		if String(t12["biome"]) in ["plains", "forest", "hills"] and String(t12["building_id"]).is_empty():
+			t12["building_id"] = "arcology_dome"
+			t12["level"] = 1
+			break
+	var hcap_after10 := gs_i12.population.get_housing_cap(gs_i12.hex_map, 10)
+	var py12 := gs_i12.get_projected_yields()
+	_assert(hcap_after10 == hcap_before10 + 10 and int(py12["specialist_convert"]) >= 1,
+		"Age 10 Arcology Dome grants +10 Housing via 'housing_cap' (%d -> %d) and passive +1 Spec/t!" % [hcap_before10, hcap_after10])
+	# (f) CardWidget acronym-safe threat defense names!
+	_assert(CardWidget._pretty_threat_name("unaligned_agi", data) == "Unaligned Superintelligent AI" and CardWidget._pretty_threat_name("unaligned_agi", null) == "Unaligned AGI" and CardWidget._pretty_threat_name("dark_forest_grb", null) == "Dark Forest GRB",
+		"CardWidget._pretty_threat_name resolves catalog threat names & acronym-safe fallbacks!")
+	if FileAccess.file_exists("user://test_iter12_save.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter12_save.json"))
+
 	# 8. Smoke-load scenes/main.tscn & verify src/main.gd compiles cleanly!
 	var main_script := load("res://src/main.gd") as Script
 	var packed := load("res://scenes/main.tscn")

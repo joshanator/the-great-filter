@@ -161,7 +161,7 @@ func update_starvation(food_after_upkeep: int, starved_this_turn: bool = false) 
 			var th := data.get_threat("starvation_cascade")
 			if not th.is_empty():
 				var inst := _spawn_threat_instance(th)
-				inst["true_eta"] = 2
+				inst["true_eta"] = 3
 	elif food_after_upkeep > 0:
 		starvation_turns = 0
 		# Remove starvation threat if food recovered!
@@ -308,6 +308,12 @@ func tick_dawn(current_age: int, context: Dictionary) -> Array:
 	var events: Array = []
 	var to_remove: Array[int] = []
 
+	var had_active_cataclysm := false
+	for inst_chk in active_threats:
+		if bool(inst_chk.get("active", false)):
+			had_active_cataclysm = true
+			break
+
 	for i in range(active_threats.size()):
 		var inst: Dictionary = active_threats[i]
 		if bool(inst.get("active", false)):
@@ -365,6 +371,11 @@ func tick_dawn(current_age: int, context: Dictionary) -> Array:
 
 		if int(inst["true_eta"]) <= 0:
 			if inst.has("active_event"):
+				if had_active_cataclysm:
+					# Never overlap two simultaneous multi-turn Cataclysms or stack them with 0 turns of recovery!
+					inst["true_eta"] = 2
+					continue
+				had_active_cataclysm = true
 				var ae: Dictionary = inst["active_event"]
 				var dur := int(ae.get("duration", 3))
 				inst["active"] = true

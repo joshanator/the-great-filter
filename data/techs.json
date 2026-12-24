@@ -170,7 +170,7 @@
         "passive_materials": 2,
         "genius_chance": 0.25
       },
-      "description": "\u2605 Genius Breakthrough (Wall: 2). Ochre paintings & symbolic thought. +2 Materials/t & +25% Genius spawn chance."
+      "description": "★ Genius Breakthrough (Wall: 2). Ochre paintings & symbolic thought. +2 Materials/t & +25% Genius spawn chance."
     },
     {
       "id": "counting_tally",
@@ -189,7 +189,7 @@
         "insight_mult": 0.2,
         "horizon_clarity": 0.2
       },
-      "description": "\u2605 Genius Breakthrough (Wall: 2). Notched bone tallies & early numbers. +20% Insight & +20% Horizon clarity."
+      "description": "★ Genius Breakthrough (Wall: 2). Notched bone tallies & early numbers. +20% Insight & +20% Horizon clarity."
     },
     {
       "id": "early_herbalism",
@@ -339,7 +339,7 @@
       "effects": {
         "horizon_clarity": 0.3
       },
-      "description": "\u2605 Genius Breakthrough (Wall: 3). Tracking solstices and flood seasons. +30% Extinction Horizon ETA clarity."
+      "description": "★ Genius Breakthrough (Wall: 3). Tracking solstices and flood seasons. +30% Extinction Horizon ETA clarity."
     },
     {
       "id": "copper_smelting",
@@ -358,7 +358,7 @@
       "effects": {
         "passive_materials": 3
       },
-      "description": "\u2605 Genius Breakthrough (Wall: 3). Extracting molten copper from ore in hot kilns. +3 Materials/t (bridge to Bronze Age)."
+      "description": "★ Genius Breakthrough (Wall: 3). Extracting molten copper from ore in hot kilns. +3 Materials/t (bridge to Bronze Age)."
     },
     {
       "id": "masonry_shelter",
@@ -497,7 +497,7 @@
         "insight_mult": 0.15,
         "horizon_clarity": 0.15
       },
-      "description": "\u2605 Genius Breakthrough (Wall: 2). Base-60 arithmetic, surveying, and eclipse tables. +15% Insight & Clarity.",
+      "description": "★ Genius Breakthrough (Wall: 2). Base-60 arithmetic, surveying, and eclipse tables. +15% Insight & Clarity.",
       "genius_wall": 2
     },
     {
@@ -601,7 +601,7 @@
         "disaster_resistance": 0.15,
         "food_storage_cap": 12
       },
-      "description": "\u2605 Genius Breakthrough (Wall: 3). Axiomatic proofs, arches, and surveying. Unlocks Grand Aqueduct.",
+      "description": "★ Genius Breakthrough (Wall: 3). Axiomatic proofs, arches, and surveying. Unlocks Grand Aqueduct.",
       "genius_wall": 3
     },
     {
@@ -664,7 +664,7 @@
         "insight_mult": 0.2,
         "genius_chance": 0.15
       },
-      "description": "\u2605 Genius Breakthrough (Wall: 2). Academies of inquiry and formal syllogisms. Unlocks Philosophical Academy.",
+      "description": "★ Genius Breakthrough (Wall: 2). Academies of inquiry and formal syllogisms. Unlocks Philosophical Academy.",
       "genius_wall": 2
     },
     {
@@ -706,7 +706,7 @@
         "horizon_clarity": 0.3,
         "asteroid_defense": 1
       },
-      "description": "\u2605 Genius Breakthrough (Wall: 3). Epicycles, armillary spheres, and star catalogs. Unlocks Celestial Star Chart.",
+      "description": "★ Genius Breakthrough (Wall: 3). Epicycles, armillary spheres, and star catalogs. Unlocks Celestial Star Chart.",
       "genius_wall": 3
     },
     {
@@ -714,7 +714,7 @@
       "name": "Three-Field Rotation",
       "age": 5,
       "discipline": "Biology",
-      "insight_cost": 42,
+      "insight_cost": 60,
       "requires_genius": false,
       "keystone": true,
       "prereqs": [
@@ -736,7 +736,7 @@
       "name": "Water & Windmills",
       "age": 5,
       "discipline": "Engineering",
-      "insight_cost": 40,
+      "insight_cost": 60,
       "requires_genius": false,
       "keystone": true,
       "prereqs": [
@@ -756,7 +756,7 @@
       "name": "Craft Guilds & Charters",
       "age": 5,
       "discipline": "Society",
-      "insight_cost": 42,
+      "insight_cost": 60,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -777,7 +777,7 @@
       "name": "Stone Castles",
       "age": 5,
       "discipline": "Engineering",
-      "insight_cost": 43,
+      "insight_cost": 60,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -798,7 +798,7 @@
       "name": "Paper & Algebra",
       "age": 5,
       "discipline": "Math",
-      "insight_cost": 46,
+      "insight_cost": 65,
       "requires_genius": true,
       "keystone": true,
       "prereqs": [
@@ -812,7 +812,7 @@
         "insight_mult": 0.22,
         "draw_per_turn": 1
       },
-      "description": "\u2605 Genius Breakthrough (Wall: 3). Paper mills and symbolic algebra accelerate scholarship. Unlocks House of Wisdom.",
+      "description": "★ Genius Breakthrough (Wall: 3). Paper mills and symbolic algebra accelerate scholarship. Unlocks House of Wisdom.",
       "genius_wall": 3
     },
     {
@@ -820,7 +820,7 @@
       "name": "Alchemy & Gunpowder",
       "age": 5,
       "discipline": "Physics",
-      "insight_cost": 45,
+      "insight_cost": 65,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -842,7 +842,7 @@
       "name": "Monastic Infirmaries",
       "age": 5,
       "discipline": "Biology",
-      "insight_cost": 42,
+      "insight_cost": 60,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -862,7 +862,7 @@
       "name": "Astrolabe & Lateen Sail",
       "age": 5,
       "discipline": "Engineering",
-      "insight_cost": 43,
+      "insight_cost": 60,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -883,7 +883,7 @@
       "name": "Printing Press",
       "age": 6,
       "discipline": "Society",
-      "insight_cost": 53,
+      "insight_cost": 85,
       "requires_genius": false,
       "keystone": true,
       "prereqs": [
@@ -898,14 +898,14 @@
         "dependent_insight": 1,
         "genius_chance": 0.18
       },
-      "description": "Movable type democratizes books! +35% Insight & \u267f Stage 1 Accommodation: Dependents generate +1 Insight/t as scribes & printers."
+      "description": "Movable type democratizes books! +35% Insight & ✦ Stage 1 Accommodation: Dependents generate +1 Insight/t as scribes & printers."
     },
     {
       "id": "ocean_caravels",
       "name": "Oceanic Caravels",
       "age": 6,
       "discipline": "Engineering",
-      "insight_cost": 51,
+      "insight_cost": 85,
       "requires_genius": false,
       "keystone": true,
       "prereqs": [
@@ -925,7 +925,7 @@
       "name": "Telescope & Optics",
       "age": 6,
       "discipline": "Physics",
-      "insight_cost": 58,
+      "insight_cost": 95,
       "requires_genius": true,
       "keystone": true,
       "prereqs": [
@@ -939,7 +939,7 @@
         "horizon_clarity": 0.4,
         "asteroid_defense": 2
       },
-      "description": "\u2605 Genius Breakthrough (Wall: 3). Ground glass lenses unveil Jupiter's moons and Earth's orbit. Unlocks Grand Observatory.",
+      "description": "★ Genius Breakthrough (Wall: 3). Ground glass lenses unveil Jupiter's moons and Earth's orbit. Unlocks Grand Observatory.",
       "genius_wall": 3
     },
     {
@@ -947,7 +947,7 @@
       "name": "Scientific Method",
       "age": 6,
       "discipline": "Society",
-      "insight_cost": 56,
+      "insight_cost": 90,
       "requires_genius": true,
       "keystone": true,
       "prereqs": [
@@ -961,7 +961,7 @@
         "insight_mult": 0.3,
         "genius_chance": 0.2
       },
-      "description": "\u2605 Genius Breakthrough (Wall: 3). Reproducible experiments and peer-reviewed academies. Unlocks Royal Academy.",
+      "description": "★ Genius Breakthrough (Wall: 3). Reproducible experiments and peer-reviewed academies. Unlocks Royal Academy.",
       "genius_wall": 3
     },
     {
@@ -969,7 +969,7 @@
       "name": "Calculus & Mechanics",
       "age": 6,
       "discipline": "Math",
-      "insight_cost": 61,
+      "insight_cost": 100,
       "requires_genius": true,
       "keystone": true,
       "prereqs": [
@@ -983,7 +983,7 @@
         "insight_mult": 0.25,
         "passive_materials": 6
       },
-      "description": "\u2605 Genius Breakthrough (Wall: 3). Universal gravitation and differential calculus unlock precision engineering.",
+      "description": "★ Genius Breakthrough (Wall: 3). Universal gravitation and differential calculus unlock precision engineering.",
       "genius_wall": 3
     },
     {
@@ -991,7 +991,7 @@
       "name": "Banking & Exchanges",
       "age": 6,
       "discipline": "Society",
-      "insight_cost": 50,
+      "insight_cost": 80,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -1012,7 +1012,7 @@
       "name": "Anatomy & Inoculation",
       "age": 6,
       "discipline": "Biology",
-      "insight_cost": 51,
+      "insight_cost": 85,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -1033,7 +1033,7 @@
       "name": "Blast Furnaces",
       "age": 6,
       "discipline": "Engineering",
-      "insight_cost": 53,
+      "insight_cost": 85,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -1053,7 +1053,7 @@
       "name": "Steam Engine",
       "age": 7,
       "discipline": "Engineering",
-      "insight_cost": 64,
+      "insight_cost": 120,
       "requires_genius": false,
       "keystone": true,
       "prereqs": [
@@ -1075,7 +1075,7 @@
       "name": "Electricity & AC Grid",
       "age": 7,
       "discipline": "Physics",
-      "insight_cost": 72,
+      "insight_cost": 135,
       "requires_genius": true,
       "keystone": true,
       "prereqs": [
@@ -1088,7 +1088,7 @@
         "power_bonus": 4,
         "insight_mult": 0.25
       },
-      "description": "\u2605 Genius Breakthrough (Wall: 3). Electromagnetic dynamos and continental power grids! +4 Power; unlocks Research University.",
+      "description": "★ Genius Breakthrough (Wall: 3). Electromagnetic dynamos and continental power grids! +4 Power; unlocks Research University.",
       "genius_wall": 3
     },
     {
@@ -1096,7 +1096,7 @@
       "name": "Germ Theory & Vaccines",
       "age": 7,
       "discipline": "Biology",
-      "insight_cost": 69,
+      "insight_cost": 130,
       "requires_genius": true,
       "keystone": true,
       "prereqs": [
@@ -1112,7 +1112,7 @@
         "plague_defense": 4,
         "dependent_rate_reduction": 0.25
       },
-      "description": "\u2605 Genius Breakthrough (Wall: 3). Microbiology, pasteurization & vaccines! Unlocks Modern Hospital & Mass Vaccination.",
+      "description": "★ Genius Breakthrough (Wall: 3). Microbiology, pasteurization & vaccines! Unlocks Modern Hospital & Mass Vaccination.",
       "genius_wall": 3
     },
     {
@@ -1120,7 +1120,7 @@
       "name": "Railways & Telegraph",
       "age": 7,
       "discipline": "Engineering",
-      "insight_cost": 66,
+      "insight_cost": 120,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -1141,7 +1141,7 @@
       "name": "Industrial Chemistry",
       "age": 7,
       "discipline": "Biology",
-      "insight_cost": 67,
+      "insight_cost": 125,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -1162,7 +1162,7 @@
       "name": "Hydroelectric Dams",
       "age": 7,
       "discipline": "Engineering",
-      "insight_cost": 69,
+      "insight_cost": 130,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -1183,7 +1183,7 @@
       "name": "Aviation & Combustion",
       "age": 7,
       "discipline": "Engineering",
-      "insight_cost": 67,
+      "insight_cost": 125,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -1204,7 +1204,7 @@
       "name": "Urban Sanitation",
       "age": 7,
       "discipline": "Society",
-      "insight_cost": 62,
+      "insight_cost": 115,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -1224,7 +1224,7 @@
       "name": "Relativity & Nuclear",
       "age": 8,
       "discipline": "Physics",
-      "insight_cost": 83,
+      "insight_cost": 155,
       "requires_genius": true,
       "keystone": true,
       "prereqs": [
@@ -1238,7 +1238,7 @@
         "power_bonus": 6,
         "insight_mult": 0.25
       },
-      "description": "\u2605 Genius Breakthrough (Wall: 4). E=mc\u00b2 and controlled nuclear fission! Unlocks zero-carbon Nuclear Power Plant (adds Nuclear risk).",
+      "description": "★ Genius Breakthrough (Wall: 4). E=mc² and controlled nuclear fission! Unlocks zero-carbon Nuclear Power Plant (adds Nuclear risk).",
       "genius_wall": 3
     },
     {
@@ -1246,7 +1246,7 @@
       "name": "Rocketry & Spaceflight",
       "age": 8,
       "discipline": "Engineering",
-      "insight_cost": 78,
+      "insight_cost": 145,
       "requires_genius": false,
       "keystone": true,
       "prereqs": [
@@ -1267,7 +1267,7 @@
       "name": "Antibiotics & Eradication",
       "age": 8,
       "discipline": "Biology",
-      "insight_cost": 75,
+      "insight_cost": 140,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -1288,7 +1288,7 @@
       "name": "Assistive Technology",
       "age": 8,
       "discipline": "Biology",
-      "insight_cost": 74,
+      "insight_cost": 135,
       "requires_genius": false,
       "keystone": true,
       "prereqs": [
@@ -1303,14 +1303,14 @@
         "dependent_materials": 1,
         "dependent_rate_reduction": 0.2
       },
-      "description": "\u267f Stage 2 Accommodation: Modern prosthetics, hearing aids & accessibility halve Dependent upkeep & add +1 Mat/t each!"
+      "description": "✦ Stage 2 Accommodation: Modern prosthetics, hearing aids & accessibility halve Dependent upkeep & add +1 Mat/t each!"
     },
     {
       "id": "arms_control",
       "name": "Nuclear Arms Control",
       "age": 8,
       "discipline": "Society",
-      "insight_cost": 72,
+      "insight_cost": 135,
       "requires_genius": false,
       "keystone": true,
       "prereqs": [
@@ -1329,7 +1329,7 @@
       "name": "Green Revolution",
       "age": 8,
       "discipline": "Biology",
-      "insight_cost": 75,
+      "insight_cost": 140,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -1350,7 +1350,7 @@
       "name": "Transistors & Mainframes",
       "age": 8,
       "discipline": "Compute",
-      "insight_cost": 80,
+      "insight_cost": 150,
       "requires_genius": true,
       "keystone": false,
       "prereqs": [
@@ -1364,7 +1364,7 @@
         "compute_bonus": 4,
         "insight_mult": 0.2
       },
-      "description": "\u2605 Genius Breakthrough (Wall: 3). Semiconductor switches and stored-program computers. Unlocks Mainframe Center.",
+      "description": "★ Genius Breakthrough (Wall: 3). Semiconductor switches and stored-program computers. Unlocks Mainframe Center.",
       "genius_wall": 3
     },
     {
@@ -1372,7 +1372,7 @@
       "name": "Orbital Satellites",
       "age": 8,
       "discipline": "Engineering",
-      "insight_cost": 77,
+      "insight_cost": 140,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -1393,7 +1393,7 @@
       "name": "Global Internet",
       "age": 9,
       "discipline": "Compute",
-      "insight_cost": 90,
+      "insight_cost": 190,
       "requires_genius": false,
       "keystone": true,
       "prereqs": [
@@ -1415,7 +1415,7 @@
       "name": "Grid-Scale Renewables",
       "age": 9,
       "discipline": "Engineering",
-      "insight_cost": 86,
+      "insight_cost": 180,
       "requires_genius": false,
       "keystone": true,
       "prereqs": [
@@ -1436,7 +1436,7 @@
       "name": "CRISPR & Sequencing",
       "age": 9,
       "discipline": "Biology",
-      "insight_cost": 93,
+      "insight_cost": 195,
       "requires_genius": true,
       "keystone": true,
       "prereqs": [
@@ -1452,7 +1452,7 @@
         "plague_defense": 4,
         "mortality_reduction": 0.3
       },
-      "description": "\u2605 Genius Breakthrough (Wall: 3). Reading and editing the human genome! Unlocks Gene Sequencing Lab & mRNA Countermeasure.",
+      "description": "★ Genius Breakthrough (Wall: 3). Reading and editing the human genome! Unlocks Gene Sequencing Lab & mRNA Countermeasure.",
       "genius_wall": 3
     },
     {
@@ -1460,7 +1460,7 @@
       "name": "Direct Air Capture",
       "age": 9,
       "discipline": "Engineering",
-      "insight_cost": 88,
+      "insight_cost": 185,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -1482,7 +1482,7 @@
       "name": "Zero-Trust Cyber Grid",
       "age": 9,
       "discipline": "Compute",
-      "insight_cost": 86,
+      "insight_cost": 180,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -1502,7 +1502,7 @@
       "name": "Reusable Launchers",
       "age": 9,
       "discipline": "Engineering",
-      "insight_cost": 90,
+      "insight_cost": 190,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -1523,7 +1523,7 @@
       "name": "Neural Accelerators",
       "age": 9,
       "discipline": "Compute",
-      "insight_cost": 94,
+      "insight_cost": 195,
       "requires_genius": true,
       "keystone": false,
       "prereqs": [
@@ -1536,7 +1536,7 @@
         "compute_bonus": 8,
         "insight_mult": 0.25
       },
-      "description": "\u2605 Genius Breakthrough (Wall: 3). Transformer models and wafer-scale AI chips ignite the intelligence explosion.",
+      "description": "★ Genius Breakthrough (Wall: 3). Transformer models and wafer-scale AI chips ignite the intelligence explosion.",
       "genius_wall": 3
     },
     {
@@ -1544,7 +1544,7 @@
       "name": "Vertical Hydroponics",
       "age": 9,
       "discipline": "Biology",
-      "insight_cost": 85,
+      "insight_cost": 180,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -1565,7 +1565,7 @@
       "name": "Nuclear Fusion",
       "age": 10,
       "discipline": "Physics",
-      "insight_cost": 106,
+      "insight_cost": 245,
       "requires_genius": true,
       "keystone": true,
       "prereqs": [
@@ -1579,7 +1579,7 @@
         "power_bonus": 16,
         "climate_cooling": 3
       },
-      "description": "\u2605 Genius Breakthrough (Wall: 4). Sustained star-fire on Earth! +16 Clean Power, -3 Climate Heat/t; unlocks Fusion Tokamak Grid.",
+      "description": "★ Genius Breakthrough (Wall: 4). Sustained star-fire on Earth! +16 Clean Power, -3 Climate Heat/t; unlocks Fusion Tokamak Grid.",
       "genius_wall": 3
     },
     {
@@ -1587,7 +1587,7 @@
       "name": "AI Alignment Theory",
       "age": 10,
       "discipline": "Compute",
-      "insight_cost": 109,
+      "insight_cost": 250,
       "requires_genius": true,
       "keystone": true,
       "prereqs": [
@@ -1602,7 +1602,7 @@
         "alignment_bonus": 10,
         "agi_defense": 4
       },
-      "description": "\u2605 Genius Breakthrough (Wall: 4). Provable mechanistic interpretability & human value alignment! Unlocks AI Safety Institute & Value-Lock.",
+      "description": "★ Genius Breakthrough (Wall: 4). Provable mechanistic interpretability & human value alignment! Unlocks AI Safety Institute & Value-Lock.",
       "genius_wall": 3
     },
     {
@@ -1610,7 +1610,7 @@
       "name": "Exascale AGI Clusters",
       "age": 10,
       "discipline": "Compute",
-      "insight_cost": 102,
+      "insight_cost": 235,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -1623,14 +1623,14 @@
         "compute_bonus": 10,
         "insight_mult": 0.35
       },
-      "description": "Planetary superintelligence clusters accelerate science exponentially\u2014keep Alignment ahead! Unlocks Hyper-Compute Cluster."
+      "description": "Planetary superintelligence clusters accelerate science exponentially—keep Alignment ahead! Unlocks Hyper-Compute Cluster."
     },
     {
       "id": "genomics_longevity",
       "name": "Longevity & Synthetic Bio",
       "age": 10,
       "discipline": "Biology",
-      "insight_cost": 101,
+      "insight_cost": 230,
       "requires_genius": true,
       "keystone": true,
       "prereqs": [
@@ -1644,7 +1644,7 @@
         "mortality_reduction": 0.4,
         "plague_defense": 5
       },
-      "description": "\u2605 Genius Breakthrough (Wall: 3). Cellular rejuvenation & mirror-pathogen firewalls! +25% EP; unlocks Biotech Longevity Lab.",
+      "description": "★ Genius Breakthrough (Wall: 3). Cellular rejuvenation & mirror-pathogen firewalls! +25% EP; unlocks Biotech Longevity Lab.",
       "genius_wall": 3
     },
     {
@@ -1652,7 +1652,7 @@
       "name": "Molecular Nanotech",
       "age": 10,
       "discipline": "Engineering",
-      "insight_cost": 104,
+      "insight_cost": 240,
       "requires_genius": true,
       "keystone": false,
       "prereqs": [
@@ -1667,7 +1667,7 @@
         "passive_materials": 18,
         "nanite_defense": 4
       },
-      "description": "\u2605 Genius Breakthrough (Wall: 3). Atomically precise manufacturing! +18 Mat/t; unlocks Nanofabricator & EMP Kill-Switch Mesh.",
+      "description": "★ Genius Breakthrough (Wall: 3). Atomically precise manufacturing! +18 Mat/t; unlocks Nanofabricator & EMP Kill-Switch Mesh.",
       "genius_wall": 3
     },
     {
@@ -1675,7 +1675,7 @@
       "name": "Neural Accessibility",
       "age": 10,
       "discipline": "Society",
-      "insight_cost": 98,
+      "insight_cost": 225,
       "requires_genius": false,
       "keystone": true,
       "prereqs": [
@@ -1691,14 +1691,14 @@
         "dependent_materials": 1,
         "genius_chance": 0.22
       },
-      "description": "\u267f Stage 3 Peak Accommodation: Non-invasive neural interfaces empower EVERY Dependent (+3 Insight, +2 Mat/t & +22% Genius chance!)."
+      "description": "✦ Stage 3 Peak Accommodation: Non-invasive neural interfaces empower EVERY Dependent (+3 Insight, +2 Mat/t & +22% Genius chance!)."
     },
     {
       "id": "sealed_arcologies",
       "name": "Planetary Arcologies",
       "age": 10,
       "discipline": "Engineering",
-      "insight_cost": 99,
+      "insight_cost": 230,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -1719,7 +1719,7 @@
       "name": "Quantum Networks",
       "age": 10,
       "discipline": "Compute",
-      "insight_cost": 99,
+      "insight_cost": 230,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -1739,7 +1739,7 @@
       "name": "Orbital Space Elevator",
       "age": 11,
       "discipline": "Engineering",
-      "insight_cost": 118,
+      "insight_cost": 295,
       "requires_genius": false,
       "keystone": true,
       "prereqs": [
@@ -1760,7 +1760,7 @@
       "name": "Lunar & Asteroid Mining",
       "age": 11,
       "discipline": "Engineering",
-      "insight_cost": 115,
+      "insight_cost": 290,
       "requires_genius": false,
       "keystone": true,
       "prereqs": [
@@ -1781,7 +1781,7 @@
       "name": "Orbital Solar Ring",
       "age": 11,
       "discipline": "Physics",
-      "insight_cost": 117,
+      "insight_cost": 290,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -1802,7 +1802,7 @@
       "name": "Planetary Defense Grid",
       "age": 11,
       "discipline": "Physics",
-      "insight_cost": 120,
+      "insight_cost": 300,
       "requires_genius": true,
       "keystone": true,
       "prereqs": [
@@ -1818,7 +1818,7 @@
         "cosmic_defense": 3,
         "horizon_clarity": 0.5
       },
-      "description": "\u2605 Genius Breakthrough (Wall: 3). Megawatt orbital laser arrays vaporize extinction-class impactors. Unlocks Orbital Defense Laser.",
+      "description": "★ Genius Breakthrough (Wall: 3). Megawatt orbital laser arrays vaporize extinction-class impactors. Unlocks Orbital Defense Laser.",
       "genius_wall": 3
     },
     {
@@ -1826,7 +1826,7 @@
       "name": "Antimatter Synthesis",
       "age": 11,
       "discipline": "Physics",
-      "insight_cost": 126,
+      "insight_cost": 315,
       "requires_genius": true,
       "keystone": false,
       "prereqs": [
@@ -1840,7 +1840,7 @@
         "power_bonus": 32,
         "insight_mult": 0.3
       },
-      "description": "\u2605 Genius Breakthrough (Wall: 4). Magnetic Penning traps store pure matter-antimatter fuel. Unlocks Antimatter Collider.",
+      "description": "★ Genius Breakthrough (Wall: 4). Magnetic Penning traps store pure matter-antimatter fuel. Unlocks Antimatter Collider.",
       "genius_wall": 3
     },
     {
@@ -1848,7 +1848,7 @@
       "name": "Planetary Terraforming",
       "age": 11,
       "discipline": "Biology",
-      "insight_cost": 114,
+      "insight_cost": 285,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -1870,7 +1870,7 @@
       "name": "Solar System Mesh",
       "age": 11,
       "discipline": "Compute",
-      "insight_cost": 117,
+      "insight_cost": 290,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -1892,7 +1892,7 @@
       "name": "Deep-Space Interferometry",
       "age": 11,
       "discipline": "Physics",
-      "insight_cost": 118,
+      "insight_cost": 295,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -1912,7 +1912,7 @@
       "name": "Dyson Swarm",
       "age": 12,
       "discipline": "Engineering",
-      "insight_cost": 132,
+      "insight_cost": 370,
       "requires_genius": false,
       "keystone": true,
       "prereqs": [
@@ -1932,7 +1932,7 @@
       "name": "Consciousness Upload",
       "age": 12,
       "discipline": "Biology",
-      "insight_cost": 134,
+      "insight_cost": 375,
       "requires_genius": true,
       "keystone": true,
       "prereqs": [
@@ -1947,7 +1947,7 @@
         "compute_bonus": 16,
         "alignment_bonus": 16
       },
-      "description": "\u2605 Genius Breakthrough (Wall: 3). Post-biological humanity requires 0 Food upkeep & unlocks Megaproject 2/3: Matrioshka Orbital Brain!",
+      "description": "★ Genius Breakthrough (Wall: 3). Post-biological humanity requires 0 Food upkeep & unlocks Megaproject 2/3: Matrioshka Orbital Brain!",
       "genius_wall": 3
     },
     {
@@ -1955,7 +1955,7 @@
       "name": "Quantum Gravity",
       "age": 12,
       "discipline": "Physics",
-      "insight_cost": 144,
+      "insight_cost": 405,
       "requires_genius": true,
       "keystone": true,
       "prereqs": [
@@ -1969,7 +1969,7 @@
         "insight_mult": 0.6,
         "cosmic_defense": 4
       },
-      "description": "\u2605 Genius Breakthrough (Wall: 4). Unifying General Relativity and Quantum Field Theory! Unlocks Relativistic Shield Array.",
+      "description": "★ Genius Breakthrough (Wall: 4). Unifying General Relativity and Quantum Field Theory! Unlocks Relativistic Shield Array.",
       "genius_wall": 3
     },
     {
@@ -1977,7 +1977,7 @@
       "name": "Vacuum Stabilization",
       "age": 12,
       "discipline": "Physics",
-      "insight_cost": 139,
+      "insight_cost": 390,
       "requires_genius": true,
       "keystone": false,
       "prereqs": [
@@ -1989,7 +1989,7 @@
       "effects": {
         "cosmic_defense": 5
       },
-      "description": "\u2605 Genius Breakthrough (Wall: 3). Anchoring the local Higgs potential! Unlocks Higgs Vacuum Anchor vs False Vacuum Decay.",
+      "description": "★ Genius Breakthrough (Wall: 3). Anchoring the local Higgs potential! Unlocks Higgs Vacuum Anchor vs False Vacuum Decay.",
       "genius_wall": 3
     },
     {
@@ -1997,7 +1997,7 @@
       "name": "Star-Lifting Forge",
       "age": 12,
       "discipline": "Engineering",
-      "insight_cost": 136,
+      "insight_cost": 380,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -2018,7 +2018,7 @@
       "name": "Dimensional Manifold",
       "age": 12,
       "discipline": "Math",
-      "insight_cost": 156,
+      "insight_cost": 435,
       "requires_genius": true,
       "keystone": true,
       "prereqs": [
@@ -2032,7 +2032,7 @@
       "effects": {
         "insight_mult": 0.5
       },
-      "description": "\u2605 Genius Breakthrough (Wall: 4). Mathematical blueprint for stepping beyond 3D spacetime! Unlocks Final Megaproject 3/3: Transcendence Conduit!",
+      "description": "★ Genius Breakthrough (Wall: 4). Mathematical blueprint for stepping beyond 3D spacetime! Unlocks Final Megaproject 3/3: Transcendence Conduit!",
       "genius_wall": 3
     },
     {
@@ -2074,7 +2074,7 @@
         "horizon_clarity": 0.2,
         "golden_age_rate": 0.15
       },
-      "description": "\u2605 Genius Breakthrough (Wall: 2). Standing stone solstice rings track eclipses & seasonal floods. Unlocks Stone Circle.",
+      "description": "★ Genius Breakthrough (Wall: 2). Standing stone solstice rings track eclipses & seasonal floods. Unlocks Stone Circle.",
       "genius_wall": 2
     },
     {
@@ -2264,7 +2264,7 @@
         "insight_mult": 0.15,
         "horizon_clarity": 0.2
       },
-      "description": "\u2605 Genius Breakthrough (Wall: 2). Bronze epicyclic gear trains predict eclipses to the hour. Unlocks Mechanical Orrery.",
+      "description": "★ Genius Breakthrough (Wall: 2). Bronze epicyclic gear trains predict eclipses to the hour. Unlocks Mechanical Orrery.",
       "genius_wall": 2
     },
     {
@@ -2336,7 +2336,7 @@
       "name": "Blast Furnace & Cast Iron",
       "age": 5,
       "discipline": "Engineering",
-      "insight_cost": 43,
+      "insight_cost": 60,
       "requires_genius": false,
       "keystone": true,
       "prereqs": [
@@ -2357,7 +2357,7 @@
       "name": "Escapement Tower Clocks",
       "age": 5,
       "discipline": "Math",
-      "insight_cost": 45,
+      "insight_cost": 65,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -2378,7 +2378,7 @@
       "name": "Spectacles & Optics",
       "age": 5,
       "discipline": "Physics",
-      "insight_cost": 43,
+      "insight_cost": 60,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -2398,7 +2398,7 @@
       "name": "Double-Entry Bookkeeping",
       "age": 5,
       "discipline": "Society",
-      "insight_cost": 42,
+      "insight_cost": 60,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -2419,7 +2419,7 @@
       "name": "Horse Collar & Heavy Plow",
       "age": 5,
       "discipline": "Biology",
-      "insight_cost": 40,
+      "insight_cost": 60,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -2439,7 +2439,7 @@
       "name": "Scriptoria & Law Faculties",
       "age": 5,
       "discipline": "Society",
-      "insight_cost": 42,
+      "insight_cost": 60,
       "requires_genius": false,
       "keystone": true,
       "prereqs": [
@@ -2460,7 +2460,7 @@
       "name": "Marine Chronometer",
       "age": 6,
       "discipline": "Engineering",
-      "insight_cost": 51,
+      "insight_cost": 85,
       "requires_genius": false,
       "keystone": true,
       "prereqs": [
@@ -2481,7 +2481,7 @@
       "name": "Seed Drill & Crop Rotation",
       "age": 6,
       "discipline": "Biology",
-      "insight_cost": 48,
+      "insight_cost": 80,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -2502,7 +2502,7 @@
       "name": "Precision Screw Lathe",
       "age": 6,
       "discipline": "Engineering",
-      "insight_cost": 50,
+      "insight_cost": 80,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -2523,7 +2523,7 @@
       "name": "Mercator Global Atlases",
       "age": 6,
       "discipline": "Math",
-      "insight_cost": 48,
+      "insight_cost": 80,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -2544,7 +2544,7 @@
       "name": "Enlightenment & Civic Rights",
       "age": 6,
       "discipline": "Society",
-      "insight_cost": 53,
+      "insight_cost": 85,
       "requires_genius": true,
       "keystone": true,
       "prereqs": [
@@ -2559,7 +2559,7 @@
         "genius_chance": 0.18,
         "ep_bonus_mult": 0.1
       },
-      "description": "\u2605 Genius Breakthrough (Wall: 3). Constitutional freedom of inquiry ignites a flood of polymaths. Unlocks Age of Reason.",
+      "description": "★ Genius Breakthrough (Wall: 3). Constitutional freedom of inquiry ignites a flood of polymaths. Unlocks Age of Reason.",
       "genius_wall": 3
     },
     {
@@ -2567,7 +2567,7 @@
       "name": "Smallpox Inoculation",
       "age": 6,
       "discipline": "Biology",
-      "insight_cost": 50,
+      "insight_cost": 80,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -2588,7 +2588,7 @@
       "name": "Submarine Telegraph Cables",
       "age": 7,
       "discipline": "Engineering",
-      "insight_cost": 58,
+      "insight_cost": 105,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -2610,7 +2610,7 @@
       "name": "Thermodynamics & Maxwell",
       "age": 7,
       "discipline": "Physics",
-      "insight_cost": 66,
+      "insight_cost": 120,
       "requires_genius": true,
       "keystone": true,
       "prereqs": [
@@ -2624,7 +2624,7 @@
         "insight_mult": 0.25,
         "power_bonus": 4
       },
-      "description": "\u2605 Genius Breakthrough (Wall: 3). Unifying electricity, magnetism, and heat unlocks modern physics! +4 Power & +25% Ins.",
+      "description": "★ Genius Breakthrough (Wall: 3). Unifying electricity, magnetism, and heat unlocks modern physics! +4 Power & +25% Ins.",
       "genius_wall": 3
     },
     {
@@ -2632,7 +2632,7 @@
       "name": "Anesthesia & Antisepsis",
       "age": 7,
       "discipline": "Biology",
-      "insight_cost": 59,
+      "insight_cost": 110,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -2654,7 +2654,7 @@
       "name": "Public Education & Labor Act",
       "age": 7,
       "discipline": "Society",
-      "insight_cost": 59,
+      "insight_cost": 110,
       "requires_genius": false,
       "keystone": true,
       "prereqs": [
@@ -2676,7 +2676,7 @@
       "name": "High-Pressure Turbines",
       "age": 7,
       "discipline": "Engineering",
-      "insight_cost": 61,
+      "insight_cost": 115,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -2697,7 +2697,7 @@
       "name": "Photography & Radio Waves",
       "age": 7,
       "discipline": "Physics",
-      "insight_cost": 59,
+      "insight_cost": 110,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -2717,7 +2717,7 @@
       "name": "Organic Chemistry & Dyes",
       "age": 7,
       "discipline": "Biology",
-      "insight_cost": 62,
+      "insight_cost": 115,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -2738,7 +2738,7 @@
       "name": "Interchangeable Assembly Line",
       "age": 7,
       "discipline": "Engineering",
-      "insight_cost": 64,
+      "insight_cost": 120,
       "requires_genius": false,
       "keystone": true,
       "prereqs": [
@@ -2759,7 +2759,7 @@
       "name": "Mass-Produced Penicillin",
       "age": 8,
       "discipline": "Biology",
-      "insight_cost": 67,
+      "insight_cost": 125,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -2779,7 +2779,7 @@
       "name": "DNA Double Helix Discovery",
       "age": 8,
       "discipline": "Biology",
-      "insight_cost": 77,
+      "insight_cost": 140,
       "requires_genius": true,
       "keystone": true,
       "prereqs": [
@@ -2794,7 +2794,7 @@
         "genius_chance": 0.2,
         "ep_bonus_mult": 0.15
       },
-      "description": "\u2605 Genius Breakthrough (Wall: 3). Decoding the molecule of heredity revolutionizes medicine & meta-evolution! +15% Run EP.",
+      "description": "★ Genius Breakthrough (Wall: 3). Decoding the molecule of heredity revolutionizes medicine & meta-evolution! +15% Run EP.",
       "genius_wall": 3
     },
     {
@@ -2802,7 +2802,7 @@
       "name": "Jet Airliners & Logistics",
       "age": 8,
       "discipline": "Engineering",
-      "insight_cost": 69,
+      "insight_cost": 130,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -2823,7 +2823,7 @@
       "name": "Silicon Transistors & ICs",
       "age": 8,
       "discipline": "Compute",
-      "insight_cost": 74,
+      "insight_cost": 135,
       "requires_genius": false,
       "keystone": true,
       "prereqs": [
@@ -2843,7 +2843,7 @@
       "name": "Global Vaccine Eradication",
       "age": 8,
       "discipline": "Society",
-      "insight_cost": 69,
+      "insight_cost": 130,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -2865,7 +2865,7 @@
       "name": "Doppler & Space Weather Grid",
       "age": 8,
       "discipline": "Physics",
-      "insight_cost": 70,
+      "insight_cost": 130,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -2886,7 +2886,7 @@
       "name": "Lunar Crewed Landing",
       "age": 8,
       "discipline": "Physics",
-      "insight_cost": 78,
+      "insight_cost": 145,
       "requires_genius": true,
       "keystone": true,
       "prereqs": [
@@ -2901,7 +2901,7 @@
         "asteroid_defense": 2,
         "ep_bonus_mult": 0.15
       },
-      "description": "\u2605 Genius Breakthrough (Wall: 3). Footprints on the Sea of Tranquility unite humanity beneath one sky! Unlocks Lunar Mission.",
+      "description": "★ Genius Breakthrough (Wall: 3). Footprints on the Sea of Tranquility unite humanity beneath one sky! Unlocks Lunar Mission.",
       "genius_wall": 3
     },
     {
@@ -2909,7 +2909,7 @@
       "name": "Clean Water & Ozone Protocol",
       "age": 8,
       "discipline": "Society",
-      "insight_cost": 70,
+      "insight_cost": 130,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -2930,7 +2930,7 @@
       "name": "Subsea Fiber-Optic Web",
       "age": 9,
       "discipline": "Compute",
-      "insight_cost": 78,
+      "insight_cost": 165,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -2951,7 +2951,7 @@
       "name": "Earth Observation & GPS Mesh",
       "age": 9,
       "discipline": "Physics",
-      "insight_cost": 80,
+      "insight_cost": 170,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -2972,7 +2972,7 @@
       "name": "Grid-Scale Lithium & HVDC",
       "age": 9,
       "discipline": "Engineering",
-      "insight_cost": 82,
+      "insight_cost": 170,
       "requires_genius": false,
       "keystone": true,
       "prereqs": [
@@ -2992,7 +2992,7 @@
       "name": "Programmable mRNA Medicine",
       "age": 9,
       "discipline": "Biology",
-      "insight_cost": 83,
+      "insight_cost": 175,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -3012,7 +3012,7 @@
       "name": "Open-Access Research Commons",
       "age": 9,
       "discipline": "Society",
-      "insight_cost": 80,
+      "insight_cost": 170,
       "requires_genius": false,
       "keystone": true,
       "prereqs": [
@@ -3035,7 +3035,7 @@
       "name": "Autonomous Robotics & Logistics",
       "age": 9,
       "discipline": "Engineering",
-      "insight_cost": 85,
+      "insight_cost": 180,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -3056,7 +3056,7 @@
       "name": "Post-Quantum Cryptography",
       "age": 9,
       "discipline": "Compute",
-      "insight_cost": 85,
+      "insight_cost": 180,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -3077,7 +3077,7 @@
       "name": "Solar Desalination & Algae",
       "age": 9,
       "discipline": "Biology",
-      "insight_cost": 82,
+      "insight_cost": 170,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -3098,7 +3098,7 @@
       "name": "Ambient Superconductors",
       "age": 10,
       "discipline": "Physics",
-      "insight_cost": 94,
+      "insight_cost": 215,
       "requires_genius": false,
       "keystone": true,
       "prereqs": [
@@ -3119,7 +3119,7 @@
       "name": "Fault-Tolerant Quantum Grid",
       "age": 10,
       "discipline": "Compute",
-      "insight_cost": 102,
+      "insight_cost": 235,
       "requires_genius": true,
       "keystone": true,
       "prereqs": [
@@ -3133,7 +3133,7 @@
         "compute_bonus": 10,
         "insight_mult": 0.35
       },
-      "description": "\u2605 Genius Breakthrough (Wall: 3). Millions of logical qubits solve protein folding, fusion plasma, and materials! Unlocks Quantum Core.",
+      "description": "★ Genius Breakthrough (Wall: 3). Millions of logical qubits solve protein folding, fusion plasma, and materials! Unlocks Quantum Core.",
       "genius_wall": 3
     },
     {
@@ -3141,7 +3141,7 @@
       "name": "Mechanistic Interpretability",
       "age": 10,
       "discipline": "Compute",
-      "insight_cost": 98,
+      "insight_cost": 225,
       "requires_genius": false,
       "keystone": true,
       "prereqs": [
@@ -3162,7 +3162,7 @@
       "name": "Formal Alignment Verification",
       "age": 10,
       "discipline": "Math",
-      "insight_cost": 99,
+      "insight_cost": 230,
       "requires_genius": true,
       "keystone": false,
       "prereqs": [
@@ -3175,7 +3175,7 @@
         "alignment_bonus": 12,
         "agi_defense": 4
       },
-      "description": "\u2605 Genius Breakthrough (Wall: 3). Machine-checked mathematical bounds guarantee corrigible superintelligence!",
+      "description": "★ Genius Breakthrough (Wall: 3). Machine-checked mathematical bounds guarantee corrigible superintelligence!",
       "genius_wall": 3
     },
     {
@@ -3183,7 +3183,7 @@
       "name": "Synthetic Photosynthesis",
       "age": 10,
       "discipline": "Biology",
-      "insight_cost": 94,
+      "insight_cost": 215,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -3204,7 +3204,7 @@
       "name": "Programmable Smart Matter",
       "age": 10,
       "discipline": "Engineering",
-      "insight_cost": 98,
+      "insight_cost": 225,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -3225,7 +3225,7 @@
       "name": "Planetary Climate Thermostat",
       "age": 10,
       "discipline": "Physics",
-      "insight_cost": 93,
+      "insight_cost": 215,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -3246,7 +3246,7 @@
       "name": "Non-Invasive Connectomics",
       "age": 10,
       "discipline": "Biology",
-      "insight_cost": 101,
+      "insight_cost": 230,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -3268,7 +3268,7 @@
       "name": "Orbital Closed Biospheres",
       "age": 11,
       "discipline": "Biology",
-      "insight_cost": 106,
+      "insight_cost": 265,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -3289,7 +3289,7 @@
       "name": "Martian Domed Colonies",
       "age": 11,
       "discipline": "Engineering",
-      "insight_cost": 109,
+      "insight_cost": 270,
       "requires_genius": false,
       "keystone": true,
       "prereqs": [
@@ -3311,7 +3311,7 @@
       "name": "Venusian Cloud Aerostats",
       "age": 11,
       "discipline": "Physics",
-      "insight_cost": 107,
+      "insight_cost": 270,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -3332,7 +3332,7 @@
       "name": "Kuiper Belt Ice Harvesters",
       "age": 11,
       "discipline": "Engineering",
-      "insight_cost": 109,
+      "insight_cost": 270,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -3353,7 +3353,7 @@
       "name": "Magnetic Carrington Shield",
       "age": 11,
       "discipline": "Physics",
-      "insight_cost": 110,
+      "insight_cost": 275,
       "requires_genius": false,
       "keystone": true,
       "prereqs": [
@@ -3375,7 +3375,7 @@
       "name": "Von Neumann Mining Swarms",
       "age": 11,
       "discipline": "Compute",
-      "insight_cost": 114,
+      "insight_cost": 285,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -3396,7 +3396,7 @@
       "name": "D-He3 Fusion Torch Drives",
       "age": 11,
       "discipline": "Physics",
-      "insight_cost": 117,
+      "insight_cost": 290,
       "requires_genius": true,
       "keystone": true,
       "prereqs": [
@@ -3411,7 +3411,7 @@
         "trade_bonus": 8,
         "cosmic_defense": 2
       },
-      "description": "\u2605 Genius Breakthrough (Wall: 3). Continuous 1-g fusion drives shrink the Solar System to days! +1 AP/turn!",
+      "description": "★ Genius Breakthrough (Wall: 3). Continuous 1-g fusion drives shrink the Solar System to days! +1 AP/turn!",
       "genius_wall": 3
     },
     {
@@ -3419,7 +3419,7 @@
       "name": "Geostationary Orbital Ring",
       "age": 11,
       "discipline": "Engineering",
-      "insight_cost": 118,
+      "insight_cost": 295,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -3441,7 +3441,7 @@
       "name": "Mercury Swarm Disassembly",
       "age": 12,
       "discipline": "Engineering",
-      "insight_cost": 126,
+      "insight_cost": 355,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -3461,7 +3461,7 @@
       "name": "Femtotechnology & Nuclear Lattices",
       "age": 12,
       "discipline": "Physics",
-      "insight_cost": 134,
+      "insight_cost": 375,
       "requires_genius": true,
       "keystone": false,
       "prereqs": [
@@ -3475,7 +3475,7 @@
         "materials_mult": 0.55,
         "cosmic_defense": 4
       },
-      "description": "\u2605 Genius Breakthrough (Wall: 3). Sculpting bound nucleons crafts indestructible degenerate-matter hulls!",
+      "description": "★ Genius Breakthrough (Wall: 3). Sculpting bound nucleons crafts indestructible degenerate-matter hulls!",
       "genius_wall": 3
     },
     {
@@ -3483,7 +3483,7 @@
       "name": "Casimir Vacuum Energy",
       "age": 12,
       "discipline": "Physics",
-      "insight_cost": 132,
+      "insight_cost": 370,
       "requires_genius": false,
       "keystone": true,
       "prereqs": [
@@ -3504,7 +3504,7 @@
       "name": "Entangled Qubit Cosmology",
       "age": 12,
       "discipline": "Compute",
-      "insight_cost": 130,
+      "insight_cost": 365,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -3526,7 +3526,7 @@
       "name": "Kugelblitz Penrose Engine",
       "age": 12,
       "discipline": "Physics",
-      "insight_cost": 138,
+      "insight_cost": 385,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -3547,7 +3547,7 @@
       "name": "Spacetime Metric Engineering",
       "age": 12,
       "discipline": "Math",
-      "insight_cost": 142,
+      "insight_cost": 400,
       "requires_genius": true,
       "keystone": true,
       "prereqs": [
@@ -3562,7 +3562,7 @@
         "golden_age_rate": 0.5,
         "ep_bonus_mult": 0.25
       },
-      "description": "\u2605 Genius Breakthrough (Wall: 3). Local curvature engineering folds higher dimensions open for Ascension!",
+      "description": "★ Genius Breakthrough (Wall: 3). Local curvature engineering folds higher dimensions open for Ascension!",
       "genius_wall": 3
     },
     {
@@ -3570,7 +3570,7 @@
       "name": "Omega Point Synthesis",
       "age": 12,
       "discipline": "Society",
-      "insight_cost": 131,
+      "insight_cost": 365,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -3591,7 +3591,7 @@
       "name": "Cosmic Archive & Seed Vault",
       "age": 12,
       "discipline": "Biology",
-      "insight_cost": 128,
+      "insight_cost": 360,
       "requires_genius": false,
       "keystone": false,
       "prereqs": [
@@ -3712,7 +3712,7 @@
       "Math": [
         "Al-Khwarizmi",
         "Fibonacci",
-        "Ren\u00e9 Descartes",
+        "René Descartes",
         "Leonhard Euler",
         "Sophie Germain"
       ],
@@ -3783,7 +3783,7 @@
       ],
       "Biology": [
         "Jennifer Doudna",
-        "Katalin Karik\u00f3",
+        "Katalin Karikó",
         "Dr. Amara Okafor",
         "Dr. Lin Wei",
         "Dr. Sofia Rossi"

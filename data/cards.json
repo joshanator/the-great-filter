@@ -594,7 +594,7 @@
       "risk": {
         "soc": -1
       },
-      "description": "Burns on build. Evolves Storyteller Circle. +5 Insight, +2 Mat, converts -1 idle Normal \u2192 +1 Specialist/t!"
+      "description": "Burns on build. Evolves Storyteller Circle. +5 Insight, +2 Mat, converts -1 idle Normal → +1 Specialist/t!"
     },
     {
       "id": "herb_apothecary",
@@ -1339,7 +1339,7 @@
       "stackable": true,
       "mesh_type": "library",
       "risk": {},
-      "description": "1 Specialist: +14 Insight, converts -1 idle Normal \u2192 +1 Specialist/t, +20% Genius!",
+      "description": "1 Specialist: +14 Insight, converts -1 idle Normal → +1 Specialist/t, +20% Genius!",
       "unlock_tech": "philosophy_logic",
       "specialist_convert_per_turn": 1,
       "genius_chance_bonus": 0.2
@@ -2291,7 +2291,8 @@
       "power_demand": 3,
       "draw_per_turn": 1,
       "max_hand_size_bonus": 1,
-      "genius_chance_bonus": 0.3
+      "genius_chance_bonus": 0.3,
+      "specialist_convert_per_turn": 1
     },
     {
       "id": "rail_depot",
@@ -2709,10 +2710,11 @@
       "stackable": true,
       "mesh_type": "datacenter",
       "risk": {},
-      "description": "Uses 4 Power. +6 Compute & +32 Insight!",
+      "description": "Uses 4 Power. +6 Compute & +32 Insight, +1 Spec/t!",
       "unlock_tech": "early_computers",
       "power_demand": 4,
-      "compute_output": 6
+      "compute_output": 6,
+      "specialist_convert_per_turn": 1
     },
     {
       "id": "satellite_uplink",
@@ -2843,13 +2845,14 @@
       "stackable": true,
       "mesh_type": "datacenter",
       "risk": {},
-      "description": "Uses 4 Power. +8 Compute, +4 AI Alignment, Trade Node, +1 Draw/t!",
+      "description": "Uses 4 Power. +8 Compute, +4 AI Alignment, Trade Node, +1 Draw/t, +1 Spec/t!",
       "unlock_tech": "transistors_internet",
       "power_demand": 4,
       "compute_output": 8,
       "alignment_output": 4,
       "trade_node": true,
-      "draw_per_turn": 1
+      "draw_per_turn": 1,
+      "specialist_convert_per_turn": 1
     },
     {
       "id": "solar_farm",
@@ -3359,7 +3362,7 @@
       "stackable": true,
       "mesh_type": "arcology",
       "risk": {},
-      "description": "Passive. Evolves Stone Shelter. +48 Food, +10 Housing, +60 Storage, Disaster Shield!",
+      "description": "Passive. Evolves Stone Shelter. +48 Food, +10 Housing, +60 Storage, Disaster Shield, +1 Spec/t!",
       "unlock_tech": "sealed_arcologies",
       "evolves_from": "stone_shelter",
       "housing_cap": 10,
@@ -3369,7 +3372,8 @@
         "climate_tipping": 3,
         "nuclear_winter": 3,
         "chicxulub_impact": 2
-      }
+      },
+      "specialist_convert_per_turn": 1
     },
     {
       "id": "biotech_center",
@@ -3483,12 +3487,13 @@
       "stackable": true,
       "mesh_type": "ai_safety",
       "risk": {},
-      "description": "Uses 3 Power. +8 Alignment, +1 Max Hand/Lv, +30% Genius chance!",
+      "description": "Uses 3 Power. +8 Alignment, +1 Max Hand/Lv, +30% Genius chance, +1 Spec/t!",
       "unlock_tech": "neural_accessibility",
       "power_demand": 3,
       "alignment_output": 8,
       "max_hand_size_bonus": 1,
-      "genius_chance_bonus": 0.3
+      "genius_chance_bonus": 0.3,
+      "specialist_convert_per_turn": 1
     },
     {
       "id": "value_lock_protocol",
@@ -3969,7 +3974,7 @@
       "stackable": false,
       "mesh_type": "dyson",
       "risk": {},
-      "description": "\u2605 TRANSCENDENCE MEGAPROJECT 1/3! +60 Power, +48 Mat, +50 Insight. Required for Post-Human Victory!",
+      "description": "★ TRANSCENDENCE MEGAPROJECT 1/3! +60 Power, +48 Mat, +50 Insight. Required for Post-Human Victory!",
       "unlock_tech": "dyson_engineering",
       "power_output": 60,
       "megaproject_id": "dyson_swarm"
@@ -4007,7 +4012,7 @@
       "stackable": false,
       "mesh_type": "matrioshka",
       "risk": {},
-      "description": "\u2605 TRANSCENDENCE MEGAPROJECT 2/3! +95 Insight, +28 Aligned Compute. Required for Post-Human Victory!",
+      "description": "★ TRANSCENDENCE MEGAPROJECT 2/3! +95 Insight, +28 Aligned Compute. Required for Post-Human Victory!",
       "unlock_tech": "consciousness_uploading",
       "power_demand": 12,
       "compute_output": 28,
@@ -4049,7 +4054,7 @@
       "risk": {
         "cos": 2
       },
-      "description": "\u2605 FINAL MEGAPROJECT 3/3! Build alongside Dyson Swarm & Matrioshka Brain to TRANSCEND THIS DIMENSION & WIN!",
+      "description": "★ FINAL MEGAPROJECT 3/3! Build alongside Dyson Swarm & Matrioshka Brain to TRANSCEND THIS DIMENSION & WIN!",
       "unlock_tech": "dimensional_manifold",
       "power_demand": 18,
       "megaproject_id": "transcendence_conduit"
@@ -4491,10 +4496,11 @@
         "insight": 6
       },
       "mesh_type": "ziggurat",
-      "description": "Civic drama and assembly unite the polis. +5 Housing, +6 Ins, +15% Genius chance.",
+      "description": "Civic drama and assembly unite the polis. +5 Housing, +6 Ins, +15% Genius chance, +1 Spec/t.",
       "unlock_tech": "roman_concrete",
       "housing": 5,
-      "genius_chance_bonus": 0.15
+      "genius_chance_bonus": 0.15,
+      "specialist_convert_per_turn": 1
     },
     {
       "id": "imperial_mint",
@@ -5340,10 +5346,11 @@
         "insight": 14
       },
       "mesh_type": "tower",
-      "description": "National radio broadcasts rally society! +14 Ins, +1 Hand Size, 1 Power demand.",
+      "description": "National radio broadcasts rally society! +14 Ins, +1 Hand Size, 1 Power demand, +1 Spec/t.",
       "unlock_tech": "photography_cinematography",
       "power_demand": 1,
-      "hand_size_bonus": 1
+      "hand_size_bonus": 1,
+      "specialist_convert_per_turn": 1
     },
     {
       "id": "chemical_works",
@@ -5651,13 +5658,14 @@
         "food": 10
       },
       "mesh_type": "observatory",
-      "description": "Satellite meteorology saves harvests & cities! +16 Ins, +10 Food, +2 Asteroid Def.",
+      "description": "Satellite meteorology saves harvests & cities! +16 Ins, +10 Food, +2 Asteroid Def, +1 Spec/t.",
       "unlock_tech": "global_weather_radar",
       "power_demand": 2,
       "threat_defense": {
         "chicxulub_impact": 2,
         "ozone_collapse": 3
-      }
+      },
+      "specialist_convert_per_turn": 1
     },
     {
       "id": "lunar_mission",
@@ -5788,11 +5796,12 @@
         "materials": 12
       },
       "mesh_type": "datacenter",
-      "description": "Intercontinental laser cables! Trade Node, +10 Compute, +22 Ins (2 Power demand).",
+      "description": "Intercontinental laser cables! Trade Node, +10 Compute, +22 Ins (2 Power demand), +1 Spec/t.",
       "unlock_tech": "fiber_optic_backbone",
       "power_demand": 2,
       "compute_output": 10,
-      "trade_node": true
+      "trade_node": true,
+      "specialist_convert_per_turn": 1
     },
     {
       "id": "planetary_telemetry",
@@ -6049,7 +6058,7 @@
         "draw": 3,
         "ap_gain": 2
       },
-      "description": "RELIC (0 AP): 'LO' \u2014 the two letters that wired the planet! +48 Insight, Draw 3, +2 AP!"
+      "description": "RELIC (0 AP): 'LO' — the two letters that wired the planet! +48 Insight, Draw 3, +2 AP!"
     },
     {
       "id": "relic_crispr_key",
@@ -6419,14 +6428,15 @@
         "insight": 25
       },
       "mesh_type": "arcology",
-      "description": "Rotating space biosphere! +75 Food, +25 Ins, +18 Housing, +4 Cosmic Def (4 Power).",
+      "description": "Rotating space biosphere! +75 Food, +25 Ins, +18 Housing, +4 Cosmic Def (4 Power), +1 Spec/t.",
       "unlock_tech": "closed_loop_biospheres",
       "housing": 18,
       "power_demand": 4,
       "threat_defense": {
         "kessler_cascade": 3,
         "relativistic_impactor": 2
-      }
+      },
+      "specialist_convert_per_turn": 1
     },
     {
       "id": "mars_colony_link",
@@ -6782,14 +6792,15 @@
         "insight": 70
       },
       "mesh_type": "arcology",
-      "description": "Degenerate-matter planetary shield! +10 Cosmic & Vacuum Def, +90 Mat, +70 Ins (5 Power).",
+      "description": "Degenerate-matter planetary shield! +10 Cosmic & Vacuum Def, +90 Mat, +70 Ins (5 Power), +1 Spec/t.",
       "unlock_tech": "femtotechnology",
       "power_demand": 5,
       "threat_defense": {
         "false_vacuum": 10,
         "dark_forest_grb": 10,
         "singularity_divergence": 8
-      }
+      },
+      "specialist_convert_per_turn": 1
     },
     {
       "id": "zero_point_core",

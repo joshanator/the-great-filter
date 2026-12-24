@@ -289,7 +289,9 @@ func setup(
 		if not td.is_empty():
 			var dparts: Array[String] = []
 			for dk in td:
-				dparts.append("+%d vs %s" % [int(td[dk]), String(dk).replace("_", " ").capitalize()])
+				var dk_s := String(dk)
+				var dlabel := _pretty_threat_name(dk_s, data_loader)
+				dparts.append("+%d vs %s" % [int(td[dk]), dlabel])
 			var dlbl := Label.new()
 			dlbl.text = ", ".join(dparts)
 			dlbl.custom_minimum_size = Vector2(174, 0)
@@ -301,10 +303,7 @@ func setup(
 		if ctype == "COUNTERMEASURE":
 			var tnames: Array[String] = []
 			for tid in card_data.get("counter_targets", []):
-				if data_loader != null and not data_loader.get_threat(String(tid)).is_empty():
-					tnames.append(String(data_loader.get_threat(String(tid))["name"]).split("(")[0].strip_edges())
-				else:
-					tnames.append(String(tid).replace("_", " ").capitalize())
+				tnames.append(_pretty_threat_name(String(tid), data_loader))
 			var cm_lbl := Label.new()
 			cm_lbl.text = "Targets: " + (", ".join(tnames) if not tnames.is_empty() else "Active Threat")
 			cm_lbl.custom_minimum_size = Vector2(174, 0)
@@ -575,3 +574,13 @@ func _on_mouse_exited() -> void:
 	var tw := create_tween()
 	tw.tween_property(self, "scale", target_s, 0.11).set_ease(Tween.EASE_OUT)
 	card_hovered.emit(hand_index, false)
+
+
+static func _pretty_threat_name(tid: String, data_loader: DataLoader) -> String:
+	if data_loader != null and not data_loader.get_threat(tid).is_empty():
+		return String(data_loader.get_threat(tid)["name"]).split("(")[0].strip_edges()
+	var s := tid.replace("_", " ").capitalize()
+	s = s.replace(" Agi", " AGI").replace(" Grb", " GRB").replace(" Emp", " EMP").replace(" Ai", " AI").replace(" Co2", " CO2")
+	if s.begins_with("Ai "):
+		s = "AI " + s.substr(3)
+	return s

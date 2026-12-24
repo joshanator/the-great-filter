@@ -13,12 +13,19 @@ var wall_contributors: Dictionary = {}   # tech_id -> Array[String] Genius names
 var wall_eureka: Dictionary = {}         # tech_id -> bool whether a discipline-matched Eureka struck this wall
 var eureka_count: int = 0
 var breakthrough_count: int = 0
+var _agg_cache: Dictionary = {}
+var _agg_cache_size: int = -1
 
 var data: DataLoader
 
 
 func _init(loader: DataLoader) -> void:
 	data = loader
+
+
+func invalidate_effects_cache() -> void:
+	_agg_cache = {}
+	_agg_cache_size = -1
 
 
 func reset() -> void:
@@ -30,27 +37,35 @@ func reset() -> void:
 	wall_eureka.clear()
 	eureka_count = 0
 	breakthrough_count = 0
+	invalidate_effects_cache()
 
 
 func is_discovered(tech_id: String) -> bool:
 	return discovered.has(tech_id)
 
 
-func get_genius_wall(tech_id: String) -> int:
+func get_genius_wall(tech_id: String, current_age: int = -1) -> int:
 	var t := data.get_tech(tech_id)
 	if t.is_empty() or not bool(t.get("requires_genius", false)):
 		return 0
-	return maxi(1, int(t.get("genius_wall", 2)))
+	var base_wt := maxi(1, int(t.get("genius_wall", 2)))
+	if current_age > 0:
+		var age_gap := current_age - int(t.get("age", 1))
+		if age_gap >= 2:
+			return 0
+		elif age_gap == 1:
+			return maxi(1, base_wt - 1)
+	return base_wt
 
 
 func get_wall_progress(tech_id: String) -> int:
 	return int(wall_progress.get(tech_id, 0))
 
 
-func is_inspired(tech_id: String) -> bool:
+func is_inspired(tech_id: String, current_age: int = -1) -> bool:
 	if is_discovered(tech_id):
 		return true
-	var wt := get_genius_wall(tech_id)
+	var wt := get_genius_wall(tech_id, current_age)
 	if wt <= 0:
 		return true
 	return get_wall_progress(tech_id) >= wt
@@ -62,21 +77,21 @@ func can_spend_genius_on_wall(tech_id: String, current_age: int) -> Dictionary:
 	var t := data.get_tech(tech_id)
 	if t.is_empty():
 		return {"ok": false, "reason": "Unknown tech"}
-	var wt := get_genius_wall(tech_id)
+	var wt := get_genius_wall(tech_id, current_age)
 	if wt <= 0:
-		return {"ok": false, "reason": "This tech has no Genius Breakthrough Wall"}
+		return {"ok": false, "reason": "This tech has no active Breakthrough Wall"}
 	if int(t.get("age", 1)) > current_age:
 		return {"ok": false, "reason": "Unlocks in Age %d" % int(t.get("age", 1))}
 	for pre in t.get("prereqs", []):
 		if not is_discovered(String(pre)):
 			return {"ok": false, "reason": "Requires prerequisite: %s" % String(data.get_tech(String(pre)).get("name", pre))}
-	if is_inspired(tech_id):
+	if is_inspired(tech_id, current_age):
 		return {"ok": false, "reason": "Breakthrough Wall already shattered — Inspiration hit!"}
 	return {"ok": true, "wall_progress": get_wall_progress(tech_id), "wall_total": wt}
 
 
-func strike_breakthrough_wall(tech_id: String, genius_name: String, ticks: int, is_match: bool) -> Dictionary:
-	var wt := get_genius_wall(tech_id)
+func strike_breakthrough_wall(tech_id: String, genius_name: String, ticks: int, is_match: bool, current_age: int = -1) -> Dictionary:
+	var wt := get_genius_wall(tech_id, current_age)
 	if wt <= 0:
 		return {"ok": false, "reason": "No Breakthrough Wall on this tech"}
 	var prev := get_wall_progress(tech_id)
@@ -111,8 +126,8 @@ func can_research_status(tech_id: String, current_age: int) -> Dictionary:
 	for pre in t.get("prereqs", []):
 		if not is_discovered(String(pre)):
 			return {"ok": false, "needs_genius": false, "reason": "Requires prerequisite: %s" % String(data.get_tech(String(pre)).get("name", pre))}
-	var wt := get_genius_wall(tech_id)
-	if wt > 0 and not is_inspired(tech_id):
+	var wt := get_genius_wall(tech_id, current_age)
+	if wt > 0 and not is_inspired(tech_id, current_age):
 		var wp := get_wall_progress(tech_id)
 		return {
 			"ok": false,
@@ -159,7 +174,7 @@ func add_insight(amount: float, current_age: int, turn_num: int) -> Dictionary:
 		return {}
 	var t := data.get_tech(active_tech_id)
 	# Hard gate: Breakthrough (★) techs cannot be researched until their Breakthrough Wall is broken (Inspiration hit)!
-	if not is_inspired(active_tech_id):
+	if not is_inspired(active_tech_id, current_age):
 		return {"blocked_needs_genius": true}
 	var cur := float(progress.get(active_tech_id, 0.0)) + amount
 	progress[active_tech_id] = cur
@@ -202,6 +217,8 @@ func can_advance_age(current_age: int) -> bool:
 
 
 func get_aggregate_effects() -> Dictionary:
+	if _agg_cache_size == discovered.size() and not _agg_cache.is_empty():
+		return _agg_cache
 	var agg := {
 		"hearth_warmth_bonus": 0,
 		"gatherer_materials_bonus": 0,
@@ -262,7 +279,9 @@ func get_aggregate_effects() -> Dictionary:
 				agg[k] = agg[k] or bool(eff[k])
 			else:
 				agg[k] = agg[k] + eff[k]
-	return agg
+	_agg_cache = agg
+	_agg_cache_size = discovered.size()
+	return _agg_cache
 
 
 func _complete_tech(tech_id: String, turn_num: int, by_name: String, eureka: bool) -> Dictionary:
@@ -272,6 +291,7 @@ func _complete_tech(tech_id: String, turn_num: int, by_name: String, eureka: boo
 		"discovered_by": by_name,
 		"eureka": eureka,
 	}
+	invalidate_effects_cache()
 	if bool(t.get("requires_genius", false)):
 		breakthrough_count += 1
 	if active_tech_id == tech_id:

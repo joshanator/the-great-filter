@@ -1290,8 +1290,9 @@ func _rebuild_hex_staffing_overlays() -> void:
 					yl.add_theme_color_override("font_color", yd[2] as Color)
 					yh.add_child(yl)
 					out_row.add_child(yh)
-			if card.has("housing"):
-				var raw_h := int(card["housing"]) * lvl
+			var h_card := int(card.get("housing", card.get("housing_cap", 0)))
+			if h_card > 0:
+				var raw_h := h_card * lvl
 				var eff_h := maxi(1, int(floor(float(raw_h) * era_eff))) if era_eff < 1.0 else raw_h
 				var hh := HBoxContainer.new()
 				hh.add_theme_constant_override("separation", 2)
@@ -2511,9 +2512,9 @@ func _refresh_tech_detail_footer() -> void:
 	var avail := bool(status["ok"])
 	var needs_genius := bool(status["needs_genius"])
 	var req_genius := bool(t.get("requires_genius", false))
-	var wall_total := state.tech_tree.get_genius_wall(tid)
+	var wall_total := state.tech_tree.get_genius_wall(tid, state.current_age)
 	var wall_prog := state.tech_tree.get_wall_progress(tid)
-	var inspired := state.tech_tree.is_inspired(tid)
+	var inspired := state.tech_tree.is_inspired(tid, state.current_age)
 	var is_active := state.tech_tree.active_tech_id == tid
 	var cost := int(t.get("insight_cost", 10))
 	var prog := int(floor(float(state.tech_tree.progress.get(tid, 0.0))))
@@ -2525,24 +2526,27 @@ func _refresh_tech_detail_footer() -> void:
 
 	var genius_note := ""
 	if req_genius and not done:
-		var pips := ""
-		for pi in range(wall_total):
-			pips += "■" if pi < wall_prog else "□"
-		var contribs: Array = state.tech_tree.wall_contributors.get(tid, [])
-		var c_parts: Array[String] = []
-		for cname in contribs:
-			c_parts.append(String(cname))
-		var contrib_txt := (" · Chipped by: " + ", ".join(c_parts)) if not c_parts.is_empty() else ""
-		if needs_genius:
-			genius_note = "\n[BREAKTHROUGH WALL %s %d/%d]%s — Spend Geniuses (+1 Wall, or ⚡+2 EUREKA on %s match) until Inspiration hits!" % [
-				pips, wall_prog, wall_total, contrib_txt, String(t["discipline"])
-			]
-		elif inspired:
-			genius_note = "\n★ INSPIRATION HIT! (%s %d/%d)%s — Breakthrough Wall shattered; open for normal Insight research!" % [
-				pips, wall_prog, wall_total, contrib_txt
-			]
+		if wall_total <= 0:
+			genius_note = "\n✦ HISTORICAL DIFFUSION — Past-era breakthrough now common knowledge; open for normal Insight research!"
 		else:
-			genius_note = "\n★ Breakthrough Wall (%s %d/%d) — Unlock prerequisites first, then spend Geniuses to hit Inspiration." % [pips, wall_prog, wall_total]
+			var pips := ""
+			for pi in range(wall_total):
+				pips += "■" if pi < wall_prog else "□"
+			var contribs: Array = state.tech_tree.wall_contributors.get(tid, [])
+			var c_parts: Array[String] = []
+			for cname in contribs:
+				c_parts.append(String(cname))
+			var contrib_txt := (" · Chipped by: " + ", ".join(c_parts)) if not c_parts.is_empty() else ""
+			if needs_genius:
+				genius_note = "\n[BREAKTHROUGH WALL %s %d/%d]%s — Spend Geniuses (+1 Wall, or ⚡+2 EUREKA on %s match) until Inspiration hits!" % [
+					pips, wall_prog, wall_total, contrib_txt, String(t["discipline"])
+				]
+			elif inspired:
+				genius_note = "\n★ INSPIRATION HIT! (%s %d/%d)%s — Breakthrough Wall shattered; open for normal Insight research!" % [
+					pips, wall_prog, wall_total, contrib_txt
+				]
+			else:
+				genius_note = "\n★ Breakthrough Wall (%s %d/%d) — Unlock prerequisites first, then spend Geniuses to hit Inspiration." % [pips, wall_prog, wall_total]
 
 	if tech_unlocks_row != null:
 		for ch in tech_unlocks_row.get_children():

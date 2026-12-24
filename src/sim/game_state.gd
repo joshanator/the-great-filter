@@ -382,7 +382,8 @@ func get_food_storage_cap() -> int:
 		return -1
 	var tech_eff := tech_tree.get_aggregate_effects()
 	var reg_eff := get_region_trait_effects()
-	var cap := BASE_FOOD_STORAGE_CAP + int(tech_eff.get("food_storage_cap", 0)) + int(reg_eff.get("food_storage_cap", 0))
+	var era_base := BASE_FOOD_STORAGE_CAP + maxi(0, current_age - 2) * 14
+	var cap := era_base + int(tech_eff.get("food_storage_cap", 0)) + int(reg_eff.get("food_storage_cap", 0))
 	for c in hex_map.tiles:
 		var t: Dictionary = hex_map.tiles[c]
 		var bid := String(t["building_id"])
@@ -669,7 +670,7 @@ func get_era_systems_status() -> Dictionary:
 	var grid_powered := (power_demand <= 0) or (power_gen >= power_demand)
 	var ai_aligned := (compute <= 0) or (ai_alignment >= compute)
 	var dep_stage := 0
-	if int(tech_eff.get("dependent_empowered", 0)) > 0:
+	if bool(tech_eff.get("dependent_empowered", false)):
 		dep_stage = 3
 	elif int(tech_eff.get("dependent_materials", 0)) > 0:
 		dep_stage = 2
@@ -692,7 +693,7 @@ func get_era_systems_status() -> Dictionary:
 		"ai_alignment": ai_alignment,
 		"ai_aligned": ai_aligned,
 		"dependent_stage": dep_stage,
-		"no_food_upkeep": int(tech_eff.get("no_food_upkeep", 0)) > 0,
+		"no_food_upkeep": bool(tech_eff.get("no_food_upkeep", false)),
 		"megaprojects": {
 			"dyson_swarm": has_dyson,
 			"matrioshka_brain": has_matrioshka,
@@ -715,8 +716,8 @@ func get_projected_yields() -> Dictionary:
 	var base_upkeep := 0
 	if not bool(era_sys["no_food_upkeep"]):
 		var raw_upkeep := population.get_food_upkeep(float(mods["food_upkeep_mult"]))
-		var dep_upkeep_mult := float(tech_eff.get("dependent_upkeep_mult", 1.0))
-		if dep_upkeep_mult < 1.0 and population.dependent_total > 0:
+		var dep_upkeep_mult := float(tech_eff.get("dependent_upkeep_mult", 0.0))
+		if dep_upkeep_mult > 0.0 and dep_upkeep_mult < 1.0 and population.dependent_total > 0:
 			var saved := int(floor(float(population.dependent_total) * (1.0 - dep_upkeep_mult)))
 			raw_upkeep = maxi(0, raw_upkeep - saved)
 		base_upkeep = raw_upkeep
@@ -771,8 +772,8 @@ func get_projected_yields() -> Dictionary:
 			continue
 
 		tile_out["worked"] = true
-		if card.has("specialist_convert_per_turn") and era_eff >= 1.0:
-			var sc := int(card["specialist_convert_per_turn"]) * maxi(1, filled)
+		if card.has("specialist_convert_per_turn"):
+			var sc := int(card["specialist_convert_per_turn"]) * (maxi(1, filled) if era_eff >= 1.0 else 1)
 			out["specialist_convert"] += sc
 			bd_parts.append("+%s Spec/t" % population.format_units(sc))
 
@@ -906,7 +907,7 @@ func get_projected_yields() -> Dictionary:
 	var asc_ins_pen := 0.10 if ascension_tier == 2 else (0.18 if ascension_tier >= 3 else 0.0)
 	out["food"] = int(round(float(out["food"]) * (1.0 + float(tech_eff["food_mult"]) + float(doc_mods["food_mult"]) + float(g_auras["food_mult"])) * ga_mult))
 	out["materials"] = int(round(float(out["materials"]) * (1.0 + float(tech_eff.get("materials_mult", 0.0)) + float(mods.get("materials_mult", 0.0)) + float(doc_mods["materials_mult"]) + float(g_auras["materials_mult"])) * ga_mult))
-	var compute_ins_mult := float(era_sys["compute"]) * 0.04
+	var compute_ins_mult := minf(0.80, float(era_sys["compute"]) * 0.02)
 	out["insight"] = int(round(float(out["insight"]) * maxf(0.5, 1.0 + float(tech_eff["insight_mult"]) + float(mods["insight_mult"]) + float(reg_eff.get("insight_mult", 0.0)) + compute_ins_mult + float(doc_mods["insight_mult"]) + float(g_auras["insight_mult"]) - asc_ins_pen) * ga_mult))
 	if int(reg_eff.get("base_warmth", 0)) > 0:
 		out["warmth"] = int(out["warmth"]) + int(reg_eff.get("base_warmth", 0))
@@ -1333,8 +1334,18 @@ func play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999)) -> 
 	if eff.has("genius_bonus_insight") and not population.geniuses.is_empty():
 		resources["insight"] += int(eff["genius_bonus_insight"])
 	if eff.has("spawn_normal"):
-		population.normal_total += int(eff["spawn_normal"])
-		population._update_peak()
+		var want_sn := int(eff["spawn_normal"])
+		var hcap_now := population.get_housing_cap(hex_map, current_age) + 2
+		var room_sn := maxi(0, hcap_now - population.get_total_tokens())
+		var add_sn := mini(want_sn, room_sn)
+		if add_sn > 0:
+			population.normal_total += add_sn
+			population._update_peak()
+		var overflow_sn := want_sn - add_sn
+		if overflow_sn > 0:
+			resources["food"] = int(resources["food"]) + overflow_sn * 3
+			resources["materials"] = int(resources["materials"]) + overflow_sn * 3
+			_log("%s: Housing near capacity — overflow converted into +%d Food & +%d Mat supplies!" % [String(card["name"]), overflow_sn * 3, overflow_sn * 3], "info")
 	if eff.has("spawn_specialist"):
 		population.specialist_total += int(eff["spawn_specialist"])
 		population._update_peak()
@@ -1694,9 +1705,18 @@ func resolve_dilemma(choice_index: int) -> Dictionary:
 			outcomes.append("+%d Card%s" % [drawn, "" if drawn == 1 else "s"])
 	if eff.has("spawn_normal"):
 		var sn := int(eff["spawn_normal"])
-		population.normal_total += sn
-		population._update_peak()
-		outcomes.append("+%s Normal" % population.format_units(sn))
+		var hcap_d := population.get_housing_cap(hex_map, current_age) + 2
+		var room_d := maxi(0, hcap_d - population.get_total_tokens())
+		var add_d := mini(sn, room_d)
+		if add_d > 0:
+			population.normal_total += add_d
+			population._update_peak()
+			outcomes.append("+%s Normal" % population.format_units(add_d))
+		var ov_d := sn - add_d
+		if ov_d > 0:
+			resources["food"] = int(resources["food"]) + ov_d * 3
+			resources["materials"] = int(resources["materials"]) + ov_d * 3
+			outcomes.append("+%d Food/Mat (Housing Full)" % (ov_d * 3))
 	if eff.has("spawn_specialist"):
 		var ss := int(eff["spawn_specialist"])
 		population.specialist_total += ss
@@ -1916,7 +1936,7 @@ func spend_genius_on_tech(genius_id: String, tech_id: String) -> Dictionary:
 	var gquote := CivilizationSoul.get_genius_quote(gname, gdisc)
 	var kept := bool(cons.get("kept", false))
 
-	var strike := tech_tree.strike_breakthrough_wall(tech_id, gname, ticks, is_match)
+	var strike := tech_tree.strike_breakthrough_wall(tech_id, gname, ticks, is_match, current_age)
 	var wp := int(strike["wall_progress"])
 	var wt := int(strike["wall_total"])
 	var inspired_now := bool(strike["inspired_now"])
@@ -2091,10 +2111,11 @@ func end_turn() -> void:
 		var trained_count := 0
 		var waived_count := 0
 		var keep_chance := float(mods["specialist_keep_normal_chance"])
+		var hcap_sp := population.get_housing_cap(hex_map, current_age)
 		for _i in range(spec_converts):
 			if population.get_idle_normals(hex_map) <= 0:
 				break
-			if keep_chance > 0.0 and rng.randf() < keep_chance:
+			if keep_chance > 0.0 and population.get_total_tokens() < hcap_sp and rng.randf() < keep_chance:
 				population.specialist_total += 1
 				waived_count += 1
 			else:
@@ -2552,6 +2573,19 @@ func complete_reformation(chosen_relic_id: String) -> void:
 	enforce_hand_limit()
 	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, true, get_shop_discount())
 	tech_tree.ensure_active_tech(current_age)
+	# Era Dawn Provision: ensures entering a new Age feels like an exciting launchpad instead of a 35%-output stall!
+	var dawn_mat := 4 * current_age
+	resources["materials"] = int(resources["materials"]) + dawn_mat
+	var dawn_prof := get_era_resource_profile()
+	if not bool(dawn_prof["food_retired"]):
+		var dawn_food := 3 * current_age
+		resources["food"] = int(resources["food"]) + dawn_food
+	if not tech_tree.active_tech_id.is_empty():
+		var act_t := data.get_tech(tech_tree.active_tech_id)
+		if int(act_t.get("age", 1)) == current_age:
+			var icost := float(act_t.get("insight_cost", 12))
+			var cur_p := float(tech_tree.progress.get(tech_tree.active_tech_id, 0.0))
+			tech_tree.progress[tech_tree.active_tech_id] = maxf(cur_p, floor(icost * 0.35))
 
 	_log("Entered Age %d — %s! Population scaled to %s (%s people, ±%s per increment) · %d tiles." % [
 		current_age,
@@ -2654,6 +2688,8 @@ func debug_jump_to_age(target_age: int) -> bool:
 			to_remove.append(String(tid))
 	for tid in to_remove:
 		tech_tree.discovered.erase(tid)
+	if not to_remove.is_empty():
+		tech_tree.invalidate_effects_cache()
 	for t in data.techs:
 		var t_age := int(t.get("age", 1))
 		if t_age < target_age and not tech_tree.is_discovered(String(t["id"])):
@@ -2834,7 +2870,7 @@ func _apply_accumulated_insight() -> void:
 		return
 
 	var guard := 0
-	while avail > 0.0 and not tech_tree.active_tech_id.is_empty() and guard < 4:
+	while avail > 0.0 and not tech_tree.active_tech_id.is_empty() and guard < 2:
 		guard += 1
 		var active := data.get_tech(tech_tree.active_tech_id)
 		var cur_prog := float(tech_tree.progress.get(tech_tree.active_tech_id, 0.0))
@@ -2859,13 +2895,20 @@ func _apply_accumulated_insight() -> void:
 				msg += " ★ EUREKA! (+3 Food, +2 Mat, +1 AP)"
 			_log(msg, "gold")
 			harvest_popup.emit(Vector2i.ZERO, "★ DISCOVERED: %s!" % String(t["name"]), Color(0.56, 0.94, 1.0))
-			# Grant Age 12 Transcendence Megaproject Blueprints immediately upon researching their Capstone Tech!
+			# Grant Age 12 Transcendence Megaproject Blueprints immediately to hand, and queue 1 Prototype Blueprint
+			# of any newly invented Age 2+ primary Structure onto the top of your Draw Pile (zero Shop RNG drought!)
+			var proto_granted := false
 			for uc_id in t.get("unlocks_cards", []):
-				var uc := data.get_card(String(uc_id))
+				var uc_s := String(uc_id)
+				var uc := data.get_card(uc_s)
 				if not String(uc.get("megaproject_id", "")).is_empty():
-					var to_hand := deck.add_card_to_hand(String(uc_id), get_max_hand_size())
+					var to_hand := deck.add_card_to_hand(uc_s, get_max_hand_size())
 					_log("★ MEGAPROJECT BLUEPRINT READY: %s added to your %s!" % [String(uc["name"]), "hand" if to_hand else "Discard pile"], "gold")
 					tile_event_triggered.emit("MEGAPROJECT BLUEPRINT!", "%s unlocked and added to your deck!" % String(uc["name"]), "gold")
+				elif not proto_granted and int(t.get("age", 1)) >= 2 and String(uc.get("type", "")) == "STRUCTURE":
+					deck.draw_pile.push_front(uc_s)
+					proto_granted = true
+					_log("★ PROTOTYPE BLUEPRINT: %s placed on top of Draw Pile (ready next turn)!" % String(uc["name"]), "good")
 			add_golden_age_momentum(18, String(t["name"]))
 			max_ap = get_effective_max_ap()
 			tech_discovered.emit(t, eureka, by_name)
@@ -2876,7 +2919,7 @@ func _apply_accumulated_insight() -> void:
 			break
 
 
-func _build_threat_context(mods: Dictionary, tech_eff: Dictionary) -> Dictionary:
+func _build_threat_context(mods: Dictionary, tech_eff: Dictionary, era_sys_override: Dictionary = {}) -> Dictionary:
 	var plague_tech := int(tech_eff.get("plague_defense", 0))
 	var ast_tech := int(tech_eff.get("asteroid_defense", 0))
 	var nuc_tech := int(tech_eff.get("nuclear_defense", 0))
@@ -2903,6 +2946,7 @@ func _build_threat_context(mods: Dictionary, tech_eff: Dictionary) -> Dictionary
 		"false_vacuum": cos_tech,
 		"dark_forest_grb": cos_tech,
 	}
+	var check_pred_syn := current_age <= 2
 	for c in hex_map.tiles:
 		var t: Dictionary = hex_map.tiles[c]
 		var bid := String(t["building_id"])
@@ -2920,12 +2964,13 @@ func _build_threat_context(mods: Dictionary, tech_eff: Dictionary) -> Dictionary
 				if era_eff < 1.0 and raw_d > 0 and scaled_d == 0:
 					scaled_d = 1
 				defenses[dk] = int(defenses.get(dk, 0)) + scaled_d
-		var syn := hex_map.get_adjacency_synergies(c, bid, data)
-		if int(syn.get("predator_def", 0)) > 0 and era_eff >= 1.0:
-			defenses["predator_surge"] = int(defenses.get("predator_surge", 0)) + int(syn["predator_def"])
+		if check_pred_syn and era_eff >= 1.0:
+			var syn := hex_map.get_adjacency_synergies(c, bid, data)
+			if int(syn.get("predator_def", 0)) > 0:
+				defenses["predator_surge"] = int(defenses.get("predator_surge", 0)) + int(syn["predator_def"])
 
 	var reg_eff := get_region_trait_effects()
-	var era_sys := get_era_systems_status()
+	var era_sys: Dictionary = era_sys_override if not era_sys_override.is_empty() else get_era_systems_status()
 	var doc_mods := soul.get_doctrine_modifiers()
 	return {
 		"food": int(resources["food"]),
@@ -2950,8 +2995,8 @@ func _build_threat_context(mods: Dictionary, tech_eff: Dictionary) -> Dictionary
 func get_projected_threat_context() -> Dictionary:
 	var mods := genome.get_modifiers()
 	var tech_eff := tech_tree.get_aggregate_effects()
-	var ctx := _build_threat_context(mods, tech_eff)
 	var proj := get_projected_yields()
+	var ctx := _build_threat_context(mods, tech_eff, proj.get("era_systems", {}))
 	ctx["warmth"] = maxi(0, int(proj["warmth"]) + (2 if int(mods["cold_adaptation"]) > 0 else 0) + turn_bonus_warmth)
 	ctx["food"] = maxi(0, int(resources["food"]) + int(proj["food"]) - int(proj["food_upkeep"]) - int(proj.get("cataclysm_food_drain", 0)))
 	ctx["materials"] = maxi(0, int(resources["materials"]) + int(proj["materials"]) - int(proj.get("cataclysm_mat_drain", 0)))
@@ -3019,7 +3064,7 @@ func get_threat_relevant_hexes(threat_inst: Dictionary) -> Dictionary:
 			elif c_val > 0 and a_val <= 0 and staffed:
 				is_hazard = true
 		elif ttype == "population":
-			if int(card.get("housing_cap", 0)) > 0 or int(yields.get("food", 0)) > 0:
+			if int(card.get("housing", card.get("housing_cap", 0))) > 0 or int(yields.get("food", 0)) > 0:
 				is_helper = true
 		elif ttype == "biome_diversity":
 			is_helper = true
@@ -3128,7 +3173,7 @@ func _trigger_extinction(fatal_threat: Dictionary) -> Dictionary:
 
 func _compute_total_genius_bonus(mods: Dictionary, tech_eff: Dictionary, doc_mods: Dictionary) -> float:
 	var genius_bonus := float(mods["genius_chance_bonus"]) + float(tech_eff["genius_chance"]) + float(doc_mods["genius_chance"]) + (0.25 if golden_age_turns > 0 else 0.0)
-	if int(tech_eff.get("dependent_empowered", 0)) > 0 and population.dependent_total > 0:
+	if bool(tech_eff.get("dependent_empowered", false)) and population.dependent_total > 0:
 		genius_bonus += 0.20
 	for c in hex_map.tiles:
 		var t: Dictionary = hex_map.tiles[c]
@@ -3463,6 +3508,7 @@ func restore_active_run() -> bool:
 	# Restore TechTree
 	var tt: Dictionary = snap.get("tech_tree", {})
 	tech_tree.discovered = tt.get("discovered", {}).duplicate(true)
+	tech_tree.invalidate_effects_cache()
 	tech_tree.progress = tt.get("progress", {}).duplicate(true)
 	tech_tree.active_tech_id = String(tt.get("active_tech_id", ""))
 	tech_tree.wall_progress = tt.get("wall_progress", {}).duplicate(true)

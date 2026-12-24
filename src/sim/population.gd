@@ -320,8 +320,9 @@ func get_housing_cap(hex_map: HexMap, current_age: int = 1) -> int:
 		if bid.is_empty():
 			continue
 		var card := data.get_card(bid)
-		if card.has("housing"):
-			var raw := int(card["housing"]) * int(t["level"])
+		var h_base := int(card.get("housing", card.get("housing_cap", 0)))
+		if h_base > 0:
+			var raw := h_base * int(t["level"])
 			var eff := HexMap.get_building_era_efficiency(int(card.get("age", 1)), current_age)
 			if eff < 1.0:
 				cap += maxi(1, int(floor(float(raw) * eff)))

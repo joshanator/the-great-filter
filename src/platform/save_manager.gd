@@ -121,7 +121,7 @@ func save_to_disk() -> bool:
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
 		return false
-	f.store_string(JSON.stringify(payload, "  "))
+	f.store_string(JSON.stringify(payload))
 	f.close()
 	return true
 

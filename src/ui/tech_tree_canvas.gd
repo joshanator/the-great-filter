@@ -142,9 +142,9 @@ func rebuild(game_state: GameState, inspected_id: String = "") -> void:
 		var avail := bool(status["ok"])
 		var needs_genius := bool(status["needs_genius"])
 		var req_genius := bool(t.get("requires_genius", false))
-		var wall_total := state.tech_tree.get_genius_wall(tid)
+		var wall_total := state.tech_tree.get_genius_wall(tid, state.current_age)
 		var wall_prog := state.tech_tree.get_wall_progress(tid)
-		var inspired := state.tech_tree.is_inspired(tid)
+		var inspired := state.tech_tree.is_inspired(tid, state.current_age)
 		var is_active := state.tech_tree.active_tech_id == tid
 		var future_age := age_req > state.current_age
 

@@ -8,10 +8,10 @@
       "vector": "soc",
       "severity": "FILTER",
       "dynamic_only": true,
-      "eta_min": 2,
-      "eta_max": 2,
+      "eta_min": 3,
+      "eta_max": 3,
       "base_weight": 0,
-      "counter_hint": "Restore Food > 0 immediately! Each turn at 0 Food kills 1 human; 2 turns wipes humanity.",
+      "counter_hint": "Restore Food > 0 before arrival! Each turn at 0 Food spikes Mortality & adds Famine Panic; 3 consecutive turns wipes humanity.",
       "visual_tag": "drought",
       "epitaph": "Humanity ran out of sustenance and starved in the dark.",
       "archive_ep": 20
@@ -118,7 +118,7 @@
         "type": "biome_diversity",
         "min_biomes": 3
       },
-      "casualty_ratio": 0.40,
+      "casualty_ratio": 0.4,
       "destroys_building": true,
       "food_drain": 2,
       "counter_hint": "Spread structures across >= 3 distinct biomes (Plains, Forest, Hills, Coast).",
@@ -144,7 +144,7 @@
         "key": "materials",
         "min_flat": 6
       },
-      "casualty_ratio": 0.40,
+      "casualty_ratio": 0.4,
       "destroys_building": true,
       "food_drain": 2,
       "counter_hint": "Hold >= 6 Materials for firebreaks or play Emergency Reservoir.",
@@ -237,7 +237,7 @@
       "threshold": {
         "type": "defense",
         "key": "supervolcano",
-        "amount": 5
+        "amount": 3
       },
       "active_event": {
         "duration": 3,
@@ -248,9 +248,9 @@
           "materials": 1
         },
         "fail_casualty_ratio": 0.25,
-        "summary": "Food -55% · -2 Warmth · -2 Food/t · -1 Mat/t · Volcanic Def >= 5"
+        "summary": "Food -55% · -2 Warmth · -2 Food/t · -1 Mat/t · Volcanic Def >= 3"
       },
-      "counter_hint": "LASTS 3 TURNS (Volcanic Winter): Food -55%, -2 Warmth, -2 Food/t, -1 Mat/t! Stack Stone Shelters & Granaries (Def >= 5)!",
+      "counter_hint": "LASTS 3 TURNS (Volcanic Winter): Food -55%, -2 Warmth, -2 Food/t, -1 Mat/t! Stack Stone Shelters & Granaries (Def >= 3)!",
       "visual_tag": "ash",
       "epitaph": "A supervolcanic eruption plunged Earth into a multi-turn volcanic winter that starved the world.",
       "archive_ep": 65
@@ -281,7 +281,7 @@
           "materials": 1
         },
         "fail_casualty_ratio": 0.3,
-        "summary": "Food -25% \u00b7 -2 Food/t \u00b7 -1 Mat/t \u00b7 +0.5/t Plague Mortality \u00b7 Def >= 3"
+        "summary": "Food -25% · -2 Food/t · -1 Mat/t · +0.5/t Plague Mortality · Def >= 3"
       },
       "counter_hint": "LASTS 3 TURNS: Food -25%, -2 Food/t, -1 Mat/t, +0.5/t Mortality; kills 30%/turn unless Plague Def >= 3 (Herb Apothecary)!",
       "visual_tag": "plague",
@@ -309,7 +309,7 @@
       "casualty_ratio": 0.5,
       "destroys_building": true,
       "food_drain": 5,
-      "counter_hint": "Hold >= 20 Food reserves or play Emergency Reservoir \u2014 Failure destroys a farm & drains Food!",
+      "counter_hint": "Hold >= 20 Food reserves or play Emergency Reservoir — Failure destroys a farm & drains Food!",
       "visual_tag": "drought",
       "epitaph": "Salt-encrusted fields collapsed the agrarian breadbasket.",
       "archive_ep": 35
@@ -334,7 +334,7 @@
       "casualty_ratio": 0.55,
       "destroys_building": true,
       "food_drain": 3,
-      "counter_hint": "Discover Tribal Council or play Spear Defense \u2014 Failure kills 55% & razes a hex!",
+      "counter_hint": "Discover Tribal Council or play Spear Defense — Failure kills 55% & razes a hex!",
       "visual_tag": "raids",
       "epitaph": "Factional schisms tore the early settlements apart.",
       "archive_ep": 35
@@ -453,7 +453,7 @@
           "materials": 2
         },
         "fail_casualty_ratio": 0.38,
-        "summary": "Food -32% \u00b7 Plague Def >= 3 prevents 38%/t deaths!"
+        "summary": "Food -32% · Plague Def >= 3 prevents 38%/t deaths!"
       }
     },
     {
@@ -526,12 +526,12 @@
       "threshold": {
         "type": "defense",
         "key": "black_death",
-        "amount": 4
+        "amount": 3
       },
       "casualty_ratio": 0.55,
       "destroys_building": true,
       "food_drain": 6,
-      "counter_hint": "LASTS 4 TURNS: Reach Plague Def >= 4 (Infirmaries + Medicine) or Quarantine Edict!",
+      "counter_hint": "LASTS 4 TURNS: Reach Plague Def >= 3 (Plague Sanctuaries + Medicine) or Quarantine Edict!",
       "visual_tag": "plague",
       "epitaph": "The Black Death emptied every walled town until none remained to bury the dead.",
       "archive_ep": 70,
@@ -544,7 +544,7 @@
           "materials": 3
         },
         "fail_casualty_ratio": 0.42,
-        "summary": "Food -40% \u00b7 Plague Def >= 4 prevents 42%/t deaths!"
+        "summary": "Food -40% · Plague Def >= 3 prevents 42%/t deaths!"
       }
     },
     {
@@ -581,7 +581,7 @@
           "food": 6
         },
         "fail_casualty_ratio": 0.35,
-        "summary": "Food -50% \u00b7 -4 Warmth \u00b7 Hold Warmth >= 10!"
+        "summary": "Food -50% · -4 Warmth · Hold Warmth >= 10!"
       }
     },
     {
@@ -600,12 +600,12 @@
       "threshold": {
         "type": "defense",
         "key": "steppe_horde",
-        "amount": 4
+        "amount": 3
       },
       "casualty_ratio": 0.55,
       "destroys_building": true,
       "food_drain": 8,
-      "counter_hint": "Build Citadel Keeps + Alchemical Workshops (Def >= 4) or play Bastion Volley!",
+      "counter_hint": "Build Citadel Keeps + Alchemical Workshops (Def >= 3) or play Bastion Volley!",
       "visual_tag": "raids",
       "epitaph": "Thundering horse archers swept across the plains and reduced every fortress to embers.",
       "archive_ep": 65
@@ -626,12 +626,12 @@
       "threshold": {
         "type": "defense",
         "key": "columbian_plague",
-        "amount": 5
+        "amount": 4
       },
       "casualty_ratio": 0.55,
       "destroys_building": true,
       "food_drain": 6,
-      "counter_hint": "Research Anatomy & Inoculation (Def >= 5) or neutralize with Variolation Campaign!",
+      "counter_hint": "Build Royal Infirmaries + Research Anatomy & Inoculation (Def >= 4) or play Variolation Campaign!",
       "visual_tag": "plague",
       "epitaph": "Ocean-crossing pathogens swept both hemispheres before medicine could respond.",
       "archive_ep": 75,
@@ -643,7 +643,7 @@
           "food": 7
         },
         "fail_casualty_ratio": 0.4,
-        "summary": "Food -35% \u00b7 Plague Def >= 5 prevents 40%/t deaths!"
+        "summary": "Food -35% · Plague Def >= 4 prevents 40%/t deaths!"
       }
     },
     {
@@ -705,7 +705,7 @@
           "food": 8
         },
         "fail_casualty_ratio": 0.35,
-        "summary": "Food -55% \u00b7 -4 Warmth \u00b7 Hold Food >= 32!"
+        "summary": "Food -55% · -4 Warmth · Hold Food >= 32!"
       }
     },
     {
@@ -741,7 +741,7 @@
           "food": 8
         },
         "fail_casualty_ratio": 0.38,
-        "summary": "Food -30% \u00b7 Plague Def >= 5 or Mass Vaccination!"
+        "summary": "Food -30% · Plague Def >= 5 or Mass Vaccination!"
       }
     },
     {
@@ -831,7 +831,7 @@
           "materials": 6
         },
         "fail_casualty_ratio": 0.45,
-        "summary": "Food -75% \u00b7 -6 Warmth \u00b7 Nuclear Def >= 4!"
+        "summary": "Food -75% · -6 Warmth · Nuclear Def >= 4!"
       }
     },
     {
@@ -920,7 +920,7 @@
           "materials": 6
         },
         "fail_casualty_ratio": 0.4,
-        "summary": "Food -65% \u00b7 Keep Climate Heat <= 6!"
+        "summary": "Food -65% · Keep Climate Heat <= 6!"
       }
     },
     {
@@ -1413,7 +1413,7 @@
       "food_drain": 0,
       "is_great_filter": false,
       "description": "Synthetic disinformation erodes democratic trust & early warning! Keep AI Alignment >= Compute!",
-      "epitaph": "Humanity could no longer agree on what was real \u2014 until the crises arrived."
+      "epitaph": "Humanity could no longer agree on what was real — until the crises arrived."
     },
     {
       "id": "carrington_superflare",
