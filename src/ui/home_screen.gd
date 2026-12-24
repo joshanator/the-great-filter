@@ -85,6 +85,45 @@ func _unhandled_input(event: InputEvent) -> void:
 				sfx.play("click", 0.03)
 			open_codex_requested.emit("archive")
 			get_viewport().set_input_as_handled()
+		elif ke.keycode == KEY_D:
+			if sfx != null:
+				sfx.play("click", 0.03)
+			_toggle_daily_earth()
+			get_viewport().set_input_as_handled()
+		elif ke.keycode >= KEY_0 and ke.keycode <= KEY_5:
+			if select_cradle_index(int(ke.keycode) - int(KEY_0)):
+				get_viewport().set_input_as_handled()
+		elif ke.keycode == KEY_ENTER or ke.keycode == KEY_KP_ENTER or ke.keycode == KEY_SPACE:
+			if not trigger_primary_launch().is_empty():
+				get_viewport().set_input_as_handled()
+
+
+func select_cradle_index(idx: int) -> bool:
+	if cradle_picker == null or idx < 0 or idx >= cradle_picker.item_count:
+		return false
+	if _daily_mode_active:
+		_daily_mode_active = false
+		_update_seed_info_label()
+		_refresh_start_button_label()
+	cradle_picker.select(idx)
+	_update_cradle_trait_label()
+	if sfx != null:
+		sfx.play("click", 0.03)
+	return true
+
+
+func trigger_primary_launch() -> String:
+	if continue_btn != null and continue_btn.visible:
+		if sfx != null:
+			sfx.play("era", 0.02)
+		continue_run_requested.emit()
+		return "continue"
+	if new_run_btn != null and new_run_btn.visible:
+		if sfx != null:
+			sfx.play("era", 0.02)
+		_emit_start_new_run()
+		return "new_run"
+	return ""
 
 
 func open_delete_profile_modal(pid: String, pname: String) -> void:
@@ -265,7 +304,7 @@ func _update_seed_info_label() -> void:
 		return
 	if daily_seed_btn != null:
 		ThemeFactory.apply_button_style(daily_seed_btn, "gold" if _daily_mode_active else "cyan")
-		daily_seed_btn.text = "★ DAILY ON" if _daily_mode_active else "★ DAILY EARTH"
+		daily_seed_btn.text = "★ DAILY ON [D]" if _daily_mode_active else "★ DAILY EARTH [D]"
 	if _daily_mode_active and not _daily_config.is_empty():
 		seed_info_lbl.text = "★ Global Daily Challenge (%s): %s · Seed #%d" % [
 			String(_daily_config["date"]), String(_daily_config["region_name"]), int(_daily_config["seed"])
@@ -287,11 +326,11 @@ func _refresh_start_button_label() -> void:
 		return
 	var has_run := continue_btn != null and continue_btn.visible
 	if _daily_mode_active:
-		new_run_btn.text = "★  PLAY TODAY'S DAILY EARTH" + ("  (Replaces Active)" if has_run else "")
+		new_run_btn.text = "★  PLAY TODAY'S DAILY EARTH" + ("  (Replaces Active)" if has_run else "  (Enter)")
 	elif has_run:
 		new_run_btn.text = "✦  START NEW RUN  (Replaces Active Run)"
 	else:
-		new_run_btn.text = "▶  START NEW RUN"
+		new_run_btn.text = "▶  START NEW RUN  (Enter)"
 
 
 func _emit_start_new_run() -> void:
@@ -335,7 +374,7 @@ func refresh() -> void:
 		]
 		active_status_lbl.add_theme_color_override("font_color", Color(0.45, 0.92, 0.68))
 		continue_btn.visible = true
-		continue_btn.text = "▶  CONTINUE RUN  (Age %d · Turn %d)" % [int(summ["active_run_age"]), int(summ["active_run_turn"])]
+		continue_btn.text = "▶  CONTINUE RUN  (Age %d · T%d · Enter)" % [int(summ["active_run_age"]), int(summ["active_run_turn"])]
 	else:
 		active_status_lbl.text = "○ Ready to begin a new lineage across the Ages"
 		active_status_lbl.add_theme_color_override("font_color", Color(0.76, 0.74, 0.68))
@@ -702,7 +741,8 @@ func _build_ui() -> void:
 
 	continue_btn = Button.new()
 	continue_btn.name = "ContinueRunBtn"
-	continue_btn.text = "▶  CONTINUE RUN"
+	continue_btn.focus_mode = Control.FOCUS_NONE
+	continue_btn.text = "▶  CONTINUE RUN  (Enter)"
 	continue_btn.custom_minimum_size = Vector2(0, 42)
 	ThemeFactory.apply_display_font(continue_btn, 15, Color(0.90, 0.98, 0.92))
 	ThemeFactory.apply_button_style(continue_btn, "emerald")
@@ -715,7 +755,8 @@ func _build_ui() -> void:
 
 	new_run_btn = Button.new()
 	new_run_btn.name = "NewRunBtn"
-	new_run_btn.text = "▶  START NEW RUN"
+	new_run_btn.focus_mode = Control.FOCUS_NONE
+	new_run_btn.text = "▶  START NEW RUN  (Enter)"
 	new_run_btn.custom_minimum_size = Vector2(0, 42)
 	ThemeFactory.apply_display_font(new_run_btn, 15, Color(1.0, 0.95, 0.80))
 	ThemeFactory.apply_button_style(new_run_btn, "gold")
@@ -732,6 +773,7 @@ func _build_ui() -> void:
 
 	genome_btn = Button.new()
 	genome_btn.name = "HomeGenomeBtn"
+	genome_btn.focus_mode = Control.FOCUS_NONE
 	genome_btn.text = "3D GENOME HELIX (G)"
 	genome_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	genome_btn.custom_minimum_size = Vector2(0, 38)

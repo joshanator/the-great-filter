@@ -28,7 +28,7 @@ Lead humanity from **Adam & Eve** across **12 complete Ages of real human histor
 1. Install **Godot 4.3+** (Standard edition).
 2. Open `project.godot` in Godot and press **F5** (Play).
 
-## Running Automated Headless Simulation Tests (462+ Assertions)
+## Running Automated Headless Simulation Tests (465+ Assertions)
 ```bash
 godot4 --headless --audio-driver Dummy --path . -s res://tests/run_tests.gd
 ```

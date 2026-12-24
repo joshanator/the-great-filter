@@ -3687,6 +3687,58 @@ func _init() -> void:
 	_assert(r_silk == "art_silk_caravan" and r_bot == "art_renaissance_botanical" and r_jet == "art_atomic_jetport" and r_oneill == "art_interplanetary_oneill" and r_vault == "art_posthuman_vault" and r_seed_rel == "art_posthuman_vault",
 		"5 iconic Era cards & Age 12 Seed of a New Universe Relic route cleanly to their new bespoke paintings (%s | %s | %s | %s | %s)!" % [r_silk, r_bot, r_jet, r_oneill, r_vault])
 
+	# 7bw. Iteration 56 — Deck Viewer [1-4] Hotkey Tabs, Run Summary [Enter]/[R] Speed-Play & HomeScreen [Enter]/[0-5]/[D] Launch!
+	var save56 := SaveManager.new("user://test_iter56_save.json")
+	save56.reset_all()
+	var gs56 := GameState.new(data, save56, steam, 565656)
+	gs56.start_new_run("east_african_rift", 0, 565656)
+	var hud56 := MainHUD.new()
+	hud56._build_ui()
+	hud56.bind(gs56, null)
+	hud56._open_deck_viewer("full")
+	hud56.switch_deck_tab("draw")
+	var tab_draw_ok := hud56._deck_modal_tab == "draw"
+	hud56.switch_deck_tab("discard")
+	var tab_disc_ok := hud56._deck_modal_tab == "discard"
+	hud56.switch_deck_tab("burned")
+	var tab_burn_ok := hud56._deck_modal_tab == "burned"
+	var dt_first := hud56.deck_tabs_box.get_node_or_null("DeckTab_full") as Button
+	var has_num_tabs := dt_first != null and dt_first.text.begins_with("[1] Full Deck")
+	_assert(tab_draw_ok and tab_disc_ok and tab_burn_ok and has_num_tabs,
+		"Deck Viewer switch_deck_tab() cycles cleanly across numbered [1]-[4] tabs!")
+
+	var sig56 := {"rematch": false, "genome": false}
+	hud56.rematch_run_requested.connect(func(_r: String, _t: int, _s: int, _l: String, _d: bool): sig56["rematch"] = true)
+	hud56.open_genome_requested.connect(func(): sig56["genome"] = true)
+	hud56.summary_modal.visible = true
+	hud56.trigger_summary_rematch()
+	var rem_ok56 := bool(sig56["rematch"]) and not hud56.summary_modal.visible
+	hud56.summary_modal.visible = true
+	hud56.trigger_summary_genome()
+	var gen_ok56 := bool(sig56["genome"]) and not hud56.summary_modal.visible
+	_assert(rem_ok56 and gen_ok56,
+		"Run Summary speed-play helpers (trigger_summary_rematch [R] & trigger_summary_genome [Enter]) close modal & emit signals cleanly!")
+	hud56.free()
+
+	var pm56 := ProfileManager.new("user://test_iter56_profiles.json")
+	pm56.load_index()
+	var hs56 := HomeScreen.new()
+	hs56._build_ui()
+	hs56.bind(pm56, data, save56)
+	hs56.refresh()
+	var hs_sig56 := {"launched": ""}
+	hs56.new_run_requested.connect(func(_r: String, _t: int, _s: int, _l: String, _d: bool): hs_sig56["launched"] = "new_run")
+	hs56.continue_run_requested.connect(func(): hs_sig56["launched"] = "continue")
+	var cradle_ok56 := hs56.select_cradle_index(3) and hs56.cradle_picker.selected == 3
+	hs56.continue_btn.visible = false
+	var mode56 := hs56.trigger_primary_launch()
+	_assert(cradle_ok56 and mode56 == "new_run" and String(hs_sig56["launched"]) == "new_run",
+		"HomeScreen keyboard shortcuts select Earth Cradles (0-5) and trigger primary launch (Enter) cleanly!")
+	hs56.free()
+	for p56 in ["user://test_iter56_save.json", "user://test_iter56_save.json.bak", "user://test_iter56_save.json.tmp", "user://test_iter56_profiles.json"]:
+		if FileAccess.file_exists(p56):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(p56))
+
 
 	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD, GenomeUI, SettingsModal, CodexModal & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script

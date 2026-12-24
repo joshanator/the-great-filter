@@ -377,6 +377,24 @@ func _unhandled_input(event: InputEvent) -> void:
 					if try_reformation_hotkey_relic(int(ke.keycode) - int(KEY_1)) and get_viewport() != null:
 						get_viewport().set_input_as_handled()
 					return
+			if not inspector_open and deck_modal != null and deck_modal.visible:
+				var dtabs: Array[String] = ["full", "draw", "discard", "burned"]
+				if ke.keycode >= KEY_1 and ke.keycode <= KEY_4:
+					switch_deck_tab(dtabs[int(ke.keycode) - int(KEY_1)])
+					if get_viewport() != null:
+						get_viewport().set_input_as_handled()
+					return
+			if not inspector_open and summary_modal != null and summary_modal.visible:
+				if ke.keycode == KEY_R:
+					trigger_summary_rematch()
+					if get_viewport() != null:
+						get_viewport().set_input_as_handled()
+					return
+				elif ke.keycode == KEY_ENTER or ke.keycode == KEY_KP_ENTER or ke.keycode == KEY_SPACE or ke.keycode == KEY_G:
+					trigger_summary_genome()
+					if get_viewport() != null:
+						get_viewport().set_input_as_handled()
+					return
 
 			# Quick HUD toggle & power-user hotkeys when no modal blocks input (WASD/QE kept free for 3D camera!)
 			var any_modal := (
@@ -4069,30 +4087,30 @@ func _on_run_ended(summary: Dictionary) -> void:
 		txt += "[font_size=18][color=#fde047]%s[/color][/font_size]\n" % civ_t.to_upper()
 		txt += seed_line
 		txt += doc_line
-		txt += "[i]%s[/i]\n\n" % String(summary["epitaph"])
-		var ts_n := int(summary["turns_survived"])
+		txt += "[i]%s[/i]\n\n" % String(summary.get("epitaph", "Humanity stepped beyond the horizon."))
+		var ts_n := int(summary.get("turns_survived", 0))
 		txt += "Ascended in [b]%d Turn%s[/b]  ·  Reached [b]Age %d[/b]  ·  Peak Pop: [b]%s[/b]  ·  Techs: [b]%d[/b]\n\n" % [
-			ts_n, "" if ts_n == 1 else "s", int(summary["age_reached"]), PopulationManager.format_pop(int(summary["peak_pop"])), int(summary["techs_discovered"])
+			ts_n, "" if ts_n == 1 else "s", int(summary.get("age_reached", 12)), PopulationManager.format_pop(int(summary.get("peak_pop", 0))), int(summary.get("techs_discovered", 0))
 		]
 		txt += "Score: [b]%d[/b]  (Victory: +%d | Ages: %d | Techs: %d | Threats: %d | Pop: %d)\n" % [
-			int(summary["total_score"]), int(summary.get("victory_score", 2500)), int(summary["age_score"]), int(summary["tech_score"]), int(summary["threat_score"]), int(summary["pop_score"])
+			int(summary.get("total_score", 0)), int(summary.get("victory_score", 2500)), int(summary.get("age_score", 0)), int(summary.get("tech_score", 0)), int(summary.get("threat_score", 0)), int(summary.get("pop_score", 0))
 		]
-		txt += "Base EP: +%d  ·  [color=#5ce1ff]Transcendence Victory Bonus: +%d EP![/color]\n" % [int(summary["base_ep"]), int(summary.get("victory_ep", 200))]
+		txt += "Base EP: +%d  ·  [color=#5ce1ff]Transcendence Victory Bonus: +%d EP![/color]\n" % [int(summary.get("base_ep", 0)), int(summary.get("victory_ep", 200))]
 	else:
-		var new_ext := "  [color=#fde047]NEW EXTINCTION ARCHIVED! (+%d EP)[/color]" % int(summary["new_archive_ep"]) if bool(summary["is_new_extinction"]) else ""
+		var new_ext := "  [color=#fde047]NEW EXTINCTION ARCHIVED! (+%d EP)[/color]" % int(summary.get("new_archive_ep", 0)) if bool(summary.get("is_new_extinction", false)) else ""
 		txt = "[center][font_size=26][color=#ff6b57]HUMANITY EXTINCT[/color][/font_size]\n"
-		txt += "[font_size=18][color=#ffe5a3]%s  —  %s[/color][/font_size]\n" % [civ_t, String(summary["fatal_threat_name"])]
+		txt += "[font_size=18][color=#ffe5a3]%s  —  %s[/color][/font_size]\n" % [civ_t, String(summary.get("fatal_threat_name", "The Great Filter"))]
 		txt += seed_line
 		txt += doc_line
-		txt += "[i]%s[/i]\n\n" % String(summary["epitaph"])
-		var ts_n2 := int(summary["turns_survived"])
+		txt += "[i]%s[/i]\n\n" % String(summary.get("epitaph", "The silence of the cosmos closed in."))
+		var ts_n2 := int(summary.get("turns_survived", 0))
 		txt += "Survived [b]%d Turn%s[/b]  ·  Reached [b]Age %d[/b]  ·  Peak Pop: [b]%s[/b]  ·  Techs: [b]%d[/b]\n\n" % [
-			ts_n2, "" if ts_n2 == 1 else "s", int(summary["age_reached"]), PopulationManager.format_pop(int(summary["peak_pop"])), int(summary["techs_discovered"])
+			ts_n2, "" if ts_n2 == 1 else "s", int(summary.get("age_reached", 1)), PopulationManager.format_pop(int(summary.get("peak_pop", 0))), int(summary.get("techs_discovered", 0))
 		]
 		txt += "Score: [b]%d[/b]  (Ages: %d | Techs: %d | Threats: %d | Pop: %d)\n" % [
-			int(summary["total_score"]), int(summary["age_score"]), int(summary["tech_score"]), int(summary["threat_score"]), int(summary["pop_score"])
+			int(summary.get("total_score", 0)), int(summary.get("age_score", 0)), int(summary.get("tech_score", 0)), int(summary.get("threat_score", 0)), int(summary.get("pop_score", 0))
 		]
-		txt += "Base EP: +%d%s\n" % [int(summary["base_ep"]), new_ext]
+		txt += "Base EP: +%d%s\n" % [int(summary.get("base_ep", 0)), new_ext]
 
 	var asc_tier := int(summary.get("ascension_tier", 0))
 	var asc_mult := float(summary.get("ascension_ep_mult", 1.0))
@@ -4105,9 +4123,9 @@ func _on_run_ended(summary: Dictionary) -> void:
 		txt += "[color=#fb923c]Difficulty Bonus (%s): %.2fx Evolution Points![/color]\n" % [String(ainfo["short"]), asc_mult]
 	if int(summary.get("milestone_ep", 0)) > 0:
 		txt += "Run Legacy Milestones (%d): +%d EP\n" % [int(summary.get("milestone_count", 0)), int(summary.get("milestone_ep", 0))]
-	if int(summary["new_chronicle_count"]) > 0:
-		txt += "New Chronicle Discoveries (%d): +%d EP\n" % [int(summary["new_chronicle_count"]), int(summary["new_chronicle_ep"])]
-	if int(summary["ach_ep"]) > 0:
+	if int(summary.get("new_chronicle_count", 0)) > 0:
+		txt += "New Chronicle Discoveries (%d): +%d EP\n" % [int(summary.get("new_chronicle_count", 0)), int(summary.get("new_chronicle_ep", 0))]
+	if int(summary.get("ach_ep", 0)) > 0:
 		var ach_names: Array[String] = []
 		var raw_achs: Array = summary.get("newly_unlocked_achs", [])
 		for aid_v in raw_achs:
@@ -4119,7 +4137,7 @@ func _on_run_ended(summary: Dictionary) -> void:
 					break
 			ach_names.append(title_s)
 		var ach_detail := (" (%s)" % " · ".join(ach_names)) if not ach_names.is_empty() else ""
-		txt += "[color=#a7f3d0]★ Steam Achievements Unlocked%s: +%d EP[/color]\n" % [ach_detail, int(summary["ach_ep"])]
+		txt += "[color=#a7f3d0]★ Steam Achievements Unlocked%s: +%d EP[/color]\n" % [ach_detail, int(summary.get("ach_ep", 0))]
 	if state != null and state.save != null and int(summary.get("total_score", 0)) > 0 and int(summary.get("total_score", 0)) >= state.save.best_score:
 		txt += "[color=#fde047]★ NEW HIGH SCORE RECORD! ★[/color]\n"
 	if new_asc > 0:
@@ -5677,38 +5695,24 @@ func _build_modals() -> void:
 
 	var rematch_btn := Button.new()
 	rematch_btn.name = "SummaryRematchBtn"
-	rematch_btn.text = "↻  REMATCH SEED"
-	rematch_btn.tooltip_text = "Immediately restart on this exact same Earth Seed, Cradle & Filter Tier!"
-	rematch_btn.custom_minimum_size = Vector2(174, 48)
+	rematch_btn.focus_mode = Control.FOCUS_NONE
+	rematch_btn.text = "↻  REMATCH SEED [R]"
+	rematch_btn.tooltip_text = "Immediately restart on this exact same Earth Seed, Cradle & Filter Tier! (Hotkey: R)"
+	rematch_btn.custom_minimum_size = Vector2(186, 48)
 	rematch_btn.add_theme_font_size_override("font_size", 12)
 	ThemeFactory.apply_button_style(rematch_btn, "emerald")
-	rematch_btn.pressed.connect(func():
-		if sfx != null:
-			sfx.play("click", 0.03)
-		summary_modal.visible = false
-		var s_dict := _last_ended_summary
-		var rid := String(s_dict.get("region_id", String(state.current_region.get("id", "")) if state != null else ""))
-		var atier := int(s_dict.get("ascension_tier", state.ascension_tier if state != null else 0))
-		var rseed := int(s_dict.get("run_seed", state.run_seed if state != null else 0))
-		var slbl := String(s_dict.get("run_seed_label", state.run_seed_label if state != null else ""))
-		var is_d := bool(s_dict.get("is_daily_run", state.is_daily_run if state != null else false))
-		rematch_run_requested.emit(rid, atier, rseed, slbl, is_d)
-	)
+	rematch_btn.pressed.connect(trigger_summary_rematch)
 	sum_footer.add_child(rematch_btn)
 
 	var go_dna := Button.new()
 	go_dna.name = "SummaryGenomeBtn"
-	go_dna.text = "ENTER 3D GENOME HELIX  ▶"
+	go_dna.focus_mode = Control.FOCUS_NONE
+	go_dna.text = "ENTER 3D GENOME HELIX (Enter)  ▶"
 	go_dna.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	go_dna.custom_minimum_size = Vector2(0, 48)
-	go_dna.add_theme_font_size_override("font_size", 16)
+	go_dna.add_theme_font_size_override("font_size", 15)
 	ThemeFactory.apply_button_style(go_dna, "gold")
-	go_dna.pressed.connect(func():
-		if sfx != null:
-			sfx.play("dna", 0.02)
-		summary_modal.visible = false
-		open_genome_requested.emit()
-	)
+	go_dna.pressed.connect(trigger_summary_genome)
 	sum_footer.add_child(go_dna)
 
 	# First Dependent Born Tutorial Modal (fires once when the first Dependent is born)
@@ -6736,6 +6740,41 @@ func _open_card_inspector(card: Dictionary, hand_idx: int = -1) -> void:
 	card_inspect_backdrop.visible = true
 
 
+func trigger_summary_rematch() -> void:
+	if summary_modal == null or not summary_modal.visible:
+		return
+	if sfx != null:
+		sfx.play("click", 0.03)
+	summary_modal.visible = false
+	var s_dict := _last_ended_summary
+	var rid := String(s_dict.get("region_id", String(state.current_region.get("id", "")) if state != null else ""))
+	var atier := int(s_dict.get("ascension_tier", state.ascension_tier if state != null else 0))
+	var rseed := int(s_dict.get("run_seed", state.run_seed if state != null else 0))
+	var slbl := String(s_dict.get("run_seed_label", state.run_seed_label if state != null else ""))
+	var is_d := bool(s_dict.get("is_daily_run", state.is_daily_run if state != null else false))
+	rematch_run_requested.emit(rid, atier, rseed, slbl, is_d)
+
+
+func trigger_summary_genome() -> void:
+	if summary_modal == null or not summary_modal.visible:
+		return
+	if sfx != null:
+		sfx.play("dna", 0.02)
+	summary_modal.visible = false
+	open_genome_requested.emit()
+
+
+func switch_deck_tab(tab_id: String) -> void:
+	if deck_modal == null or state == null:
+		return
+	if _deck_modal_tab == tab_id:
+		return
+	if sfx != null:
+		sfx.play("click", 0.03)
+	_deck_modal_tab = tab_id
+	_refresh_deck_modal()
+
+
 func _open_deck_viewer(tab: String = "full") -> void:
 	if deck_modal == null or state == null:
 		return
@@ -6751,29 +6790,27 @@ func _refresh_deck_modal() -> void:
 	if deck_modal == null or state == null:
 		return
 	for ch in deck_tabs_box.get_children():
+		deck_tabs_box.remove_child(ch)
 		ch.queue_free()
 	for ch in deck_cards_grid.get_children():
+		deck_cards_grid.remove_child(ch)
 		ch.queue_free()
 
 	var full_count := state.deck.get_all_deck_cards().size()
 	var tabs := [
-		{"id": "full", "label": "Full Deck (%d)" % full_count},
-		{"id": "draw", "label": "Draw Pile (%d)" % state.deck.draw_pile.size()},
-		{"id": "discard", "label": "Discard Pile (%d)" % state.deck.discard_pile.size()},
-		{"id": "burned", "label": "Burned (%d)" % state.deck.exhaust_pile.size()},
+		{"id": "full", "label": "[1] Full Deck (%d)" % full_count},
+		{"id": "draw", "label": "[2] Draw Pile (%d)" % state.deck.draw_pile.size()},
+		{"id": "discard", "label": "[3] Discard Pile (%d)" % state.deck.discard_pile.size()},
+		{"id": "burned", "label": "[4] Burned (%d)" % state.deck.exhaust_pile.size()},
 	]
 	for tb in tabs:
 		var tid := String(tb["id"])
 		var btn := Button.new()
 		btn.name = "DeckTab_%s" % tid
+		btn.focus_mode = Control.FOCUS_NONE
 		btn.text = String(tb["label"])
 		ThemeFactory.apply_button_style(btn, "gold" if _deck_modal_tab == tid else "stone")
-		btn.pressed.connect(func():
-			if sfx != null:
-				sfx.play("click", 0.03)
-			_deck_modal_tab = tid
-			_refresh_deck_modal()
-		)
+		btn.pressed.connect(func(): switch_deck_tab(tid))
 		deck_tabs_box.add_child(btn)
 
 	# Analyze active deck composition, Era Modernity curve & AT-RISK Horizon Threat Counters!
@@ -6805,6 +6842,7 @@ func _refresh_deck_modal() -> void:
 
 	if deck_summary_row != null:
 		for ch in deck_summary_row.get_children():
+			deck_summary_row.remove_child(ch)
 			ch.queue_free()
 		var filters: Array = [
 			{"id": "all", "label": "All (%d)" % full_count, "style": "stone"},
@@ -6823,6 +6861,7 @@ func _refresh_deck_modal() -> void:
 			var fid := String(flt["id"])
 			var fbtn := Button.new()
 			fbtn.name = "DeckFilter_%s" % fid
+			fbtn.focus_mode = Control.FOCUS_NONE
 			fbtn.text = String(flt["label"])
 			fbtn.custom_minimum_size = Vector2(0, 24)
 			fbtn.add_theme_font_size_override("font_size", 11)
@@ -6841,6 +6880,7 @@ func _refresh_deck_modal() -> void:
 
 	if deck_curve_bar != null:
 		for ch in deck_curve_bar.get_children():
+			deck_curve_bar.remove_child(ch)
 			ch.queue_free()
 		var tot_f := maxf(1.0, float(all_active.size()))
 		var mod_pct := int(round(float(cnt_modern) / tot_f * 100.0))
