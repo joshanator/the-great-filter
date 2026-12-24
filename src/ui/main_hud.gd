@@ -189,6 +189,8 @@ var vignette_awakened_pill: PanelContainer
 var vignette_awakened_lbl: Label
 
 var reform_modal: PanelContainer
+var reform_preview_title_lbl: Label
+var reform_preview_box: HFlowContainer
 var reform_relic_box: HBoxContainer
 var reform_purge_box: HBoxContainer
 var reform_purge_lbl: Label
@@ -2251,6 +2253,37 @@ func _on_hex_clicked(coord: Vector2i) -> void:
 	_apply_panel_toggles()
 
 
+func _get_sorted_prune_entries() -> Array:
+	var dh := state.get_deck_health_summary()
+	var counts: Dictionary = dh["counts"]
+	var entries: Array = []
+	for cid in counts:
+		var cid_s := String(cid)
+		var c := state.data.get_card(cid_s)
+		var ctype := String(c.get("type", ""))
+		var cage := int(c.get("age", 1))
+		var is_burden := (ctype == "BURDEN")
+		var is_outdated := (ctype == "STRUCTURE" and cage <= state.current_age - 2)
+		var prio := 0 if is_burden else (1 if is_outdated else 2)
+		entries.append({
+			"id": cid_s,
+			"name": String(c.get("name", cid_s)),
+			"age": cage,
+			"count": int(counts[cid]),
+			"is_burden": is_burden,
+			"is_outdated": is_outdated,
+			"prio": prio,
+		})
+	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if int(a["prio"]) != int(b["prio"]):
+			return int(a["prio"]) < int(b["prio"])
+		if int(a["age"]) != int(b["age"]):
+			return int(a["age"]) < int(b["age"])
+		return String(a["name"]) < String(b["name"])
+	)
+	return entries
+
+
 func _refresh_shop_modal() -> void:
 	var max_h := state.get_max_hand_size()
 	var shop_proj := state.get_projected_yields()
@@ -2259,6 +2292,9 @@ func _refresh_shop_modal() -> void:
 	var food_now := int(state.resources["food"])
 	var food_net_turn := int(shop_proj["food"]) - int(shop_proj["food_upkeep"])
 	var food_upkeep := int(shop_proj["food_upkeep"])
+	var deck_health := state.get_deck_health_summary()
+	var owned_counts: Dictionary = deck_health["counts"]
+	var proj_ctx := state.get_projected_threat_context()
 	if shop_stats_row != null:
 		for ch in shop_stats_row.get_children():
 			ch.queue_free()
@@ -2289,6 +2325,23 @@ func _refresh_shop_modal() -> void:
 		var sh := ThemeFactory.make_icon_chip("hand", "%d/%d" % [state.deck.hand.size(), max_h], Color(0.10, 0.16, 0.24, 0.94), Color(0.42, 0.78, 0.96, 0.82), Color(0.80, 0.94, 1.0), 12, 16, 8, 3)
 		sh.tooltip_text = "Current Hand: %d / %d max" % [state.deck.hand.size(), max_h]
 		shop_stats_row.add_child(sh)
+		var hpct := int(deck_health["health_pct"])
+		var n_out := int(deck_health["outdated"])
+		var n_bur := int(deck_health["burdens"])
+		var dh_txt := "Deck: %d%% Modern" % hpct
+		if n_bur > 0:
+			dh_txt = "⚠ %d Burden · %d%% Modern" % [n_bur, hpct]
+		elif n_out > 0:
+			dh_txt = "↻ %d Outdated · %d%%" % [n_out, hpct]
+		var dh_bg := Color(0.28, 0.09, 0.12, 0.94) if n_bur > 0 else (Color(0.24, 0.16, 0.07, 0.94) if hpct < 70 else Color(0.08, 0.20, 0.15, 0.94))
+		var dh_bd := Color(0.96, 0.38, 0.48, 0.88) if n_bur > 0 else (Color(0.96, 0.68, 0.28, 0.88) if hpct < 70 else Color(0.38, 0.88, 0.62, 0.82))
+		var dh_fg := Color(1.0, 0.80, 0.84) if n_bur > 0 else (Color(1.0, 0.88, 0.60) if hpct < 70 else Color(0.76, 1.0, 0.86))
+		var dh_chip := ThemeFactory.make_chip(dh_txt, dh_bg, dh_bd, dh_fg, 11, 8, 3)
+		dh_chip.name = "ShopDeckHealthChip"
+		dh_chip.tooltip_text = "Deck Era Health (%d Total Cards):\n• %d Modern / Current-Era Cards\n• %d Outdated Structures (2+ Ages behind — consider Pruning or Salvaging!)\n• %d Burdens (prune below to clean draws!)" % [
+			int(deck_health["total"]), int(deck_health["modern"]), n_out, n_bur
+		]
+		shop_stats_row.add_child(dh_chip)
 
 	if shop_dawn_panel != null and shop_dawn_row != null:
 		var ds: Dictionary = state.last_dawn_summary
@@ -2395,21 +2448,34 @@ func _refresh_shop_modal() -> void:
 		var card := state.data.get_card(String(offer["card_id"]))
 		var cost_dict: Dictionary = offer["cost"]
 		var box := VBoxContainer.new()
-		box.add_theme_constant_override("separation", 6)
+		box.add_theme_constant_override("separation", 5)
 		shop_grid.add_child(box)
 
-		# Uniform 22px spotlight row keeps all 4 Shop cards aligned while highlighting Relic/Rare/Tech-Unlocked finds!
+		# Uniform 22px spotlight row keeps all 4 Shop cards aligned while highlighting AT-RISK Threat Counters / Relic / Rare / Tech!
 		var tag_slot := CenterContainer.new()
 		tag_slot.custom_minimum_size = Vector2(206, 22)
 		box.add_child(tag_slot)
 		var cid_s := String(offer["card_id"])
 		var r_key := String(card.get("rarity", "common")).to_lower()
+		var counter_tags := state.get_card_threat_counter_tags(card, proj_ctx)
 		var unlocked_by := ""
 		for t_it in state.data.techs:
 			if state.tech_tree.is_discovered(String(t_it["id"])) and cid_s in t_it.get("unlocks_cards", []):
 				unlocked_by = String(t_it["name"])
 				break
-		if r_key == "relic" or String(card.get("type", "")) == "RELIC":
+		if not counter_tags.is_empty():
+			var short_ct := String(counter_tags[0])
+			if short_ct.length() > 17:
+				short_ct = short_ct.left(16) + "…"
+			var ct_chip := ThemeFactory.make_chip(
+				"★ COUNTERS: %s" % short_ct,
+				Color(0.32, 0.10, 0.08, 0.97), Color(1.0, 0.46, 0.30, 0.96), Color(1.0, 0.90, 0.72), 9, 8, 2
+			)
+			ct_chip.tooltip_text = "TACTICAL COUNTER!\nDirectly answers currently AT-RISK Horizon Threat%s:\n• %s" % [
+				"" if counter_tags.size() == 1 else "s", "\n• ".join(counter_tags)
+			]
+			tag_slot.add_child(ct_chip)
+		elif r_key == "relic" or String(card.get("type", "")) == "RELIC":
 			tag_slot.add_child(ThemeFactory.make_chip("★ RELIC FIND", Color(0.28, 0.20, 0.05, 0.96), Color(1.0, 0.86, 0.32, 0.95), Color(1.0, 0.95, 0.62), 9, 8, 2))
 		elif r_key == "rare":
 			tag_slot.add_child(ThemeFactory.make_chip("◆ RARE DISCOVERY", Color(0.22, 0.11, 0.30, 0.96), Color(0.84, 0.52, 1.0, 0.94), Color(0.95, 0.82, 1.0), 9, 8, 2))
@@ -2417,7 +2483,7 @@ func _refresh_shop_modal() -> void:
 			tag_slot.add_child(ThemeFactory.make_chip("✦ TECH: %s" % unlocked_by, Color(0.07, 0.18, 0.26, 0.95), Color(0.38, 0.82, 1.0, 0.85), Color(0.76, 0.96, 1.0), 9, 8, 2))
 
 		var cw := CardWidget.new()
-		cw.setup(-1, card, bool(offer["frozen"]), not bool(offer["sold"]), 99, {}, state.data, state.population.cohort_scale)
+		cw.setup(-1, card, bool(offer["frozen"]), not bool(offer["sold"]), 99, {}, state.data, state.population.cohort_scale, state.current_age)
 		cw.card_inspect_requested.connect(_open_card_inspector)
 		cw.card_clicked.connect(func(_idx: int): _open_card_inspector(card, -1))
 		box.add_child(cw)
@@ -2425,6 +2491,18 @@ func _refresh_shop_modal() -> void:
 		var btn_spacer := Control.new()
 		btn_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		box.add_child(btn_spacer)
+
+		# Compact Deck Ownership indicator aligned cleanly across all 4 slots so players avoid deck bloat!
+		var owned_n := int(owned_counts.get(cid_s, 0))
+		var own_row := CenterContainer.new()
+		box.add_child(own_row)
+		var own_txt := "✦ New to Deck (×0)" if owned_n == 0 else ("In Deck: ×%d" % owned_n)
+		var own_bg := Color(0.07, 0.18, 0.20, 0.90) if owned_n == 0 else (Color(0.22, 0.15, 0.08, 0.90) if owned_n >= 2 else Color(0.11, 0.12, 0.15, 0.88))
+		var own_bd := Color(0.34, 0.84, 0.82, 0.65) if owned_n == 0 else (Color(0.92, 0.68, 0.32, 0.72) if owned_n >= 2 else Color(0.44, 0.48, 0.56, 0.55))
+		var own_fg := Color(0.72, 0.98, 0.94) if owned_n == 0 else (Color(1.0, 0.88, 0.60) if owned_n >= 2 else Color(0.84, 0.86, 0.90))
+		var own_chip := ThemeFactory.make_chip(own_txt, own_bg, own_bd, own_fg, 9, 8, 1)
+		own_chip.tooltip_text = "You currently have %d cop%s of %s across your Draw, Hand, and Discard piles." % [owned_n, "y" if owned_n == 1 else "ies", String(card.get("name", cid_s))]
+		own_row.add_child(own_chip)
 
 		var fcost := int(cost_dict.get("food", 0))
 		var post_buy_food := food_now - fcost + food_net_turn
@@ -2471,18 +2549,23 @@ func _refresh_shop_modal() -> void:
 	var prune_cost := state.deck.get_prune_cost(float(mods["prune_discount"]))
 	if shop_prune_cost_lbl != null:
 		shop_prune_cost_lbl.text = "Cost: %d Food" % prune_cost
-	var seen: Dictionary = {}
-	for cid in state.deck.get_all_deck_cards():
-		if seen.has(cid):
-			continue
-		seen[cid] = true
-		var c := state.data.get_card(cid)
+	for ent in _get_sorted_prune_entries():
+		var cid := String(ent["id"])
+		var cnt := int(ent["count"])
+		var is_b := bool(ent["is_burden"])
+		var is_o := bool(ent["is_outdated"])
+		var cnt_tag := " ×%d" % cnt if cnt > 1 else ""
+		var prefix := "⚠ " if is_b else ("↻ [A%d] " % int(ent["age"]) if is_o else "✕ ")
 		var pb := Button.new()
-		pb.text = "✕ %s (%d Food)" % [String(c["name"]), prune_cost]
+		pb.text = "%s%s%s (%d Food)" % [prefix, String(ent["name"]), cnt_tag, prune_cost]
 		pb.custom_minimum_size = Vector2(0, 32)
 		pb.add_theme_font_size_override("font_size", 11)
 		pb.disabled = int(state.resources["food"]) < prune_cost
-		ThemeFactory.apply_button_style(pb, "danger")
+		pb.tooltip_text = "Permanently remove 1 copy of %s from your deck (%d owned)%s." % [
+			String(ent["name"]), cnt,
+			" — BURDEN CARD (recommended to prune!)" if is_b else (" — OUTDATED Age %d Structure (recommended to prune!)" % int(ent["age"]) if is_o else "")
+		]
+		ThemeFactory.apply_button_style(pb, "danger" if is_b else ("gold" if is_o else "stone"))
 		pb.pressed.connect(func():
 			state.prune_deck_card(cid, false)
 			_refresh_shop_modal()
@@ -2705,6 +2788,50 @@ func _refresh_tech_detail_footer() -> void:
 
 func _refresh_reformation_modal() -> void:
 	var next_age := state.current_age + 1
+	var next_age_data := state.data.get_age(next_age)
+	var next_scale := int(next_age_data.get("cohort_scale", state.population.cohort_scale))
+	if reform_preview_title_lbl != null:
+		reform_preview_title_lbl.text = "NEXT ERA: AGE %d — %s  (%s)" % [
+			next_age,
+			String(next_age_data.get("name", "Next Age")).to_upper(),
+			String(next_age_data.get("subtitle", "")),
+		]
+	if reform_preview_box != null:
+		for ch in reform_preview_box.get_children():
+			ch.queue_free()
+		var cur_scale_str := PopulationManager.format_pop(state.population.cohort_scale)
+		var next_scale_str := PopulationManager.format_pop(next_scale)
+		reform_preview_box.add_child(ThemeFactory.make_chip(
+			"Pop Scale: %s → %s/unit" % [cur_scale_str, next_scale_str],
+			Color(0.10, 0.20, 0.14, 0.94), Color(0.42, 0.90, 0.62, 0.82), Color(0.80, 1.0, 0.88), 11, 8, 2
+		))
+		var wants_globe := bool(next_age_data.get("planet_globe", false))
+		var next_rad := int(next_age_data.get("map_radius", state.hex_map.radius))
+		var map_txt := ""
+		var map_bg := Color(0.08, 0.16, 0.26, 0.94)
+		var map_bd := Color(0.42, 0.82, 1.0, 0.85)
+		var map_fg := Color(0.78, 0.96, 1.0)
+		if wants_globe and not state.hex_map.is_globe:
+			map_txt = "★ UNLOCKS FULL 3D PLANET EARTH GLOBE!"
+			map_bg = Color(0.08, 0.22, 0.30, 0.96)
+			map_bd = Color(0.46, 0.94, 1.0, 0.96)
+			map_fg = Color(0.86, 1.0, 1.0)
+		elif wants_globe:
+			map_txt = "◆ 3D Planet Earth (92 Regions · New Age Nodes)"
+		elif next_rad > state.hex_map.radius:
+			var n_hex := 1 + 3 * next_rad * (next_rad + 1)
+			map_txt = "Map Zoom-Out: %d → %d Hexes" % [state.hex_map.tiles.size(), n_hex]
+		else:
+			map_txt = "Map: Consolidates & Seeds Age %d Resources" % next_age
+		reform_preview_box.add_child(ThemeFactory.make_chip(map_txt, map_bg, map_bd, map_fg, 11, 8, 2))
+		var dawn_mat := 4 * next_age
+		var dawn_food := 3 * next_age
+		var food_ret := bool(state.tech_tree.get_aggregate_effects().get("no_food_upkeep", false))
+		var prov_txt := "Dawn Provisions: +%d Mat · +35%% Research Spark" % dawn_mat if food_ret else "Dawn Provisions: +%d Mat · +%d Food · +35%% Spark" % [dawn_mat, dawn_food]
+		reform_preview_box.add_child(ThemeFactory.make_chip(
+			prov_txt,
+			Color(0.24, 0.17, 0.06, 0.94), Color(0.96, 0.80, 0.36, 0.85), Color(1.0, 0.94, 0.68), 11, 8, 2
+		))
 	if reform_modernize_btn != null:
 		var mod_targets := state.deck.get_modernizable_cards(next_age)
 		if next_age >= 3 and (not mod_targets.is_empty() or state.reformation_modernized):
@@ -2720,20 +2847,22 @@ func _refresh_reformation_modal() -> void:
 				ThemeFactory.apply_button_style(reform_modernize_btn, "emerald")
 		else:
 			reform_modernize_btn.visible = false
-	reform_purge_lbl.text = "Optional: Purge up to %d outdated cards from your deck before zooming out to Age %d:" % [
+	reform_purge_lbl.text = "Optional: Free-Purge up to %d Burdens or outdated cards before entering Age %d:" % [
 		state.deck.free_purges_remaining, next_age
 	]
 	for ch in reform_purge_box.get_children():
 		ch.queue_free()
-	var seen: Dictionary = {}
-	for cid in state.deck.get_all_deck_cards():
-		if seen.has(cid):
-			continue
-		seen[cid] = true
+	for ent in _get_sorted_prune_entries():
+		var cid := String(ent["id"])
+		var cnt := int(ent["count"])
+		var is_b := bool(ent["is_burden"])
+		var is_o := bool(ent["is_outdated"]) or (int(ent["age"]) <= next_age - 2)
+		var cnt_tag := " ×%d" % cnt if cnt > 1 else ""
+		var prefix := "⚠ " if is_b else ("↻ [A%d] " % int(ent["age"]) if is_o else "✕ ")
 		var pb := Button.new()
-		pb.text = "Purge " + String(state.data.get_card(cid).get("name", cid))
+		pb.text = "%s%s%s" % [prefix, String(ent["name"]), cnt_tag]
 		pb.disabled = state.deck.free_purges_remaining <= 0
-		ThemeFactory.apply_button_style(pb, "danger")
+		ThemeFactory.apply_button_style(pb, "danger" if is_b else ("gold" if is_o else "stone"))
 		pb.pressed.connect(func():
 			state.prune_deck_card(cid, true)
 			_refresh_reformation_modal()
@@ -2742,19 +2871,22 @@ func _refresh_reformation_modal() -> void:
 
 	for ch in reform_relic_box.get_children():
 		ch.queue_free()
-	var next_age_data := state.data.get_age(state.current_age + 1)
-	var next_scale := int(next_age_data.get("cohort_scale", state.population.cohort_scale))
 	for rid in state.deck.reformation_choices:
 		var card := state.data.get_card(rid)
 		var vb := VBoxContainer.new()
+		vb.add_theme_constant_override("separation", 6)
 		reform_relic_box.add_child(vb)
 		var cw := CardWidget.new()
-		cw.setup(-1, card, false, true, 99, {}, state.data, next_scale)
+		cw.setup(-1, card, false, true, 99, {}, state.data, next_scale, next_age)
 		cw.card_inspect_requested.connect(_open_card_inspector)
 		cw.card_clicked.connect(func(_idx: int): _open_card_inspector(card, -1))
 		vb.add_child(cw)
+		var r_spacer := Control.new()
+		r_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		vb.add_child(r_spacer)
 		var pick := Button.new()
-		pick.text = "Draft & Zoom Out ▶"
+		pick.text = "Draft & Enter Age %d ▶" % next_age
+		pick.custom_minimum_size = Vector2(206, 36)
 		ThemeFactory.apply_button_style(pick, "gold")
 		pick.pressed.connect(func(): state.complete_reformation(rid))
 		vb.add_child(pick)
@@ -4080,7 +4212,7 @@ func _build_ui() -> void:
 
 func _build_modals() -> void:
 	# Beginning-of-Turn Shop Modal (closable = false; use Peek Map or Done Shopping!)
-	shop_modal = _make_modal("BEGINNING-OF-TURN CARD SHOP & DECK PRUNING", 1120, 654, false)
+	shop_modal = _make_modal("BEGINNING-OF-TURN CARD SHOP & DECK PRUNING", 1120, 696, false)
 	shop_modal.z_index = 74
 	var sv: VBoxContainer = shop_modal.get_node("Body")
 
@@ -4294,8 +4426,25 @@ func _build_modals() -> void:
 	dh.add_child(tech_action_btn)
 
 	# Age-Transition Reformation Modal
-	reform_modal = _make_modal("AGE TRANSITION REFORMATION — ZOOM OUT ACROSS EARTH!", 860, 565, false)
+	reform_modal = _make_modal("AGE TRANSITION REFORMATION — ZOOM OUT ACROSS EARTH!", 920, 636, false)
 	var rv: VBoxContainer = reform_modal.get_node("Body")
+	rv.add_theme_constant_override("separation", 8)
+
+	var ref_prev_panel := PanelContainer.new()
+	ref_prev_panel.name = "ReformNextEraPreview"
+	ref_prev_panel.add_theme_stylebox_override("panel", ThemeFactory.accent_card(Color(0.08, 0.08, 0.11, 0.94), Color(0.96, 0.78, 0.34, 0.80), true, 8, 12, 8))
+	rv.add_child(ref_prev_panel)
+	var ref_prev_v := VBoxContainer.new()
+	ref_prev_v.add_theme_constant_override("separation", 5)
+	ref_prev_panel.add_child(ref_prev_v)
+	reform_preview_title_lbl = Label.new()
+	ThemeFactory.apply_display_font(reform_preview_title_lbl, 15, Color(1.0, 0.92, 0.62))
+	ref_prev_v.add_child(reform_preview_title_lbl)
+	reform_preview_box = HFlowContainer.new()
+	reform_preview_box.add_theme_constant_override("h_separation", 8)
+	reform_preview_box.add_theme_constant_override("v_separation", 4)
+	ref_prev_v.add_child(reform_preview_box)
+
 	reform_modernize_btn = Button.new()
 	reform_modernize_btn.name = "ReformModernizeBtn"
 	reform_modernize_btn.custom_minimum_size = Vector2(0, 34)
@@ -4308,7 +4457,7 @@ func _build_modals() -> void:
 	reform_purge_lbl = Label.new()
 	rv.add_child(reform_purge_lbl)
 	var rps := ScrollContainer.new()
-	rps.custom_minimum_size = Vector2(0, 52)
+	rps.custom_minimum_size = Vector2(0, 48)
 	rv.add_child(rps)
 	reform_purge_box = HBoxContainer.new()
 	reform_purge_box.add_theme_constant_override("separation", 8)
@@ -4980,7 +5129,7 @@ func _open_card_inspector(card: Dictionary, hand_idx: int = -1) -> void:
 	# 1. Enlarged crisp CardWidget (up to 248x276 @ 1.25x = 310x345 with clean margin inside 332x368 slot!)
 	var big := CardWidget.new()
 	big.inspect_mode = true
-	big.setup(-1, card, false, true, state.ap, state.resources, state.data, state.population.cohort_scale)
+	big.setup(-1, card, false, true, state.ap, state.resources, state.data, state.population.cohort_scale, state.current_age)
 	big.custom_minimum_size = Vector2(226, 272)
 	big.size = Vector2(226, 272)
 	big.scale = Vector2(1.25, 1.25)

@@ -3283,7 +3283,7 @@
       "risk": {
         "ai": -2
       },
-      "description": "Uses 3 Power. +16 AI Alignment, +38 Insight, & +4 AGI/Grey Goo Def!",
+      "description": "Uses 3 Power. +18 AI Alignment, +38 Insight, & +4 AGI/Grey Goo Def!",
       "unlock_tech": "ai_alignment",
       "power_demand": 3,
       "alignment_output": 18,

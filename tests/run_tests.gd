@@ -2240,16 +2240,73 @@ func _init() -> void:
 	if FileAccess.file_exists("user://test_iter15_save.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter15_save.json"))
 
-	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD & DioramaWorld compile with zero parse errors!
+	# 7aj. Iteration 16 — Placement Preview Schema Fixes, Tactical Shop Counter Tags & Deck Era Health!
+	var save_i16 := SaveManager.new("user://test_iter16_save.json")
+	save_i16.reset_all()
+	var gs_i16 := GameState.new(data, save_i16, steam, 161616)
+	gs_i16.start_new_run("east_african_rift", 0)
+	var p_cave := gs_i16.get_placement_yield_preview(Vector2i.ZERO, "cave_shelter")
+	var p_watch := gs_i16.get_placement_yield_preview(Vector2i.ZERO, "watchtower")
+	var cave_tags := ", ".join(p_cave.get("tags", []))
+	var watch_tags := ", ".join(p_watch.get("tags", []))
+	_assert(("Housing" in cave_tags) and ("Predator" in watch_tags),
+		"Placement preview accurately emits Housing & Threat Defense tags (cave='%s', watch='%s')!" % [cave_tags, watch_tags])
+	gs_i16.debug_jump_to_age(2)
+	var p_gran := gs_i16.get_placement_yield_preview(Vector2i.ZERO, "granary")
+	var gran_tags := ", ".join(p_gran.get("tags", []))
+	_assert("Store" in gran_tags,
+		"Placement preview emits Granary Food Storage tag from food_storage_cap ('%s')!" % gran_tags)
+	gs_i16.debug_jump_to_age(3)
+	var p_zig := gs_i16.get_placement_yield_preview(Vector2i.ZERO, "ziggurat_temple")
+	var zig_tags := ", ".join(p_zig.get("tags", []))
+	_assert("Cohesion" in zig_tags,
+		"Placement preview emits Civic Cohesion tag for Age 3-6 civic halls ('%s')!" % zig_tags)
+	gs_i16.debug_jump_to_age(10)
+	var c10: Vector2i = gs_i16.hex_map.tiles.keys()[0]
+	var p_coal := gs_i16.get_placement_yield_preview(c10, "fusion_grid")
+	var p_align := gs_i16.get_placement_yield_preview(c10, "ai_safety_core")
+	var p_comp := gs_i16.get_placement_yield_preview(c10, "compute_cluster")
+	var p_arco := gs_i16.get_placement_yield_preview(c10, "arcology_dome")
+	var coal_tags := ", ".join(p_coal.get("tags", []))
+	var align_tags := ", ".join(p_align.get("tags", []))
+	var comp_tags := ", ".join(p_comp.get("tags", []))
+	var arco_tags := ", ".join(p_arco.get("tags", []))
+	_assert(("Power" in coal_tags) and ("Alignment" in align_tags) and ("Compute" in comp_tags) and ("Housing" in arco_tags),
+		"Age 10 placement preview reads power_output, alignment_output, compute_output & housing_cap cleanly!")
+	# Shop Threat Counter Tags (must match AT-RISK threats and never spoil hidden anomalies!)
+	gs_i16.start_new_run("east_african_rift", 0)
+	gs_i16.horizon.active_threats.clear()
+	gs_i16.horizon._spawn_threat_instance(data.get_threat("glacial_snap"))
+	gs_i16.horizon._spawn_threat_instance(data.get_threat("predator_surge"))
+	var ct_hearth := gs_i16.get_card_threat_counter_tags(data.get_card("hearth_fire"))
+	var ct_watch := gs_i16.get_card_threat_counter_tags(data.get_card("watchtower"))
+	var ct_spear := gs_i16.get_card_threat_counter_tags(data.get_card("spear_defense"))
+	var ct_burden := gs_i16.get_card_threat_counter_tags(data.get_card("burden_famine_panic"))
+	_assert((not ct_hearth.is_empty()) and (not ct_watch.is_empty()) and (not ct_spear.is_empty()) and ct_burden.is_empty(),
+		"get_card_threat_counter_tags() flags Warmth, Defense & Countermeasure answers for active AT-RISK threats!")
+	# Deck Era Health summary (modern, outdated, burdens, ownership counts)
+	gs_i16.current_age = 4
+	gs_i16.deck.draw_pile = ["forager_camp", "forager_camp", "burden_famine_panic"]
+	gs_i16.deck.hand = ["great_library"]
+	gs_i16.deck.discard_pile = ["spear_defense"]
+	var dh16 := gs_i16.get_deck_health_summary()
+	_assert(int(dh16["total"]) == 5 and int(dh16["outdated"]) == 2 and int(dh16["burdens"]) == 1 and int(dh16["modern"]) == 2 and int(dh16["health_pct"]) == 40 and int((dh16["counts"] as Dictionary).get("forager_camp", 0)) == 2,
+		"get_deck_health_summary() accurately reports total=5, modern=2, outdated=2, burdens=1, 40%% modern, and per-card ownership counts!")
+	if FileAccess.file_exists("user://test_iter16_save.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter16_save.json"))
+
+	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD, GenomeUI & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script
 	var hud_script := load("res://src/ui/main_hud.gd") as Script
+	var gen_script := load("res://src/ui/genome_ui.gd") as Script
 	var dw_script := load("res://src/visuals/diorama_world.gd") as Script
 	var packed := load("res://scenes/main.tscn")
 	var hud_ok := hud_script != null and hud_script.can_instantiate() and hud_script.reload() == OK
+	var gen_ok := gen_script != null and gen_script.can_instantiate() and gen_script.reload() == OK
 	var dw_ok := dw_script != null and dw_script.can_instantiate() and dw_script.reload() == OK
 	var main_ok := packed != null and main_script != null and main_script.can_instantiate() and main_script.reload() == OK
-	_assert(hud_ok and dw_ok and main_ok,
-		"scenes/main.tscn, src/main.gd, MainHUD & DioramaWorld compiled with zero GDScript or shader parse errors")
+	_assert(hud_ok and gen_ok and dw_ok and main_ok,
+		"scenes/main.tscn, src/main.gd, MainHUD, GenomeUI & DioramaWorld compiled with zero GDScript or shader parse errors")
 
 	# Clean up temp test save
 	if FileAccess.file_exists(test_save_path):

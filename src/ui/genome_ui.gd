@@ -179,17 +179,29 @@ func refresh() -> void:
 
 	_style_filter_buttons()
 
-	# Sequenced total & affordable Ready count badges
+	# Sequenced total, rank completion %, & affordable Ready count badges
 	var total_seq := 0
+	var total_ranks := 0
+	var max_ranks := 0
 	var ready_cnt := 0
 	for node in data.genome_nodes:
 		var nid_c := String(node["id"])
-		if genome.get_rank(nid_c) > 0:
+		var rk := genome.get_rank(nid_c)
+		var mr := int(node.get("max_rank", 1))
+		total_ranks += rk
+		max_ranks += mr
+		if rk > 0:
 			total_seq += 1
 		if genome.is_unlocked(nid_c) and genome.can_afford_node(nid_c):
 			ready_cnt += 1
 	if sequenced_count_lbl != null:
-		sequenced_count_lbl.text = "%d / %d Sequenced" % [total_seq, data.genome_nodes.size()]
+		var pct := int(round((float(total_ranks) / float(maxi(1, max_ranks))) * 100.0))
+		sequenced_count_lbl.text = "%d/%d Genes · %d%%" % [total_seq, data.genome_nodes.size(), pct]
+		var sp_parent := sequenced_count_lbl.get_parent() as Control
+		if sp_parent != null:
+			sp_parent.tooltip_text = "Genome Mastery: %d / %d distinct genes unlocked · %d / %d total ranks sequenced (%d%%)" % [
+				total_seq, data.genome_nodes.size(), total_ranks, max_ranks, pct
+			]
 	if filter_buttons.has("ready"):
 		var rbtn: Button = filter_buttons["ready"]
 		rbtn.text = "★ Ready (%d)" % ready_cnt
@@ -666,6 +678,15 @@ func _build_layout() -> void:
 		fb.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		fb.pressed.connect(func():
 			current_filter = fid
+			if fid == "ready" and genome != null and data != null:
+				if selected_node_id.is_empty() or not (genome.is_unlocked(selected_node_id) and genome.can_afford_node(selected_node_id)):
+					for n_it in data.genome_nodes:
+						var n_id := String(n_it["id"])
+						if genome.is_unlocked(n_id) and genome.can_afford_node(n_id):
+							selected_node_id = n_id
+							if helix_3d != null:
+								helix_3d.select_node(n_id)
+							break
 			refresh()
 		)
 		filter_bar.add_child(fb)

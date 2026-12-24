@@ -1032,29 +1032,55 @@ func get_placement_yield_preview(coord: Vector2i, card_id: String) -> Dictionary
 	if bool(prof["food_retired"]):
 		res["food"] = 0
 
-	if int(card.get("housing_bonus", 0)) > 0:
-		tags.append("+%s Housing" % population.format_units(int(card["housing_bonus"])))
+	var h_val := int(card.get("housing", card.get("housing_cap", 0)))
+	if h_val > 0:
+		tags.append("+%s Housing" % population.format_units(h_val))
 	if int(card.get("specialist_convert_per_turn", 0)) > 0:
 		tags.append("+%s Spec/t" % population.format_units(int(card["specialist_convert_per_turn"])))
-	if int(card.get("power_gen", 0)) > 0:
-		tags.append("+%d⚡ Power" % int(card["power_gen"]))
+	if card.has("power_output") and int(card["power_output"]) > 0:
+		var p_gen := maxi(1, int(round(float(int(card["power_output"])) * era_eff)))
+		tags.append("+%d⚡ Power" % p_gen)
 	if int(card.get("power_demand", 0)) > 0:
 		tags.append("-%d⚡ Demand" % int(card["power_demand"]))
 	if int(card.get("carbon_per_turn", 0)) != 0 and bool(prof["climate_active"]):
 		var cp := int(card["carbon_per_turn"])
 		tags.append("%+d CO2/t" % cp)
-	if int(card.get("compute_gen", 0)) > 0 and bool(prof["compute_active"]):
-		tags.append("+%d Compute" % int(card["compute_gen"]))
-	if int(card.get("alignment_gen", 0)) > 0 and bool(prof["compute_active"]):
-		tags.append("+%d Alignment" % int(card["alignment_gen"]))
-	if int(card.get("cohesion_gen", 0)) > 0 and bool(prof["cohesion_active"]):
-		tags.append("+%d Cohesion" % int(card["cohesion_gen"]))
-	if int(card.get("food_cap_bonus", 0)) > 0 and is_agrarian_mechanics_active():
-		tags.append("+%d Granary Cap" % int(card["food_cap_bonus"]))
+	if int(card.get("compute_output", 0)) > 0 and bool(prof["compute_active"]):
+		tags.append("+%d Compute" % int(card["compute_output"]))
+	if int(card.get("alignment_output", 0)) > 0 and bool(prof["compute_active"]):
+		tags.append("+%d Alignment" % int(card["alignment_output"]))
+	if bool(prof["cohesion_active"]):
+		var coh_v := 0
+		if card.has("cohesion_output"):
+			coh_v = maxi(1, int(round(float(int(card["cohesion_output"])) * era_eff)))
+		elif card_id in [
+			"ziggurat_temple", "grand_amphitheater", "civic_bathhouse", "great_library",
+			"cathedral_university", "plague_sanctuary", "royal_infirmary", "guildhall",
+			"printing_house", "royal_academy", "elder_hall", "storyteller_circle",
+			"clay_archive", "central_bank", "observatory", "botanical_gardens", "agora_forum",
+		]:
+			coh_v = maxi(1, int(round(2.0 * era_eff)))
+		elif float(card.get("mortality_reduction", 0.0)) > 0.0 or float(card.get("genius_chance_bonus", 0.0)) > 0.0:
+			coh_v = maxi(1, int(round(era_eff)))
+		if coh_v > 0:
+			tags.append("+%d Cohesion" % coh_v)
+	if int(card.get("food_storage_cap", 0)) > 0 and is_agrarian_mechanics_active():
+		tags.append("+%d Store" % int(card["food_storage_cap"]))
 	if int(card.get("max_hand_size_bonus", 0)) > 0:
 		tags.append("+%d Max Hand" % int(card["max_hand_size_bonus"]))
 	if bool(card.get("trade_node", false)) and current_age >= 3:
 		tags.append("◆ Trade Port")
+	for df in ["threat_defense", "defense_bonus", "defends"]:
+		var td: Dictionary = card.get(df, {})
+		for dk in td:
+			var dv := int(td[dk])
+			if dv > 0:
+				var scaled_dv := int(floor(float(dv) * era_eff))
+				if era_eff < 1.0 and scaled_dv == 0:
+					scaled_dv = 1
+				var dth := data.get_threat(String(dk))
+				var dname := String(dth.get("name", String(dk).replace("_", " ").capitalize()))
+				tags.append("★ +%d vs %s" % [scaled_dv, dname])
 	res["tags"] = tags
 	res["per_worker"] = slots > 0
 	return res
@@ -3166,6 +3192,110 @@ func get_threat_relevant_hexes(threat_inst: Dictionary) -> Dictionary:
 		"unstaffed_helpers": unstaffed_helpers,
 		"hazards": hazards,
 		"summary": summary,
+	}
+
+
+func get_card_threat_counter_tags(card: Dictionary, proj_ctx_override: Dictionary = {}) -> Array[String]:
+	## Returns names of visible, currently AT-RISK or ACTIVE Horizon Threats that `card` directly helps counter!
+	var matched: Array[String] = []
+	if card.is_empty() or horizon == null:
+		return matched
+	var ctype := String(card.get("type", ""))
+	if ctype == "BURDEN":
+		return matched
+
+	var ctx: Dictionary = proj_ctx_override if not proj_ctx_override.is_empty() else get_projected_threat_context()
+	var clarity := get_horizon_clarity()
+	var yields: Dictionary = card.get("yields", {})
+	var eff: Dictionary = card.get("effects", {})
+	var c_targets: Array = card.get("counter_targets", [])
+	var warmth_ok := is_warmth_relevant()
+
+	for inst in horizon.active_threats:
+		var disp := horizon.get_display_window(inst, clarity)
+		if bool(disp.get("hidden", false)):
+			continue
+		var is_active := bool(inst.get("active", false))
+		var st := horizon.get_threshold_status(inst, ctx)
+		var at_risk := is_active or (bool(st.get("has_check", false)) and not bool(st.get("passed", true)))
+		if not at_risk:
+			continue
+
+		var tid := String(inst.get("id", ""))
+		var tname := String(inst.get("name", tid))
+		var helps := false
+
+		if tid in c_targets:
+			helps = true
+
+		var thresh: Dictionary = inst.get("threshold", {})
+		var ttype := "resource" if tid == "starvation_cascade" else String(thresh.get("type", ""))
+		var tkey := "food" if tid == "starvation_cascade" else String(thresh.get("key", ""))
+
+		if not helps and ttype == "defense":
+			for df in ["threat_defense", "defense_bonus", "defends"]:
+				var td: Dictionary = card.get(df, {})
+				if int(td.get(tkey, 0)) > 0 or int(td.get(tid, 0)) > 0:
+					helps = true
+					break
+		elif not helps and ttype == "resource":
+			if tkey == "warmth":
+				if warmth_ok and (int(yields.get("warmth", 0)) > 0 or int(card.get("warmth_bonus", 0)) > 0 or int(eff.get("turn_warmth", 0)) > 0 or int(eff.get("warmth", 0)) > 0):
+					helps = true
+			elif tkey == "food":
+				if int(yields.get("food", 0)) > 0 or int(eff.get("food", 0)) > 0:
+					helps = true
+			elif tkey == "materials":
+				if int(yields.get("materials", 0)) > 0 or int(eff.get("materials", 0)) > 0:
+					helps = true
+		elif not helps and ttype == "climate_max":
+			if int(card.get("carbon_per_turn", 0)) < 0 or int(eff.get("climate_cool", 0)) > 0:
+				helps = true
+			else:
+				for df in ["threat_defense", "defense_bonus", "defends"]:
+					var td2: Dictionary = card.get(df, {})
+					if int(td2.get("climate_tipping", 0)) > 0 or int(td2.get("coal_smog", 0)) > 0 or int(td2.get("ozone_collapse", 0)) > 0:
+						helps = true
+						break
+		elif not helps and ttype == "ai_aligned":
+			if int(card.get("alignment_output", 0)) > 0 or int(eff.get("alignment_boost", 0)) > 0:
+				helps = true
+		elif not helps and ttype == "population":
+			if int(card.get("housing", card.get("housing_cap", 0))) > 0 or int(yields.get("food", 0)) > 0:
+				helps = true
+
+		if helps and not (tname in matched):
+			matched.append(tname)
+
+	return matched
+
+
+func get_deck_health_summary() -> Dictionary:
+	## Computes live deck era modernity & per-card ownership counts for Shop, DeckModal, and Reformation.
+	var all_cards := deck.get_all_deck_cards()
+	var total := all_cards.size()
+	var modern := 0
+	var outdated := 0
+	var burdens := 0
+	var counts: Dictionary = {}
+	for cid in all_cards:
+		counts[cid] = int(counts.get(cid, 0)) + 1
+		var c := data.get_card(cid)
+		var ctype := String(c.get("type", ""))
+		if ctype == "BURDEN":
+			burdens += 1
+		elif ctype == "STRUCTURE" and int(c.get("age", 1)) <= current_age - 2:
+			outdated += 1
+		else:
+			modern += 1
+	var health_pct := int(round((float(modern) / float(maxi(1, total))) * 100.0))
+	return {
+		"total": total,
+		"modern": modern,
+		"outdated": outdated,
+		"burdens": burdens,
+		"health_pct": health_pct,
+		"counts": counts,
 	}
 
 
