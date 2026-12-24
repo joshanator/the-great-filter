@@ -171,6 +171,7 @@ var _deck_modal_tab: String = "full"
 var _deck_modal_filter: String = "all"
 var salvage_all_btn: Button
 var _threat_focus_cycle: Dictionary = {}
+var _hovered_horizon_threat: Dictionary = {}
 
 var soul_modal: PanelContainer
 var soul_title_lbl: Label
@@ -261,6 +262,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				refresh()
 				return
 			if ke.keycode == KEY_ESCAPE:
+				var closed_any := true
 				if card_inspect_backdrop != null and card_inspect_backdrop.visible:
 					_close_card_inspector()
 				elif soul_modal != null and soul_modal.visible:
@@ -284,6 +286,13 @@ func _unhandled_input(event: InputEvent) -> void:
 				elif hex_panel != null and hex_panel.visible:
 					selected_hex = Vector2i(999, 999)
 					_refresh_hex_inspector()
+				else:
+					closed_any = false
+				if closed_any:
+					if sfx != null:
+						sfx.play("click", -0.05)
+					if get_viewport() != null:
+						get_viewport().set_input_as_handled()
 				return
 
 			# Quick-focus Tech Tree Search via Ctrl+F or / while Tech Modal is open!
@@ -298,12 +307,24 @@ func _unhandled_input(event: InputEvent) -> void:
 			# Toggle-close hotkeys for T (Tech Tree), K (Civilization Soul), V (Deck Viewer) even while open!
 			if ke.keycode == KEY_T and tech_modal != null and tech_modal.visible:
 				tech_modal.visible = false
+				if sfx != null:
+					sfx.play("click", -0.05)
+				if get_viewport() != null:
+					get_viewport().set_input_as_handled()
 				return
 			if ke.keycode == KEY_K and soul_modal != null and soul_modal.visible:
 				soul_modal.visible = false
+				if sfx != null:
+					sfx.play("click", -0.05)
+				if get_viewport() != null:
+					get_viewport().set_input_as_handled()
 				return
 			if ke.keycode == KEY_V and deck_modal != null and deck_modal.visible:
 				deck_modal.visible = false
+				if sfx != null:
+					sfx.play("click", -0.05)
+				if get_viewport() != null:
+					get_viewport().set_input_as_handled()
 				return
 
 			# Quick HUD toggle & power-user hotkeys when no modal blocks input (WASD/QE kept free for 3D camera!)
@@ -1538,12 +1559,10 @@ func _refresh_horizon() -> void:
 		if not is_hidden:
 			var cap_inst: Dictionary = inst
 			row.mouse_entered.connect(func():
-				if diorama != null and armed_card_index < 0:
-					diorama.set_hovered_threat(cap_inst)
+				_set_hovered_horizon_threat(cap_inst)
 			)
 			row.mouse_exited.connect(func():
-				if diorama != null:
-					diorama.set_hovered_threat({})
+				_set_hovered_horizon_threat({})
 			)
 			row.gui_input.connect(func(ev: InputEvent):
 				if ev is InputEventMouseButton and ev.pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
@@ -1681,6 +1700,25 @@ func _refresh_horizon() -> void:
 		horizon_risk_pill.tooltip_text = "6-VECTOR EXTINCTION RISK FOOTPRINT\n" + "  ·  ".join(rparts) + "\nHigher vectors raise the likelihood of matching catastrophes."
 
 
+func _set_hovered_horizon_threat(threat_inst: Dictionary) -> void:
+	_hovered_horizon_threat = threat_inst
+	if diorama != null:
+		if threat_inst.is_empty():
+			diorama.set_hovered_threat({})
+		elif armed_card_index < 0:
+			diorama.set_hovered_threat(threat_inst)
+	var any_changed := false
+	for cw in _hand_cards:
+		if cw == null or not is_instance_valid(cw):
+			continue
+		var hit := (not threat_inst.is_empty()) and state != null and state.does_card_counter_threat(cw.card_data, threat_inst)
+		if cw.threat_highlighted != hit:
+			cw.set_threat_highlight(hit)
+			any_changed = true
+	if any_changed:
+		_layout_hand_cards(_hand_hovered_index, true)
+
+
 func _focus_threat_target(threat_inst: Dictionary) -> void:
 	if state == null or diorama == null or threat_inst.is_empty():
 		return
@@ -1814,6 +1852,7 @@ func _refresh_hand() -> void:
 		armed_card_index = -1
 		card_selected_for_preview.emit(-1)
 
+	var hand_threat_ctx := state.get_projected_threat_context()
 	for i in range(state.deck.hand.size()):
 		var cid := state.deck.hand[i]
 		var card := state.data.get_card(cid)
@@ -1831,6 +1870,11 @@ func _refresh_hand() -> void:
 		var cw := CardWidget.new()
 		cw.hand_managed = true
 		cw.setup(i, card, i == armed_card_index, playable, state.ap, state.resources, state.data, state.population.cohort_scale, state.current_age)
+		var c_tags := state.get_card_threat_counter_tags(card, hand_threat_ctx)
+		if not c_tags.is_empty():
+			cw.set_counter_tags(c_tags)
+		if not _hovered_horizon_threat.is_empty() and state.does_card_counter_threat(card, _hovered_horizon_threat):
+			cw.set_threat_highlight(true)
 		cw.size = cw.custom_minimum_size
 		cw.card_clicked.connect(_on_card_clicked)
 		cw.card_hovered.connect(_on_hand_card_hovered)
@@ -1985,6 +2029,7 @@ func _layout_hand_cards(hovered_idx: int = -1, animate: bool = false) -> void:
 		var base_y := (avail_h - actual_h - 4.0) + arch_y
 		var is_hov := (i == hovered_idx)
 		var is_arm := (i == armed_card_index)
+		var is_thr := cw.threat_highlighted
 
 		var target_x := base_x
 		if hovered_idx >= 0 and not is_hov and overlap_amt > 1.0:
@@ -1995,10 +2040,10 @@ func _layout_hand_cards(hovered_idx: int = -1, animate: bool = false) -> void:
 			else:
 				target_x = minf(maxf(0.0, avail_w - actual_cw), base_x + push)
 
-		var target_y := base_y - (34.0 if is_hov else (14.0 if is_arm else 0.0))
+		var target_y := base_y - (34.0 if is_hov else (18.0 if is_thr else (14.0 if is_arm else 0.0)))
 		var target_pos := Vector2(target_x, target_y)
-		var target_scale := Vector2(1.10, 1.10) if is_hov else (Vector2(1.04, 1.04) if is_arm else Vector2.ONE)
-		cw.z_index = 30 if is_hov else ((16 + i) if is_arm else (2 + i))
+		var target_scale := Vector2(1.10, 1.10) if is_hov else (Vector2(1.05, 1.05) if is_thr else (Vector2(1.04, 1.04) if is_arm else Vector2.ONE))
+		cw.z_index = 30 if is_hov else ((22 + i) if is_thr else ((16 + i) if is_arm else (2 + i)))
 
 		if _hand_tweens.has(i):
 			var old_tw: Tween = _hand_tweens[i] as Tween

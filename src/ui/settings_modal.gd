@@ -124,9 +124,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey:
 		var ke := event as InputEventKey
+		if ke.keycode == KEY_F11:
+			return
 		if ke.pressed and not ke.echo and (ke.keycode == KEY_ESCAPE or ke.keycode == KEY_F1):
+			if sfx != null:
+				sfx.play("click", -0.05)
 			close()
-			get_viewport().set_input_as_handled()
+		get_viewport().set_input_as_handled()
 
 
 func refresh() -> void:

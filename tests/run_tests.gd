@@ -3007,6 +3007,54 @@ func _init() -> void:
 		and bio_key36 == "art_counter_bio",
 		"Countermeasures & Age 9-12 Quantum/AI/Biotech cards span distinct curated art families with zero single-art collapse!")
 
+	# 7bd. Iteration 37 — 5 Age 3-7 Historical Artworks, Canonical Horizon-to-Hand Spotlight & Modal Input Isolation!
+	var mid_arts37: Array[String] = [
+		"art_classical_aqueduct", "art_medieval_windmill", "art_renaissance_observatory",
+		"art_industrial_rail", "art_medieval_cathedral"
+	]
+	var mid_loaded37 := 0
+	for ak37 in mid_arts37:
+		var tex37 := CardArt._get_card_texture(ak37)
+		if tex37 != null and tex37.get_width() >= 320 and tex37.get_height() >= 180:
+			mid_loaded37 += 1
+	_assert(mid_loaded37 == mid_arts37.size(),
+		"All %d new Age 3-7 historical painterly artworks load cleanly via CardArt._get_card_texture()!" % mid_arts37.size())
+
+	var k_aq37 := CardArt._resolve_curated_art_key(data.get_card("aqueduct"))
+	var k_wm37 := CardArt._resolve_curated_art_key(data.get_card("windmill_mill"))
+	var k_ob37 := CardArt._resolve_curated_art_key(data.get_card("observatory"))
+	var k_rl37 := CardArt._resolve_curated_art_key(data.get_card("rail_depot"))
+	var k_ct37 := CardArt._resolve_curated_art_key(data.get_card("cathedral_university"))
+	var k_pr37 := CardArt._resolve_curated_art_key(data.get_card("printing_house"))
+	_assert(
+		k_aq37 == "art_classical_aqueduct" and k_wm37 == "art_medieval_windmill"
+		and k_ob37 == "art_renaissance_observatory" and k_rl37 == "art_industrial_rail"
+		and k_ct37 == "art_medieval_cathedral" and k_pr37 == "art_renaissance_press",
+		"Age 3-7 historical landmarks route cleanly to bespoke aqueduct, windmill, observatory, steam rail, cathedral & printing press art!")
+
+	var save_i37 := SaveManager.new("user://test_iter37_save.json")
+	save_i37.reset_all()
+	var gs_i37 := GameState.new(data, save_i37, steam, 373737)
+	gs_i37.start_new_run("mesopotamian_bend", 0)
+	gs_i37.debug_jump_to_age(10)
+	var agi_inst37 := gs_i37.horizon._spawn_threat_instance(data.get_threat("unaligned_agi"))
+	var clim_inst37 := gs_i37.horizon._spawn_threat_instance(data.get_threat("climate_tipping"))
+	var hit_vl37 := gs_i37.does_card_counter_threat(data.get_card("value_lock_protocol"), agi_inst37)
+	var hit_ais37 := gs_i37.does_card_counter_threat(data.get_card("ai_safety_core"), agi_inst37)
+	var miss_fc37 := gs_i37.does_card_counter_threat(data.get_card("forager_camp"), agi_inst37)
+	var hit_cl37 := gs_i37.does_card_counter_threat(data.get_card("climate_accord"), clim_inst37)
+	var cw37 := CardWidget.new()
+	cw37.setup(0, data.get_card("value_lock_protocol"), false, true, 3, {}, data, 1, 10)
+	cw37.set_counter_tags(["Unaligned Superintelligent AI"])
+	cw37.set_threat_highlight(true)
+	var has_pill37 := cw37._art_node != null and cw37._art_node.get_node_or_null("HorizonCounterPill") != null
+	var hl_on37 := cw37.threat_highlighted
+	cw37.free()
+	_assert(hit_vl37 and hit_ais37 and not miss_fc37 and hit_cl37 and has_pill37 and hl_on37,
+		"GameState.does_card_counter_threat() & CardWidget Horizon spotlight mount ★ COUNTER badge and cyan-gold highlight cleanly!")
+	if FileAccess.file_exists("user://test_iter37_save.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter37_save.json"))
+
 	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD, GenomeUI, SettingsModal, CodexModal & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script
 	var hud_script := load("res://src/ui/main_hud.gd") as Script

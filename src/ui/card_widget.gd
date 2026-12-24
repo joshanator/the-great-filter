@@ -17,12 +17,14 @@ var card_data: Dictionary = {}
 var is_selected: bool = false
 var hand_managed: bool = false
 var inspect_mode: bool = false
+var threat_highlighted: bool = false
 var _is_playable: bool = true
 var _cohort_scale: int = 1
 var _current_age: int = 1
 var _base_border: Color = Color(0.84, 0.66, 0.32)
 var _card_bg: Color = Color(0.14, 0.12, 0.10, 0.98)
 var _inspect_btn: Button
+var _art_node: Control
 
 
 func setup(
@@ -143,6 +145,7 @@ func setup(
 	var art := CardArt.new()
 	art.setup(card_data, r_border)
 	art_frame.add_child(art)
+	_art_node = art
 
 	if not inspect_mode:
 		_inspect_btn = Button.new()
@@ -510,6 +513,40 @@ func _clean_short_desc(raw: String) -> String:
 	return s
 
 
+func set_threat_highlight(active: bool) -> void:
+	if threat_highlighted == active:
+		return
+	threat_highlighted = active
+	_apply_card_frame(_is_hovered)
+
+
+func set_counter_tags(tags: Array[String]) -> void:
+	if tags.is_empty() or _art_node == null or inspect_mode:
+		return
+	var existing := _art_node.get_node_or_null("HorizonCounterPill")
+	if existing != null:
+		existing.queue_free()
+	var pill := _make_pill("★ COUNTER", Color(0.06, 0.24, 0.26, 0.95), Color(0.56, 1.0, 0.94), 8)
+	pill.name = "HorizonCounterPill"
+	pill.anchor_left = 1.0
+	pill.anchor_right = 1.0
+	pill.anchor_top = 1.0
+	pill.anchor_bottom = 1.0
+	pill.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	pill.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	pill.offset_left = -66
+	pill.offset_right = -4
+	pill.offset_top = -19
+	pill.offset_bottom = -3
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_art_node.add_child(pill)
+	var tag_line := "★ COUNTERS HORIZON: %s" % ", ".join(tags)
+	if tooltip_text.is_empty():
+		tooltip_text = tag_line
+	elif not (tag_line in tooltip_text):
+		tooltip_text += "\n" + tag_line
+
+
 func _apply_card_frame(hovered: bool) -> void:
 	var rarity_key := String(card_data.get("rarity", "common")).to_lower()
 	var is_relic := rarity_key == "relic" or String(card_data.get("type", "")) == "RELIC"
@@ -519,16 +556,18 @@ func _apply_card_frame(hovered: bool) -> void:
 		base_b = Color(1.0, 0.86, 0.32)
 	elif is_rare:
 		base_b = Color(0.84, 0.56, 1.0)
-	var border := Color(1.0, 0.96, 0.58) if (is_selected or hovered) else (base_b if _is_playable else Color(0.56, 0.28, 0.28))
+	var border := Color(1.0, 0.96, 0.58) if (is_selected or hovered) else (Color(0.32, 0.96, 1.0) if threat_highlighted else (base_b if _is_playable else Color(0.56, 0.28, 0.28)))
 	var sb := StyleBoxFlat.new()
 	var bg_tint := _card_bg
 	if is_relic:
 		bg_tint = _card_bg.lerp(Color(0.24, 0.18, 0.06, 0.98), 0.35)
 	elif is_rare:
 		bg_tint = _card_bg.lerp(Color(0.16, 0.10, 0.24, 0.98), 0.32)
+	if threat_highlighted:
+		bg_tint = bg_tint.lerp(Color(0.08, 0.24, 0.28, 0.99), 0.36)
 	sb.bg_color = bg_tint.lightened(0.06) if hovered else bg_tint
 	sb.border_color = border
-	sb.set_border_width_all(3 if (is_selected or hovered or is_relic) else 2)
+	sb.set_border_width_all(3 if (is_selected or hovered or threat_highlighted or is_relic) else 2)
 	sb.set_corner_radius_all(11)
 	sb.content_margin_left = 9
 	sb.content_margin_right = 9
@@ -537,6 +576,9 @@ func _apply_card_frame(hovered: bool) -> void:
 	if is_selected or hovered:
 		sb.shadow_color = Color(border.r, border.g, border.b, 0.42)
 		sb.shadow_size = 16
+	elif threat_highlighted:
+		sb.shadow_color = Color(0.32, 0.96, 1.0, 0.54)
+		sb.shadow_size = 18
 	elif is_relic:
 		sb.shadow_color = Color(1.0, 0.84, 0.26, 0.32)
 		sb.shadow_size = 13
@@ -546,7 +588,7 @@ func _apply_card_frame(hovered: bool) -> void:
 	else:
 		sb.shadow_color = Color(0.0, 0.0, 0.0, 0.52)
 		sb.shadow_size = 8
-	sb.shadow_offset = Vector2(0, 2) if hovered else Vector2(0, 5)
+	sb.shadow_offset = Vector2(0, 2) if (hovered or threat_highlighted) else Vector2(0, 5)
 	add_theme_stylebox_override("panel", sb)
 
 

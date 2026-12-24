@@ -3636,22 +3636,70 @@ func decommission_tile(coord: Vector2i) -> Dictionary:
 	}
 
 
-func get_card_threat_counter_tags(card: Dictionary, proj_ctx_override: Dictionary = {}) -> Array[String]:
-	## Returns names of visible, currently AT-RISK or ACTIVE Horizon Threats that `card` directly helps counter!
-	var matched: Array[String] = []
-	if card.is_empty() or horizon == null:
-		return matched
-	var ctype := String(card.get("type", ""))
-	if ctype == "BURDEN":
-		return matched
-
-	var ctx: Dictionary = proj_ctx_override if not proj_ctx_override.is_empty() else get_projected_threat_context()
-	var clarity := get_horizon_clarity()
+func does_card_counter_threat(card: Dictionary, inst: Dictionary, include_generic_delay: bool = true) -> bool:
+	## Canonical check: returns true if `card` directly counters or neutralizes `inst` (an Extinction Horizon threat).
+	if card.is_empty() or inst.is_empty():
+		return false
+	if String(card.get("type", "")) == "BURDEN":
+		return false
 	var yields: Dictionary = card.get("yields", {})
 	var eff: Dictionary = card.get("effect", card.get("effects", {}))
 	var c_targets: Array = card.get("counter_targets", [])
 	var warmth_ok := is_warmth_relevant()
 
+	var tid := String(inst.get("id", ""))
+	if tid in c_targets:
+		return true
+
+	var thresh: Dictionary = inst.get("threshold", {})
+	var ttype := "resource" if tid == "starvation_cascade" else String(thresh.get("type", ""))
+	var tkey := "food" if tid == "starvation_cascade" else String(thresh.get("key", ""))
+
+	if ttype == "defense":
+		for df in ["threat_defense", "defense_bonus", "defends"]:
+			var td: Dictionary = card.get(df, {})
+			if int(td.get(tkey, 0)) > 0 or int(td.get(tid, 0)) > 0:
+				return true
+	elif ttype == "resource":
+		if tkey == "warmth":
+			if warmth_ok and (int(yields.get("warmth", 0)) > 0 or int(card.get("warmth_bonus", 0)) > 0 or int(card.get("warmth_passive", 0)) > 0 or int(eff.get("turn_warmth", 0)) > 0 or int(eff.get("warmth", 0)) > 0):
+				return true
+		elif tkey == "food":
+			if int(yields.get("food", 0)) > 0 or int(eff.get("food", 0)) > 0:
+				return true
+		elif tkey == "materials":
+			if int(yields.get("materials", 0)) > 0 or int(eff.get("materials", 0)) > 0:
+				return true
+	elif ttype == "climate_max":
+		if int(card.get("carbon_per_turn", 0)) < 0 or int(eff.get("climate_cool", 0)) > 0:
+			return true
+		for df in ["threat_defense", "defense_bonus", "defends"]:
+			var td2: Dictionary = card.get(df, {})
+			if int(td2.get("climate_tipping", 0)) > 0 or int(td2.get("coal_smog", 0)) > 0 or int(td2.get("ozone_collapse", 0)) > 0:
+				return true
+	elif ttype == "ai_aligned":
+		if int(card.get("alignment_output", 0)) > 0 or int(eff.get("alignment_boost", 0)) > 0:
+			return true
+	elif ttype == "population":
+		if int(card.get("housing", card.get("housing_cap", 0))) > 0 or int(yields.get("food", 0)) > 0 or int(eff.get("spawn_normal", 0)) > 0:
+			return true
+
+	if include_generic_delay and int(eff.get("delay_all_threats", 0)) > 0:
+		return true
+	return false
+
+
+func get_card_threat_counter_tags(card: Dictionary, proj_ctx_override: Dictionary = {}) -> Array[String]:
+	## Returns names of visible, currently AT-RISK or ACTIVE Horizon Threats that `card` directly helps counter!
+	var matched: Array[String] = []
+	if card.is_empty() or horizon == null:
+		return matched
+	if String(card.get("type", "")) == "BURDEN":
+		return matched
+
+	var ctx: Dictionary = proj_ctx_override if not proj_ctx_override.is_empty() else get_projected_threat_context()
+	var clarity := get_horizon_clarity()
+	var eff: Dictionary = card.get("effect", card.get("effects", {}))
 	var generic_matched: Array[String] = []
 	var has_delay_all := int(eff.get("delay_all_threats", 0)) > 0
 
@@ -3667,45 +3715,7 @@ func get_card_threat_counter_tags(card: Dictionary, proj_ctx_override: Dictionar
 
 		var tid := String(inst.get("id", ""))
 		var tname := String(inst.get("name", tid))
-		var direct := (tid in c_targets)
-
-		var thresh: Dictionary = inst.get("threshold", {})
-		var ttype := "resource" if tid == "starvation_cascade" else String(thresh.get("type", ""))
-		var tkey := "food" if tid == "starvation_cascade" else String(thresh.get("key", ""))
-
-		if not direct and ttype == "defense":
-			for df in ["threat_defense", "defense_bonus", "defends"]:
-				var td: Dictionary = card.get(df, {})
-				if int(td.get(tkey, 0)) > 0 or int(td.get(tid, 0)) > 0:
-					direct = true
-					break
-		elif not direct and ttype == "resource":
-			if tkey == "warmth":
-				if warmth_ok and (int(yields.get("warmth", 0)) > 0 or int(card.get("warmth_bonus", 0)) > 0 or int(card.get("warmth_passive", 0)) > 0 or int(eff.get("turn_warmth", 0)) > 0 or int(eff.get("warmth", 0)) > 0):
-					direct = true
-			elif tkey == "food":
-				if int(yields.get("food", 0)) > 0 or int(eff.get("food", 0)) > 0:
-					direct = true
-			elif tkey == "materials":
-				if int(yields.get("materials", 0)) > 0 or int(eff.get("materials", 0)) > 0:
-					direct = true
-		elif not direct and ttype == "climate_max":
-			if int(card.get("carbon_per_turn", 0)) < 0 or int(eff.get("climate_cool", 0)) > 0:
-				direct = true
-			else:
-				for df in ["threat_defense", "defense_bonus", "defends"]:
-					var td2: Dictionary = card.get(df, {})
-					if int(td2.get("climate_tipping", 0)) > 0 or int(td2.get("coal_smog", 0)) > 0 or int(td2.get("ozone_collapse", 0)) > 0:
-						direct = true
-						break
-		elif not direct and ttype == "ai_aligned":
-			if int(card.get("alignment_output", 0)) > 0 or int(eff.get("alignment_boost", 0)) > 0:
-				direct = true
-		elif not direct and ttype == "population":
-			if int(card.get("housing", card.get("housing_cap", 0))) > 0 or int(yields.get("food", 0)) > 0 or int(eff.get("spawn_normal", 0)) > 0:
-				direct = true
-
-		if direct:
+		if does_card_counter_threat(card, inst, false):
 			if not (tname in matched):
 				matched.append(tname)
 		elif has_delay_all:

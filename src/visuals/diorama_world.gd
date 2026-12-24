@@ -631,14 +631,21 @@ func sync_visuals() -> void:
 				feature_nodes.erase(coord)
 		if not fid.is_empty() and not feature_nodes.has(coord):
 			var fnode := HexMeshFactory.create_feature_mesh(fid)
+			var f_target_scale := Vector3.ONE * 0.78 if has_bldg else Vector3.ONE
 			if has_bldg:
 				fnode.position = surf_pos + surf_basis * Vector3(0.38, 0.01, 0.36)
 				fnode.basis = surf_basis
-				fnode.scale = Vector3.ONE * 0.78
+				fnode.scale = f_target_scale
 			else:
 				fnode.position = surf_pos
 				fnode.basis = surf_basis
 			features_root.add_child(fnode)
+			var hroot: Node3D = tn["root"]
+			if not is_globe and hroot != null and hroot.scale.x < 0.10:
+				fnode.scale = Vector3(0.01, 0.01, 0.01)
+				var ftw := _track_tween(create_tween())
+				ftw.tween_interval(float(HexMap.hex_distance(coord, Vector2i.ZERO)) * 0.055)
+				ftw.tween_property(fnode, "scale", f_target_scale, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			feature_nodes[coord] = {"node": fnode, "fid": fid, "built": has_bldg}
 
 		# Sync building mesh ONLY when signature changes (huge perf win + enables bouncy placement juice!)
