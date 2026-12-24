@@ -2682,6 +2682,48 @@ func _init() -> void:
 	if FileAccess.file_exists("user://test_iter26_save.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter26_save.json"))
 
+	# 7au. Iteration 27 — Survival-Aware Smart Auto-Staff (F), Rebalance All Workers (Shift+F), & Keystone Auto-Research!
+	var save_i27 := SaveManager.new("user://test_iter27_save.json")
+	save_i27.reset_all()
+	var gs_i27 := GameState.new(data, save_i27, steam, 272727)
+	gs_i27.start_new_run("east_african_rift", 0)
+	gs_i27.population.clear_all_assignments(gs_i27.hex_map)
+	gs_i27.population.normal_total = 1
+	gs_i27.population.specialist_total = 0
+	gs_i27.population.dependent_total = 0
+	gs_i27.resources["food"] = 0
+	# Place Stone Gatherer on first key (-2, 0) and Forager Camp on (1, 0): Smart Auto-Staff MUST staff Food when starving!
+	var c_stone := Vector2i(-2, 0)
+	var c_food := Vector2i(1, 0)
+	gs_i27.hex_map.tiles[c_stone]["biome"] = "hills"
+	gs_i27.hex_map.tiles[c_stone]["building_id"] = "stone_gatherer"
+	gs_i27.hex_map.tiles[c_stone]["level"] = 1
+	gs_i27.hex_map.tiles[c_stone]["staffed_normals"] = 0
+	gs_i27.hex_map.tiles[c_food]["biome"] = "plains"
+	gs_i27.hex_map.tiles[c_food]["building_id"] = "forager_camp"
+	gs_i27.hex_map.tiles[c_food]["level"] = 1
+	gs_i27.hex_map.tiles[c_food]["staffed_normals"] = 0
+	var staffed_cnt := gs_i27.auto_staff_idle()
+	var picked_food := int(gs_i27.hex_map.tiles[c_food]["staffed_normals"]) == 1 and int(gs_i27.hex_map.tiles[c_stone]["staffed_normals"]) == 0
+	_assert(staffed_cnt == 1 and picked_food and gs_i27.population.last_auto_staff_roles.has("Food"),
+		"Smart Auto-Staff (F) prioritizes Food structure over Stone Gatherer during Food deficit (roles=%s)!" % str(gs_i27.population.last_auto_staff_roles))
+	# Verify Shift+F rebalance_workers() migrates a worker stuck on Stone Gatherer onto Forager Camp!
+	gs_i27.hex_map.tiles[c_food]["staffed_normals"] = 0
+	gs_i27.hex_map.tiles[c_stone]["staffed_normals"] = 1
+	var reb_cnt := gs_i27.rebalance_workers()
+	var migrated_ok := int(gs_i27.hex_map.tiles[c_food]["staffed_normals"]) == 1 and int(gs_i27.hex_map.tiles[c_stone]["staffed_normals"]) == 0
+	_assert(reb_cnt == 1 and migrated_ok,
+		"rebalance_workers() (Shift+F) atomically migrates workers from low-priority slots onto critical Food survival slots!")
+	# Verify Keystone-aware TechTree.ensure_active_tech() auto-selects Tailored Clothing (Keystone) after discovering Controlled Fire!
+	gs_i27.tech_tree.discovered["controlled_fire"] = {"turn": 1, "by": "Test", "eureka": false}
+	gs_i27.tech_tree.active_tech_id = ""
+	gs_i27.tech_tree.ensure_active_tech(1)
+	var picked_t := data.get_tech(gs_i27.tech_tree.active_tech_id)
+	_assert(bool(picked_t.get("keystone", false)) and int(picked_t.get("age", 0)) == 1,
+		"TechTree.ensure_active_tech() automatically prioritizes current-Age Keystones (picked '%s')!" % gs_i27.tech_tree.active_tech_id)
+	if FileAccess.file_exists("user://test_iter27_save.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter27_save.json"))
+
 	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD, GenomeUI, SettingsModal, CodexModal & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script
 	var hud_script := load("res://src/ui/main_hud.gd") as Script

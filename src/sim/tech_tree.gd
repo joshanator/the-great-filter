@@ -162,10 +162,32 @@ func ensure_active_tech(current_age: int) -> void:
 	if not active_tech_id.is_empty() and can_research(active_tech_id, current_age):
 		return
 	var avail := get_available_techs(current_age)
-	if not avail.is_empty():
-		active_tech_id = String(avail[0]["id"])
+	if avail.is_empty():
+		active_tech_id = ""
 		return
-	active_tech_id = ""
+	# Collect direct prerequisites of any unresearched current-Age Keystone so auto-research naturally drives Era progression!
+	var ks_prereqs: Dictionary = {}
+	for t_all in data.techs:
+		if int(t_all.get("age", 1)) == current_age and bool(t_all.get("keystone", false)) and not is_discovered(String(t_all["id"])):
+			for pre in t_all.get("prereqs", []):
+				ks_prereqs[String(pre)] = true
+	var best_id := String(avail[0]["id"])
+	var best_score := -999999
+	for t in avail:
+		var tid := String(t["id"])
+		var tage := int(t.get("age", 1))
+		var tier := 100
+		if tage == current_age and bool(t.get("keystone", false)):
+			tier = 400
+		elif ks_prereqs.has(tid):
+			tier = 300
+		elif tage == current_age:
+			tier = 200
+		var score := tier * 1000 - int(t.get("insight_cost", 10))
+		if score > best_score:
+			best_score = score
+			best_id = tid
+	active_tech_id = best_id
 
 
 func add_insight(amount: float, current_age: int, turn_num: int) -> Dictionary:

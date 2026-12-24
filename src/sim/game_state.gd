@@ -2032,12 +2032,59 @@ func unassign_human(coord: Vector2i) -> bool:
 	return ok
 
 
+func _build_staff_priority_context() -> Dictionary:
+	var proj := get_projected_yields()
+	var era_sys: Dictionary = proj.get("era_systems", {})
+	var food_net := int(proj.get("food", 0)) - int(proj.get("food_upkeep", 0))
+	var warmth_now := int(proj.get("warmth", 0)) + turn_bonus_warmth
+	var warmth_target := 4 if current_age <= 3 else 0
+	if current_age <= 3:
+		var tctx := get_projected_threat_context()
+		for inst in horizon.active_threats:
+			var st := horizon.get_threshold_status(inst, tctx)
+			var req_k := String(st.get("key", ""))
+			if req_k == "warmth" or req_k == "warmth_per_pop":
+				warmth_target = maxi(warmth_target, int(ceil(float(st.get("required", 4)))))
+	var pwr_prod := int(era_sys.get("power_produced", 0))
+	var pwr_dem := int(era_sys.get("power_demand", 0))
+	var ai_cmp := int(era_sys.get("compute", 0))
+	var ai_aln := int(era_sys.get("alignment", 0))
+	return {
+		"current_age": current_age,
+		"food_net": food_net,
+		"food_stored": int(resources.get("food", 0)),
+		"starving": horizon.starvation_turns > 0 or (int(resources.get("food", 0)) + food_net < 0),
+		"warmth": warmth_now,
+		"warmth_target": warmth_target,
+		"power_gap": maxi(0, pwr_dem - pwr_prod),
+		"align_gap": maxi(0, ai_cmp - ai_aln),
+	}
+
+
 func auto_staff_idle() -> int:
 	if in_shop_phase:
 		return 0
-	var count := population.auto_staff_idle(hex_map)
+	var count := population.auto_staff_idle(hex_map, _build_staff_priority_context())
 	if count > 0:
 		state_changed.emit()
+	return count
+
+
+func rebalance_workers() -> int:
+	if in_shop_phase or not run_active or awaiting_reformation:
+		return 0
+	var had_any := false
+	for c in hex_map.tiles:
+		var t: Dictionary = hex_map.tiles[c]
+		if int(t["staffed_normals"]) > 0 or int(t["staffed_specialists"]) > 0:
+			had_any = true
+			t["staffed_normals"] = 0
+			t["staffed_specialists"] = 0
+	if not had_any and population.get_idle_normals(hex_map) <= 0 and population.get_idle_specialists(hex_map) <= 0:
+		return 0
+	var count := population.auto_staff_idle(hex_map, _build_staff_priority_context())
+	enforce_hand_limit("workers rebalanced")
+	state_changed.emit()
 	return count
 
 

@@ -345,11 +345,7 @@ func _unhandled_input(event: InputEvent) -> void:
 						_open_deck_viewer("full")
 					KEY_F:
 						if state != null and state.run_active and not state.in_shop_phase and not state.awaiting_reformation:
-							var cnt_as := state.auto_staff_idle()
-							if cnt_as > 0:
-								if sfx != null:
-									sfx.play("assign")
-								_on_tile_event_triggered("AUTO-STAFFED", "Assigned %d idle worker%s to open slots!" % [cnt_as, "s" if cnt_as != 1 else ""], "good")
+							_trigger_smart_auto_staff(ke.shift_pressed)
 					KEY_R:
 						if state != null and state.run_active and not state.in_shop_phase and not state.awaiting_reformation:
 							if int(state.get_obsolete_hand_summary()["count"]) > 0:
@@ -409,6 +405,21 @@ func _sync_end_turn_button(locked_by_shop: bool) -> void:
 	else:
 		end_turn_btn.text = "END TURN ▶ (%d AP)" % state.ap if (state.ap > 0 and not locked_by_shop) else "END TURN  ▶"
 		ThemeFactory.apply_button_style(end_turn_btn, "gold")
+
+
+func _trigger_smart_auto_staff(rebalance: bool = false) -> void:
+	if state == null or not state.run_active or state.in_shop_phase or state.awaiting_reformation:
+		return
+	var cnt := state.rebalance_workers() if rebalance else state.auto_staff_idle()
+	if cnt > 0:
+		if sfx != null:
+			sfx.play("assign", 0.03)
+		var roles: Array[String] = state.population.last_auto_staff_roles
+		var r_txt := (" (%s)" % ", ".join(roles)) if not roles.is_empty() else ""
+		if rebalance:
+			_on_tile_event_triggered("WORKERS REBALANCED", "Reassigned %d worker%s by survival & Era priority%s!" % [cnt, "s" if cnt != 1 else "", r_txt], "good")
+		else:
+			_on_tile_event_triggered("SMART AUTO-STAFF", "Assigned %d idle worker%s%s!" % [cnt, "s" if cnt != 1 else "", r_txt], "good")
 
 
 func _sync_viewport_size() -> void:
@@ -938,11 +949,13 @@ func refresh() -> void:
 
 	_end_turn_confirm_timer = 0.0
 	var assignable_idle := state.get_assignable_idle_worker_count()
-	auto_staff_btn.disabled = locked_by_shop or (idle_tot <= 0)
+	var staffed_tot := (state.population.normal_total + state.population.specialist_total) - idle_tot
+	auto_staff_btn.disabled = locked_by_shop or (idle_tot <= 0 and staffed_tot <= 0)
 	ThemeFactory.apply_button_style(auto_staff_btn, "gold" if (assignable_idle > 0 and not locked_by_shop) else "ghost")
-	auto_staff_btn.tooltip_text = ("★ Auto-Staff: %d idle worker%s ready for open building slots! Click to assign now." % [assignable_idle, "" if assignable_idle == 1 else "s"]) if assignable_idle > 0 else ("Auto-Staff (%s idle · ±%s/slot) — Automatically assign idle Normals & Specialists to open building slots." % [
+	auto_staff_btn.tooltip_text = ("★ Smart Auto-Staff [F]: %d idle worker%s ready! Prioritizes Food/Survival & highest-Age slots.\nShift+Click or [Shift+F]: Rebalance ALL workers across structures." % [assignable_idle, "" if assignable_idle == 1 else "s"]) if assignable_idle > 0 else ("Smart Auto-Staff [F] (%s idle · ±%s/slot) — Prioritizes Food/Survival & modern buildings.\nShift+Click or [Shift+F]: Rebalance ALL %d staffed workers across structures." % [
 		PopulationManager.format_pop(idle_tot * p_scale),
 		PopulationManager.format_pop(p_scale),
+		maxi(0, staffed_tot),
 	])
 	_sync_end_turn_button(locked_by_shop)
 	tech_open_btn.disabled = locked_by_shop
@@ -3591,7 +3604,9 @@ func _build_ui() -> void:
 	auto_staff_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ThemeFactory.apply_button_style(auto_staff_btn, "ghost")
 	ThemeFactory.apply_icon_to_button(auto_staff_btn, "auto_staff", 16)
-	auto_staff_btn.pressed.connect(func(): state.auto_staff_idle())
+	auto_staff_btn.pressed.connect(func():
+		_trigger_smart_auto_staff(Input.is_key_pressed(KEY_SHIFT))
+	)
 	row1.add_child(auto_staff_btn)
 
 	var top_sp := Control.new()

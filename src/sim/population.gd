@@ -407,27 +407,165 @@ func clear_all_assignments(hex_map: HexMap) -> void:
 		g["assigned_hex"] = Vector2i(999, 999)
 
 
-func auto_staff_idle(hex_map: HexMap) -> int:
-	# Smartly fills Specialist slots first with Specialists, then Normal slots with Normals (never auto-downgrades!)
+var last_auto_staff_roles: Array[String] = []
+
+
+func _tile_worker_profile(hex_map: HexMap, coord: Vector2i, card: Dictionary) -> Dictionary:
+	var yld: Dictionary = card.get("yields", {})
+	var f := int(yld.get("food", 0))
+	var m := int(yld.get("materials", 0))
+	var ins := int(yld.get("insight", 0))
+	var w := int(yld.get("warmth", 0))
+	var pwr := int(yld.get("power", card.get("power_output", 0)))
+	var aln := int(yld.get("alignment", card.get("alignment_output", 0)))
+	var cmp := int(yld.get("compute", card.get("compute_output", 0)))
+	var adj: Dictionary = card.get("adjacency_bonus", {})
+	if not adj.is_empty():
+		var req_b := String(adj.get("biome", ""))
+		var res_k := String(adj.get("resource", ""))
+		var amt := int(adj.get("amount", 0))
+		var matched := false
+		if req_b == "river" and hex_map.is_freshwater(coord):
+			matched = true
+		elif String(hex_map.tiles[coord].get("biome", "")) == req_b:
+			matched = true
+		if matched and amt > 0:
+			if res_k == "food":
+				f += amt
+			elif res_k == "materials":
+				m += amt
+			elif res_k == "insight":
+				ins += amt
+			elif res_k == "warmth":
+				w += amt
+	var feat := String(hex_map.tiles[coord].get("feature", ""))
+	if not feat.is_empty() and not HexMap.is_dangerous_feature(feat) and HexMap.is_building_compatible_with_feature(feat, String(card.get("id", ""))):
+		var fb: Dictionary = HexMap.get_feature_info(feat).get("yields", {})
+		f += int(fb.get("food", 0))
+		m += int(fb.get("materials", 0))
+		ins += int(fb.get("insight", 0))
+		w += int(fb.get("warmth", 0))
+	return {
+		"food": f,
+		"materials": m,
+		"insight": ins,
+		"warmth": w,
+		"power": pwr,
+		"alignment": aln,
+		"compute": cmp,
+		"spec_convert": int(card.get("specialist_convert", 0)),
+		"has_defense": not (card.get("threat_defense", {}) as Dictionary).is_empty(),
+		"age": int(card.get("age", 1)),
+	}
+
+
+func auto_staff_idle(hex_map: HexMap, priority_ctx: Dictionary = {}) -> int:
+	# Survival-aware smart auto-staffing: dynamically scores every open worker slot per assignment!
+	# Prioritizes Food during deficit/starvation, Warmth/Power/Alignment during Era shortages,
+	# and highest-Age / highest-yield structures first (never auto-downgrades Specialists!).
 	var assigned := 0
-	for c in hex_map.tiles:
-		var t: Dictionary = hex_map.tiles[c]
-		var bid := String(t["building_id"])
-		if bid.is_empty():
-			continue
-		var card := data.get_card(bid)
-		if String(card.get("slot_type", "none")) == "specialist":
-			while get_idle_specialists(hex_map) > 0 and assign_to_hex(hex_map, c, "specialist", false)["ok"]:
-				assigned += 1
-	for c in hex_map.tiles:
-		var t: Dictionary = hex_map.tiles[c]
-		var bid := String(t["building_id"])
-		if bid.is_empty():
-			continue
-		var card := data.get_card(bid)
-		if String(card.get("slot_type", "none")) == "normal":
-			while get_idle_normals(hex_map) > 0 and assign_to_hex(hex_map, c, "normal", false)["ok"]:
-				assigned += 1
+	last_auto_staff_roles.clear()
+	var seen_roles: Dictionary = {}
+
+	var cur_age := int(priority_ctx.get("current_age", 1))
+	var sim_food_net := int(priority_ctx.get("food_net", 0))
+	var food_stored := int(priority_ctx.get("food_stored", 0))
+	var starving := bool(priority_ctx.get("starving", false))
+	var sim_warmth := int(priority_ctx.get("warmth", 0))
+	var warmth_target := int(priority_ctx.get("warmth_target", 4 if cur_age <= 3 else 0))
+	var sim_power_gap := int(priority_ctx.get("power_gap", 0))
+	var sim_align_gap := int(priority_ctx.get("align_gap", 0))
+
+	for role in ["specialist", "normal"]:
+		while true:
+			var avail := get_idle_specialists(hex_map) if role == "specialist" else get_idle_normals(hex_map)
+			if avail <= 0:
+				break
+			var best_coord := Vector2i(999, 999)
+			var best_score := -1e9
+			var best_prof: Dictionary = {}
+			var best_role_tag := ""
+			for c in hex_map.tiles:
+				var t: Dictionary = hex_map.tiles[c]
+				var bid := String(t["building_id"])
+				if bid.is_empty():
+					continue
+				var card := data.get_card(bid)
+				if String(card.get("slot_type", "none")) != role:
+					continue
+				var cap := int(t["level"]) * int(card.get("slots", 1))
+				var staffed := int(t["staffed_normals"]) + int(t["staffed_specialists"])
+				if staffed >= cap:
+					continue
+				var prof := _tile_worker_profile(hex_map, c, card)
+				var f := int(prof["food"])
+				var m := int(prof["materials"])
+				var ins := int(prof["insight"])
+				var w := int(prof["warmth"])
+				var pwr := int(prof["power"])
+				var aln := int(prof["alignment"])
+				var cmp := int(prof["compute"])
+				var sc_conv := int(prof["spec_convert"])
+				var sc := float(int(prof["age"])) * 6.5
+				sc += float(f) * 3.8 + float(m) * 2.8 + float(ins) * 4.4
+				if cur_age <= 3:
+					sc += float(w) * 2.8
+				sc += float(pwr) * 2.5 + float(aln) * 3.6 + float(cmp) * 2.0 + float(sc_conv) * 5.0
+				if bool(prof["has_defense"]):
+					sc += 4.0
+				var tag := "Output"
+				if starving or sim_food_net < 1 or (food_stored < 5 and sim_food_net < 2):
+					if f > 0:
+						sc += float(f) * 65.0
+						tag = "Food"
+				if cur_age <= 3 and sim_warmth < warmth_target and w > 0:
+					sc += float(w) * 48.0
+					if tag == "Output":
+						tag = "Warmth"
+				if cur_age >= 7 and sim_power_gap > 0 and pwr > 0:
+					sc += float(pwr) * 52.0
+					if tag == "Output":
+						tag = "Power"
+				if cur_age >= 10 and sim_align_gap > 0 and aln > 0:
+					sc += float(aln) * 58.0
+					if tag == "Output":
+						tag = "Alignment"
+				if tag == "Output":
+					if f >= maxi(m, maxi(ins, w)) and f > 0:
+						tag = "Food"
+					elif ins >= maxi(m, w) and ins > 0:
+						tag = "Insight"
+					elif w > m and w > 0 and cur_age <= 3:
+						tag = "Warmth"
+					elif m > 0:
+						tag = "Materials"
+					elif aln > 0:
+						tag = "Alignment"
+					elif pwr > 0:
+						tag = "Power"
+					elif sc_conv > 0:
+						tag = "Training"
+				sc += float(int(t["level"])) * 0.4
+				# Deterministic tie-breaker across coordinates
+				sc += float(c.x * 7 + c.y * 13) * 0.0001
+				if sc > best_score:
+					best_score = sc
+					best_coord = c
+					best_prof = prof
+					best_role_tag = tag
+			if best_coord.x == 999:
+				break
+			var res := assign_to_hex(hex_map, best_coord, role, false)
+			if not bool(res.get("ok", false)):
+				break
+			assigned += 1
+			if not best_role_tag.is_empty() and not seen_roles.has(best_role_tag):
+				seen_roles[best_role_tag] = true
+				last_auto_staff_roles.append(best_role_tag)
+			sim_food_net += int(best_prof.get("food", 0))
+			sim_warmth += int(best_prof.get("warmth", 0))
+			sim_power_gap = maxi(0, sim_power_gap - int(best_prof.get("power", 0)))
+			sim_align_gap = maxi(0, sim_align_gap - int(best_prof.get("alignment", 0)))
 	return assigned
 
 
