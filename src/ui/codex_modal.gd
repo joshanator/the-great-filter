@@ -61,9 +61,28 @@ func _unhandled_input(event: InputEvent) -> void:
 		var ke := event as InputEventKey
 		if ke.keycode == KEY_F11:
 			return
-		if ke.pressed and not ke.echo and ke.keycode == KEY_ESCAPE:
-			close()
+		if ke.pressed and not ke.echo:
+			if ke.keycode == KEY_ESCAPE:
+				close()
+			elif ke.keycode == KEY_1:
+				switch_tab("archive")
+			elif ke.keycode == KEY_2:
+				switch_tab("hall")
+			elif ke.keycode == KEY_3:
+				switch_tab("techs")
+			elif ke.keycode == KEY_4:
+				switch_tab("achievements")
 		get_viewport().set_input_as_handled()
+
+
+func switch_tab(tab: String) -> void:
+	if _active_tab == tab:
+		return
+	_active_tab = tab
+	_age_filter = 0
+	if sfx != null:
+		sfx.play("click", 0.03)
+	refresh()
 
 
 func _build_ui() -> void:
@@ -239,10 +258,10 @@ func refresh() -> void:
 	if _mastery_bar != null:
 		_mastery_bar.value = float(mpct)
 
-	_tab_archive_btn.text = "ARCHIVE (%d/%d)" % [seen_th.size(), total_th]
-	_tab_hall_btn.text = "HALL (%d Runs)" % save.run_history.size()
-	_tab_tech_btn.text = "SCIENCE (%d/%d)" % [save.tech_chronicle.size(), data.techs.size()]
-	_tab_ach_btn.text = "ACHIEVEMENTS (%d/%d)" % [save.steam_achievements.size(), RunScorer.ACHIEVEMENT_CATALOG.size()]
+	_tab_archive_btn.text = "1 · ARCHIVE (%d/%d)" % [seen_th.size(), total_th]
+	_tab_hall_btn.text = "2 · HALL (%d Runs)" % save.run_history.size()
+	_tab_tech_btn.text = "3 · SCIENCE (%d/%d)" % [save.tech_chronicle.size(), data.techs.size()]
+	_tab_ach_btn.text = "4 · ACHIEVEMENTS (%d/%d)" % [save.steam_achievements.size(), RunScorer.ACHIEVEMENT_CATALOG.size()]
 
 	ThemeFactory.apply_button_style(_tab_archive_btn, "gold" if _active_tab == "archive" else "ghost")
 	ThemeFactory.apply_button_style(_tab_hall_btn, "gold" if _active_tab == "hall" else "ghost")
@@ -250,8 +269,10 @@ func refresh() -> void:
 	ThemeFactory.apply_button_style(_tab_ach_btn, "gold" if _active_tab == "achievements" else "ghost")
 
 	for ch in _filter_row.get_children():
+		_filter_row.remove_child(ch)
 		ch.queue_free()
 	for ch in _content_box.get_children():
+		_content_box.remove_child(ch)
 		ch.queue_free()
 	_scroll.scroll_vertical = 0
 
@@ -274,12 +295,15 @@ func _build_age_filter_bar() -> void:
 	for aid in range(0, 13):
 		var b := Button.new()
 		b.text = "All" if aid == 0 else "A%d" % aid
+		b.focus_mode = Control.FOCUS_NONE
 		b.custom_minimum_size = Vector2(42 if aid == 0 else 38, 24)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.add_theme_font_size_override("font_size", 10)
 		ThemeFactory.apply_button_style(b, "cyan" if _age_filter == aid else "ghost")
 		var cap_aid := aid
 		b.pressed.connect(func():
+			if sfx != null:
+				sfx.play("click", 0.04)
 			_age_filter = cap_aid
 			refresh()
 		)
@@ -427,7 +451,9 @@ func _render_hall_of_civilizations() -> void:
 			var cap_lbl := r_slabel
 			var cap_daily := is_daily
 			rep_btn.pressed.connect(func():
-				close()
+				if sfx != null:
+					sfx.play("era", 0.02)
+				visible = false
 				replay_seed_requested.emit(cap_rid, cap_tier, cap_seed, cap_lbl, cap_daily)
 			)
 			top.add_child(rep_btn)

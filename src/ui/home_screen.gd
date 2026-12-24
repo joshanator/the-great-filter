@@ -41,7 +41,8 @@ var lineage_highlights_panel: PanelContainer
 var lineage_highlights_lbl: Label
 var hall_record_panel: PanelContainer
 var hall_record_lbl: Label
-var delete_confirm_dialog: ConfirmationDialog
+var delete_confirm_modal: ColorRect
+var delete_confirm_summary: Label
 var _pending_delete_id: String = ""
 
 
@@ -50,6 +51,69 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	theme = ThemeFactory.build_global_theme()
 	_build_ui()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if event is InputEventKey:
+		var ke := event as InputEventKey
+		if not ke.pressed or ke.echo:
+			return
+		if delete_confirm_modal != null and delete_confirm_modal.visible:
+			if ke.keycode == KEY_ESCAPE:
+				_close_delete_modal(true)
+				get_viewport().set_input_as_handled()
+			elif ke.keycode == KEY_ENTER or ke.keycode == KEY_KP_ENTER:
+				_confirm_delete_profile()
+				get_viewport().set_input_as_handled()
+			return
+		# Don't steal typing keys while a LineEdit has focus!
+		var focused := get_viewport().gui_get_focus_owner()
+		if focused is LineEdit or focused is TextEdit:
+			if ke.keycode == KEY_ESCAPE:
+				focused.release_focus()
+				get_viewport().set_input_as_handled()
+			return
+		if ke.keycode == KEY_G:
+			if sfx != null:
+				sfx.play("dna", 0.02)
+			open_genome_requested.emit()
+			get_viewport().set_input_as_handled()
+		elif ke.keycode == KEY_V:
+			if sfx != null:
+				sfx.play("click", 0.03)
+			open_codex_requested.emit("archive")
+			get_viewport().set_input_as_handled()
+
+
+func open_delete_profile_modal(pid: String, pname: String) -> void:
+	_pending_delete_id = pid
+	if sfx != null:
+		sfx.play("warn", 0.02)
+	if delete_confirm_summary != null:
+		delete_confirm_summary.text = "Permanently delete profile \"%s\" and all of its save data (Evolution Points, 3D Genome Helix, Extinction Archive, and any active run)?\n\nThis action cannot be undone." % pname
+	if delete_confirm_modal != null:
+		delete_confirm_modal.visible = true
+
+
+func _close_delete_modal(play_sfx: bool = false) -> void:
+	_pending_delete_id = ""
+	if play_sfx and sfx != null:
+		sfx.play("click", 0.03)
+	if delete_confirm_modal != null:
+		delete_confirm_modal.visible = false
+
+
+func _confirm_delete_profile() -> void:
+	var del_id := _pending_delete_id
+	_close_delete_modal(false)
+	if not del_id.is_empty() and profile_mgr != null:
+		if sfx != null:
+			sfx.play("purge", 0.02)
+		profile_mgr.delete_profile(del_id)
+		profile_changed.emit(profile_mgr.active_profile_id)
+		refresh()
 
 
 func _sync_viewport_size() -> void:
@@ -167,6 +231,8 @@ func _toggle_daily_earth() -> void:
 		return
 	if _daily_mode_active:
 		_daily_mode_active = false
+		if sfx != null:
+			sfx.play("click", -0.04)
 		_suppress_seed_signals = true
 		if seed_input != null:
 			seed_input.text = ""
@@ -174,6 +240,8 @@ func _toggle_daily_earth() -> void:
 	else:
 		_daily_config = GameState.get_daily_challenge_config(data)
 		_daily_mode_active = true
+		if sfx != null:
+			sfx.play("eureka", 0.02)
 		_suppress_seed_signals = true
 		_select_region_by_id(String(_daily_config["region_id"]))
 		if seed_input != null:
@@ -293,7 +361,7 @@ func refresh() -> void:
 		total_techs,
 	]
 	if codex_btn != null:
-		codex_btn.text = "EXTINCTION ARCHIVE & CODEX  (%d/%d · %d Runs)" % [
+		codex_btn.text = "CODEX (V)  ·  %d/%d · %d Runs" % [
 			int(summ["extinctions_archived"]), total_threats, hist_cnt
 		]
 	if lineage_highlights_lbl != null:
@@ -351,6 +419,7 @@ func refresh() -> void:
 
 	# Rebuild Save Profiles list
 	for ch in profiles_list_box.get_children():
+		profiles_list_box.remove_child(ch)
 		ch.queue_free()
 
 	for p in profile_mgr.profiles:
@@ -402,6 +471,8 @@ func refresh() -> void:
 			ThemeFactory.apply_button_style(sel_btn, "stone")
 			sel_btn.pressed.connect(func():
 				if profile_mgr.select_profile(pid):
+					if sfx != null:
+						sfx.play("click", 0.03)
 					profile_changed.emit(pid)
 					refresh()
 			)
@@ -413,11 +484,7 @@ func refresh() -> void:
 		del_btn.tooltip_text = "Delete Profile"
 		del_btn.custom_minimum_size = Vector2(30, 30)
 		ThemeFactory.apply_button_style(del_btn, "ghost")
-		del_btn.pressed.connect(func():
-			_pending_delete_id = pid
-			delete_confirm_dialog.dialog_text = "Permanently delete profile \"%s\" and all its save data (EP, DNA Helix, active run)?\n\nThis cannot be undone." % pname
-			delete_confirm_dialog.popup_centered()
-		)
+		del_btn.pressed.connect(func(): open_delete_profile_modal(pid, pname))
 		hb.add_child(del_btn)
 
 
@@ -427,6 +494,8 @@ func _on_create_profile() -> void:
 	var pname := new_profile_input.text.strip_edges()
 	var entry := profile_mgr.create_profile(pname)
 	new_profile_input.text = ""
+	if sfx != null:
+		sfx.play("buy", 0.02)
 	profile_changed.emit(String(entry["id"]))
 	refresh()
 
@@ -444,15 +513,15 @@ func _build_ui() -> void:
 	title_box.anchor_right = 0.5
 	title_box.offset_left = -520
 	title_box.offset_right = 520
-	title_box.offset_top = 28
-	title_box.offset_bottom = 132
+	title_box.offset_top = 16
+	title_box.offset_bottom = 108
 	title_box.add_theme_constant_override("separation", 4)
 	add_child(title_box)
 
 	var main_title := Label.new()
 	main_title.text = "THE GREAT FILTER"
 	main_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ThemeFactory.apply_display_font(main_title, 46, Color(0.99, 0.91, 0.62))
+	ThemeFactory.apply_display_font(main_title, 42, Color(0.99, 0.91, 0.62))
 	main_title.add_theme_color_override("font_shadow_color", Color(0.01, 0.02, 0.05, 0.92))
 	main_title.add_theme_constant_override("shadow_offset_x", 0)
 	main_title.add_theme_constant_override("shadow_offset_y", 3)
@@ -480,8 +549,8 @@ func _build_ui() -> void:
 	card.anchor_bottom = 0.5
 	card.offset_left = -560
 	card.offset_right = 560
-	card.offset_top = -284
-	card.offset_bottom = 368
+	card.offset_top = -276
+	card.offset_bottom = 376
 	var csb := ThemeFactory.modal_panel(14)
 	csb.bg_color = Color(0.055, 0.068, 0.095, 0.92)
 	csb.content_margin_left = 24
@@ -546,6 +615,8 @@ func _build_ui() -> void:
 	cradle_picker.custom_minimum_size = Vector2(0, 28)
 	ThemeFactory.apply_button_style(cradle_picker, "stone")
 	cradle_picker.item_selected.connect(func(_i: int):
+		if sfx != null:
+			sfx.play("click", 0.03)
 		if not _suppress_seed_signals and _daily_mode_active:
 			_daily_mode_active = false
 			_update_seed_info_label()
@@ -572,7 +643,11 @@ func _build_ui() -> void:
 	ascension_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ascension_picker.custom_minimum_size = Vector2(0, 28)
 	ThemeFactory.apply_button_style(ascension_picker, "stone")
-	ascension_picker.item_selected.connect(func(_i: int): _update_ascension_label())
+	ascension_picker.item_selected.connect(func(_i: int):
+		if sfx != null:
+			sfx.play("click", 0.03)
+		_update_ascension_label()
+	)
 	a_row.add_child(ascension_picker)
 
 	ascension_info_lbl = Label.new()
@@ -657,7 +732,7 @@ func _build_ui() -> void:
 
 	genome_btn = Button.new()
 	genome_btn.name = "HomeGenomeBtn"
-	genome_btn.text = "3D GENOME HELIX"
+	genome_btn.text = "3D GENOME HELIX (G)"
 	genome_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	genome_btn.custom_minimum_size = Vector2(0, 38)
 	genome_btn.add_theme_font_size_override("font_size", 12)
@@ -694,7 +769,11 @@ func _build_ui() -> void:
 	settings_btn.custom_minimum_size = Vector2(0, 32)
 	settings_btn.add_theme_font_size_override("font_size", 12)
 	ThemeFactory.apply_button_style(settings_btn, "ghost")
-	settings_btn.pressed.connect(func(): open_settings_requested.emit())
+	settings_btn.pressed.connect(func():
+		if sfx != null:
+			sfx.play("click", 0.03)
+		open_settings_requested.emit()
+	)
 	sys_row.add_child(settings_btn)
 
 	var quit_btn := Button.new()
@@ -703,7 +782,11 @@ func _build_ui() -> void:
 	quit_btn.custom_minimum_size = Vector2(154, 32)
 	quit_btn.add_theme_font_size_override("font_size", 12)
 	ThemeFactory.apply_button_style(quit_btn, "ghost")
-	quit_btn.pressed.connect(func(): quit_requested.emit())
+	quit_btn.pressed.connect(func():
+		if sfx != null:
+			sfx.play("click", -0.04)
+		quit_requested.emit()
+	)
 	sys_row.add_child(quit_btn)
 
 	# Vertical Divider
@@ -766,16 +849,78 @@ func _build_ui() -> void:
 	create_btn.pressed.connect(_on_create_profile)
 	create_row.add_child(create_btn)
 
-	# Delete Profile Confirmation Dialog
-	delete_confirm_dialog = ConfirmationDialog.new()
-	delete_confirm_dialog.title = "Delete Save Profile"
-	delete_confirm_dialog.ok_button_text = "Delete Profile"
-	delete_confirm_dialog.confirmed.connect(func():
-		if not _pending_delete_id.is_empty():
-			var del_id := _pending_delete_id
-			_pending_delete_id = ""
-			profile_mgr.delete_profile(del_id)
-			profile_changed.emit(profile_mgr.active_profile_id)
-			refresh()
+	# Bespoke Crimson-Obsidian Delete Profile Confirmation Overlay (replaces raw OS ConfirmationDialog!)
+	delete_confirm_modal = ColorRect.new()
+	delete_confirm_modal.name = "DeleteProfileConfirmModal"
+	delete_confirm_modal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	delete_confirm_modal.color = Color(0.01, 0.015, 0.03, 0.78)
+	delete_confirm_modal.mouse_filter = Control.MOUSE_FILTER_STOP
+	delete_confirm_modal.visible = false
+	add_child(delete_confirm_modal)
+
+	var d_center := CenterContainer.new()
+	d_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	delete_confirm_modal.add_child(d_center)
+
+	var d_card := PanelContainer.new()
+	d_card.custom_minimum_size = Vector2(468, 0)
+	var d_sb := ThemeFactory.modal_panel(12)
+	d_sb.bg_color = Color(0.065, 0.055, 0.075, 0.97)
+	d_sb.border_color = Color(0.92, 0.36, 0.32, 0.86)
+	d_sb.content_margin_left = 22
+	d_sb.content_margin_right = 22
+	d_sb.content_margin_top = 20
+	d_sb.content_margin_bottom = 20
+	d_card.add_theme_stylebox_override("panel", d_sb)
+	d_center.add_child(d_card)
+
+	var d_v := VBoxContainer.new()
+	d_v.add_theme_constant_override("separation", 12)
+	d_card.add_child(d_v)
+
+	var d_chip := ThemeFactory.make_chip(
+		"⚠  PERMANENT ERASURE",
+		Color(0.24, 0.08, 0.09, 0.94), Color(0.94, 0.40, 0.36, 0.80), Color(1.0, 0.82, 0.78), 10, 10, 3
 	)
-	add_child(delete_confirm_dialog)
+	d_chip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	d_v.add_child(d_chip)
+
+	var d_title := Label.new()
+	d_title.text = "DELETE SAVE PROFILE?"
+	ThemeFactory.apply_display_font(d_title, 22, Color(1.0, 0.90, 0.84))
+	d_v.add_child(d_title)
+
+	var d_well := PanelContainer.new()
+	d_well.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(Color(0.04, 0.045, 0.07, 0.90), Color(0.56, 0.28, 0.30, 0.42), 8, 14, 12))
+	d_v.add_child(d_well)
+
+	delete_confirm_summary = Label.new()
+	delete_confirm_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	delete_confirm_summary.custom_minimum_size = Vector2(400, 0)
+	delete_confirm_summary.add_theme_font_size_override("font_size", 13)
+	delete_confirm_summary.add_theme_color_override("font_color", Color(0.90, 0.88, 0.88))
+	d_well.add_child(delete_confirm_summary)
+
+	var d_btns := HBoxContainer.new()
+	d_btns.alignment = BoxContainer.ALIGNMENT_END
+	d_btns.add_theme_constant_override("separation", 10)
+	d_v.add_child(d_btns)
+
+	var d_cancel := Button.new()
+	d_cancel.text = "CANCEL (ESC)"
+	d_cancel.focus_mode = Control.FOCUS_NONE
+	d_cancel.custom_minimum_size = Vector2(138, 42)
+	d_cancel.add_theme_font_size_override("font_size", 12)
+	ThemeFactory.apply_button_style(d_cancel, "ghost")
+	d_cancel.pressed.connect(func(): _close_delete_modal(true))
+	d_btns.add_child(d_cancel)
+
+	var d_ok := Button.new()
+	d_ok.name = "ConfirmDeleteProfileBtn"
+	d_ok.text = "✕  DELETE PROFILE"
+	d_ok.focus_mode = Control.FOCUS_NONE
+	d_ok.custom_minimum_size = Vector2(174, 42)
+	ThemeFactory.apply_display_font(d_ok, 14, Color(1.0, 0.92, 0.90))
+	ThemeFactory.apply_button_style(d_ok, "danger")
+	d_ok.pressed.connect(_confirm_delete_profile)
+	d_btns.add_child(d_ok)

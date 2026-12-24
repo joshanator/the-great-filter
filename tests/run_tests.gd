@@ -3427,6 +3427,43 @@ func _init() -> void:
 		if FileAccess.file_exists("user://test_iter47_save.json" + suf47):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter47_save.json" + suf47))
 
+	# 7bo. Iteration 48 — Bespoke Crimson-Obsidian DeleteProfileConfirmModal & CodexModal 1-4 Tab Switching!
+	var pm48 := ProfileManager.new("user://test_iter48_profiles.json")
+	pm48.load_index()
+	var p48_extra := pm48.create_profile("Temp Lineage")
+	var hs48 := HomeScreen.new()
+	hs48._build_ui()
+	hs48.bind(pm48, data, save)
+	hs48.open_delete_profile_modal(String(p48_extra["id"]), "Temp Lineage")
+	var del_open48 := hs48.delete_confirm_modal != null and hs48.delete_confirm_modal.visible and hs48.delete_confirm_summary.text.contains("Temp Lineage")
+	hs48._confirm_delete_profile()
+	var del_done48 := (not hs48.delete_confirm_modal.visible) and pm48.profiles.size() == 1
+	_assert(del_open48 and del_done48,
+		"HomeScreen bespoke DeleteProfileConfirmModal opens cleanly and deletes targeted profile on confirm!")
+	hs48.free()
+	for suf48 in ["", ".bak", ".tmp"]:
+		if FileAccess.file_exists("user://test_iter48_profiles.json" + suf48):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter48_profiles.json" + suf48))
+	for p48_id in [String(p48_extra["id"]), pm48.active_profile_id]:
+		var p48_sp := pm48.get_save_path(p48_id)
+		for suf48b in ["", ".bak", ".tmp"]:
+			if FileAccess.file_exists(p48_sp + suf48b):
+				DirAccess.remove_absolute(ProjectSettings.globalize_path(p48_sp + suf48b))
+
+	var cm48 := CodexModal.new()
+	cm48._build_ui()
+	cm48.bind(data, save)
+	cm48.open("archive")
+	cm48.switch_tab("hall")
+	var t_hall := cm48._active_tab == "hall"
+	cm48.switch_tab("techs")
+	var t_techs := cm48._active_tab == "techs"
+	cm48.switch_tab("achievements")
+	var t_ach := cm48._active_tab == "achievements" and cm48._tab_ach_btn.text.begins_with("4 · ACHIEVEMENTS")
+	_assert(t_hall and t_techs and t_ach,
+		"CodexModal.switch_tab() cycles cleanly across all 4 numbered hotkey tabs (1-4)!")
+	cm48.free()
+
 
 	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD, GenomeUI, SettingsModal, CodexModal & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script

@@ -3189,6 +3189,7 @@ func _refresh_tech_modal() -> void:
 		tech_search_clear_btn.visible = not q_txt.is_empty()
 	if tech_age_bar != null:
 		for ch in tech_age_bar.get_children():
+			tech_age_bar.remove_child(ch)
 			ch.queue_free()
 		var short_names := {
 			1: "A1 Dawn", 2: "A2 Farm", 3: "A3 Bronze", 4: "A4 Classic",
@@ -3209,6 +3210,8 @@ func _refresh_tech_modal() -> void:
 			ab.add_theme_font_size_override("font_size", 10)
 			ThemeFactory.apply_button_style(ab, "gold" if is_cur else ("cyan" if is_insp else ("emerald" if unlocked else "stone")))
 			ab.pressed.connect(func():
+				if sfx != null:
+					sfx.play("click", 0.04)
 				var def_tid := _pick_default_tech_id_for_age(aid)
 				if not def_tid.is_empty():
 					_inspected_tech_id = def_tid
@@ -6688,6 +6691,8 @@ func open_soul_chronicle() -> void:
 	if soul_modal == null or state == null:
 		return
 	soul_modal.visible = not soul_modal.visible
+	if sfx != null:
+		sfx.play("click", 0.03 if soul_modal.visible else -0.05)
 	if soul_modal.visible:
 		_refresh_soul_modal()
 
@@ -6869,6 +6874,8 @@ func _refresh_soul_modal() -> void:
 				var cap_aid := aid
 				var cap_civ := civ_t_now
 				eb.pressed.connect(func():
+					if sfx != null:
+						sfx.play("click", 0.03)
 					open_era_vignette(CivilizationSoul.get_era_vignette(cap_aid, cap_civ))
 				)
 			soul_timeline_box.add_child(eb)
