@@ -75,6 +75,7 @@ var current_region: Dictionary = {}
 var climate_heat: int = 0 # Age 4+ accumulated planetary carbon heat (>6 speeds up Climate Tipping!)
 var victory_achieved: bool = false
 var auto_staff_on_build: bool = false
+var run_save_dirty: bool = false
 
 # Resources (All start at 0 outside of Population!)
 var resources: Dictionary = {
@@ -565,18 +566,30 @@ func start_new_run(chosen_region_id: String = "", p_ascension_tier: int = 0, p_c
 	max_ap = get_effective_max_ap()
 	ap = max_ap
 	deck.draw_opening_hand()
-	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, true, get_shop_discount())
+	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, true, get_shop_discount(), bool(get_era_resource_profile().get("food_retired", false)))
 
 	_log("Humanity awakens in %s (Seed %s) with %d humans and bare hands!" % [String(current_region["name"]), get_seed_display_text(), start_humans], "info")
 	save_active_run()
 	state_changed.emit()
 
 
+func mark_run_dirty() -> void:
+	if run_active:
+		run_save_dirty = true
+
+
+func get_shop_utility_currency() -> Dictionary:
+	var prof := get_era_resource_profile()
+	if bool(prof.get("food_retired", false)):
+		return {"key": "materials", "label": String(prof.get("mat_short", "Mass"))}
+	return {"key": "food", "label": String(prof.get("food_short", "Food"))}
+
+
 func finish_shop_phase() -> void:
 	if not in_shop_phase:
 		return
 	in_shop_phase = false
-	save_active_run()
+	mark_run_dirty()
 	state_changed.emit()
 
 
@@ -1269,11 +1282,13 @@ func play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999)) -> 
 		var was_empty := String(target_tile.get("building_id", "")).is_empty()
 
 		# Dangerous Fauna Tile Check: Risk of Ambush (card BURNED with no building + population loss) vs Conquest Payout!
+		# Age 12 Transcendence Megaprojects neutralize local hazards outright so a win condition can never burn to an ambush.
 		if was_empty and HexMap.is_dangerous_feature(fid):
+			var is_mp_card := not String(card.get("megaproject_id", "")).is_empty()
 			var finfo := HexMap.get_feature_info(fid)
 			var fname := String(finfo.get("name", "Dangerous Fauna"))
-			var fail_chance := HexMap.get_danger_fail_chance(fid, tech_tree.discovered, cid)
-			if rng.randf() < fail_chance:
+			var fail_chance := 0.0 if is_mp_card else HexMap.get_danger_fail_chance(fid, tech_tree.discovered, cid)
+			if fail_chance > 0.0 and rng.randf() < fail_chance:
 				# AMBUSH! Card is forced-BURNED with zero building constructed, plus population loss!
 				deck.burn_from_hand(hand_index)
 				var lost := population.apply_casualties(0.01, hex_map, 0)
@@ -1284,7 +1299,7 @@ func play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999)) -> 
 				if population.is_extinct():
 					_trigger_extinction(data.get_threat("predator_surge"))
 					return {"ok": true, "ambushed": true, "lost_humans": lost, "card": card}
-				save_active_run()
+				mark_run_dirty()
 				state_changed.emit()
 				return {"ok": true, "ambushed": true, "lost_humans": lost, "card": card}
 			else:
@@ -1476,6 +1491,7 @@ func play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999)) -> 
 
 	enforce_hand_limit("storage changed")
 	check_milestones()
+	mark_run_dirty()
 	state_changed.emit()
 	return {"ok": true, "conquered": conquest_outcome == "conquered", "evo_leap": trigger_evo_leap, "card": card}
 
@@ -1548,7 +1564,7 @@ func recycle_hand_card(hand_index: int) -> Dictionary:
 		harvest_popup.emit(home_c, "Recycled: +%d %s" % [mat_gain, String(prof["mat_short"])], Color(0.98, 0.88, 0.44))
 
 	check_milestones()
-	save_active_run()
+	mark_run_dirty()
 	state_changed.emit()
 	return {"ok": true, "card_id": cid, "mat_gain": mat_gain}
 
@@ -1608,7 +1624,7 @@ func recycle_all_obsolete_in_hand() -> Dictionary:
 	harvest_popup.emit(home_c, "↻ Salvaged %d: +%d %s" % [burned_names.size(), total_mat, String(prof["mat_short"])], Color(0.98, 0.88, 0.44))
 
 	check_milestones()
-	save_active_run()
+	mark_run_dirty()
 	state_changed.emit()
 	return {"ok": true, "count": burned_names.size(), "mat_gain": total_mat, "ga_gain": total_ga}
 
@@ -1731,7 +1747,7 @@ func perform_tribal_action(action_id: String) -> Dictionary:
 			return {"ok": false, "reason": "Unknown era action"}
 
 	check_milestones()
-	save_active_run()
+	mark_run_dirty()
 	state_changed.emit()
 	return {"ok": true, "action": action_id}
 
@@ -2055,11 +2071,14 @@ func _build_staff_priority_context() -> Dictionary:
 	var pwr_dem := int(era_sys.get("power_demand", 0))
 	var ai_cmp := int(era_sys.get("compute", 0))
 	var ai_aln := int(era_sys.get("alignment", 0))
+	var prof_st := get_era_resource_profile()
+	var food_ret := bool(prof_st.get("food_retired", false))
 	return {
 		"current_age": current_age,
+		"food_retired": food_ret,
 		"food_net": food_net,
 		"food_stored": int(resources.get("food", 0)),
-		"starving": horizon.starvation_turns > 0 or (int(resources.get("food", 0)) + food_net < 0),
+		"starving": (not food_ret) and (horizon.starvation_turns > 0 or (int(resources.get("food", 0)) + food_net < 0)),
 		"warmth": warmth_now,
 		"warmth_target": warmth_target,
 		"power_gap": maxi(0, pwr_dem - pwr_prod),
@@ -2184,8 +2203,9 @@ func buy_shop_card(slot_idx: int) -> Dictionary:
 	if bool(offer["sold"]):
 		return {"ok": false, "reason": "Already sold"}
 	var cost: Dictionary = offer["cost"]
+	var prof := get_era_resource_profile()
 	if not can_afford(cost):
-		return {"ok": false, "reason": "Need %s" % DeckManager.format_cost(cost)}
+		return {"ok": false, "reason": "Need %s" % DeckManager.format_cost(cost, prof)}
 	for rk in cost:
 		resources[rk] = int(resources.get(rk, 0)) - int(cost[rk])
 	offer["sold"] = true
@@ -2193,7 +2213,8 @@ func buy_shop_card(slot_idx: int) -> Dictionary:
 	var card_id := String(offer["card_id"])
 	deck.add_card_to_draw_pile_random(card_id)
 	var card := data.get_card(card_id)
-	_log("Drafted %s and shuffled it into your Draw pile (-%s)." % [String(card["name"]), DeckManager.format_cost(cost)], "info")
+	_log("Drafted %s and shuffled it into your Draw pile (-%s)." % [String(card["name"]), DeckManager.format_cost(cost, prof)], "info")
+	mark_run_dirty()
 	state_changed.emit()
 	return {"ok": true, "to_draw": true}
 
@@ -2201,12 +2222,16 @@ func buy_shop_card(slot_idx: int) -> Dictionary:
 func reroll_shop() -> Dictionary:
 	if not in_shop_phase:
 		return {"ok": false, "reason": "Shop is closed until the start of next turn"}
-	if int(resources["food"]) < deck.reroll_cost:
-		return {"ok": false, "reason": "Need %d Food to reroll" % deck.reroll_cost}
-	resources["food"] -= deck.reroll_cost
+	var util := get_shop_utility_currency()
+	var ukey := String(util["key"])
+	var ulbl := String(util["label"])
+	if int(resources.get(ukey, 0)) < deck.reroll_cost:
+		return {"ok": false, "reason": "Need %d %s to reroll" % [deck.reroll_cost, ulbl]}
+	resources[ukey] = int(resources.get(ukey, 0)) - deck.reroll_cost
 	deck.reroll_cost += 1
 	var mods := genome.get_modifiers()
-	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, false, get_shop_discount())
+	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, false, get_shop_discount(), bool(get_era_resource_profile().get("food_retired", false)))
+	mark_run_dirty()
 	state_changed.emit()
 	return {"ok": true}
 
@@ -2218,6 +2243,7 @@ func prune_deck_card(card_id: String, use_free_purge: bool = false) -> Dictionar
 		if deck.remove_card_from_deck(card_id):
 			deck.free_purges_remaining -= 1
 			_log("Purged %s during Age Reformation." % String(data.get_card(card_id).get("name", card_id)), "info")
+			mark_run_dirty()
 			state_changed.emit()
 			return {"ok": true}
 		return {"ok": false, "reason": "Card not in deck"}
@@ -2226,13 +2252,17 @@ func prune_deck_card(card_id: String, use_free_purge: bool = false) -> Dictionar
 		return {"ok": false, "reason": "Shop is closed until the start of next turn"}
 	var mods := genome.get_modifiers()
 	var cost := deck.get_prune_cost(float(mods["prune_discount"]))
-	if int(resources["food"]) < cost:
-		return {"ok": false, "reason": "Need %d Food to prune" % cost}
+	var util := get_shop_utility_currency()
+	var ukey := String(util["key"])
+	var ulbl := String(util["label"])
+	if int(resources.get(ukey, 0)) < cost:
+		return {"ok": false, "reason": "Need %d %s to prune" % [cost, ulbl]}
 	if not deck.remove_card_from_deck(card_id):
 		return {"ok": false, "reason": "Card not found in deck"}
-	resources["food"] -= cost
+	resources[ukey] = int(resources.get(ukey, 0)) - cost
 	deck.prunes_this_age += 1
-	_log("Pruned %s from deck (-%d Food)." % [String(data.get_card(card_id).get("name", card_id)), cost], "info")
+	_log("Pruned %s from deck (-%d %s)." % [String(data.get_card(card_id).get("name", card_id)), cost, ulbl], "info")
+	mark_run_dirty()
 	state_changed.emit()
 	return {"ok": true}
 
@@ -2578,7 +2608,7 @@ func end_turn() -> void:
 		if drawn < turn_draw and deck.hand.size() >= max_h:
 			_log("Hand full (%d/%d) — skipped %d card draw%s!" % [deck.hand.size(), max_h, turn_draw - drawn, "s" if (turn_draw - drawn) != 1 else ""], "warn")
 	enforce_hand_limit()
-	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, true, get_shop_discount())
+	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, true, get_shop_discount(), bool(get_era_resource_profile().get("food_retired", false)))
 	hex_map.update_frost_overlay(get_effective_frost_intensity())
 	in_shop_phase = true
 
@@ -2724,7 +2754,7 @@ func complete_reformation(chosen_relic_id: String) -> void:
 				})
 		population.clear_all_assignments(hex_map)
 		var gres := hex_map.generate_planet_globe(rng, carried, current_age, data)
-		population.auto_staff_idle(hex_map)
+		population.auto_staff_idle(hex_map, _build_staff_priority_context())
 		cap_bonuses = hex_map.origin_capital_bonuses.duplicate()
 		_log("PLANETARY SCALE ACHIEVED! Zoomed out to Full 3D Planet Earth (%d geodesic tiles) — %d key districts anchored on your home continent & %d older settlements consolidated into Capital Legacy yields!" % [
 			int(gres.get("globe_tiles", 92)), int(gres.get("placed_preserved", 0)), int(gres.get("absorbed_preserved", 0))
@@ -2765,14 +2795,50 @@ func complete_reformation(chosen_relic_id: String) -> void:
 	if int(mods.get("age_golden_burst", 0)) > 0:
 		add_golden_age_momentum(int(mods["age_golden_burst"]), "Renaissance Spirit")
 	max_ap = get_effective_max_ap()
+	# Era Dawn Blueprint Floor: if burned Structures shrank the deck below 6 cards, seed up to 2 unlocked blueprints!
+	var cur_deck_size := deck.get_all_deck_cards().size()
+	if cur_deck_size < 6:
+		var need_bp := mini(2, 6 - cur_deck_size)
+		var bp_pool: Array[String] = []
+		var bp_fallback: Array[String] = []
+		var bp_prev_pool: Array[String] = []
+		for c in data.cards:
+			var cage := int(c.get("age", 1))
+			if cage != current_age and cage != current_age - 1:
+				continue
+			var ctype := String(c.get("type", ""))
+			if ctype != "STRUCTURE" and ctype != "POLICY":
+				continue
+			var rar := String(c.get("rarity", "common")).to_lower()
+			if rar != "common" and rar != "uncommon":
+				continue
+			var ut := String(c.get("unlock_tech", ""))
+			if ut.is_empty() or tech_tree.is_discovered(ut):
+				if cage == current_age:
+					if ctype == "STRUCTURE":
+						bp_pool.append(String(c["id"]))
+					else:
+						bp_fallback.append(String(c["id"]))
+				elif ctype == "STRUCTURE":
+					bp_prev_pool.append(String(c["id"]))
+		var added_bp_names: Array[String] = []
+		var src_pool := bp_pool if not bp_pool.is_empty() else (bp_fallback if not bp_fallback.is_empty() else bp_prev_pool)
+		for _bi in range(need_bp):
+			if src_pool.is_empty():
+				break
+			var pick_cid: String = src_pool[rng.randi_range(0, src_pool.size() - 1)]
+			deck.add_card_to_draw_pile_random(pick_cid)
+			added_bp_names.append(String(data.get_card(pick_cid).get("name", pick_cid)))
+		if not added_bp_names.is_empty():
+			_log("★ Era Dawn Blueprints (Deck Floor): Added %s into your Draw pile!" % ", ".join(added_bp_names), "gold")
 	deck.draw_hand(int(tech_eff["hand_size_bonus"]), true, get_max_hand_size())
 	enforce_hand_limit()
-	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, true, get_shop_discount())
+	var dawn_prof := get_era_resource_profile()
+	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, true, get_shop_discount(), bool(dawn_prof.get("food_retired", false)))
 	tech_tree.ensure_active_tech(current_age)
 	# Era Dawn Provision: ensures entering a new Age feels like an exciting launchpad instead of a 35%-output stall!
 	var dawn_mat := 4 * current_age
 	resources["materials"] = int(resources["materials"]) + dawn_mat
-	var dawn_prof := get_era_resource_profile()
 	if not bool(dawn_prof["food_retired"]):
 		var dawn_food := 3 * current_age
 		resources["food"] = int(resources["food"]) + dawn_food
@@ -2993,7 +3059,7 @@ func debug_jump_to_age(target_age: int) -> bool:
 	hex_map.update_frost_overlay(get_effective_frost_intensity())
 
 	var mods := genome.get_modifiers()
-	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, true, get_shop_discount())
+	deck.roll_shop(current_age, tech_tree.discovered, horizon.get_urgent_threats(), int(mods["shop_freeze"]) > 0, true, get_shop_discount(), bool(get_era_resource_profile().get("food_retired", false)))
 	tech_tree.ensure_active_tech(current_age)
 	max_ap = get_effective_max_ap()
 	ap = max_ap
@@ -3542,7 +3608,7 @@ func decommission_tile(coord: Vector2i) -> Dictionary:
 	var worker_txt := (" (freed %s)" % population.format_units(freed_tot)) if freed_tot > 0 else ""
 	_log("Salvaged %s Lv%d -> +%d %s%s%s" % [cname, int(info["level"]), mat_gain, String(prof["mat_short"]), worker_txt, extra_note], "info")
 	harvest_popup.emit(coord, "+%d %s (Salvaged)" % [mat_gain, String(prof["mat_short"])], Color(0.96, 0.80, 0.44))
-	save_active_run()
+	mark_run_dirty()
 	state_changed.emit()
 	return {
 		"ok": true,
@@ -3966,6 +4032,7 @@ func save_active_run() -> void:
 		"soul": soul.serialize(),
 	}
 	save.save_to_disk()
+	run_save_dirty = false
 
 
 func restore_active_run() -> bool:

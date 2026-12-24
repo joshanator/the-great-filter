@@ -460,45 +460,72 @@ func _tile_worker_profile(hex_map: HexMap, coord: Vector2i, card: Dictionary) ->
 
 
 func auto_staff_idle(hex_map: HexMap, priority_ctx: Dictionary = {}) -> int:
-	# Survival-aware smart auto-staffing: dynamically scores every open worker slot per assignment!
-	# Prioritizes Food during deficit/starvation, Warmth/Power/Alignment during Era shortages,
-	# and highest-Age / highest-yield structures first (never auto-downgrades Specialists!).
+	# Survival-aware smart auto-staffing: pre-indexes open built tiles once (O(built * workers) instead of
+	# scanning all 92 globe tiles per worker!), dynamically prioritizes Food/Warmth/Power/Alignment deficits,
+	# skips retired Food in Age 12 Post-Biological runs, and never auto-downgrades Specialists!
 	var assigned := 0
 	last_auto_staff_roles.clear()
 	var seen_roles: Dictionary = {}
 
 	var cur_age := int(priority_ctx.get("current_age", 1))
+	var food_retired := bool(priority_ctx.get("food_retired", false))
 	var sim_food_net := int(priority_ctx.get("food_net", 0))
 	var food_stored := int(priority_ctx.get("food_stored", 0))
-	var starving := bool(priority_ctx.get("starving", false))
+	var starving := (not food_retired) and bool(priority_ctx.get("starving", false))
 	var sim_warmth := int(priority_ctx.get("warmth", 0))
 	var warmth_target := int(priority_ctx.get("warmth_target", 4 if cur_age <= 3 else 0))
 	var sim_power_gap := int(priority_ctx.get("power_gap", 0))
 	var sim_align_gap := int(priority_ctx.get("align_gap", 0))
 
+	# Pre-collect built tiles with open slots once (single pass across map!)
+	var open_by_role := {"specialist": [], "normal": []}
+	var used_norm := 0
+	var used_spec := 0
+	for c in hex_map.tiles:
+		var t: Dictionary = hex_map.tiles[c]
+		var sn := int(t["staffed_normals"])
+		var ss := int(t["staffed_specialists"])
+		used_norm += sn
+		used_spec += ss
+		var bid := String(t["building_id"])
+		if bid.is_empty():
+			continue
+		var card := data.get_card(bid)
+		var stype := String(card.get("slot_type", "none"))
+		if stype != "specialist" and stype != "normal":
+			continue
+		var cap := int(t["level"]) * int(card.get("slots", 1))
+		var staffed := sn + ss
+		if staffed >= cap:
+			continue
+		(open_by_role[stype] as Array).append({
+			"coord": c,
+			"tile": t,
+			"cap": cap,
+			"staffed": staffed,
+			"level": int(t["level"]),
+			"prof": _tile_worker_profile(hex_map, c, card),
+		})
+
+	var idle_by_role := {
+		"specialist": maxi(0, specialist_total - used_spec),
+		"normal": maxi(0, normal_total - used_norm),
+	}
+
 	for role in ["specialist", "normal"]:
-		while true:
-			var avail := get_idle_specialists(hex_map) if role == "specialist" else get_idle_normals(hex_map)
-			if avail <= 0:
-				break
-			var best_coord := Vector2i(999, 999)
+		var avail := int(idle_by_role[role])
+		var cands: Array = open_by_role[role]
+		while avail > 0 and not cands.is_empty():
+			var best_idx := -1
 			var best_score := -1e9
-			var best_prof: Dictionary = {}
 			var best_role_tag := ""
-			for c in hex_map.tiles:
-				var t: Dictionary = hex_map.tiles[c]
-				var bid := String(t["building_id"])
-				if bid.is_empty():
+			for i in range(cands.size()):
+				var entry: Dictionary = cands[i]
+				if int(entry["staffed"]) >= int(entry["cap"]):
 					continue
-				var card := data.get_card(bid)
-				if String(card.get("slot_type", "none")) != role:
-					continue
-				var cap := int(t["level"]) * int(card.get("slots", 1))
-				var staffed := int(t["staffed_normals"]) + int(t["staffed_specialists"])
-				if staffed >= cap:
-					continue
-				var prof := _tile_worker_profile(hex_map, c, card)
-				var f := int(prof["food"])
+				var c: Vector2i = entry["coord"]
+				var prof: Dictionary = entry["prof"]
+				var f := 0 if food_retired else int(prof["food"])
 				var m := int(prof["materials"])
 				var ins := int(prof["insight"])
 				var w := int(prof["warmth"])
@@ -514,7 +541,7 @@ func auto_staff_idle(hex_map: HexMap, priority_ctx: Dictionary = {}) -> int:
 				if bool(prof["has_defense"]):
 					sc += 4.0
 				var tag := "Output"
-				if starving or sim_food_net < 1 or (food_stored < 5 and sim_food_net < 2):
+				if (not food_retired) and (starving or sim_food_net < 1 or (food_stored < 5 and sim_food_net < 2)):
 					if f > 0:
 						sc += float(f) * 65.0
 						tag = "Food"
@@ -545,24 +572,28 @@ func auto_staff_idle(hex_map: HexMap, priority_ctx: Dictionary = {}) -> int:
 						tag = "Power"
 					elif sc_conv > 0:
 						tag = "Training"
-				sc += float(int(t["level"])) * 0.4
-				# Deterministic tie-breaker across coordinates
+				sc += float(int(entry["level"])) * 0.4
 				sc += float(c.x * 7 + c.y * 13) * 0.0001
 				if sc > best_score:
 					best_score = sc
-					best_coord = c
-					best_prof = prof
+					best_idx = i
 					best_role_tag = tag
-			if best_coord.x == 999:
+			if best_idx < 0:
 				break
-			var res := assign_to_hex(hex_map, best_coord, role, false)
-			if not bool(res.get("ok", false)):
-				break
+			var chosen: Dictionary = cands[best_idx]
+			var tile: Dictionary = chosen["tile"]
+			var best_prof: Dictionary = chosen["prof"]
+			if role == "specialist":
+				tile["staffed_specialists"] = int(tile["staffed_specialists"]) + 1
+			else:
+				tile["staffed_normals"] = int(tile["staffed_normals"]) + 1
+			chosen["staffed"] = int(chosen["staffed"]) + 1
+			avail -= 1
 			assigned += 1
 			if not best_role_tag.is_empty() and not seen_roles.has(best_role_tag):
 				seen_roles[best_role_tag] = true
 				last_auto_staff_roles.append(best_role_tag)
-			sim_food_net += int(best_prof.get("food", 0))
+			sim_food_net += 0 if food_retired else int(best_prof.get("food", 0))
 			sim_warmth += int(best_prof.get("warmth", 0))
 			sim_power_gap = maxi(0, sim_power_gap - int(best_prof.get("power", 0)))
 			sim_align_gap = maxi(0, sim_align_gap - int(best_prof.get("alignment", 0)))

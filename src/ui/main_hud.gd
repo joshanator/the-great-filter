@@ -2733,8 +2733,11 @@ func _refresh_shop_modal() -> void:
 		ch.queue_free()
 	var mods := state.genome.get_modifiers()
 	var can_freeze := int(mods["shop_freeze"]) > 0
-	shop_reroll_btn.text = "Reroll Shop (%d Food)" % state.deck.reroll_cost
-	shop_reroll_btn.disabled = int(state.resources["food"]) < state.deck.reroll_cost
+	var shop_util := state.get_shop_utility_currency()
+	var shop_util_key := String(shop_util["key"])
+	var shop_util_lbl := String(shop_util["label"])
+	shop_reroll_btn.text = "Reroll Shop (%d %s)" % [state.deck.reroll_cost, shop_util_lbl]
+	shop_reroll_btn.disabled = int(state.resources.get(shop_util_key, 0)) < state.deck.reroll_cost
 
 	var built_counts: Dictionary = {}
 	for hc in state.hex_map.tiles:
@@ -2853,7 +2856,7 @@ func _refresh_shop_modal() -> void:
 		var buy := Button.new()
 		buy.custom_minimum_size = Vector2(206, 34)
 		buy.add_theme_font_size_override("font_size", 12)
-		var cost_label := DeckManager.format_cost(cost_dict)
+		var cost_label := DeckManager.format_cost(cost_dict, state.get_era_resource_profile())
 		buy.text = "✓ SOLD" if bool(offer["sold"]) else ("⚠ Buy · %s" % cost_label if upkeep_risk else "Buy · %s" % cost_label)
 		buy.disabled = bool(offer["sold"]) or not state.can_afford(cost_dict)
 		ThemeFactory.apply_button_style(buy, "danger" if upkeep_risk else "gold")
@@ -2881,7 +2884,7 @@ func _refresh_shop_modal() -> void:
 		ch.queue_free()
 	var prune_cost := state.deck.get_prune_cost(float(mods["prune_discount"]))
 	if shop_prune_cost_lbl != null:
-		shop_prune_cost_lbl.text = "Cost: %d Food" % prune_cost
+		shop_prune_cost_lbl.text = "Cost: %d %s" % [prune_cost, shop_util_lbl]
 	for ent in _get_sorted_prune_entries():
 		var cid := String(ent["id"])
 		var cnt := int(ent["count"])
@@ -2890,10 +2893,10 @@ func _refresh_shop_modal() -> void:
 		var cnt_tag := " ×%d" % cnt if cnt > 1 else ""
 		var prefix := "⚠ " if is_b else ("↻ [A%d] " % int(ent["age"]) if is_o else "✕ ")
 		var pb := Button.new()
-		pb.text = "%s%s%s (%d Food)" % [prefix, String(ent["name"]), cnt_tag, prune_cost]
+		pb.text = "%s%s%s (%d %s)" % [prefix, String(ent["name"]), cnt_tag, prune_cost, shop_util_lbl]
 		pb.custom_minimum_size = Vector2(0, 32)
 		pb.add_theme_font_size_override("font_size", 11)
-		pb.disabled = int(state.resources["food"]) < prune_cost
+		pb.disabled = int(state.resources.get(shop_util_key, 0)) < prune_cost
 		pb.tooltip_text = "Permanently remove 1 copy of %s from your deck (%d owned)%s." % [
 			String(ent["name"]), cnt,
 			" — BURDEN CARD (recommended to prune!)" if is_b else (" — OUTDATED Age %d Structure (recommended to prune!)" % int(ent["age"]) if is_o else "")

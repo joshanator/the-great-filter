@@ -152,6 +152,25 @@ func _ready() -> void:
 	_show_home_screen()
 
 
+var _autosave_accum: float = 0.0
+
+
+func _process(delta: float) -> void:
+	if state != null and state.run_active and state.run_save_dirty:
+		_autosave_accum += delta
+		if _autosave_accum >= 1.5:
+			_autosave_accum = 0.0
+			state.save_active_run()
+	else:
+		_autosave_accum = 0.0
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		if state != null and state.run_active and state.run_save_dirty:
+			state.save_active_run()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey:
 		var ke := event as InputEventKey

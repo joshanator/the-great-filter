@@ -2865,6 +2865,45 @@ func _init() -> void:
 	if FileAccess.file_exists(orig_path_33):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(orig_path_33))
 
+	# 7ba. Iteration 34 — Post-Biological Age 12 Shop Currency (Mass), Fast Globe Rebalance, Era Dawn Blueprint Floor & Debounced Autosave!
+	var save_i34 := SaveManager.new("user://test_iter34_save.json")
+	save_i34.reset_all()
+	var gs_i34 := GameState.new(data, save_i34, steam, 343434)
+	gs_i34.start_new_run("mesopotamian_bend", 0)
+	gs_i34.debug_jump_to_age(12)
+	gs_i34.tech_tree.force_unlock("consciousness_uploading", gs_i34.turn_number)
+	var util34 := gs_i34.get_shop_utility_currency()
+	gs_i34.resources["food"] = 0
+	gs_i34.resources["materials"] = 60
+	gs_i34.in_shop_phase = true
+	var rr34 := gs_i34.reroll_shop()
+	var any_food_offer34 := false
+	for off34 in gs_i34.deck.shop_offers:
+		if int((off34.get("cost", {}) as Dictionary).get("food", 0)) > 0:
+			any_food_offer34 = true
+	var prune_target34 := gs_i34.deck.get_all_deck_cards()[0] if not gs_i34.deck.get_all_deck_cards().is_empty() else ""
+	var pr34 := gs_i34.prune_deck_card(prune_target34, false) if not prune_target34.is_empty() else {"ok": false}
+	_assert(String(util34["key"]) == "materials" and String(util34["label"]) == "Mass" and bool(rr34["ok"]) and not any_food_offer34 and bool(pr34["ok"]) and int(gs_i34.resources["food"]) == 0,
+		"Post-Biological Age 12 Shop converts all Reroll, Prune & Offer costs cleanly to Mass (0 retired Food costs!)")
+	# Era Dawn Blueprint Floor: advancing with a tiny 2-card deck seeds unlocked current-Age blueprints!
+	var gs_i34b := GameState.new(data, save_i34, steam, 343435)
+	gs_i34b.start_new_run("east_african_rift", 0)
+	gs_i34b.deck.draw_pile = ["forager_camp"]
+	gs_i34b.deck.hand = ["hearth_fire"]
+	gs_i34b.deck.discard_pile.clear()
+	gs_i34b.awaiting_reformation = true
+	gs_i34b.complete_reformation("")
+	_assert(gs_i34b.deck.get_all_deck_cards().size() >= 4,
+		"Era Dawn Blueprint Floor replenishes depleted decks on Age advance (2 -> %d cards)!" % gs_i34b.deck.get_all_deck_cards().size())
+	# Debounced dirty flag sets on mid-turn actions and clears on save_active_run()!
+	gs_i34b.perform_tribal_action("observe")
+	var dirty_after_action := gs_i34b.run_save_dirty
+	gs_i34b.save_active_run()
+	_assert(dirty_after_action and not gs_i34b.run_save_dirty,
+		"Mid-turn actions mark run_save_dirty without synchronous disk stalls and save_active_run() clears it cleanly!")
+	if FileAccess.file_exists("user://test_iter34_save.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter34_save.json"))
+
 	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD, GenomeUI, SettingsModal, CodexModal & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script
 	var hud_script := load("res://src/ui/main_hud.gd") as Script

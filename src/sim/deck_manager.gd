@@ -302,7 +302,7 @@ func _has_card_anywhere(card_id: String) -> bool:
 	return (card_id in draw_pile) or (card_id in hand) or (card_id in discard_pile) or (card_id in exhaust_pile)
 
 
-func roll_shop(current_age: int, discovered_techs: Dictionary, urgent_threats: Array, extra_slot: bool = false, reset_reroll: bool = true, shop_discount: float = 0.0) -> void:
+func roll_shop(current_age: int, discovered_techs: Dictionary, urgent_threats: Array, extra_slot: bool = false, reset_reroll: bool = true, shop_discount: float = 0.0, food_retired: bool = false) -> void:
 	if reset_reroll:
 		reroll_cost = 2
 
@@ -311,6 +311,10 @@ func roll_shop(current_age: int, discovered_techs: Dictionary, urgent_threats: A
 	var has_relic_offer := false
 	for offer in shop_offers:
 		if bool(offer.get("frozen", false)) and not bool(offer.get("sold", false)):
+			if food_retired and offer.has("cost") and int((offer["cost"] as Dictionary).get("food", 0)) > 0:
+				var fc: Dictionary = offer["cost"]
+				fc["materials"] = int(fc.get("materials", 0)) + int(fc["food"])
+				fc.erase("food")
 			preserved_frozen.append(offer)
 			var fr := String(offer.get("rarity", "common")).to_lower()
 			if fr == "rare":
@@ -396,7 +400,7 @@ func roll_shop(current_age: int, discovered_techs: Dictionary, urgent_threats: A
 			chosen = cur_age_candidates[rng.randi_range(0, cur_age_candidates.size() - 1)]
 		else:
 			chosen = candidates[rng.randi_range(0, candidates.size() - 1)]
-		_append_shop_offer(chosen, shop_discount)
+		_append_shop_offer(chosen, shop_discount, food_retired)
 		if tier == "rare":
 			has_rare_offer = true
 		elif tier == "relic":
@@ -521,17 +525,20 @@ func modernize_ancient_cards(new_age: int, discovered_techs: Dictionary) -> Arra
 	return upgraded
 
 
-static func format_cost(cost: Dictionary) -> String:
+static func format_cost(cost: Dictionary, era_profile: Dictionary = {}) -> String:
 	var parts: Array[String] = []
+	var f_lbl := String(era_profile.get("food_short", "Food"))
+	var m_lbl := String(era_profile.get("mat_short", "Mat"))
+	var i_lbl := String(era_profile.get("ins_short", "Insight"))
 	for k in ["food", "materials", "insight"]:
 		var rk := String(k)
 		if cost.has(rk) and int(cost[rk]) > 0:
-			var label: String = "Food" if rk == "food" else ("Mat" if rk == "materials" else rk.capitalize())
+			var label: String = f_lbl if rk == "food" else (m_lbl if rk == "materials" else i_lbl)
 			parts.append("%d %s" % [int(cost[rk]), label])
 	return ", ".join(parts) if not parts.is_empty() else "Free"
 
 
-func _append_shop_offer(card_id: String, shop_discount: float = 0.0) -> void:
+func _append_shop_offer(card_id: String, shop_discount: float = 0.0, food_retired: bool = false) -> void:
 	var card := data.get_card(card_id)
 	var raw_cost = card.get("shop_cost", {"food": 3})
 	var cost_dict: Dictionary = {}
@@ -539,6 +546,9 @@ func _append_shop_offer(card_id: String, shop_discount: float = 0.0) -> void:
 		cost_dict = raw_cost.duplicate(true)
 	else:
 		cost_dict = {"food": int(raw_cost)}
+	if food_retired and int(cost_dict.get("food", 0)) > 0:
+		cost_dict["materials"] = int(cost_dict.get("materials", 0)) + int(cost_dict["food"])
+		cost_dict.erase("food")
 	if shop_discount > 0.001:
 		var mult := clampf(1.0 - shop_discount, 0.45, 1.0)
 		for rk in cost_dict:
