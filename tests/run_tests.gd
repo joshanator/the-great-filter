@@ -3483,6 +3483,47 @@ func _init() -> void:
 	_assert(r_pharos == "art_classical_lighthouse" and r_guild == "art_medieval_guildhall" and r_ship == "art_renaissance_caravel" and r_nano == "art_singularity_nanofab" and r_dyson == "art_posthuman_dyson" and r_matri == "art_posthuman_matrioshka" and r_cond == "art_posthuman_conduit",
 		"5 landmark cards & all 3 Post-Human Victory Megaprojects route to distinct bespoke paintings (%s | %s | %s | %s | %s)!" % [r_pharos, r_guild, r_ship, r_nano, r_matri])
 
+	# 7bq. Iteration 50 — Zero Raw OS ConfirmationDialogs Across Entire Codebase, Bespoke Downgrade/Extinction Modals & 5-Cradle Balance!
+	var os_dialog_hits: Array[String] = []
+	var scan_dirs50: Array[String] = ["res://src", "res://src/ui", "res://src/sim", "res://src/visuals", "res://src/audio", "res://src/platform"]
+	for sd50 in scan_dirs50:
+		var da50 := DirAccess.open(sd50)
+		if da50 == null:
+			continue
+		da50.list_dir_begin()
+		var fn50 := da50.get_next()
+		while not fn50.is_empty():
+			if fn50.ends_with(".gd"):
+				var txt50 := FileAccess.get_file_as_string(sd50 + "/" + fn50)
+				if txt50.contains("ConfirmationDialog.new(") or txt50.contains("AcceptDialog.new("):
+					os_dialog_hits.append(sd50 + "/" + fn50)
+			fn50 = da50.get_next()
+		da50.list_dir_end()
+	_assert(os_dialog_hits.is_empty(),
+		"Zero raw Godot OS ConfirmationDialog/AcceptDialog popups remain anywhere in src/ (found: %s)!" % str(os_dialog_hits))
+
+	var save50 := SaveManager.new("user://test_iter50_save.json")
+	save50.reset_all()
+	var gs50 := GameState.new(data, save50, steam, 505050)
+	gs50.start_new_run("andean_highlands", 0, 505050)
+	var hud50 := MainHUD.new()
+	hud50._build_ui()
+	hud50.bind(gs50, null)
+	hud50.open_downgrade_modal(Vector2i.ZERO, "Test permanent downgrade warning")
+	var dg_open50 := hud50.downgrade_modal != null and hud50.downgrade_modal.visible and hud50.downgrade_summary_lbl.text.contains("Test permanent downgrade")
+	hud50._close_downgrade_modal(false)
+	hud50.open_extinction_ff_modal()
+	var ef_open50 := hud50.extinction_ff_modal != null and hud50.extinction_ff_modal.visible
+	hud50._close_extinction_ff_modal(false)
+	var andean_reg := data.get_region("andean_highlands")
+	var andean_bal := int(andean_reg.get("mountain_count", 0)) == 2 and is_equal_approx(float(andean_reg.get("cold_modifier", 1.0)), 0.05)
+	_assert(dg_open50 and ef_open50 and (not hud50.downgrade_modal.visible) and (not hud50.extinction_ff_modal.visible) and andean_bal,
+		"Bespoke SpecialistDowngradeModal & ExtinctionFastForwardModal mount cleanly and Andean Highlands cradle is tuned!")
+	hud50.free()
+	for suf50 in ["", ".bak", ".tmp"]:
+		if FileAccess.file_exists("user://test_iter50_save.json" + suf50):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter50_save.json" + suf50))
+
 
 	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD, GenomeUI, SettingsModal, CodexModal & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script

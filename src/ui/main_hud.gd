@@ -222,8 +222,9 @@ var tech_search_count_lbl: Label
 var tech_search_clear_btn: Button
 var _tech_search_idx: int = 0
 
-var downgrade_dialog: ConfirmationDialog
-var extinction_ff_dialog: ConfirmationDialog
+var downgrade_modal: ColorRect
+var downgrade_summary_lbl: Label
+var extinction_ff_modal: ColorRect
 
 
 func _ready() -> void:
@@ -251,6 +252,22 @@ func _unhandled_input(event: InputEvent) -> void:
 					foc.release_focus()
 					if get_viewport() != null:
 						get_viewport().set_input_as_handled()
+				return
+			if downgrade_modal != null and downgrade_modal.visible:
+				if ke.keycode == KEY_ESCAPE:
+					_close_downgrade_modal(true)
+					get_viewport().set_input_as_handled()
+				elif ke.keycode == KEY_ENTER or ke.keycode == KEY_KP_ENTER:
+					_confirm_downgrade_modal()
+					get_viewport().set_input_as_handled()
+				return
+			if extinction_ff_modal != null and extinction_ff_modal.visible:
+				if ke.keycode == KEY_ESCAPE:
+					_close_extinction_ff_modal(true)
+					get_viewport().set_input_as_handled()
+				elif ke.keycode == KEY_ENTER or ke.keycode == KEY_KP_ENTER:
+					_confirm_extinction_ff_modal()
+					get_viewport().set_input_as_handled()
 				return
 			if ke.keycode == KEY_F9 and dev_panel != null:
 				dev_panel.visible = not dev_panel.visible
@@ -1528,14 +1545,16 @@ func _rebuild_hex_staffing_overlays() -> void:
 
 func _quick_add_staff(coord: Vector2i, slot_type: String) -> void:
 	if slot_type == "specialist":
-		state.assign_human(coord, "specialist", false)
+		var sres := state.assign_human(coord, "specialist", false)
+		if bool(sres.get("ok", false)) and sfx != null:
+			sfx.play("assign", 0.04)
 		return
 	if state.population.get_idle_normals(state.hex_map) > 0:
-		state.assign_human(coord, "normal", false)
+		var nres := state.assign_human(coord, "normal", false)
+		if bool(nres.get("ok", false)) and sfx != null:
+			sfx.play("assign", 0.04)
 	elif state.population.get_idle_specialists(state.hex_map) > 0:
-		_pending_downgrade_hex = coord
-		downgrade_dialog.dialog_text = "No idle Normal humans remain.\nAssigning a trained Specialist to this Normal slot will PERMANENTLY DOWNGRADE them into a Normal human.\n\nProceed?"
-		downgrade_dialog.popup_centered()
+		open_downgrade_modal(coord, "No idle Normal humans remain.\nAssigning a trained Specialist to this Normal slot will PERMANENTLY DOWNGRADE them into a Normal human.\n\nProceed?")
 
 
 func _refresh_horizon() -> void:
@@ -2469,11 +2488,9 @@ func _refresh_hex_inspector() -> void:
 				if bool(res.get("ok", false)) and sfx != null:
 					sfx.play("assign", 0.04)
 				elif bool(res.get("needs_downgrade_confirm", false)):
-					_pending_downgrade_hex = selected_hex
-					downgrade_dialog.dialog_text = "Assigning %s trained Specialist%s to this Normal slot will PERMANENTLY DOWNGRADE them into Normal %s.\n\nProceed?" % [
+					open_downgrade_modal(selected_hex, "Assigning %s trained Specialist%s to this Normal slot will PERMANENTLY DOWNGRADE them into Normal %s.\n\nProceed?" % [
 						step_str, "" if p_scale == 1 else "s", state.population.get_unit_noun(1).to_lower()
-					]
-					downgrade_dialog.popup_centered()
+					])
 			)
 			hex_staff_box.add_child(btn_s)
 		if filled > 0:
@@ -4336,8 +4353,7 @@ func _build_ui() -> void:
 	ThemeFactory.apply_button_style(ff_ext_btn, "danger")
 	ff_ext_btn.pressed.connect(func():
 		menu_popover.visible = false
-		if state != null and state.run_active and extinction_ff_dialog != null:
-			extinction_ff_dialog.popup_centered()
+		open_extinction_ff_modal()
 	)
 	mv.add_child(ff_ext_btn)
 
@@ -5495,16 +5511,82 @@ func _build_modals() -> void:
 	)
 	depv.add_child(dep_ok)
 
-	# Specialist Permanent Downgrade Warning Dialog
-	downgrade_dialog = ConfirmationDialog.new()
-	downgrade_dialog.title = "⚠ Permanent Specialist Downgrade"
-	downgrade_dialog.ok_button_text = "Downgrade to Normal"
-	downgrade_dialog.confirmed.connect(func():
-		if _pending_downgrade_hex != Vector2i(999, 999):
-			state.assign_human(_pending_downgrade_hex, "specialist", true)
-			_pending_downgrade_hex = Vector2i(999, 999)
+	# Bespoke Obsidian-Crimson Specialist Permanent Downgrade Modal (replaces raw OS ConfirmationDialog!)
+	downgrade_modal = ColorRect.new()
+	downgrade_modal.name = "SpecialistDowngradeModal"
+	downgrade_modal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	downgrade_modal.color = Color(0.01, 0.015, 0.03, 0.76)
+	downgrade_modal.mouse_filter = Control.MOUSE_FILTER_STOP
+	downgrade_modal.z_index = 92
+	downgrade_modal.visible = false
+	add_child(downgrade_modal)
+
+	var dg_center := CenterContainer.new()
+	dg_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	downgrade_modal.add_child(dg_center)
+
+	var dg_card := PanelContainer.new()
+	dg_card.custom_minimum_size = Vector2(468, 0)
+	var dg_sb := ThemeFactory.modal_panel(12)
+	dg_sb.bg_color = Color(0.068, 0.056, 0.072, 0.97)
+	dg_sb.border_color = Color(0.95, 0.62, 0.28, 0.88)
+	dg_sb.content_margin_left = 22
+	dg_sb.content_margin_right = 22
+	dg_sb.content_margin_top = 20
+	dg_sb.content_margin_bottom = 20
+	dg_card.add_theme_stylebox_override("panel", dg_sb)
+	dg_center.add_child(dg_card)
+
+	var dg_v := VBoxContainer.new()
+	dg_v.add_theme_constant_override("separation", 12)
+	dg_card.add_child(dg_v)
+
+	var dg_chip := ThemeFactory.make_chip(
+		"⚠  IRREVERSIBLE REASSIGNMENT",
+		Color(0.24, 0.14, 0.06, 0.94), Color(0.96, 0.68, 0.30, 0.82), Color(1.0, 0.90, 0.62), 10, 10, 3
 	)
-	add_child(downgrade_dialog)
+	dg_chip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	dg_v.add_child(dg_chip)
+
+	var dg_title := Label.new()
+	dg_title.text = "PERMANENT SPECIALIST DOWNGRADE?"
+	ThemeFactory.apply_display_font(dg_title, 20, Color(1.0, 0.92, 0.78))
+	dg_v.add_child(dg_title)
+
+	var dg_well := PanelContainer.new()
+	dg_well.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(Color(0.04, 0.045, 0.07, 0.90), Color(0.56, 0.42, 0.26, 0.42), 8, 14, 12))
+	dg_v.add_child(dg_well)
+
+	downgrade_summary_lbl = Label.new()
+	downgrade_summary_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	downgrade_summary_lbl.custom_minimum_size = Vector2(400, 0)
+	downgrade_summary_lbl.add_theme_font_size_override("font_size", 13)
+	downgrade_summary_lbl.add_theme_color_override("font_color", Color(0.92, 0.90, 0.88))
+	dg_well.add_child(downgrade_summary_lbl)
+
+	var dg_btns := HBoxContainer.new()
+	dg_btns.alignment = BoxContainer.ALIGNMENT_END
+	dg_btns.add_theme_constant_override("separation", 10)
+	dg_v.add_child(dg_btns)
+
+	var dg_cancel := Button.new()
+	dg_cancel.text = "CANCEL (ESC)"
+	dg_cancel.focus_mode = Control.FOCUS_NONE
+	dg_cancel.custom_minimum_size = Vector2(132, 40)
+	dg_cancel.add_theme_font_size_override("font_size", 12)
+	ThemeFactory.apply_button_style(dg_cancel, "ghost")
+	dg_cancel.pressed.connect(func(): _close_downgrade_modal(true))
+	dg_btns.add_child(dg_cancel)
+
+	var dg_ok := Button.new()
+	dg_ok.name = "ConfirmDowngradeBtn"
+	dg_ok.text = "⚠  DOWNGRADE TO NORMAL"
+	dg_ok.focus_mode = Control.FOCUS_NONE
+	dg_ok.custom_minimum_size = Vector2(204, 40)
+	ThemeFactory.apply_display_font(dg_ok, 13, Color(1.0, 0.94, 0.88))
+	ThemeFactory.apply_button_style(dg_ok, "danger")
+	dg_ok.pressed.connect(_confirm_downgrade_modal)
+	dg_btns.add_child(dg_ok)
 
 	# Compact Centered Dev / Playtest Drawer (Toggle with Dev button or F9)
 	dev_panel = PanelContainer.new()
@@ -5911,36 +5993,83 @@ func _build_modals() -> void:
 	)
 	vigv.add_child(vig_go)
 
-	extinction_ff_dialog = ConfirmationDialog.new()
-	extinction_ff_dialog.name = "ExtinctionFastForwardDialog"
-	extinction_ff_dialog.title = "Advance Until Extinction?"
-	extinction_ff_dialog.ok_button_text = "Advance Until Extinction"
-	extinction_ff_dialog.dialog_text = "Auto-simulate turns hands-off until humanity goes extinct?\n\nYou will still receive full Run Score, Extinction Archive discoveries, and Evolution Points (EP) to spend on DNA upgrades for your next run."
-	extinction_ff_dialog.confirmed.connect(func():
-		if state == null or not state.run_active:
-			return
-		armed_card_index = -1
-		card_selected_for_preview.emit(-1)
-		if tech_modal != null:
-			tech_modal.visible = false
-		if deck_modal != null:
-			deck_modal.visible = false
-		if soul_modal != null:
-			soul_modal.visible = false
-		if vignette_modal != null:
-			vignette_modal.visible = false
-		if dev_panel != null:
-			dev_panel.visible = false
-		if dependent_modal != null:
-			dependent_modal.visible = false
-		if dilemma_modal != null:
-			dilemma_modal.visible = false
-		if shop_modal != null:
-			shop_modal.visible = false
-		shop_peeking = false
-		state.advance_until_extinction()
+	# Bespoke Crimson-Obsidian Advance Until Extinction Modal (replaces final raw OS ConfirmationDialog!)
+	extinction_ff_modal = ColorRect.new()
+	extinction_ff_modal.name = "ExtinctionFastForwardModal"
+	extinction_ff_modal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	extinction_ff_modal.color = Color(0.01, 0.012, 0.025, 0.78)
+	extinction_ff_modal.mouse_filter = Control.MOUSE_FILTER_STOP
+	extinction_ff_modal.z_index = 92
+	extinction_ff_modal.visible = false
+	add_child(extinction_ff_modal)
+
+	var ef_center := CenterContainer.new()
+	ef_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	extinction_ff_modal.add_child(ef_center)
+
+	var ef_card := PanelContainer.new()
+	ef_card.custom_minimum_size = Vector2(486, 0)
+	var ef_sb := ThemeFactory.modal_panel(12)
+	ef_sb.bg_color = Color(0.068, 0.052, 0.072, 0.97)
+	ef_sb.border_color = Color(0.92, 0.36, 0.32, 0.88)
+	ef_sb.content_margin_left = 22
+	ef_sb.content_margin_right = 22
+	ef_sb.content_margin_top = 20
+	ef_sb.content_margin_bottom = 20
+	ef_card.add_theme_stylebox_override("panel", ef_sb)
+	ef_center.add_child(ef_card)
+
+	var ef_v := VBoxContainer.new()
+	ef_v.add_theme_constant_override("separation", 12)
+	ef_card.add_child(ef_v)
+
+	var ef_chip := ThemeFactory.make_chip(
+		"⚠  AUTO-SIMULATE TO EXTINCTION",
+		Color(0.24, 0.08, 0.09, 0.94), Color(0.94, 0.40, 0.36, 0.82), Color(1.0, 0.82, 0.78), 10, 10, 3
 	)
-	add_child(extinction_ff_dialog)
+	ef_chip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	ef_v.add_child(ef_chip)
+
+	var ef_title := Label.new()
+	ef_title.text = "ADVANCE UNTIL EXTINCTION?"
+	ThemeFactory.apply_display_font(ef_title, 22, Color(1.0, 0.90, 0.84))
+	ef_v.add_child(ef_title)
+
+	var ef_well := PanelContainer.new()
+	ef_well.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(Color(0.04, 0.045, 0.07, 0.90), Color(0.56, 0.28, 0.30, 0.42), 8, 14, 12))
+	ef_v.add_child(ef_well)
+
+	var ef_body := Label.new()
+	ef_body.text = "Auto-simulate turns hands-off until humanity goes extinct?\n\nYou will still receive your full Run Score, Extinction Archive discoveries, and Evolution Points (EP) to sequence DNA upgrades for your next run."
+	ef_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ef_body.custom_minimum_size = Vector2(416, 0)
+	ef_body.add_theme_font_size_override("font_size", 13)
+	ef_body.add_theme_color_override("font_color", Color(0.90, 0.88, 0.88))
+	ef_well.add_child(ef_body)
+
+	var ef_btns := HBoxContainer.new()
+	ef_btns.alignment = BoxContainer.ALIGNMENT_END
+	ef_btns.add_theme_constant_override("separation", 10)
+	ef_v.add_child(ef_btns)
+
+	var ef_cancel := Button.new()
+	ef_cancel.text = "CANCEL (ESC)"
+	ef_cancel.focus_mode = Control.FOCUS_NONE
+	ef_cancel.custom_minimum_size = Vector2(132, 42)
+	ef_cancel.add_theme_font_size_override("font_size", 12)
+	ThemeFactory.apply_button_style(ef_cancel, "ghost")
+	ef_cancel.pressed.connect(func(): _close_extinction_ff_modal(true))
+	ef_btns.add_child(ef_cancel)
+
+	var ef_ok := Button.new()
+	ef_ok.name = "ConfirmExtinctionFFBtn"
+	ef_ok.text = "▶  ADVANCE TO EXTINCTION"
+	ef_ok.focus_mode = Control.FOCUS_NONE
+	ef_ok.custom_minimum_size = Vector2(218, 42)
+	ThemeFactory.apply_display_font(ef_ok, 13, Color(1.0, 0.92, 0.90))
+	ThemeFactory.apply_button_style(ef_ok, "danger")
+	ef_ok.pressed.connect(_confirm_extinction_ff_modal)
+	ef_btns.add_child(ef_ok)
 
 	# ── Enlarged Card Inspector Modal (Click ⊕ or Right-Click any Card!) ──
 	card_inspect_backdrop = ColorRect.new()
@@ -6060,6 +6189,75 @@ func _build_modals() -> void:
 	ThemeFactory.apply_button_style(cim_close, "ghost")
 	cim_close.pressed.connect(_close_card_inspector)
 	footer_row.add_child(cim_close)
+
+
+func open_downgrade_modal(coord: Vector2i, message: String) -> void:
+	_pending_downgrade_hex = coord
+	if sfx != null:
+		sfx.play("warn", 0.02)
+	if downgrade_summary_lbl != null:
+		downgrade_summary_lbl.text = message
+	if downgrade_modal != null:
+		downgrade_modal.visible = true
+
+
+func _close_downgrade_modal(play_sfx: bool = false) -> void:
+	_pending_downgrade_hex = Vector2i(999, 999)
+	if play_sfx and sfx != null:
+		sfx.play("click", 0.03)
+	if downgrade_modal != null:
+		downgrade_modal.visible = false
+
+
+func _confirm_downgrade_modal() -> void:
+	var target := _pending_downgrade_hex
+	_close_downgrade_modal(false)
+	if target != Vector2i(999, 999) and state != null:
+		var res := state.assign_human(target, "specialist", true)
+		if bool(res.get("ok", false)) and sfx != null:
+			sfx.play("assign", -0.04)
+
+
+func open_extinction_ff_modal() -> void:
+	if state == null or not state.run_active:
+		return
+	if sfx != null:
+		sfx.play("warn", 0.02)
+	if extinction_ff_modal != null:
+		extinction_ff_modal.visible = true
+
+
+func _close_extinction_ff_modal(play_sfx: bool = false) -> void:
+	if play_sfx and sfx != null:
+		sfx.play("click", 0.03)
+	if extinction_ff_modal != null:
+		extinction_ff_modal.visible = false
+
+
+func _confirm_extinction_ff_modal() -> void:
+	_close_extinction_ff_modal(false)
+	if state == null or not state.run_active:
+		return
+	armed_card_index = -1
+	card_selected_for_preview.emit(-1)
+	if tech_modal != null:
+		tech_modal.visible = false
+	if deck_modal != null:
+		deck_modal.visible = false
+	if soul_modal != null:
+		soul_modal.visible = false
+	if vignette_modal != null:
+		vignette_modal.visible = false
+	if dev_panel != null:
+		dev_panel.visible = false
+	if dependent_modal != null:
+		dependent_modal.visible = false
+	if dilemma_modal != null:
+		dilemma_modal.visible = false
+	if shop_modal != null:
+		shop_modal.visible = false
+	shop_peeking = false
+	state.advance_until_extinction()
 
 
 func _close_card_inspector() -> void:

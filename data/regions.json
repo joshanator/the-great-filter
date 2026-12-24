@@ -125,20 +125,20 @@
         "effects": {"base_warmth": 1, "hills_coast_mat_bonus": 1, "cold_resistance": 0.15}
       },
       "biome_weights": {
-        "hills": 0.30,
-        "mountain": 0.18,
-        "plains": 0.22,
-        "forest": 0.14,
+        "hills": 0.28,
+        "mountain": 0.14,
+        "plains": 0.26,
+        "forest": 0.16,
         "coast": 0.08,
         "lake": 0.05,
         "desert": 0.03
       },
       "ocean_count": 2,
       "lake_count": 1,
-      "mountain_count": 3,
+      "mountain_count": 2,
       "desert_count": 0,
       "risk_bias": {"geo": 2, "eco": 0},
-      "cold_modifier": 0.15
+      "cold_modifier": 0.05
     }
   ]
 }
