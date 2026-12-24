@@ -2758,6 +2758,48 @@ func _init() -> void:
 	if FileAccess.file_exists("user://test_iter30_save.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter30_save.json"))
 
+	# 7ax. Iteration 31 — Real Earth Geographic Region Names (92 Globe Tiles) & Full Disk-JSON 3D Globe Save/Load Round-Trip!
+	var save_i31 := SaveManager.new("user://test_iter31_save.json")
+	save_i31.reset_all()
+	var gs_i31 := GameState.new(data, save_i31, steam, 313131)
+	gs_i31.start_new_run("mediterranean_cove", 2, 313131, "TERRA-31", true)
+	gs_i31.debug_jump_to_age(10)
+	gs_i31.finish_shop_phase()
+	var named_ok := 0
+	var distinct_regions: Dictionary = {}
+	for gc31 in gs_i31.hex_map.tiles:
+		var rn := gs_i31.hex_map.get_globe_region_name(gc31)
+		if not rn.is_empty():
+			named_ok += 1
+			distinct_regions[rn] = true
+	var home_feat31 := String(gs_i31.hex_map.tiles[gs_i31.hex_map.globe_home_coord].get("feature", ""))
+	_assert(named_ok == 92 and distinct_regions.size() >= 15 and not HexMap.is_dangerous_feature(home_feat31),
+		"All 92 3D Planet Earth Globe tiles resolve authentic geographic regions (%d distinct Earth regions) & Home Capital stays hazard-free!" % distinct_regions.size())
+	# Save to real disk JSON and restore into a brand-new GameState + SaveManager!
+	gs_i31.soul.shift(4, -2, 3, "Test Ethos", 5, 10)
+	gs_i31.save_active_run()
+	var save_i31_reload := SaveManager.new("user://test_iter31_save.json")
+	save_i31_reload.load_save()
+	var gs_i31_reload := GameState.new(data, save_i31_reload, steam, 1)
+	var restored_i31_ok := gs_i31_reload.restore_active_run()
+	var reload_match := (
+		restored_i31_ok
+		and gs_i31_reload.current_age == 10
+		and gs_i31_reload.ascension_tier == 2
+		and gs_i31_reload.is_daily_run == true
+		and gs_i31_reload.run_seed_label == "TERRA-31"
+		and gs_i31_reload.hex_map.is_globe == true
+		and gs_i31_reload.hex_map.tiles.size() == 92
+		and gs_i31_reload.hex_map.globe_home_coord == gs_i31.hex_map.globe_home_coord
+		and gs_i31_reload.hex_map.get_globe_region_name(gs_i31_reload.hex_map.globe_home_coord) == gs_i31.hex_map.get_globe_region_name(gs_i31.hex_map.globe_home_coord)
+		and gs_i31_reload.soul.stewardship == gs_i31.soul.stewardship
+		and gs_i31_reload.tech_tree.discovered.size() == gs_i31.tech_tree.discovered.size()
+	)
+	_assert(reload_match,
+		"Full Disk-JSON Age 10 3D Planet Earth Globe Save/Load round-trip preserves 92 tiles, Earth region names, Daily/Seed/Ascension, Soul & Techs 100%%!")
+	if FileAccess.file_exists("user://test_iter31_save.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter31_save.json"))
+
 	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD, GenomeUI, SettingsModal, CodexModal & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script
 	var hud_script := load("res://src/ui/main_hud.gd") as Script

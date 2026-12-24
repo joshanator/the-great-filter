@@ -2003,7 +2003,8 @@ func _refresh_hover_tooltip() -> void:
 
 	var t := state.hex_map.get_tile(hovered_hex)
 	var biome := String(t["biome"])
-	var bname := biome.capitalize()
+	var globe_reg := state.hex_map.get_globe_region_name(hovered_hex) if state.hex_map.is_globe else ""
+	var bname := ("%s (%s)" % [globe_reg, biome.capitalize()]) if not globe_reg.is_empty() else biome.capitalize()
 	var bid := String(t["building_id"])
 	var fid := String(t.get("feature", ""))
 	var finfo := HexMap.get_feature_info(fid) if not fid.is_empty() else {}
@@ -2224,9 +2225,10 @@ func _refresh_hex_inspector() -> void:
 	var fresh := state.hex_map.is_freshwater(selected_hex)
 
 	var water_badge := "  ~ CANAL" if canal_irr else ("  ~ RIVER/LAKE" if fresh else "")
-	hex_title_lbl.text = "%s Hex (%d, %d)%s%s" % [
-		biome.capitalize(),
-		selected_hex.x, selected_hex.y,
+	var g_reg := state.hex_map.get_globe_region_name(selected_hex) if state.hex_map.is_globe else ""
+	var tile_head := ("%s · %s" % [g_reg, biome.capitalize()]) if not g_reg.is_empty() else ("%s Hex (%d, %d)" % [biome.capitalize(), selected_hex.x, selected_hex.y])
+	hex_title_lbl.text = "%s%s%s" % [
+		tile_head,
 		"  ★ CAPITAL" if bool(t.get("is_capital", false)) else ("  ⚠ DANGER" if is_danger else ""),
 		water_badge,
 	]
@@ -4280,8 +4282,8 @@ func _build_ui() -> void:
 	hex_v.add_child(hex_hdr)
 	hex_title_lbl = Label.new()
 	hex_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hex_title_lbl.clip_text = true
-	hex_title_lbl.add_theme_font_size_override("font_size", 14)
+	hex_title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hex_title_lbl.add_theme_font_size_override("font_size", 13)
 	hex_title_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
 	hex_hdr.add_child(hex_title_lbl)
 	var hex_close := Button.new()

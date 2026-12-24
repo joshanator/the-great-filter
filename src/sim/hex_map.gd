@@ -441,7 +441,7 @@ func _populate_frontier_features(new_coords: Array[Vector2i], rng: RandomNumberG
 		var dfid := String(raw_dfid)
 		var chosen := Vector2i(999, 999)
 		for c in usable_land:
-			if not String(tiles[c]["feature"]).is_empty() or not String(tiles[c]["building_id"]).is_empty():
+			if not String(tiles[c]["feature"]).is_empty() or not String(tiles[c]["building_id"]).is_empty() or bool(tiles[c].get("is_capital", false)):
 				continue
 			var b := String(tiles[c]["biome"])
 			var fresh := is_natural_freshwater(c)
@@ -462,7 +462,7 @@ func _populate_frontier_features(new_coords: Array[Vector2i], rng: RandomNumberG
 				break
 		if chosen == Vector2i(999, 999):
 			for c in usable_land:
-				if String(tiles[c]["feature"]).is_empty() and String(tiles[c]["building_id"]).is_empty():
+				if String(tiles[c]["feature"]).is_empty() and String(tiles[c]["building_id"]).is_empty() and not bool(tiles[c].get("is_capital", false)):
 					chosen = c
 					break
 		if chosen != Vector2i(999, 999):
@@ -1999,6 +1999,97 @@ static func _earth_biome_for_lat_lon(lat: float, lon: float, rng: RandomNumberGe
 		return "coast"
 	# Everything else is deep Pacific / Atlantic / Indian Ocean!
 	return "ocean"
+
+
+func get_globe_region_name(coord: Vector2i) -> String:
+	if not is_globe or not globe_normals.has(coord):
+		return ""
+	var n: Vector3 = globe_normals[coord]
+	var lat_deg := rad_to_deg(asin(clampf(n.y, -1.0, 1.0)))
+	var lon_deg := rad_to_deg(atan2(n.x, n.z))
+	var biome := String(tiles.get(coord, {}).get("biome", ""))
+	return get_earth_region_name_for_lat_lon(lat_deg, lon_deg, biome)
+
+
+static func get_earth_region_name_for_lat_lon(lat: float, lon: float, biome: String = "") -> String:
+	if biome == "ocean":
+		if lat >= 66.0:
+			return "Arctic Ocean"
+		if lat <= -56.0:
+			return "Southern Ocean"
+		if lon >= -72.0 and lon <= 22.0:
+			return "North Atlantic" if lat >= 0.0 else "South Atlantic"
+		if lon > 22.0 and lon <= 116.0 and lat <= 28.0:
+			return "Indian Ocean"
+		return "North Pacific" if lat >= 0.0 else "South Pacific"
+	if lat <= -63.0:
+		return "Antarctica"
+	if lat >= 60.0 and lat <= 82.0 and lon >= -56.0 and lon <= -18.0:
+		return "Greenland"
+	if lat >= 74.0:
+		return "Arctic Circle"
+	# North & Central America
+	if lat >= 16.0 and lat <= 72.0 and lon >= -160.0 and lon <= -54.0:
+		if lon < -114.0:
+			return "Rocky Mountains" if lat < 56.0 else "Alaska & Yukon"
+		if lat > 48.0:
+			return "Boreal Canada"
+		if lon > -84.0:
+			return "Atlantic Seaboard"
+		return "North American Heartland"
+	if lat >= 7.0 and lat < 16.0 and lon >= -96.0 and lon <= -76.0:
+		return "Central America"
+	# South America
+	if lat >= -55.0 and lat <= 12.0 and lon >= -82.0 and lon <= -34.0:
+		if lon < -68.0:
+			return "Andes Mountains"
+		if lat > -14.0:
+			return "Amazon Basin"
+		return "Patagonia & Pampas"
+	# Europe
+	if lat >= 36.0 and lat <= 70.0 and lon >= -10.0 and lon <= 42.0:
+		if lat >= 44.0 and lat <= 51.0 and lon >= 6.0 and lon <= 20.0:
+			return "European Alps"
+		if lon < 4.0:
+			return "Western Europe"
+		if lat > 57.0:
+			return "Scandinavia"
+		if lat < 44.0:
+			return "Mediterranean"
+		return "Central Europe"
+	# Africa
+	if lat >= -35.0 and lat <= 35.0 and lon >= -18.0 and lon <= 52.0:
+		if lat >= 14.0 and lat <= 33.0:
+			return "Sahara Desert"
+		if lat >= -8.0 and lat < 14.0 and lon < 28.0:
+			return "Congo Basin"
+		if lat < -12.0:
+			return "Southern Africa"
+		return "East African Rift"
+	# Middle East & Asia
+	if lat >= 8.0 and lat <= 72.0 and lon >= 38.0 and lon <= 148.0:
+		if lat >= 12.0 and lat <= 30.0 and lon >= 38.0 and lon <= 58.0:
+			return "Arabian Peninsula"
+		if lat >= 26.0 and lat <= 41.0 and lon >= 70.0 and lon <= 104.0:
+			return "Himalayas & Tibet"
+		if lat >= 40.0 and lat <= 50.0 and lon >= 86.0 and lon <= 112.0:
+			return "Gobi Steppe"
+		if lat >= 54.0:
+			return "Siberia"
+		if lon >= 118.0:
+			return "East Asia"
+		if lat < 28.0 and lon >= 68.0 and lon <= 90.0:
+			return "Indian Subcontinent"
+		return "Central Asia"
+	if lat >= 30.0 and lat <= 46.0 and lon >= 134.0 and lon <= 152.0:
+		return "Japanese Archipelago"
+	if lat >= -8.0 and lat < 8.0 and lon >= 98.0 and lon <= 136.0:
+		return "Southeast Asia"
+	if lat >= -41.0 and lat <= -11.0 and lon >= 112.0 and lon <= 155.0:
+		if lon >= 122.0 and lon <= 142.0 and lat >= -31.0 and lat <= -19.0:
+			return "Australian Outback"
+		return "Australia"
+	return "Pacific Islands"
 
 
 static func _earth_has_major_river(lat: float, lon: float, biome: String) -> bool:

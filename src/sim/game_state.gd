@@ -1348,14 +1348,18 @@ func play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999)) -> 
 		if String(card.get("slot_type", "none")) == "normal" and int(hex_map.tiles[target_coord]["staffed_normals"]) == 0 and population.get_idle_normals(hex_map) > 0:
 			population.assign_to_hex(hex_map, target_coord, "normal", false)
 
+		var globe_loc := hex_map.get_globe_region_name(target_coord) if hex_map.is_globe else ""
+		var loc_suffix := (" in %s" % globe_loc) if not globe_loc.is_empty() else ""
 		if not String(card.get("megaproject_id", "")).is_empty():
 			vfx_event_triggered.emit(target_coord, "megaproject")
 			var mp: Dictionary = get_era_systems_status()["megaprojects"]
 			if bool(mp["ready_to_transcend"]):
-				_log("★★★ ALL 3 TRANSCENDENCE MEGAPROJECTS BUILT! Click 'TRANSCEND THIS DIMENSION' to win! ★★★", "gold")
+				_log("★★★ ALL 3 TRANSCENDENCE MEGAPROJECTS BUILT (%s%s)! Click 'TRANSCEND REALITY!' to win! ★★★" % [String(card["name"]), loc_suffix], "gold")
 				tile_event_triggered.emit("TRANSCENDENCE READY!", "Dyson Swarm + Matrioshka Brain + Transcendence Conduit complete! Ascend beyond 3D spacetime!", "gold")
 			else:
-				_log("★ TRANSCENDENCE MEGAPROJECT (%d/3) constructed: %s!" % [int(mp["count"]), String(card["name"])], "gold")
+				_log("★ TRANSCENDENCE MEGAPROJECT (%d/3) constructed%s: %s!" % [int(mp["count"]), loc_suffix, String(card["name"])], "gold")
+		elif not globe_loc.is_empty():
+			_log("%s %s%s." % [verb, String(card["name"]), loc_suffix], "info")
 
 	elif ctype == "COUNTERMEASURE":
 		var cm_home := hex_map.globe_home_coord if hex_map.is_globe else Vector2i.ZERO
