@@ -768,98 +768,104 @@ func refresh() -> void:
 			]
 			top_stats_row.add_child(dep_chip)
 
-		# ── Live Era Mechanic Chips (strictly matched to each Age's active systems!) ──
+		# ── Live Era Mechanic Chips (interactive: hover scans 3D map, click orbits camera to tiles!) ──
 		if bool(prof["cohesion_active"]):
 			var coh := int(era_sys.get("cohesion", 3))
 			var strain := int(era_sys.get("cohesion_strain", 3))
 			var harmony := bool(era_sys.get("cohesion_harmony", true))
-			var coh_chip := ThemeFactory.make_chip(
-				"◆ COH %d/%d" % [coh, strain],
-				Color(0.08, 0.22, 0.16, 0.88) if harmony else Color(0.34, 0.10, 0.11, 0.92),
-				Color(0.42, 0.92, 0.66, 0.68) if harmony else Color(1.0, 0.38, 0.32, 0.88),
-				Color(0.78, 1.0, 0.86) if harmony else Color(1.0, 0.74, 0.70),
-				11, 7, 2
-			)
-			coh_chip.tooltip_text = "AGES 3–6 CIVIC COHESION: %d / %d Strain (%s)\n• Harmony (Cohesion >= Strain): +12%% %s & +15%% %s!\n• Unrest (Cohesion < Strain): -15%% %s & %s!\nRaise Cohesion with Temples, Libraries, Bathhouses, Guildhalls, Universities, Society Geniuses, Solidarity Doctrine, or Golden Ages." % [
+			var coh_tip := "AGES 3–6 CIVIC COHESION: %d / %d Strain (%s)\n• Harmony (Cohesion >= Strain): +12%% %s & +15%% %s!\n• Unrest (Cohesion < Strain): -15%% %s & %s!\nRaise Cohesion with Temples, Libraries, Bathhouses, Guildhalls, Universities, Society Geniuses, Solidarity Doctrine, or Golden Ages.\n\n[Click to scan & focus Cohesion structures on map]" % [
 				coh, strain,
 				"CIVIC HARMONY ✓" if harmony else "⚠ CIVIC UNREST",
 				String(prof["mat_name"]), String(prof["ins_name"]),
 				String(prof["mat_name"]), String(prof["ins_name"]),
 			]
-			top_stats_row.add_child(coh_chip)
+			top_stats_row.add_child(_make_era_scan_chip(
+				"cohesion",
+				"◆ COH %d/%d" % [coh, strain],
+				Color(0.08, 0.22, 0.16, 0.88) if harmony else Color(0.34, 0.10, 0.11, 0.92),
+				Color(0.42, 0.92, 0.66, 0.68) if harmony else Color(1.0, 0.38, 0.32, 0.88),
+				Color(0.78, 1.0, 0.86) if harmony else Color(1.0, 0.74, 0.70),
+				coh_tip
+			))
 
 		var t_ports := int(era_sys.get("trade_ports", 0))
 		if state.current_age >= 3 and t_ports > 0:
 			var t_bon := int(era_sys.get("trade_bonus_each", 0))
-			var tr_chip := ThemeFactory.make_chip("◆ Trade %d (+%d)" % [t_ports, t_bon], Color(0.08, 0.18, 0.26, 0.85), Color(0.40, 0.80, 0.96, 0.58), Color(0.72, 0.94, 1.0), 11, 7, 2)
-			tr_chip.tooltip_text = "AGE 3+ MARITIME TRADE NETWORK\nActive Trade Ports: %d  |  Bonus per Port: +%d Food & +%d Mat/t\nLink multiple Coast/Ocean Trade Ports to multiply yields!" % [t_ports, t_bon, t_bon]
-			top_stats_row.add_child(tr_chip)
+			var tr_tip := "AGE 3+ MARITIME TRADE NETWORK\nActive Trade Ports: %d  |  Bonus per Port: +%d Food & +%d Mat/t\nLink multiple Coast/Ocean Trade Ports to multiply yields!\n\n[Click to scan & focus Trade Ports on map]" % [t_ports, t_bon, t_bon]
+			top_stats_row.add_child(_make_era_scan_chip(
+				"trade",
+				"◆ Trade %d (+%d)" % [t_ports, t_bon],
+				Color(0.08, 0.18, 0.26, 0.85),
+				Color(0.40, 0.80, 0.96, 0.58),
+				Color(0.72, 0.94, 1.0),
+				tr_tip
+			))
 
 		if bool(prof["power_active"]):
 			var p_gen := int(era_sys.get("power_gen", 0))
 			var p_dem := int(era_sys.get("power_demand", 0))
 			var powered := bool(era_sys.get("grid_powered", true))
-			var p_chip := ThemeFactory.make_chip(
+			var p_tip := "AGE 7+ ELECTRICAL POWER GRID: %d Generated / %d Demand (%s)\n• Powered (Gen >= Demand): Powered factories & labs run at 150%% output!\n• Brownout (Gen < Demand): Powered buildings drop to 50%% output!\n\n[Click to scan & orbit to Power Plants / Demand tiles]" % [
+				p_gen, p_dem, "POWERED 150%" if powered else "⚠ BROWNOUT 50%"
+			]
+			top_stats_row.add_child(_make_era_scan_chip(
+				"power",
 				"⚡%d/%d" % [p_gen, p_dem],
 				Color(0.08, 0.22, 0.14, 0.86) if powered else Color(0.34, 0.10, 0.10, 0.90),
 				Color(0.46, 0.94, 0.62, 0.65) if powered else Color(1.0, 0.38, 0.32, 0.88),
 				Color(0.76, 1.0, 0.80) if powered else Color(1.0, 0.72, 0.68),
-				11, 7, 2
-			)
-			p_chip.tooltip_text = "AGE 7+ ELECTRICAL POWER GRID: %d Generated / %d Demand (%s)\n• Powered (Gen >= Demand): Powered factories & labs run at 150%% output!\n• Brownout (Gen < Demand): Powered buildings drop to 50%% output!" % [
-				p_gen, p_dem, "POWERED 150%" if powered else "⚠ BROWNOUT 50%"
-			]
-			top_stats_row.add_child(p_chip)
+				p_tip
+			))
 
 			var heat := int(era_sys.get("climate_heat", 0))
 			if bool(prof["climate_active"]) or heat > 0:
 				var net_c := int(era_sys.get("net_carbon", 0))
 				var heat_bad := heat > 6
-				var c_chip := ThemeFactory.make_chip(
+				var c_tip := "AGES 7–10 PLANETARY CLIMATE HEAT: %d / 6 Safe Threshold (%+d/turn)\n• Above 6 Heat accelerates Runaway Climate Tipping!\n• Cool Earth with Solar, Nuclear, Fusion Grids, & Atmospheric Scrubbers.\n\n[Click to scan & orbit to Emitting / Cooling tiles]" % [heat, net_c]
+				top_stats_row.add_child(_make_era_scan_chip(
+					"climate",
 					"CO2 %d/6" % heat,
 					Color(0.36, 0.12, 0.08, 0.92) if heat_bad else Color(0.14, 0.13, 0.12, 0.78),
 					Color(1.0, 0.44, 0.24, 0.90) if heat_bad else Color(0.64, 0.56, 0.44, 0.46),
 					Color(1.0, 0.70, 0.48) if heat_bad else Color(0.86, 0.82, 0.74),
-					11, 7, 2
-				)
-				c_chip.tooltip_text = "AGES 7–10 PLANETARY CLIMATE HEAT: %d / 6 Safe Threshold (%+d/turn)\n• Above 6 Heat accelerates Runaway Climate Tipping!\n• Cool Earth with Solar, Nuclear, Fusion Grids, & Atmospheric Scrubbers." % [heat, net_c]
-				top_stats_row.add_child(c_chip)
+					c_tip
+				))
 
 		if bool(prof["compute_active"]):
 			var comp := int(era_sys.get("compute", 0))
 			var align := int(era_sys.get("ai_alignment", 0))
 			var aligned := bool(era_sys.get("ai_aligned", true))
-			var ai_chip := ThemeFactory.make_chip(
+			var ai_tip := "AGE 9+ GLOBAL COMPUTE vs AI ALIGNMENT (3D PLANET EARTH)\nAI Alignment: %d  |  Global Compute: %d (+%d%% %s)\n• %s\n\n[Click to scan & orbit to Alignment / Compute clusters]" % [
+				align, comp, comp * 4, String(prof["ins_name"]),
+				"ALIGNED ✓ — Superintelligence remains safely bounded." if aligned else "⚠ UNALIGNED! Compute exceeds Alignment — Rogue AGI accelerates 2x!"
+			]
+			top_stats_row.add_child(_make_era_scan_chip(
+				"ai",
 				"AI %d/%d%s" % [align, comp, "" if aligned else "!"],
 				Color(0.08, 0.22, 0.26, 0.88) if aligned else Color(0.38, 0.08, 0.16, 0.94),
 				Color(0.36, 0.92, 0.98, 0.72) if aligned else Color(1.0, 0.26, 0.42, 0.95),
 				Color(0.72, 0.98, 1.0) if aligned else Color(1.0, 0.68, 0.76),
-				11, 7, 2
-			)
-			ai_chip.tooltip_text = "AGE 9+ GLOBAL COMPUTE vs AI ALIGNMENT (3D PLANET EARTH)\nAI Alignment: %d  |  Global Compute: %d (+%d%% %s)\n• %s" % [
-				align, comp, comp * 4, String(prof["ins_name"]),
-				"ALIGNED ✓ — Superintelligence remains safely bounded." if aligned else "⚠ UNALIGNED! Compute exceeds Alignment — Rogue AGI accelerates 2x!"
-			]
-			top_stats_row.add_child(ai_chip)
+				ai_tip
+			))
 
 		if bool(age_data.get("final_age", false)):
 			var mp: Dictionary = era_sys.get("megaprojects", {})
 			var mp_c := int(mp.get("count", 0))
 			var mp_ready := bool(mp.get("ready_to_transcend", false))
-			var mp_chip := ThemeFactory.make_chip(
-				"★ %d/3" % mp_c,
-				Color(0.28, 0.20, 0.06, 0.92) if mp_ready else Color(0.10, 0.18, 0.28, 0.88),
-				Color(1.0, 0.88, 0.36, 0.96) if mp_ready else Color(0.42, 0.88, 1.0, 0.72),
-				Color(1.0, 0.96, 0.66) if mp_ready else Color(0.74, 0.96, 1.0),
-				11, 7, 2
-			)
-			mp_chip.tooltip_text = "POST-HUMAN TRANSCENDENCE MEGAPROJECTS (%d / 3):\n%s Dyson Swarm Collector\n%s Matrioshka Orbital Brain\n%s Transcendence Conduit\nBuild all 3 to transcend 3D spacetime & WIN!" % [
+			var mp_tip := "POST-HUMAN TRANSCENDENCE MEGAPROJECTS (%d / 3):\n%s Dyson Swarm Collector\n%s Matrioshka Orbital Brain\n%s Transcendence Conduit\nBuild all 3 to transcend 3D spacetime & WIN!\n\n[Click to orbit 3D Earth to built Megaprojects]" % [
 				mp_c,
 				"✓" if bool(mp.get("dyson_swarm", false)) else "○",
 				"✓" if bool(mp.get("matrioshka_brain", false)) else "○",
 				"✓" if bool(mp.get("transcendence_conduit", false)) else "○",
 			]
-			top_stats_row.add_child(mp_chip)
+			top_stats_row.add_child(_make_era_scan_chip(
+				"megaprojects",
+				"★ %d/3" % mp_c,
+				Color(0.28, 0.20, 0.06, 0.92) if mp_ready else Color(0.10, 0.18, 0.28, 0.88),
+				Color(1.0, 0.88, 0.36, 0.96) if mp_ready else Color(0.42, 0.88, 1.0, 0.72),
+				Color(1.0, 0.96, 0.66) if mp_ready else Color(0.74, 0.96, 1.0),
+				mp_tip
+			))
 
 	# Update clear Active Research progress bar right in the top HUD!
 	_refresh_research_strip(int(proj["insight"]))
@@ -1612,6 +1618,79 @@ func _focus_threat_target(threat_inst: Dictionary) -> void:
 	_on_tile_event_triggered("CAMERA FOCUS · " + tname, msg, sev)
 
 
+func _make_era_scan_chip(sys_key: String, label_text: String, bg: Color, border: Color, fg: Color, tip: String) -> Button:
+	var btn := Button.new()
+	btn.name = "EraChip_" + sys_key
+	btn.text = label_text
+	btn.tooltip_text = tip
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	btn.add_theme_font_size_override("font_size", 11)
+	btn.add_theme_color_override("font_color", fg)
+	btn.add_theme_color_override("font_hover_color", fg.lightened(0.18))
+	btn.add_theme_color_override("font_pressed_color", Color.WHITE)
+	var sb_n := ThemeFactory.pill_box(bg, border, 7, 7, 2)
+	var sb_h := ThemeFactory.pill_box(bg.lightened(0.12), border.lightened(0.20), 7, 7, 2)
+	sb_h.set_border_width_all(2)
+	btn.add_theme_stylebox_override("normal", sb_n)
+	btn.add_theme_stylebox_override("hover", sb_h)
+	btn.add_theme_stylebox_override("pressed", sb_h)
+	btn.mouse_entered.connect(func():
+		if state != null and diorama != null:
+			var sc := state.get_era_system_relevant_hexes(sys_key)
+			diorama.set_scan_hexes(sc.get("hexes", {}))
+	)
+	btn.mouse_exited.connect(func():
+		if diorama != null:
+			diorama.set_scan_hexes({})
+	)
+	btn.pressed.connect(func():
+		_focus_era_system(sys_key)
+	)
+	return btn
+
+
+func _focus_era_system(sys_key: String) -> void:
+	if state == null or diorama == null:
+		return
+	var scan := state.get_era_system_relevant_hexes(sys_key)
+	var hmap: Dictionary = scan.get("hexes", {})
+	var slabel := String(scan.get("label", "Era System"))
+	if hmap.is_empty():
+		_on_tile_event_triggered(slabel.to_upper(), String(scan.get("summary", "No matching structures built yet.")), "info")
+		return
+	var ordered: Array[Vector2i] = []
+	for role_key: String in ["hazard", "unstaffed_helper", "helper"]:
+		for c in hmap:
+			if String(hmap[c]) == role_key:
+				ordered.append(c)
+	if ordered.is_empty():
+		return
+	var cyc_key := "era_" + sys_key
+	var idx := int(_threat_focus_cycle.get(cyc_key, 0)) % ordered.size()
+	_threat_focus_cycle[cyc_key] = idx + 1
+	var target: Vector2i = ordered[idx]
+	var role := String(hmap[target])
+	diorama.set_scan_hexes(hmap)
+	diorama.focus_on_hex(target)
+	selected_hex = target
+	_refresh_hex_inspector()
+	_apply_panel_toggles()
+	if sfx != null:
+		sfx.play("click", 0.14)
+	var t := state.hex_map.get_tile(target)
+	var bname := String(state.data.get_card(String(t.get("building_id", ""))).get("name", "Structure"))
+	var sev := "good"
+	var msg := "Focused %s — active %s contributor (%d/%d)" % [bname, slabel, idx + 1, ordered.size()]
+	if role == "hazard":
+		sev = "danger"
+		msg = "Focused %s — straining/emitting in %s! (%d/%d)" % [bname, slabel, idx + 1, ordered.size()]
+	elif role == "unstaffed_helper":
+		sev = "warn"
+		msg = "Focused UNSTAFFED %s — staff it to boost %s! (%d/%d)" % [bname, slabel, idx + 1, ordered.size()]
+	_on_tile_event_triggered("SYSTEM SCAN · " + slabel.to_upper(), msg, sev)
+
+
 func _refresh_hand() -> void:
 	for tw_key in _hand_tweens:
 		var tw: Tween = _hand_tweens[tw_key] as Tween
@@ -1688,7 +1767,34 @@ func _refresh_hand() -> void:
 		deck_view_btn.tooltip_text = "Full Civilization Deck (%d cards)" % state.deck.get_all_deck_cards().size()
 	if draw_pile_btn != null:
 		draw_pile_btn.text = "%d" % state.deck.draw_pile.size()
-		draw_pile_btn.tooltip_text = "Draw Pile (%d cards) — Bought cards shuffle randomly in" % state.deck.draw_pile.size()
+		var dfc := state.get_draw_pile_forecast()
+		var pool_tag := "%d in Draw Pile%s" % [
+			int(dfc["draw_pile_size"]),
+			" (+Discard reshuffle = %d pool)" % int(dfc["pool_size"]) if bool(dfc["will_reshuffle"]) else ""
+		]
+		var counter_line := ""
+		if int(dfc["counter_cards"]) > 0:
+			counter_line = "\n★ AT-RISK Threat Counter Odds: %d%% (%d counter%s in pool)" % [
+				int(dfc["counter_draw_pct"]),
+				int(dfc["counter_cards"]),
+				"" if int(dfc["counter_cards"]) == 1 else "s",
+			]
+		var alert_parts: Array[String] = []
+		if int(dfc["outdated"]) > 0:
+			alert_parts.append("%d Outdated" % int(dfc["outdated"]))
+		if int(dfc["burdens"]) > 0:
+			alert_parts.append("%d Burden%s" % [int(dfc["burdens"]), "" if int(dfc["burdens"]) == 1 else "s"])
+		var alert_line := ("\n⚠ Pool Clutter: " + " · ".join(alert_parts)) if not alert_parts.is_empty() else ""
+		draw_pile_btn.tooltip_text = "DRAW PILE FORECAST  (%s)\nNext Dawn Draw: %d cards (Max Hand %d)\nPool Mix: %d Structures · %d Policies/Counters · %d Relics%s%s\n\nClick to inspect Draw Pile (bought cards shuffle randomly in)." % [
+			pool_tag,
+			int(dfc["next_draw"]),
+			int(dfc["max_hand"]),
+			int(dfc["structures"]),
+			int(dfc["actions"]),
+			int(dfc["relics"]),
+			counter_line,
+			alert_line,
+		]
 	if discard_pile_btn != null:
 		discard_pile_btn.text = "%d" % state.deck.discard_pile.size()
 		discard_pile_btn.tooltip_text = "Discard Pile (%d cards) — Unplayed cards go here and reshuffle when Draw empties" % state.deck.discard_pile.size()

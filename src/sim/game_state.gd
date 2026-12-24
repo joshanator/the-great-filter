@@ -1848,8 +1848,10 @@ func resolve_dilemma(choice_index: int) -> Dictionary:
 	if eff.has("risk"):
 		horizon.add_risk(eff["risk"])
 	if eff.has("burden"):
-		deck.inject_burden(String(eff["burden"]))
-		outcomes.append("+Famine Panic")
+		var b_id := String(eff["burden"])
+		deck.inject_burden(b_id)
+		var b_card := data.get_card(b_id)
+		outcomes.append("+%s" % String(b_card.get("name", "Burden")))
 	if eff.has("casualty_chance") and rng.randf() < float(eff["casualty_chance"]):
 		var lost := population.apply_casualties(0.01, hex_map, 0)
 		if lost > 0:
@@ -1857,23 +1859,41 @@ func resolve_dilemma(choice_index: int) -> Dictionary:
 			outcomes.append("%s (Ambush!)" % loss_s)
 			tile_event_triggered.emit("CASUALTY: %s" % title.to_upper(), "%s perished during \"%s\"!" % [loss_s, String(choice.get("label", title))], "danger")
 
+	var story_log := String(eff.get("log", "")).strip_edges()
 	active_dilemma.clear()
 	_apply_accumulated_insight()
 	var summ := ", ".join(outcomes) if not outcomes.is_empty() else String(choice.get("label", "Resolved"))
+	var chron_body := "%s → %s" % [String(choice.get("label", "")), summ]
+	if not story_log.is_empty():
+		chron_body = "%s  (%s)" % [story_log, summ]
 	soul.apply_dilemma_ethos(choice, title, turn_number, current_age)
-	soul.add_chronicle(turn_number, current_age, "dilemma", title, "%s → %s" % [String(choice.get("label", "")), summ])
-	_log("Dilemma [%s]: %s → %s" % [title, String(choice.get("label", "")), summ], "gold")
+	soul.add_chronicle(turn_number, current_age, "dilemma", title, chron_body)
+	if not story_log.is_empty():
+		_log("Dilemma [%s]: %s (%s)" % [title, story_log, summ], "gold")
+		tile_event_triggered.emit(title.to_upper(), story_log, "gold")
+	else:
+		_log("Dilemma [%s]: %s → %s" % [title, String(choice.get("label", "")), summ], "gold")
 	var home_c := hex_map.globe_home_coord if hex_map.is_globe else Vector2i.ZERO
 	harvest_popup.emit(home_c, summ, Color(1.0, 0.88, 0.42))
 
 	if population.is_extinct():
-		_trigger_extinction(data.get_threat("predator_surge"))
-		return {"ok": true, "summary": summ}
+		var cause_id := "predator_surge"
+		if current_age >= 10:
+			cause_id = "unaligned_agi"
+		elif current_age >= 7:
+			cause_id = "climate_tipping"
+		elif current_age >= 4:
+			cause_id = "black_death"
+		var fatal_t := data.get_threat(cause_id)
+		if fatal_t.is_empty():
+			fatal_t = data.get_threat("predator_surge")
+		_trigger_extinction(fatal_t)
+		return {"ok": true, "summary": summ, "log": story_log}
 
 	check_milestones()
 	save_active_run()
 	state_changed.emit()
-	return {"ok": true, "summary": summ}
+	return {"ok": true, "summary": summ, "log": story_log}
 
 
 func _maybe_trigger_dilemma(force: bool = false) -> bool:
@@ -3202,6 +3222,172 @@ func get_threat_relevant_hexes(threat_inst: Dictionary) -> Dictionary:
 		"unstaffed_helpers": unstaffed_helpers,
 		"hazards": hazards,
 		"summary": summary,
+	}
+
+
+func get_era_system_relevant_hexes(system_key: String) -> Dictionary:
+	## Scans the 3D Diorama or Planet Earth Globe for tiles driving an Era System (Cohesion, Trade, Power, CO2, AI, Megaprojects).
+	var hexes: Dictionary = {}
+	var active_helpers := 0
+	var unstaffed_helpers := 0
+	var hazards := 0
+	var era_sys := get_era_systems_status()
+	const CIVIC_COHESION_CARDS := [
+		"ziggurat_temple", "grand_amphitheater", "civic_bathhouse", "great_library",
+		"cathedral_university", "plague_sanctuary", "royal_infirmary", "guildhall",
+		"printing_house", "royal_academy", "elder_hall", "storyteller_circle",
+		"clay_archive", "central_bank", "observatory", "botanical_gardens", "agora_forum",
+	]
+	var labels := {
+		"cohesion": "Civic Cohesion",
+		"trade": "Maritime Trade Network",
+		"power": "Electrical Power Grid",
+		"climate": "Planetary Climate Heat",
+		"ai": "Global Compute & AI Alignment",
+		"megaprojects": "Post-Human Megaprojects",
+	}
+	var sys_label := String(labels.get(system_key, "Era System"))
+
+	for c in hex_map.tiles:
+		var t: Dictionary = hex_map.tiles[c]
+		var bid := String(t.get("building_id", ""))
+		if bid.is_empty():
+			continue
+		var card := data.get_card(bid)
+		if card.is_empty():
+			continue
+		var staffed := _is_tile_staffed(t, card)
+		var is_helper := false
+		var is_hazard := false
+
+		match system_key:
+			"cohesion":
+				if card.has("cohesion_output") or (bid in CIVIC_COHESION_CARDS) or float(card.get("mortality_reduction", 0.0)) > 0.0 or float(card.get("genius_chance_bonus", 0.0)) > 0.0:
+					is_helper = true
+			"trade":
+				if bool(card.get("trade_node", false)):
+					is_helper = true
+			"power":
+				if int(card.get("power_output", 0)) > 0:
+					is_helper = true
+				elif int(card.get("power_demand", 0)) > 0 and staffed:
+					if not bool(era_sys.get("grid_powered", true)):
+						is_hazard = true
+					else:
+						is_helper = true
+			"climate":
+				var c_val := int(card.get("carbon_per_turn", 0))
+				if c_val < 0:
+					is_helper = true
+				elif c_val > 0 and staffed:
+					is_hazard = true
+			"ai":
+				var a_val := int(card.get("alignment_output", 0))
+				var c_val2 := int(card.get("compute_output", 0))
+				if a_val > 0:
+					is_helper = true
+				elif c_val2 > 0 and a_val <= 0 and staffed:
+					if not bool(era_sys.get("ai_aligned", true)):
+						is_hazard = true
+					else:
+						is_helper = true
+			"megaprojects":
+				if not String(card.get("megaproject_id", "")).is_empty():
+					is_helper = true
+
+		if is_hazard:
+			hexes[c] = "hazard"
+			hazards += 1
+		elif is_helper:
+			if staffed:
+				hexes[c] = "helper"
+				active_helpers += 1
+			else:
+				hexes[c] = "unstaffed_helper"
+				unstaffed_helpers += 1
+
+	var parts: Array[String] = []
+	if active_helpers > 0:
+		parts.append("%d active" % active_helpers)
+	if unstaffed_helpers > 0:
+		parts.append("%d unstaffed" % unstaffed_helpers)
+	if hazards > 0:
+		parts.append("%d straining/emitting" % hazards)
+	var summary := ("%s Scan: " % sys_label + " · ".join(parts)) if not parts.is_empty() else ("%s Scan: No matching structures built yet." % sys_label)
+	return {
+		"hexes": hexes,
+		"active_helpers": active_helpers,
+		"unstaffed_helpers": unstaffed_helpers,
+		"hazards": hazards,
+		"label": sys_label,
+		"summary": summary,
+	}
+
+
+func get_draw_pile_forecast() -> Dictionary:
+	## Computes Next-Dawn hand draw preview, pile composition, and exact hypergeometric probability of drawing an AT-RISK Threat Counter!
+	var next_draw := mini(get_turn_draw_count(), get_max_hand_size())
+	var pool: Array[String] = []
+	var will_reshuffle := false
+	for cid in deck.draw_pile:
+		pool.append(String(cid))
+	if pool.size() < next_draw and not deck.discard_pile.is_empty():
+		will_reshuffle = true
+		for cid in deck.discard_pile:
+			pool.append(String(cid))
+	var pool_n := pool.size()
+	var structures := 0
+	var actions := 0
+	var relics := 0
+	var outdated := 0
+	var burdens := 0
+	var counter_cards := 0
+	var proj_ctx := get_projected_threat_context()
+
+	for cid in pool:
+		var card := data.get_card(cid)
+		if card.is_empty():
+			continue
+		var ctype := String(card.get("type", "STRUCTURE"))
+		var cage := int(card.get("age", 1))
+		if ctype == "BURDEN":
+			burdens += 1
+		elif ctype == "RELIC":
+			relics += 1
+		elif ctype == "STRUCTURE":
+			structures += 1
+		else:
+			actions += 1
+		if ctype != "RELIC" and ctype != "BURDEN" and cage < current_age:
+			outdated += 1
+		if not get_card_threat_counter_tags(card, proj_ctx).is_empty():
+			counter_cards += 1
+
+	var draw_k := mini(next_draw, pool_n)
+	var counter_pct := 0
+	if counter_cards > 0 and draw_k > 0 and pool_n > 0:
+		if counter_cards >= pool_n or draw_k > (pool_n - counter_cards):
+			counter_pct = 100
+		else:
+			# P(at least 1 counter) = 1 - C(N - M, k) / C(N, k)
+			var p_miss := 1.0
+			for i in range(draw_k):
+				p_miss *= float(pool_n - counter_cards - i) / float(pool_n - i)
+			counter_pct = clampi(int(round((1.0 - p_miss) * 100.0)), 1, 100)
+
+	return {
+		"next_draw": next_draw,
+		"max_hand": get_max_hand_size(),
+		"draw_pile_size": deck.draw_pile.size(),
+		"pool_size": pool_n,
+		"will_reshuffle": will_reshuffle,
+		"structures": structures,
+		"actions": actions,
+		"relics": relics,
+		"outdated": outdated,
+		"burdens": burdens,
+		"counter_cards": counter_cards,
+		"counter_draw_pct": counter_pct,
 	}
 
 

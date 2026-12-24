@@ -36,6 +36,10 @@ var codex_btn: Button
 var profiles_list_box: VBoxContainer
 var new_profile_input: LineEdit
 var create_btn: Button
+var lineage_highlights_panel: PanelContainer
+var lineage_highlights_lbl: Label
+var hall_record_panel: PanelContainer
+var hall_record_lbl: Label
 var delete_confirm_dialog: ConfirmationDialog
 var _pending_delete_id: String = ""
 
@@ -273,10 +277,12 @@ func refresh() -> void:
 	var total_techs := data.techs.size() if data != null else 170
 	var surv_cnt := save.threats_survived_archive.size() if save != null else 0
 	var tech_cnt := save.tech_chronicle.size() if save != null else 0
+	var hist_cnt := save.run_history.size() if save != null else 0
+	var display_runs := maxi(int(summ["total_runs"]), hist_cnt)
 	active_stats_lbl.text = "Evolution Points: %d EP   ·   DNA Ranks: %d\nRuns Played: %d   ·   Best Score: %d   ·   Highest Age: %d\nArchive: %d/%d Filters Seen (%d Survived)   ·   Techs: %d/%d" % [
 		int(summ["evolution_points"]),
 		int(summ["dna_ranks"]),
-		int(summ["total_runs"]),
+		display_runs,
 		int(summ["best_score"]),
 		int(summ["highest_age_reached"]),
 		int(summ["extinctions_archived"]),
@@ -286,10 +292,54 @@ func refresh() -> void:
 		total_techs,
 	]
 	if codex_btn != null:
-		var hist_cnt := save.run_history.size() if save != null else 0
 		codex_btn.text = "EXTINCTION ARCHIVE & CODEX  (%d/%d · %d Runs)" % [
 			int(summ["extinctions_archived"]), total_threats, hist_cnt
 		]
+	if lineage_highlights_lbl != null:
+		var ach_have := save.steam_achievements.size() if save != null else 0
+		var ach_tot := RunScorer.ACHIEVEMENT_CATALOG.size()
+		var ep_now := int(summ["evolution_points"])
+		var ready_dna := 0
+		if data != null and save != null:
+			var gt := GenomeTree.new(data, save)
+			ready_dna = gt.get_affordable_unlocks(99).size()
+		var dna_line := "✦ %d DNA Upgrade%s Ready in 3D Helix! (%d EP banked)" % [ready_dna, "" if ready_dna == 1 else "s", ep_now] if ready_dna > 0 else ("○ %d EP banked — earn more EP to evolve DNA traits" % ep_now)
+		lineage_highlights_lbl.text = "%s\n★ Steam Achievements: %d / %d Unlocked   ·   Filter Tier Unlocked: %s" % [
+			dna_line,
+			ach_have,
+			ach_tot,
+			String(GameState.get_ascension_info(save.highest_ascension_unlocked if save != null else 0).get("short", "Filter I")),
+		]
+		lineage_highlights_lbl.add_theme_color_override("font_color", Color(0.76, 0.98, 0.86) if ready_dna > 0 else Color(0.76, 0.82, 0.90))
+	if hall_record_lbl != null:
+		var best_run: Dictionary = {}
+		if save != null:
+			for r in save.run_history:
+				var r_sc := int(r.get("total_score", r.get("score", 0)))
+				var b_sc := int(best_run.get("total_score", best_run.get("score", -1)))
+				if best_run.is_empty() or r_sc > b_sc:
+					best_run = r
+		if not best_run.is_empty():
+			var b_title := String(best_run.get("civ_title", "First Lineage"))
+			var b_age := int(best_run.get("age_reached", best_run.get("age", 1)))
+			var b_score := int(best_run.get("total_score", best_run.get("score", 0)))
+			var b_cause := String(best_run.get("fatal_threat_name", best_run.get("cause_name", "Great Filter")))
+			var b_win := bool(best_run.get("victory", false))
+			var b_seed := String(best_run.get("run_seed_label", best_run.get("seed_label", "")))
+			hall_record_lbl.text = "★ GREATEST CIVILIZATION RECORD\n%s — %s\nAge %d  ·  Score %d  ·  %s%s" % [
+				b_title,
+				"TRANSCENDED THE GREAT FILTER!" if b_win else ("Fell to " + b_cause),
+				b_age, b_score,
+				String(best_run.get("region_name", "Earth")),
+				("  ·  Seed " + b_seed) if not b_seed.is_empty() else "",
+			]
+			hall_record_lbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.62) if b_win else Color(0.86, 0.88, 0.94))
+		else:
+			var dcfg := GameState.get_daily_challenge_config(data) if data != null else {}
+			hall_record_lbl.text = "★ HALL OF CIVILIZATIONS\nComplete your first run to immortalize your lineage's Epitaph & Score.\nToday's Global Daily Earth: %s (%s)" % [
+				String(dcfg.get("region_name", "Earth")), String(dcfg.get("label", "DAILY"))
+			]
+			hall_record_lbl.add_theme_color_override("font_color", Color(0.72, 0.80, 0.90))
 
 	# Rebuild Save Profiles list
 	for ch in profiles_list_box.get_children():
@@ -554,6 +604,15 @@ func _build_ui() -> void:
 	seed_info_lbl.add_theme_font_size_override("font_size", 10)
 	sv.add_child(seed_info_lbl)
 
+	lineage_highlights_panel = PanelContainer.new()
+	lineage_highlights_panel.name = "LineageHighlightsPanel"
+	lineage_highlights_panel.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(Color(0.05, 0.09, 0.11, 0.88), Color(0.34, 0.72, 0.66, 0.42), 8, 12, 8))
+	left.add_child(lineage_highlights_panel)
+	lineage_highlights_lbl = Label.new()
+	lineage_highlights_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lineage_highlights_lbl.add_theme_font_size_override("font_size", 11)
+	lineage_highlights_panel.add_child(lineage_highlights_lbl)
+
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	left.add_child(spacer)
@@ -652,6 +711,15 @@ func _build_ui() -> void:
 	profiles_list_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	profiles_list_box.add_theme_constant_override("separation", 8)
 	scroll.add_child(profiles_list_box)
+
+	hall_record_panel = PanelContainer.new()
+	hall_record_panel.name = "HallRecordPanel"
+	hall_record_panel.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(Color(0.055, 0.062, 0.095, 0.90), Color(0.76, 0.62, 0.30, 0.42), 8, 12, 8))
+	right.add_child(hall_record_panel)
+	hall_record_lbl = Label.new()
+	hall_record_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hall_record_lbl.add_theme_font_size_override("font_size", 11)
+	hall_record_panel.add_child(hall_record_lbl)
 
 	# Create New Profile bar
 	var create_row := HBoxContainer.new()

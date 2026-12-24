@@ -193,6 +193,34 @@ func setup(
 				r_tag.position = Vector2(4, 3)
 				art.add_child(r_tag)
 				tooltip_text = "Outdated Age %d card — Right-Click or click ⊕ to RECYCLE for +%d Materials & +5%% GA (0 AP)!" % [card_age_top, mat_g]
+			if hand_index < 9:
+				var kc := PanelContainer.new()
+				kc.name = "HotkeyKeycap"
+				kc.anchor_left = 0.0
+				kc.anchor_right = 0.0
+				kc.anchor_top = 1.0
+				kc.anchor_bottom = 1.0
+				kc.offset_left = 4
+				kc.offset_right = 22
+				kc.offset_top = -20
+				kc.offset_bottom = -3
+				var k_sb := StyleBoxFlat.new()
+				k_sb.bg_color = Color(0.24, 0.19, 0.07, 0.94) if is_selected else Color(0.05, 0.06, 0.09, 0.84)
+				k_sb.border_color = Color(1.0, 0.90, 0.44, 0.98) if is_selected else Color(0.72, 0.66, 0.50, 0.66)
+				k_sb.set_border_width_all(1)
+				k_sb.set_corner_radius_all(4)
+				k_sb.content_margin_left = 2
+				k_sb.content_margin_right = 2
+				k_sb.content_margin_top = 0
+				k_sb.content_margin_bottom = 0
+				kc.add_theme_stylebox_override("panel", k_sb)
+				var kl := Label.new()
+				kl.text = "%d" % (hand_index + 1)
+				kl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				kl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+				ThemeFactory.apply_bold_font(kl, 10, Color(1.0, 0.94, 0.62) if is_selected else Color(0.90, 0.88, 0.82))
+				kc.add_child(kl)
+				art.add_child(kc)
 
 	# 3. REFINED TYPE, RARITY & BURN RIBBON
 	var ribbon := HBoxContainer.new()

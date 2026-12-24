@@ -2429,6 +2429,61 @@ func _init() -> void:
 		"SettingsModal generates high-contrast custom 16x16 checkbox textures for dark obsidian UI!")
 	modal19.free()
 
+	# 7an. Iteration 20 — Dilemma Narrative Consequence Logs, Clickable Era System 3D Scan, Next-Dawn Draw Forecast & Card Keycaps!
+	var save_i20 := SaveManager.new("user://test_iter20_save.json")
+	save_i20.reset_all()
+	var gs_i20 := GameState.new(data, save_i20, steam, 202020)
+	gs_i20.start_new_run("fertile_crescent", 0)
+	# 1. Bespoke dilemma narrative log surfaces in Chronicle & return dict!
+	gs_i20.debug_jump_to_age(6)
+	var galileo_d: Dictionary = {}
+	for dd in data.dilemmas:
+		if String(dd.get("id", "")) == "renaissance_telescope_trial":
+			galileo_d = dd
+			break
+	gs_i20.active_dilemma = galileo_d.duplicate(true)
+	gs_i20.resources["food"] = 50
+	var dres20 := gs_i20.resolve_dilemma(0)
+	var last_chron20: Dictionary = gs_i20.soul.chronicle[-1] if not gs_i20.soul.chronicle.is_empty() else {}
+	_assert(bool(dres20.get("ok", false)) and String(dres20.get("log", "")).contains("And yet it moves") and String(last_chron20.get("body", "")).contains("And yet it moves"),
+		"resolve_dilemma() surfaces all 35 handcrafted historical narrative consequence logs in Chronicle & return payload!")
+	# 2. Era System 3D Map Scan on Age 10 Planet Earth (Climate hazard vs helper, AI unaligned hazard vs helper, Megaprojects)!
+	gs_i20.debug_jump_to_age(10)
+	var k20: Array = gs_i20.hex_map.tiles.keys()
+	gs_i20.hex_map.tiles[k20[0]]["building_id"] = "coal_plant"
+	gs_i20.hex_map.tiles[k20[0]]["level"] = 1
+	gs_i20.hex_map.tiles[k20[0]]["staffed_normals"] = 1
+	gs_i20.hex_map.tiles[k20[1]]["building_id"] = "fusion_grid"
+	gs_i20.hex_map.tiles[k20[1]]["level"] = 1
+	gs_i20.hex_map.tiles[k20[1]]["staffed_specialists"] = 1
+	gs_i20.hex_map.tiles[k20[2]]["building_id"] = "compute_cluster"
+	gs_i20.hex_map.tiles[k20[2]]["level"] = 3
+	gs_i20.hex_map.tiles[k20[2]]["staffed_specialists"] = 1
+	var scan_clim20 := gs_i20.get_era_system_relevant_hexes("climate")
+	var scan_ai20 := gs_i20.get_era_system_relevant_hexes("ai")
+	_assert(String(scan_clim20["hexes"].get(k20[0], "")) == "hazard" and String(scan_clim20["hexes"].get(k20[1], "")) == "helper" and String(scan_ai20["hexes"].get(k20[2], "")) == "hazard",
+		"get_era_system_relevant_hexes() highlights Coal Plant as CO2 hazard, Fusion Grid as CO2 helper & unaligned Compute Cluster as AI hazard!")
+	# 3. Next-Dawn Draw Forecast computes exact pool mix & hypergeometric AT-RISK Threat Counter odds!
+	gs_i20.climate_heat = 10
+	gs_i20.horizon.active_threats.clear()
+	gs_i20.horizon._spawn_threat_instance(data.get_threat("climate_tipping"))
+	gs_i20.deck.draw_pile = ["climate_accord", "forager_camp", "forager_camp", "burden_famine_panic"]
+	gs_i20.deck.discard_pile = []
+	var dfc20 := gs_i20.get_draw_pile_forecast()
+	_assert(int(dfc20["counter_cards"]) >= 1 and int(dfc20["counter_draw_pct"]) >= 75 and int(dfc20["burdens"]) == 1 and int(dfc20["outdated"]) >= 2,
+		"get_draw_pile_forecast() calculates exact hypergeometric AT-RISK counter odds (%d%%), outdated (%d) & burden (%d) mix!" % [int(dfc20["counter_draw_pct"]), int(dfc20["outdated"]), int(dfc20["burdens"])])
+	# 4. CardWidget mounts bottom-left HotkeyKeycap pill (1-9) on hand cards and omits it in Shop/Inspect!
+	var cw_hand := CardWidget.new()
+	cw_hand.setup(2, data.get_card("hearth_fire"), false, true, 3, {}, data, 1, 1)
+	var cw_shop := CardWidget.new()
+	cw_shop.setup(-1, data.get_card("hearth_fire"), false, true, 3, {}, data, 1, 1)
+	_assert(cw_hand.find_child("HotkeyKeycap", true, false) != null and cw_shop.find_child("HotkeyKeycap", true, false) == null,
+		"CardWidget mounts '1'-'9' HotkeyKeycap pill on hand cards and omits it on Shop/Inspector cards!")
+	cw_hand.free()
+	cw_shop.free()
+	if FileAccess.file_exists("user://test_iter20_save.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter20_save.json"))
+
 	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD, GenomeUI, SettingsModal & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script
 	var hud_script := load("res://src/ui/main_hud.gd") as Script

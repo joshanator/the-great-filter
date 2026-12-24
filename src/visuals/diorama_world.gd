@@ -156,6 +156,16 @@ func set_hovered_threat(threat_inst: Dictionary) -> void:
 	_refresh_tile_highlights()
 
 
+func set_scan_hexes(hexes: Dictionary) -> void:
+	if hexes.is_empty():
+		if not _hovered_threat_hexes.is_empty():
+			_hovered_threat_hexes.clear()
+			_refresh_tile_highlights()
+		return
+	_hovered_threat_hexes = hexes.duplicate()
+	_refresh_tile_highlights()
+
+
 func select_hex(coord: Vector2i) -> void:
 	selected_hex = coord
 	_refresh_tile_highlights()
