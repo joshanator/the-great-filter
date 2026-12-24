@@ -20,6 +20,8 @@ const GameIconsScript := preload("res://src/ui/game_icons.gd")
 var state: GameState
 var diorama: DioramaWorld
 var sfx: Node
+var settings: SettingsManager
+var audio_mute_btn: Button
 
 var armed_card_index: int = -1
 var selected_hex: Vector2i = Vector2i(999, 999)
@@ -148,6 +150,7 @@ var dilemma_choices_box: VBoxContainer
 var tech_modal: PanelContainer
 var tech_canvas: TechTreeCanvas
 var tech_detail_lbl: Label
+var tech_unlocks_row: HFlowContainer
 var tech_action_btn: Button
 var genius_strip: HBoxContainer
 var _inspected_tech_id: String = ""
@@ -330,7 +333,16 @@ func bind(game_state: GameState, world: DioramaWorld) -> void:
 	state.run_ended.connect(_on_run_ended)
 	diorama.hex_clicked.connect(_on_hex_clicked)
 	diorama.hex_hovered.connect(_on_hex_hovered)
+	sync_audio_button()
 	refresh()
+
+
+func sync_audio_button() -> void:
+	if audio_mute_btn == null:
+		return
+	var is_m := settings.sfx_muted if settings != null else (bool(sfx.get("muted")) if sfx != null else false)
+	audio_mute_btn.text = "OFF" if is_m else "SFX"
+	audio_mute_btn.modulate = Color(0.62, 0.62, 0.66, 0.85) if is_m else Color(1, 1, 1, 1)
 
 
 func _process(delta: float) -> void:
@@ -705,7 +717,7 @@ func refresh() -> void:
 		var t_ports := int(era_sys.get("trade_ports", 0))
 		if state.current_age >= 3 and t_ports > 0:
 			var t_bon := int(era_sys.get("trade_bonus_each", 0))
-			var tr_chip := ThemeFactory.make_chip("⚓%d (+%d)" % [t_ports, t_bon], Color(0.08, 0.18, 0.26, 0.85), Color(0.40, 0.80, 0.96, 0.58), Color(0.72, 0.94, 1.0), 11, 7, 2)
+			var tr_chip := ThemeFactory.make_chip("◆ Trade %d (+%d)" % [t_ports, t_bon], Color(0.08, 0.18, 0.26, 0.85), Color(0.40, 0.80, 0.96, 0.58), Color(0.72, 0.94, 1.0), 11, 7, 2)
 			tr_chip.tooltip_text = "AGE 3+ MARITIME TRADE NETWORK\nActive Trade Ports: %d  |  Bonus per Port: +%d Food & +%d Mat/t\nLink multiple Coast/Ocean Trade Ports to multiply yields!" % [t_ports, t_bon, t_bon]
 			top_stats_row.add_child(tr_chip)
 
@@ -2462,6 +2474,33 @@ func _refresh_tech_detail_footer() -> void:
 		else:
 			genius_note = "\n★ Breakthrough Wall (%s %d/%d) — Unlock prerequisites first, then spend Geniuses to hit Inspiration." % [pips, wall_prog, wall_total]
 
+	if tech_unlocks_row != null:
+		for ch in tech_unlocks_row.get_children():
+			ch.queue_free()
+		var ucards: Array = t.get("unlocks_cards", [])
+		tech_unlocks_row.visible = not ucards.is_empty()
+		if not ucards.is_empty():
+			var ulbl := Label.new()
+			ulbl.text = "Unlocks Cards (click to inspect):"
+			ulbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			ulbl.add_theme_font_size_override("font_size", 11)
+			ulbl.add_theme_color_override("font_color", Color(0.72, 0.88, 0.98))
+			tech_unlocks_row.add_child(ulbl)
+			for cid_u in ucards:
+				var uc := state.data.get_card(String(cid_u))
+				if uc.is_empty():
+					continue
+				var r_u := String(uc.get("rarity", "common")).to_lower()
+				var ubtn := Button.new()
+				ubtn.text = "%s %s ⊕" % ["◆" if r_u == "rare" else "✦", String(uc["name"])]
+				ubtn.tooltip_text = "Click to open full Card Inspector for %s" % String(uc["name"])
+				ubtn.custom_minimum_size = Vector2(0, 26)
+				ubtn.add_theme_font_size_override("font_size", 11)
+				ThemeFactory.apply_button_style(ubtn, "gold" if r_u == "rare" else "cyan")
+				var uc_copy := uc
+				ubtn.pressed.connect(func(): _open_card_inspector(uc_copy, -1))
+				tech_unlocks_row.add_child(ubtn)
+
 	tech_detail_lbl.text = "%s [%s · Age %d]  (%d / %d Insight)\n%s\nPrerequisites: %s%s" % [
 		String(t["name"]), String(t["discipline"]), int(t["age"]),
 		cost if done else prog, cost,
@@ -2883,22 +2922,27 @@ func _build_ui() -> void:
 	)
 	row1.add_child(genome_btn)
 
-	var mute_btn := Button.new()
-	mute_btn.name = "AudioMuteBtn"
-	mute_btn.text = "SFX"
-	mute_btn.tooltip_text = "Toggle procedural sound effects On / Muted"
-	mute_btn.custom_minimum_size = Vector2(44, 28)
-	mute_btn.add_theme_font_size_override("font_size", 10)
-	ThemeFactory.apply_button_style(mute_btn, "ghost")
-	mute_btn.pressed.connect(func():
-		if sfx != null:
-			var is_m: bool = sfx.toggle_mute()
-			mute_btn.text = "OFF" if is_m else "SFX"
-			mute_btn.modulate = Color(0.62, 0.62, 0.66, 0.85) if is_m else Color(1, 1, 1, 1)
-			if not is_m:
+	audio_mute_btn = Button.new()
+	audio_mute_btn.name = "AudioMuteBtn"
+	audio_mute_btn.text = "SFX"
+	audio_mute_btn.tooltip_text = "Toggle all Audio (SFX & Era Ambience) On / Muted"
+	audio_mute_btn.custom_minimum_size = Vector2(44, 28)
+	audio_mute_btn.add_theme_font_size_override("font_size", 10)
+	ThemeFactory.apply_button_style(audio_mute_btn, "ghost")
+	audio_mute_btn.pressed.connect(func():
+		if settings != null:
+			settings.sfx_muted = not settings.sfx_muted
+			settings.save_settings()
+			if not settings.sfx_muted and sfx != null:
+				sfx.play("click")
+		elif sfx != null:
+			sfx.toggle_mute()
+			sync_audio_button()
+			if not bool(sfx.get("muted")):
 				sfx.play("click")
 	)
-	row1.add_child(mute_btn)
+	row1.add_child(audio_mute_btn)
+	sync_audio_button()
 
 	menu_btn = Button.new()
 	menu_btn.name = "MenuBtn"
@@ -3317,7 +3361,7 @@ func _build_ui() -> void:
 	ph.add_theme_constant_override("separation", 12)
 	peek_banner.add_child(ph)
 	var pl := Label.new()
-	pl.text = "👁  PEEKING MAP — Actions locked during Turn Shop"
+	pl.text = "◇  PEEKING MAP — Actions locked during Turn Shop"
 	pl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pl.add_theme_font_size_override("font_size", 13)
 	pl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.55))
@@ -3924,7 +3968,7 @@ func _build_modals() -> void:
 
 	var peek_btn := Button.new()
 	peek_btn.name = "PeekMapBtn"
-	peek_btn.text = "👁  Hide & Peek Map (ESC)"
+	peek_btn.text = "◇  Hide & Peek Map (ESC)"
 	peek_btn.custom_minimum_size = Vector2(220, 42)
 	ThemeFactory.apply_button_style(peek_btn, "stone")
 	peek_btn.pressed.connect(func():
@@ -3979,12 +4023,24 @@ func _build_modals() -> void:
 	dh.add_theme_constant_override("separation", 14)
 	detail_panel.add_child(dh)
 
+	var detail_v := VBoxContainer.new()
+	detail_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	detail_v.add_theme_constant_override("separation", 6)
+	dh.add_child(detail_v)
+
 	tech_detail_lbl = Label.new()
 	tech_detail_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tech_detail_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tech_detail_lbl.add_theme_font_size_override("font_size", 12)
 	tech_detail_lbl.add_theme_color_override("font_color", Color(0.95, 0.92, 0.84))
-	dh.add_child(tech_detail_lbl)
+	detail_v.add_child(tech_detail_lbl)
+
+	tech_unlocks_row = HFlowContainer.new()
+	tech_unlocks_row.name = "TechUnlocksPreviewRow"
+	tech_unlocks_row.visible = false
+	tech_unlocks_row.add_theme_constant_override("h_separation", 6)
+	tech_unlocks_row.add_theme_constant_override("v_separation", 4)
+	detail_v.add_child(tech_unlocks_row)
 
 	tech_action_btn = Button.new()
 	tech_action_btn.custom_minimum_size = Vector2(225, 42)
@@ -5039,7 +5095,7 @@ func _refresh_dev_panel() -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.add_theme_font_size_override("font_size", 12)
 		if impl:
-			var g_tag := " 🌍" if is_globe_age else ""
+			var g_tag := " [GLOBE]" if is_globe_age else ""
 			b.text = "A%d %s (%s)%s%s" % [aid, aname, clabel, g_tag, " ✓" if is_cur else ""]
 			ThemeFactory.apply_button_style(b, "gold" if is_cur else "emerald")
 			b.pressed.connect(func():

@@ -371,7 +371,7 @@ func _populate_stat_chips(flow: HFlowContainer) -> void:
 	if int(card_data.get("alignment_output", 0)) > 0:
 		flow.add_child(_make_pill("+%d Align" % int(card_data["alignment_output"]), Color(0.10, 0.26, 0.20), Color(0.48, 0.98, 0.74), 10))
 	if bool(card_data.get("trade_node", false)):
-		flow.add_child(_make_pill("⚓ Trade Net", Color(0.14, 0.22, 0.30), Color(0.68, 0.92, 1.0), 10))
+		flow.add_child(_make_pill("◆ Trade Net", Color(0.14, 0.22, 0.30), Color(0.68, 0.92, 1.0), 10))
 
 	var adj: Dictionary = card_data.get("adjacency_bonus", {})
 	if not adj.is_empty():

@@ -1876,6 +1876,50 @@ func _init() -> void:
 	if FileAccess.file_exists(sm7_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(sm7_path))
 
+	# 7ab. Iteration 8 — Full Age 10 Planet Earth Save/Load Round-Trip Audit & Tech Tree Card-Unlock Integrity!
+	var save_i8 := SaveManager.new("user://test_iter8_save.json")
+	save_i8.reset_all()
+	var gs_i8 := GameState.new(data, save_i8, steam, 88008)
+	gs_i8.start_new_run("andean_highlands", 2)
+	gs_i8.debug_jump_to_age(10)
+	gs_i8.finish_shop_phase()
+	gs_i8.golden_age_turns = 2
+	gs_i8.golden_age_meter = 42
+	gs_i8.climate_heat = 4
+	gs_i8.bonus_ai_alignment = 6
+	gs_i8.population.genius_spark = 68.5
+	gs_i8.soul.shift(3, 0, 0, "Stewardship Test", 1, 10)
+	var built_c8 := Vector2i(999, 999)
+	for c in gs_i8.hex_map.tiles:
+		var t8: Dictionary = gs_i8.hex_map.tiles[c]
+		if String(t8.get("biome", "")) in ["plains", "hills", "forest"] and String(t8.get("building_id", "")).is_empty():
+			t8["building_id"] = "fusion_reactor"
+			t8["level"] = 2
+			t8["staffed_normals"] = 1
+			built_c8 = c
+			break
+	gs_i8.save_active_run()
+	var save_i8_rel := SaveManager.new("user://test_iter8_save.json")
+	save_i8_rel.load_save()
+	var gs_i8_rel := GameState.new(data, save_i8_rel, steam, 88009)
+	var restored_ok := gs_i8_rel.restore_active_run()
+	_assert(restored_ok and gs_i8_rel.current_age == 10 and gs_i8_rel.ascension_tier == 2 and gs_i8_rel.hex_map.is_globe,
+		"Full Age 10 3D Planet Earth Save/Load restores Globe, Age 10, and Filter III Ascension cleanly!")
+	_assert(gs_i8_rel.golden_age_turns == 2 and gs_i8_rel.climate_heat == 4 and gs_i8_rel.bonus_ai_alignment == 6 and absf(gs_i8_rel.population.genius_spark - 68.5) < 0.1,
+		"Full Save/Load preserves Golden Age turns, Climate Heat, AI Alignment, and Genius Emergence Spark!")
+	_assert(built_c8 != Vector2i(999, 999) and String(gs_i8_rel.hex_map.tiles[built_c8]["building_id"]) == "fusion_reactor" and int(gs_i8_rel.hex_map.tiles[built_c8]["level"]) == 2,
+		"Full Save/Load preserves exact 3D Planet Earth tile buildings & upgrade levels!")
+	# Verify every tech unlocks_cards entry resolves to a real card in DataLoader!
+	var missing_unlocks := 0
+	for t_chk in data.techs:
+		for uc_id in t_chk.get("unlocks_cards", []):
+			if data.get_card(String(uc_id)).is_empty():
+				missing_unlocks += 1
+	_assert(missing_unlocks == 0,
+		"ALL unlocked card IDs across all 170 technologies resolve cleanly to valid Card definitions (0 broken previews)!")
+	if FileAccess.file_exists("user://test_iter8_save.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter8_save.json"))
+
 	# 8. Smoke-load scenes/main.tscn (verifies all 3D visual scripts, shaders & HUD compile cleanly!)
 	var packed := load("res://scenes/main.tscn")
 	_assert(packed != null, "scenes/main.tscn loaded with zero GDScript or shader parse errors")

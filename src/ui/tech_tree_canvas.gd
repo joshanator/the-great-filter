@@ -323,7 +323,7 @@ func _draw() -> void:
 				suffix = "  (◆ Keystones: %d/%d)" % [k_have, k_req]
 			else:
 				suffix = "  [AGE %d]" % a_id
-			var globe_tag := " 🌍" if bool(a_data.get("planet_globe", false)) else ""
+			var globe_tag := " · 3D EARTH" if bool(a_data.get("planet_globe", false)) else ""
 			var title_str := "AGE %d: %s%s%s" % [a_id, String(a_data["name"]).to_upper(), globe_tag, suffix]
 			draw_string(font, Vector2(x_pos, 24.0), title_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, h_col)
 

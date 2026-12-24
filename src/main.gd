@@ -72,6 +72,7 @@ func _ready() -> void:
 	main_hud = MainHUD.new()
 	main_hud.visible = false
 	main_hud.sfx = sfx
+	main_hud.settings = settings
 	ui_layer.add_child(main_hud)
 	main_hud.bind(state, diorama_world)
 
@@ -163,6 +164,8 @@ func _apply_user_settings() -> void:
 		diorama_world.apply_settings(settings)
 	if state != null:
 		state.auto_staff_on_build = settings.auto_staff_on_build
+	if main_hud != null and main_hud.has_method("sync_audio_button"):
+		main_hud.sync_audio_button()
 
 
 func _open_settings() -> void:

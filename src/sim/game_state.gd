@@ -970,7 +970,7 @@ func get_placement_yield_preview(coord: Vector2i, card_id: String) -> Dictionary
 	if int(card.get("max_hand_size_bonus", 0)) > 0:
 		tags.append("+%d Max Hand" % int(card["max_hand_size_bonus"]))
 	if bool(card.get("trade_node", false)) and current_age >= 3:
-		tags.append("⚓ Trade Port")
+		tags.append("◆ Trade Port")
 	res["tags"] = tags
 	res["per_worker"] = slots > 0
 	return res
