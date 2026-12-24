@@ -14,6 +14,8 @@ var _tab_archive_btn: Button
 var _tab_hall_btn: Button
 var _tab_tech_btn: Button
 var _tab_ach_btn: Button
+var _mastery_lbl: Label
+var _mastery_bar: ProgressBar
 var _summary_lbl: Label
 var _filter_row: HBoxContainer
 var _content_box: VBoxContainer
@@ -104,7 +106,7 @@ func _build_ui() -> void:
 	close_btn.pressed.connect(close)
 	hdr.add_child(close_btn)
 
-	# 3 Primary Tabs
+	# 4 Primary Tabs
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 8)
 	root_v.add_child(tabs)
@@ -151,6 +153,27 @@ func _build_ui() -> void:
 	)
 	tabs.add_child(_tab_ach_btn)
 
+	# Lineage Mastery Completion Strip (Filters + Techs + Achievements)
+	var mast_row := HBoxContainer.new()
+	mast_row.add_theme_constant_override("separation", 10)
+	root_v.add_child(mast_row)
+
+	_mastery_lbl = Label.new()
+	_mastery_lbl.name = "CodexMasteryLabel"
+	ThemeFactory.apply_bold_font(_mastery_lbl, 11, Color(0.98, 0.88, 0.56))
+	mast_row.add_child(_mastery_lbl)
+
+	_mastery_bar = ProgressBar.new()
+	_mastery_bar.name = "CodexMasteryBar"
+	_mastery_bar.show_percentage = false
+	_mastery_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_mastery_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_mastery_bar.custom_minimum_size = Vector2(0, 8)
+	_mastery_bar.min_value = 0.0
+	_mastery_bar.max_value = 100.0
+	ThemeFactory.style_progress_bar(_mastery_bar, Color(0.96, 0.80, 0.36, 0.96), Color(0.04, 0.05, 0.08, 0.95), Color(0.56, 0.48, 0.28, 0.45), 4)
+	mast_row.add_child(_mastery_bar)
+
 	# Summary strip + Age filter pills
 	_summary_lbl = Label.new()
 	_summary_lbl.add_theme_font_size_override("font_size", 12)
@@ -173,6 +196,13 @@ func _build_ui() -> void:
 	_scroll.add_child(_content_box)
 
 
+static func compute_mastery_pct(seen_filters: int, total_filters: int, techs_found: int, total_techs: int, achs_unlocked: int, total_achs: int) -> int:
+	var f_ratio := float(seen_filters) / float(maxi(1, total_filters))
+	var t_ratio := float(techs_found) / float(maxi(1, total_techs))
+	var a_ratio := float(achs_unlocked) / float(maxi(1, total_achs))
+	return clampi(int(round(((f_ratio + t_ratio + a_ratio) / 3.0) * 100.0)), 0, 100)
+
+
 func refresh() -> void:
 	if data == null or save == null:
 		return
@@ -183,6 +213,16 @@ func refresh() -> void:
 		seen_th[String(tid)] = true
 	for sid in save.threats_survived_archive:
 		seen_th[String(sid)] = true
+
+	var mpct := CodexModal.compute_mastery_pct(
+		seen_th.size(), total_th,
+		save.tech_chronicle.size(), data.techs.size(),
+		save.steam_achievements.size(), RunScorer.ACHIEVEMENT_CATALOG.size()
+	)
+	if _mastery_lbl != null:
+		_mastery_lbl.text = "★ LINEAGE CODEX MASTERY: %d%%" % mpct
+	if _mastery_bar != null:
+		_mastery_bar.value = float(mpct)
 
 	_tab_archive_btn.text = "ARCHIVE (%d/%d)" % [seen_th.size(), total_th]
 	_tab_hall_btn.text = "HALL (%d Runs)" % save.run_history.size()

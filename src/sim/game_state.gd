@@ -3391,6 +3391,97 @@ func get_draw_pile_forecast() -> Dictionary:
 	}
 
 
+func get_building_evolutions(building_id: String) -> Array[Dictionary]:
+	## Returns any later-Age structures whose evolves_from list includes building_id (sorted by Age).
+	var out: Array[Dictionary] = []
+	if building_id.is_empty():
+		return out
+	for c in data.cards:
+		var ev_raw: Variant = c.get("evolves_from", "")
+		var matches := (ev_raw is String and String(ev_raw) == building_id) or (ev_raw is Array and building_id in (ev_raw as Array))
+		if matches:
+			var req_tech := String(c.get("requires_tech", ""))
+			var unlocked: bool = req_tech.is_empty() or tech_tree.is_discovered(req_tech)
+			out.append({
+				"id": String(c.get("id", "")),
+				"name": String(c.get("name", "")),
+				"age": int(c.get("age", 1)),
+				"unlocked": unlocked,
+			})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return int(a["age"]) < int(b["age"])
+	)
+	return out
+
+
+func get_decommission_refund(coord: Vector2i) -> Dictionary:
+	if not hex_map.has_tile(coord):
+		return {"ok": false, "reason": "Invalid hex"}
+	var t := hex_map.get_tile(coord)
+	var bid := String(t.get("building_id", ""))
+	if bid.is_empty():
+		return {"ok": false, "reason": "No structure on tile"}
+	var card := data.get_card(bid)
+	if card.is_empty():
+		return {"ok": false, "reason": "Unknown structure"}
+	if not String(card.get("megaproject_id", "")).is_empty():
+		return {"ok": false, "reason": "Post-Human Megaprojects cannot be dismantled!", "is_megaproject": true}
+	var lvl := maxi(1, int(t.get("level", 1)))
+	var rcost: Dictionary = card.get("resource_cost", {})
+	var base_mat := int(rcost.get("materials", 0))
+	var mat_refund := maxi(2 * lvl, int(ceil(float(base_mat) * 0.35)) * lvl)
+	var is_polluter := int(card.get("carbon_per_turn", 0)) > 0
+	return {
+		"ok": true,
+		"card_id": bid,
+		"card_name": String(card.get("name", bid)),
+		"level": lvl,
+		"materials": mat_refund,
+		"is_polluter": is_polluter,
+		"is_megaproject": false,
+	}
+
+
+func decommission_tile(coord: Vector2i) -> Dictionary:
+	## Permanently dismantles a built structure for 0 AP, safely freeing all staffed workers and salvaging Materials!
+	if not run_active or in_shop_phase or awaiting_reformation:
+		return {"ok": false, "reason": "Cannot salvage structures during Shop or Reformation"}
+	var info := get_decommission_refund(coord)
+	if not bool(info.get("ok", false)):
+		return info
+	var t := hex_map.get_tile(coord)
+	var freed_n := int(t.get("staffed_normals", 0))
+	var freed_s := int(t.get("staffed_specialists", 0))
+	t["building_id"] = ""
+	t["level"] = 0
+	t["staffed_normals"] = 0
+	t["staffed_specialists"] = 0
+	var mat_gain := int(info["materials"])
+	resources["materials"] = int(resources.get("materials", 0)) + mat_gain
+	var cname := String(info["card_name"])
+	var extra_note := ""
+	if bool(info.get("is_polluter", false)):
+		if climate_heat > 0:
+			climate_heat = maxi(0, climate_heat - 1)
+			extra_note = " · -1 CO2 Heat"
+		soul.shift(1, 0, 0, "Decommissioned " + cname, turn_number, current_age)
+		extra_note += " · +1 Earth Stewards"
+	var prof := get_era_resource_profile()
+	var freed_tot := freed_n + freed_s
+	var worker_txt := (" (freed %s)" % population.format_units(freed_tot)) if freed_tot > 0 else ""
+	_log("Salvaged %s Lv%d -> +%d %s%s%s" % [cname, int(info["level"]), mat_gain, String(prof["mat_short"]), worker_txt, extra_note], "info")
+	harvest_popup.emit(coord, "+%d %s (Salvaged)" % [mat_gain, String(prof["mat_short"])], Color(0.96, 0.80, 0.44))
+	save_active_run()
+	state_changed.emit()
+	return {
+		"ok": true,
+		"materials": mat_gain,
+		"freed_workers": freed_tot,
+		"card_name": cname,
+		"cooled": bool(info.get("is_polluter", false)),
+	}
+
+
 func get_card_threat_counter_tags(card: Dictionary, proj_ctx_override: Dictionary = {}) -> Array[String]:
 	## Returns names of visible, currently AT-RISK or ACTIVE Horizon Threats that `card` directly helps counter!
 	var matched: Array[String] = []

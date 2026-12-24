@@ -86,6 +86,8 @@ var toast_panel: PanelContainer
 var toast_lbl: Label
 var _toast_timer: float = 0.0
 var _end_turn_confirm_timer: float = 0.0
+var _pending_decommission_hex: Vector2i = Vector2i(-999, -999)
+var _decommission_confirm_timer: float = 0.0
 var event_banner_panel: PanelContainer
 var event_banner_title_lbl: Label
 var event_banner_sub_lbl: Label
@@ -112,7 +114,7 @@ var threats_box: VBoxContainer
 var hex_panel: PanelContainer
 var hex_title_lbl: Label
 var hex_info_lbl: Label
-var hex_staff_box: HBoxContainer
+var hex_staff_box: HFlowContainer
 var log_panel: PanelContainer
 var log_box: VBoxContainer
 
@@ -420,6 +422,12 @@ func _process(delta: float) -> void:
 		if _end_turn_confirm_timer <= 0.0 and state != null:
 			var locked := state.in_shop_phase and state.run_active and not state.awaiting_reformation
 			_sync_end_turn_button(locked)
+	if _decommission_confirm_timer > 0.0:
+		_decommission_confirm_timer -= delta
+		if _decommission_confirm_timer <= 0.0:
+			_pending_decommission_hex = Vector2i(-999, -999)
+			if state != null and hex_panel != null and hex_panel.visible:
+				_refresh_hex_inspector()
 	if _event_banner_timer > 0.0 and event_banner_panel != null:
 		_event_banner_timer -= delta
 		if _event_banner_timer <= 0.0:
@@ -2203,10 +2211,18 @@ func _refresh_hex_inspector() -> void:
 		for lnk in syn_links:
 			sp.append("%s (%s)" % [String(lnk["text"]), String(lnk["neighbor_name"])])
 		syn_line = "\n★ Synergies: " + ", ".join(sp)
+	var evo_list := state.get_building_evolutions(bid)
+	var evo_line := ""
+	if not evo_list.is_empty():
+		var ep: Array[String] = []
+		for ev in evo_list:
+			var status_tag := "UNLOCKED" if bool(ev["unlocked"]) else "Age %d" % int(ev["age"])
+			ep.append("%s (%s · -50%%)" % [String(ev["name"]), status_tag])
+		evo_line = "\n✦ Evolves Into: " + ", ".join(ep)
 	var slot_note := slot_type.capitalize() if max_slots > 0 else "Unstaffed"
 	if max_slots > 0 and p_scale > 1:
 		slot_note += " · ±%s/slot" % step_str
-	hex_info_lbl.text = "%s (Lv %d / 3)\nStaffed: %s / %s (%s)%s%s%s%s%s\n%s" % [
+	hex_info_lbl.text = "%s (Lv %d / 3)\nStaffed: %s / %s (%s)%s%s%s%s%s%s\n%s" % [
 		String(card["name"]),
 		int(t["level"]),
 		PopulationManager.format_pop(filled * p_scale),
@@ -2214,6 +2230,7 @@ func _refresh_hex_inspector() -> void:
 		slot_note,
 		output_line,
 		outdated_line,
+		evo_line,
 		soil_line,
 		bonus_line,
 		syn_line,
@@ -2250,6 +2267,44 @@ func _refresh_hex_inspector() -> void:
 			ThemeFactory.apply_button_style(btn_u, "stone")
 			btn_u.pressed.connect(func(): state.unassign_human(selected_hex))
 			hex_staff_box.add_child(btn_u)
+
+	var dec_info := state.get_decommission_refund(selected_hex)
+	if bool(dec_info.get("ok", false)):
+		var prof_d := state.get_era_resource_profile()
+		var mat_ref := int(dec_info["materials"])
+		var is_poll := bool(dec_info.get("is_polluter", false))
+		var armed_here := (_pending_decommission_hex == selected_hex and _decommission_confirm_timer > 0.0)
+		var btn_dec := Button.new()
+		btn_dec.name = "HexSalvageBtn"
+		btn_dec.disabled = state.in_shop_phase or state.awaiting_reformation
+		if armed_here:
+			btn_dec.text = "⚠ Confirm Salvage? (+%d %s)" % [mat_ref, String(prof_d["mat_short"])]
+			ThemeFactory.apply_button_style(btn_dec, "danger")
+		else:
+			btn_dec.text = "✕ Salvage (+%d %s)" % [mat_ref, String(prof_d["mat_short"])]
+			ThemeFactory.apply_button_style(btn_dec, "ghost")
+		btn_dec.tooltip_text = "Dismantle %s Lv%d for 0 AP.\nFrees all staffed workers safely back to idle pool & recovers +%d %s.%s" % [
+			String(dec_info["card_name"]), int(dec_info["level"]), mat_ref, String(prof_d["mat_name"]),
+			"\n★ Dismantling a carbon emitter also cools -1 CO2 Heat & grants +1 Earth Stewards!" if is_poll else ""
+		]
+		var target_c := selected_hex
+		btn_dec.pressed.connect(func():
+			if _pending_decommission_hex == target_c and _decommission_confirm_timer > 0.0:
+				_pending_decommission_hex = Vector2i(-999, -999)
+				_decommission_confirm_timer = 0.0
+				var dres := state.decommission_tile(target_c)
+				if bool(dres.get("ok", false)):
+					if sfx != null:
+						sfx.play("build", 0.16)
+			else:
+				_pending_decommission_hex = target_c
+				_decommission_confirm_timer = 4.0
+				if sfx != null:
+					sfx.play("click", 0.12)
+				_on_tile_event_triggered("CONFIRM SALVAGE", "Click again within 4s to dismantle %s (+%d %s · 0 AP)." % [String(dec_info["card_name"]), mat_ref, String(prof_d["mat_short"])], "warn")
+				_refresh_hex_inspector()
+		)
+		hex_staff_box.add_child(btn_dec)
 
 
 func _refresh_log() -> void:
@@ -2747,7 +2802,7 @@ func _pick_default_tech_id_for_age(age_id: int) -> String:
 			var tid := String(t.get("id", ""))
 			if first_in_age.is_empty():
 				first_in_age = tid
-			if not state.tech_tree.is_unlocked(tid):
+			if not state.tech_tree.is_discovered(tid):
 				return tid
 	if not first_in_age.is_empty():
 		return first_in_age
@@ -2770,7 +2825,7 @@ func _open_tech_modal(toggle: bool = false) -> void:
 		var needs_focus := cur_insp.is_empty()
 		if not needs_focus:
 			var insp_age := int(cur_insp.get("age", 1))
-			if insp_age != state.current_age or state.tech_tree.is_unlocked(_inspected_tech_id):
+			if insp_age != state.current_age or state.tech_tree.is_discovered(_inspected_tech_id):
 				needs_focus = true
 		if needs_focus:
 			if not state.tech_tree.active_tech_id.is_empty() and not state.data.get_tech(state.tech_tree.active_tech_id).is_empty():
@@ -4120,8 +4175,9 @@ func _build_ui() -> void:
 	hex_info_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hex_info_lbl.add_theme_font_size_override("font_size", 11)
 	hex_v.add_child(hex_info_lbl)
-	hex_staff_box = HBoxContainer.new()
-	hex_staff_box.add_theme_constant_override("separation", 6)
+	hex_staff_box = HFlowContainer.new()
+	hex_staff_box.add_theme_constant_override("h_separation", 6)
+	hex_staff_box.add_theme_constant_override("v_separation", 5)
 	hex_v.add_child(hex_staff_box)
 
 	log_panel = PanelContainer.new()

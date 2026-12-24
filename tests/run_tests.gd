@@ -2515,20 +2515,59 @@ func _init() -> void:
 	_assert(int(prev21["stewardship"]) == 2 and int(prev21["solidarity"]) == 2 and soul21.stewardship == 2 and soul21.solidarity == 2 and tags21.size() == 2,
 		"CivilizationSoul.preview_dilemma_ethos() & format_ethos_tags() match simulation 1:1 (%s)!" % ", ".join(tags21))
 
-	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD, GenomeUI, SettingsModal & DioramaWorld compile with zero parse errors!
+	# 7ap. Iteration 22 — Structure Decommission/Salvage (0 AP), Hex Evolution Forecasts & Codex Mastery %!
+	var save_i22 := SaveManager.new("user://test_iter22_save.json")
+	save_i22.reset_all()
+	var gs_i22 := GameState.new(data, save_i22, steam, 222222)
+	gs_i22.start_new_run("fertile_crescent", 0)
+	# 1. Evolution Forecast detects future evolutions sorted by Age!
+	var ev_scrib := gs_i22.get_building_evolutions("royal_scribery")
+	var ev_cloud := gs_i22.get_building_evolutions("cloud_datacenter")
+	_assert(not ev_scrib.is_empty() and String(ev_scrib[0]["id"]) == "great_library" and not ev_cloud.is_empty() and String(ev_cloud[0]["id"]) == "compute_cluster",
+		"get_building_evolutions() forecasts future structure upgrades (Royal Scribery -> Great Library, Cloud Datacenter -> Hyper-Compute Cluster)!")
+	# 2. Decommissioning a staffed Coal Plant in Age 9 frees workers, salvages Materials, cools Climate Heat (-1) & shifts Earth Stewards (+1)!
+	gs_i22.debug_jump_to_age(9)
+	var k22: Array = gs_i22.hex_map.tiles.keys()
+	var c_coal: Vector2i = k22[0]
+	gs_i22.hex_map.tiles[c_coal]["building_id"] = "coal_plant"
+	gs_i22.hex_map.tiles[c_coal]["level"] = 2
+	gs_i22.hex_map.tiles[c_coal]["staffed_normals"] = 1
+	gs_i22.climate_heat = 6
+	var mat_before22 := int(gs_i22.resources["materials"])
+	var stew_before22 := gs_i22.soul.stewardship
+	var dec_res := gs_i22.decommission_tile(c_coal)
+	_assert(bool(dec_res.get("ok", false)) and String(gs_i22.hex_map.tiles[c_coal]["building_id"]).is_empty() and int(gs_i22.hex_map.tiles[c_coal]["staffed_normals"]) == 0 and int(gs_i22.resources["materials"]) > mat_before22 and gs_i22.climate_heat == 5 and gs_i22.soul.stewardship == stew_before22 + 1,
+		"decommission_tile() dismantles Lv2 Coal Plant for 0 AP (+%d Mat, freed workers, -1 CO2 Heat, +1 Earth Stewards)!" % int(dec_res.get("materials", 0)))
+	# 3. Age 12 Post-Human Megaprojects are strictly protected from accidental decommissioning!
+	gs_i22.debug_jump_to_age(12)
+	var c_mp: Vector2i = gs_i22.hex_map.tiles.keys()[0]
+	gs_i22.hex_map.tiles[c_mp]["building_id"] = "dyson_collector"
+	gs_i22.hex_map.tiles[c_mp]["level"] = 1
+	var mp_dec := gs_i22.decommission_tile(c_mp)
+	_assert(not bool(mp_dec.get("ok", false)) and bool(mp_dec.get("is_megaproject", false)) and String(gs_i22.hex_map.tiles[c_mp]["building_id"]) == "dyson_collector",
+		"Age 12 Transcendence Megaprojects are protected against accidental decommissioning!")
+	# 4. CodexModal.compute_mastery_pct calculates combined Archive + Tech + Achievement mastery cleanly!
+	_assert(CodexModal.compute_mastery_pct(0, 53, 0, 170, 0, 12) == 0 and CodexModal.compute_mastery_pct(53, 53, 170, 170, 12, 12) == 100 and CodexModal.compute_mastery_pct(26, 53, 85, 170, 6, 12) == 50,
+		"CodexModal.compute_mastery_pct() computes accurate 0%% / 50%% / 100%% overall Lineage Mastery!")
+	if FileAccess.file_exists("user://test_iter22_save.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter22_save.json"))
+
+	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD, GenomeUI, SettingsModal, CodexModal & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script
 	var hud_script := load("res://src/ui/main_hud.gd") as Script
 	var gen_script := load("res://src/ui/genome_ui.gd") as Script
 	var set_script := load("res://src/ui/settings_modal.gd") as Script
+	var cod_script := load("res://src/ui/codex_modal.gd") as Script
 	var dw_script := load("res://src/visuals/diorama_world.gd") as Script
 	var packed := load("res://scenes/main.tscn")
 	var hud_ok := hud_script != null and hud_script.can_instantiate() and hud_script.reload() == OK
 	var gen_ok := gen_script != null and gen_script.can_instantiate() and gen_script.reload() == OK
 	var set_ok := set_script != null and set_script.can_instantiate() and set_script.reload() == OK
+	var cod_ok := cod_script != null and cod_script.can_instantiate() and cod_script.reload() == OK
 	var dw_ok := dw_script != null and dw_script.can_instantiate() and dw_script.reload() == OK
 	var main_ok := packed != null and main_script != null and main_script.can_instantiate() and main_script.reload() == OK
-	_assert(hud_ok and gen_ok and set_ok and dw_ok and main_ok,
-		"scenes/main.tscn, src/main.gd, MainHUD, GenomeUI, SettingsModal & DioramaWorld compiled with zero GDScript or shader parse errors")
+	_assert(hud_ok and gen_ok and set_ok and cod_ok and dw_ok and main_ok,
+		"scenes/main.tscn, src/main.gd, MainHUD, GenomeUI, SettingsModal, CodexModal & DioramaWorld compiled with zero GDScript or shader parse errors")
 
 	# Clean up temp test save
 	if FileAccess.file_exists(test_save_path):
