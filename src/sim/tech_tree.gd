@@ -242,7 +242,8 @@ func get_aggregate_effects() -> Dictionary:
 		"disaster_resistance": 0.0,
 		"food_storage_cap": 0,
 		"soil_recovery_bonus": 0,
-		# Age 3–6 Mechanics & Dependent Accommodation Ladder
+		# Age 2–6 Mechanics & Dependent Accommodation Ladder
+		"unlock_desert": false,
 		"unlock_mountains": false,
 		"unlock_oceans": false,
 		"trade_bonus": 0,

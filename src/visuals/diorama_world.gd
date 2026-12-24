@@ -1051,6 +1051,14 @@ func _is_globe_mode() -> bool:
 	return state != null and state.hex_map != null and state.hex_map.is_globe
 
 
+func is_keyboard_camera_blocked() -> bool:
+	var vp := get_viewport()
+	if vp == null:
+		return false
+	var foc := vp.gui_get_focus_owner()
+	return (foc is LineEdit) or (foc is TextEdit)
+
+
 func _process(delta: float) -> void:
 	if not visible:
 		return
@@ -1064,34 +1072,37 @@ func _process(delta: float) -> void:
 
 	var globe := _is_globe_mode()
 	var spd := camera_speed_mult
-	# Keyboard orbit / pan shortcuts
-	if Input.is_key_pressed(KEY_Q):
-		cam_yaw -= delta * 1.4 * spd
-	if Input.is_key_pressed(KEY_E):
-		cam_yaw += delta * 1.4 * spd
-	if globe:
-		if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
-			cam_yaw -= delta * 1.5 * spd
-		if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
-			cam_yaw += delta * 1.5 * spd
-		if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
-			cam_pitch = clampf(cam_pitch + delta * 1.2 * spd, -1.25, 1.25)
-		if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
-			cam_pitch = clampf(cam_pitch - delta * 1.2 * spd, -1.25, 1.25)
+	# Keyboard orbit / pan shortcuts (blocked whenever player is typing in a search or text input!)
+	if not is_keyboard_camera_blocked():
+		if Input.is_key_pressed(KEY_Q):
+			cam_yaw -= delta * 1.4 * spd
+		if Input.is_key_pressed(KEY_E):
+			cam_yaw += delta * 1.4 * spd
+		if globe:
+			if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+				cam_yaw -= delta * 1.5 * spd
+			if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+				cam_yaw += delta * 1.5 * spd
+			if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+				cam_pitch = clampf(cam_pitch + delta * 1.2 * spd, -1.25, 1.25)
+			if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+				cam_pitch = clampf(cam_pitch - delta * 1.2 * spd, -1.25, 1.25)
+			cam_focus = Vector3(0.0, -0.55, 0.0)
+		else:
+			var pan_speed := delta * 6.5 * spd
+			var forward := Vector3(-sin(cam_yaw), 0.0, -cos(cam_yaw))
+			var right := Vector3(cos(cam_yaw), 0.0, -sin(cam_yaw))
+			if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+				cam_focus += forward * pan_speed
+			if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+				cam_focus -= forward * pan_speed
+			if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+				cam_focus -= right * pan_speed
+			if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+				cam_focus += right * pan_speed
+			_clamp_cam_focus()
+	elif globe:
 		cam_focus = Vector3(0.0, -0.55, 0.0)
-	else:
-		var pan_speed := delta * 6.5 * spd
-		var forward := Vector3(-sin(cam_yaw), 0.0, -cos(cam_yaw))
-		var right := Vector3(cos(cam_yaw), 0.0, -sin(cam_yaw))
-		if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
-			cam_focus += forward * pan_speed
-		if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
-			cam_focus -= forward * pan_speed
-		if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
-			cam_focus -= right * pan_speed
-		if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
-			cam_focus += right * pan_speed
-		_clamp_cam_focus()
 
 	cam_distance = lerpf(cam_distance, target_cam_distance, delta * 5.0)
 	if orbital_ring_root != null and orbital_ring_root.get_child_count() > 0:

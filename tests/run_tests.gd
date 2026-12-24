@@ -2631,6 +2631,57 @@ func _init() -> void:
 	if FileAccess.file_exists("user://test_iter25_save.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter25_save.json"))
 
+	# 7at. Iteration 26 — Tech Wall Prose Consistency, 3-Biome Unlock Sync, & 3D Globe Holographic Placement Ghost!
+	# 1. Verify zero (Wall: N) prose mismatches across all 170 technologies!
+	var wall_re := RegEx.new()
+	wall_re.compile("\\(Wall:\\s*(\\d+)\\)")
+	var wall_mismatches := 0
+	for t_chk in data.techs:
+		var gw_val: int = int(t_chk.get("genius_wall", 0))
+		if gw_val > 0:
+			var m := wall_re.search(String(t_chk.get("description", "")))
+			if m != null and int(m.get_string(1)) != gw_val:
+				wall_mismatches += 1
+	_assert(wall_mismatches == 0,
+		"All 170 technologies in data/techs.json have 0 (Wall: N) description mismatches with genius_wall!")
+	# 2. Verify TechTree.get_modifiers() tracks unlock_desert, unlock_mountains, and unlock_oceans 1:1 with HexMap.get_tile_unlock_info()!
+	var save_i26 := SaveManager.new("user://test_iter26_save.json")
+	save_i26.reset_all()
+	var gs_i26 := GameState.new(data, save_i26, steam, 262626)
+	gs_i26.start_new_run("fertile_crescent", 0)
+	var m_before: Dictionary = gs_i26.tech_tree.get_aggregate_effects()
+	var locked_before := (not bool(m_before.get("unlock_desert", true))) and (not bool(m_before.get("unlock_mountains", true))) and (not bool(m_before.get("unlock_oceans", true)))
+	gs_i26.tech_tree.discovered["irrigation"] = {"turn": 1, "by": "Test", "eureka": false}
+	gs_i26.tech_tree.discovered["iron_metallurgy"] = {"turn": 2, "by": "Test", "eureka": false}
+	gs_i26.tech_tree.discovered["sailing_compass"] = {"turn": 3, "by": "Test", "eureka": false}
+	var m_after: Dictionary = gs_i26.tech_tree.get_aggregate_effects()
+	var unlocked_after := bool(m_after.get("unlock_desert", false)) and bool(m_after.get("unlock_mountains", false)) and bool(m_after.get("unlock_oceans", false))
+	var hex_aligned := bool(HexMap.get_tile_unlock_info("desert", gs_i26.tech_tree.discovered)["usable"]) and bool(HexMap.get_tile_unlock_info("mountain", gs_i26.tech_tree.discovered)["usable"]) and bool(HexMap.get_tile_unlock_info("ocean", gs_i26.tech_tree.discovered)["usable"])
+	_assert(locked_before and unlocked_after and hex_aligned,
+		"TechTree.get_aggregate_effects() aggregates unlock_desert, unlock_mountains & unlock_oceans 1:1 with HexMap.get_tile_unlock_info()!")
+	# 3. Verify 3D Planet Earth Globe placement ghost aligns to curved globe normal & camera typing guard exists!
+	gs_i26.debug_jump_to_age(10)
+	var dw26 := DioramaWorld.new()
+	dw26.state = gs_i26
+	dw26.placement_ghost_root = Node3D.new()
+	dw26.add_child(dw26.placement_ghost_root)
+	var fg_card26 := data.get_card("fusion_grid")
+	var valid_g26 := gs_i26.hex_map.globe_home_coord
+	for gc in gs_i26.hex_map.tiles:
+		if bool(gs_i26.hex_map.can_place_structure(gc, fg_card26, gs_i26.tech_tree.discovered, data)["ok"]):
+			valid_g26 = gc
+			break
+	dw26.hovered_hex = valid_g26
+	dw26._sync_placement_ghost(fg_card26, true)
+	var g_spawned := dw26.placement_ghost_root.get_child_count() == 1
+	var g_normal_ok := absf(dw26._ghost_normal.length() - 1.0) < 0.02
+	var cam_guard_idle := not dw26.is_keyboard_camera_blocked()
+	_assert(gs_i26.hex_map.is_globe and g_spawned and g_normal_ok and cam_guard_idle,
+		"3D Planet Earth Globe mounts surface-aligned holographic ghost for fusion_grid & camera typing guard stays idle when unfocused!")
+	dw26.free()
+	if FileAccess.file_exists("user://test_iter26_save.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter26_save.json"))
+
 	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD, GenomeUI, SettingsModal, CodexModal & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script
 	var hud_script := load("res://src/ui/main_hud.gd") as Script

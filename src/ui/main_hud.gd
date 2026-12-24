@@ -237,6 +237,17 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey:
 		var ke := event as InputEventKey
 		if ke.pressed and not ke.echo:
+			var foc := get_viewport().gui_get_focus_owner() if get_viewport() != null else null
+			if (foc is LineEdit) or (foc is TextEdit):
+				if ke.keycode == KEY_ESCAPE:
+					if foc == tech_search_input and tech_search_input != null and not tech_search_input.text.strip_edges().is_empty():
+						tech_search_input.text = ""
+						_tech_search_idx = 0
+						_refresh_tech_modal()
+					foc.release_focus()
+					if get_viewport() != null:
+						get_viewport().set_input_as_handled()
+				return
 			if ke.keycode == KEY_F9 and dev_panel != null:
 				dev_panel.visible = not dev_panel.visible
 				if dev_panel.visible:
@@ -274,6 +285,15 @@ func _unhandled_input(event: InputEvent) -> void:
 					selected_hex = Vector2i(999, 999)
 					_refresh_hex_inspector()
 				return
+
+			# Quick-focus Tech Tree Search via Ctrl+F or / while Tech Modal is open!
+			if tech_modal != null and tech_modal.visible and tech_search_input != null:
+				if (ke.keycode == KEY_F and (ke.ctrl_pressed or ke.meta_pressed)) or ke.keycode == KEY_SLASH:
+					tech_search_input.grab_focus()
+					tech_search_input.select_all()
+					if get_viewport() != null:
+						get_viewport().set_input_as_handled()
+					return
 
 			# Toggle-close hotkeys for T (Tech Tree), K (Civilization Soul), V (Deck Viewer) even while open!
 			if ke.keycode == KEY_T and tech_modal != null and tech_modal.visible:
@@ -2948,9 +2968,11 @@ func _refresh_tech_modal() -> void:
 			5: "A5 Medvl", 6: "A6 Renais", 7: "A7 Indust", 8: "A8 Atomic",
 			9: "A9 Global", 10: "A10 AI", 11: "A11 Space", 12: "A12 Post",
 		}
+		var insp_age := int(insp_t.get("age", 0))
 		for age_dict in state.data.ages:
 			var aid := int(age_dict["id"])
 			var is_cur := state.current_age == aid
+			var is_insp := insp_age == aid
 			var unlocked := state.current_age >= aid
 			var ab := Button.new()
 			ab.text = String(short_names.get(aid, "A%d" % aid))
@@ -2958,11 +2980,15 @@ func _refresh_tech_modal() -> void:
 			ab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			ab.custom_minimum_size = Vector2(0, 24)
 			ab.add_theme_font_size_override("font_size", 10)
-			ThemeFactory.apply_button_style(ab, "gold" if is_cur else ("emerald" if unlocked else "stone"))
+			ThemeFactory.apply_button_style(ab, "gold" if is_cur else ("cyan" if is_insp else ("emerald" if unlocked else "stone")))
 			ab.pressed.connect(func():
+				var def_tid := _pick_default_tech_id_for_age(aid)
+				if not def_tid.is_empty():
+					_inspected_tech_id = def_tid
+					_refresh_tech_modal()
 				var ts := tech_modal.get_node_or_null("Body/TechScroll") as ScrollContainer
 				if ts != null and tech_canvas != null:
-					ts.scroll_horizontal = tech_canvas.get_scroll_x_for_age_id(aid)
+					ts.set_deferred("scroll_horizontal", tech_canvas.get_scroll_x_for_age_id(aid))
 			)
 			tech_age_bar.add_child(ab)
 	_refresh_tech_detail_footer()
@@ -4247,20 +4273,21 @@ func _build_ui() -> void:
 	log_box.add_theme_constant_override("separation", 3)
 	log_v.add_child(log_box)
 
-	# Contextual Armed-Card Placement Hint Pill (HIDDEN unless a card is armed!)
+	# Contextual Armed-Card Placement Hint Pill (top-center open sky, clear of hand cards & map!)
 	hint_panel = PanelContainer.new()
 	hint_panel.name = "ArmedHintPanel"
 	hint_panel.visible = false
 	hint_panel.anchor_left = 0.5
 	hint_panel.anchor_right = 0.5
-	hint_panel.anchor_top = 1.0
-	hint_panel.anchor_bottom = 1.0
-	hint_panel.offset_left = -360
-	hint_panel.offset_right = 360
-	hint_panel.offset_top = -292
-	hint_panel.offset_bottom = -264
+	hint_panel.anchor_top = 0.0
+	hint_panel.anchor_bottom = 0.0
+	hint_panel.offset_left = -315
+	hint_panel.offset_right = 315
+	hint_panel.offset_top = 56
+	hint_panel.offset_bottom = 86
+	hint_panel.z_index = 25
 	hint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hint_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.12, 0.10, 0.09, 0.90), Color(0.92, 0.74, 0.34, 0.85), 14))
+	hint_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.08, 0.10, 0.14, 0.94), Color(0.95, 0.78, 0.36, 0.92), 14))
 	add_child(hint_panel)
 	hint_lbl = Label.new()
 	hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

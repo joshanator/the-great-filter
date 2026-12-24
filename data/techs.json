@@ -1238,7 +1238,7 @@
         "power_bonus": 6,
         "insight_mult": 0.25
       },
-      "description": "★ Genius Breakthrough (Wall: 4). E=mc² and controlled nuclear fission! Unlocks zero-carbon Nuclear Power Plant (adds Nuclear risk).",
+      "description": "★ Genius Breakthrough (Wall: 3). E=mc² and controlled nuclear fission! Unlocks zero-carbon Nuclear Power Plant (adds Nuclear risk).",
       "genius_wall": 3
     },
     {
@@ -1579,7 +1579,7 @@
         "power_bonus": 16,
         "climate_cooling": 3
       },
-      "description": "★ Genius Breakthrough (Wall: 4). Sustained star-fire on Earth! +16 Clean Power, -3 Climate Heat/t; unlocks Fusion Tokamak Grid.",
+      "description": "★ Genius Breakthrough (Wall: 3). Sustained star-fire on Earth! +16 Clean Power, -3 Climate Heat/t; unlocks Fusion Tokamak Grid.",
       "genius_wall": 3
     },
     {
@@ -1602,7 +1602,7 @@
         "alignment_bonus": 10,
         "agi_defense": 4
       },
-      "description": "★ Genius Breakthrough (Wall: 4). Provable mechanistic interpretability & human value alignment! Unlocks AI Safety Institute & Value-Lock.",
+      "description": "★ Genius Breakthrough (Wall: 3). Provable mechanistic interpretability & human value alignment! Unlocks AI Safety Institute & Value-Lock.",
       "genius_wall": 3
     },
     {
@@ -1840,7 +1840,7 @@
         "power_bonus": 32,
         "insight_mult": 0.3
       },
-      "description": "★ Genius Breakthrough (Wall: 4). Magnetic Penning traps store pure matter-antimatter fuel. Unlocks Antimatter Collider.",
+      "description": "★ Genius Breakthrough (Wall: 3). Magnetic Penning traps store pure matter-antimatter fuel. Unlocks Antimatter Collider.",
       "genius_wall": 3
     },
     {
@@ -1969,7 +1969,7 @@
         "insight_mult": 0.6,
         "cosmic_defense": 4
       },
-      "description": "★ Genius Breakthrough (Wall: 4). Unifying General Relativity and Quantum Field Theory! Unlocks Relativistic Shield Array.",
+      "description": "★ Genius Breakthrough (Wall: 3). Unifying General Relativity and Quantum Field Theory! Unlocks Relativistic Shield Array.",
       "genius_wall": 3
     },
     {
@@ -2032,7 +2032,7 @@
       "effects": {
         "insight_mult": 0.5
       },
-      "description": "★ Genius Breakthrough (Wall: 4). Mathematical blueprint for stepping beyond 3D spacetime! Unlocks Final Megaproject 3/3: Transcendence Conduit!",
+      "description": "★ Genius Breakthrough (Wall: 3). Mathematical blueprint for stepping beyond 3D spacetime! Unlocks Final Megaproject 3/3: Transcendence Conduit!",
       "genius_wall": 3
     },
     {
