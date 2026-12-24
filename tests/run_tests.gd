@@ -3055,6 +3055,38 @@ func _init() -> void:
 	if FileAccess.file_exists("user://test_iter37_save.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter37_save.json"))
 
+	# 7be. Iteration 38 — GenomeTree.get_modifiers() Caching, Coastal Paleolithic Biomes & can_play_card() Fast Path!
+	var save_i38 := SaveManager.new("user://test_iter38_save.json")
+	save_i38.reset_all()
+	save_i38.evolution_points = 500
+	var gt38 := GenomeTree.new(data, save_i38)
+	var m38_a := gt38.get_modifiers()
+	var m38_b := gt38.get_modifiers()
+	var hit_cache38 := (m38_a == m38_b) and float(m38_a["insight_mult"]) == 0.0
+	gt38.purchase("inquisitive_minds")
+	var m38_c := gt38.get_modifiers()
+	var inv_purchase38 := float(m38_c["insight_mult"]) > 0.0
+	gt38.toggle_node("inquisitive_minds")
+	var m38_d := gt38.get_modifiers()
+	var inv_toggle38 := float(m38_d["insight_mult"]) == 0.0
+	_assert(hit_cache38 and inv_purchase38 and inv_toggle38,
+		"GenomeTree.get_modifiers() caches cleanly and invalidates immediately on purchase() and toggle_node()!")
+
+	var fc38 := data.get_card("forager_camp")
+	var cs38 := data.get_card("cave_shelter")
+	var gs_i38 := GameState.new(data, save_i38, steam, 383838)
+	gs_i38.start_new_run("mediterranean_cove", 0)
+	gs_i38.hex_map.tiles[Vector2i.ZERO]["biome"] = "coast"
+	gs_i38.hex_map.tiles[Vector2i.ZERO]["building_id"] = ""
+	gs_i38.deck.hand = ["forager_camp", "cave_shelter"]
+	gs_i38.resources["materials"] = 5
+	var fc_coast_ok := bool(gs_i38.can_play_card(0, Vector2i.ZERO)["ok"])
+	var cs_coast_ok := bool(gs_i38.can_play_card(1, Vector2i.ZERO)["ok"])
+	_assert(("coast" in fc38.get("biomes", [])) and ("coast" in cs38.get("biomes", [])) and fc_coast_ok and cs_coast_ok,
+		"Forager Camp & Cave Shelter support Coast hexes (balancing Aegean & Levant Cove) and pass can_play_card() fast path!")
+	if FileAccess.file_exists("user://test_iter38_save.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter38_save.json"))
+
 	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD, GenomeUI, SettingsModal, CodexModal & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script
 	var hud_script := load("res://src/ui/main_hud.gd") as Script

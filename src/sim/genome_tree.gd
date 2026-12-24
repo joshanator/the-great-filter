@@ -93,6 +93,16 @@ func get_affordable_unlocks(limit: int = 3) -> Array:
 	return out
 
 
+var _mods_cache: Dictionary = {}
+var _mods_sig: String = ""
+
+
+func _compute_mods_sig() -> String:
+	if save == null:
+		return ""
+	return "%s|%s" % [str(save.genome_ranks), str(save.genome_disabled)]
+
+
 func purchase(node_id: String) -> bool:
 	if not can_purchase(node_id):
 		return false
@@ -100,6 +110,7 @@ func purchase(node_id: String) -> bool:
 	save.evolution_points -= cost
 	save.genome_ranks[node_id] = get_rank(node_id) + 1
 	save.genome_disabled[node_id] = false
+	_mods_sig = ""
 	save.save_to_disk()
 	return true
 
@@ -111,11 +122,15 @@ func toggle_node(node_id: String) -> bool:
 		return false
 	var currently_disabled := bool(save.genome_disabled.get(node_id, false))
 	save.genome_disabled[node_id] = not currently_disabled
+	_mods_sig = ""
 	save.save_to_disk()
 	return not currently_disabled
 
 
 func get_modifiers() -> Dictionary:
+	var sig := _compute_mods_sig()
+	if sig == _mods_sig and not _mods_cache.is_empty():
+		return _mods_cache
 	var mods := {
 		"food_upkeep_mult": 0.0,
 		"cold_adaptation": 0,
@@ -159,6 +174,8 @@ func get_modifiers() -> Dictionary:
 		var val = values[min(rank - 1, values.size() - 1)]
 		mods[eff] = mods[eff] + val
 
+	_mods_cache = mods
+	_mods_sig = sig
 	return mods
 
 

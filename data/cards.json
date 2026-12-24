@@ -25,7 +25,8 @@
       "resource_cost": {},
       "biomes": [
         "plains",
-        "forest"
+        "forest",
+        "coast"
       ],
       "slot_type": "normal",
       "slots": 1,
@@ -139,6 +140,7 @@
         "hills",
         "plains",
         "forest",
+        "coast",
         "desert"
       ],
       "slot_type": "none",

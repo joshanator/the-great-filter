@@ -1236,19 +1236,20 @@ func can_play_card(hand_index: int, target_coord: Vector2i = Vector2i(999, 999))
 
 	var refund_ratio := 0.0
 	var mode := "effect"
+	var rcost: Dictionary = card.get("resource_cost", {})
 	if String(card.get("type", "")) == "STRUCTURE":
 		var check := hex_map.can_place_structure(target_coord, card, tech_tree.discovered, data)
 		if not check["ok"]:
 			return check
 		mode = String(check["mode"])
 		refund_ratio = float(check.get("refund_ratio", 0.0))
-		var tech_eff := tech_tree.get_aggregate_effects()
-		var doc_mods := soul.get_doctrine_modifiers()
-		var g_auras := population.get_living_genius_auras()
-		var build_disc := clampf(float(tech_eff.get("build_cost_discount", 0.0)) + float(doc_mods["build_cost_discount"]) + float(g_auras["build_cost_discount"]), 0.0, 0.50)
-		refund_ratio = clampf(1.0 - (1.0 - refund_ratio) * (1.0 - build_disc), 0.0, 0.75)
+		if not rcost.is_empty():
+			var tech_eff := tech_tree.get_aggregate_effects()
+			var doc_mods := soul.get_doctrine_modifiers()
+			var g_auras := population.get_living_genius_auras()
+			var build_disc := clampf(float(tech_eff.get("build_cost_discount", 0.0)) + float(doc_mods["build_cost_discount"]) + float(g_auras["build_cost_discount"]), 0.0, 0.50)
+			refund_ratio = clampf(1.0 - (1.0 - refund_ratio) * (1.0 - build_disc), 0.0, 0.75)
 
-	var rcost: Dictionary = card.get("resource_cost", {})
 	for rk in rcost:
 		var needed := int(ceil(float(rcost[rk]) * (1.0 - refund_ratio)))
 		if int(resources.get(rk, 0)) < needed:

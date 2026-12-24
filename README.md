@@ -5,12 +5,12 @@ An incremental roguelike hex-map deckbuilder built in **Godot 4.3** (`GL Compati
 Lead humanity from **Adam & Eve** across **12 complete Ages of real human history**—from Paleolithic campfires and Neolithic river canals to the Industrial Power Grid, Atomic Deterrence, **full 3D Planet Earth**, AI Alignment, Interplanetary Expansion, and **Post-Human Transcendence**. Allocate **Normal citizens, trained Specialists, Named Geniuses, and Dependents** across evolving 3D hex settlements while bracing against **53 escalating Extinction Horizon threats**. Every extinction converts your civilization's legacy into **Evolution Points (EP)** to sequence an interactive **3D Human Genome Double Helix** for future runs—until humanity constructs all 3 Kardashev-II Megaprojects and steps beyond 3D spacetime.
 
 ## Key Features
-- **12 Historical Ages & Powers-of-Ten Scale:** Progress seamlessly from the 19-hex Paleolithic valley (`1x` individuals) through expanding regional dioramas (`10x` → `250K` metros) into a **92-tile 3D Goldberg Planet Earth Globe** (`10M` → `1B` cohorts) complete with clouds, city lights, polar auroras, orbiting LEO satellite fleets, and progressive **Dyson Swarm / Matrioshka Brain / Transcendence Conduit** orbital rings.
-- **170 Real Historical Technologies:** Branching 12-Age tech tree with **Live Quick-Search** (`Ctrl+F` / `/`), **Next Keystone** & **Active Tech** jump buttons, **Genius Breakthrough Walls** (spend Named Geniuses for `+1` chip or `+2` discipline-matched **Eureka**), **Historical Knowledge Diffusion**, clickable Card Unlock previews, and Keystone-smart auto-research.
-- **Tactical Deckbuilder + 3D Holographic Placement:** Hand-crafted cards with era-authentic art, overlapping fan rack with `1`–`9` hotkeys, **3D Holographic Placement Ghosts** & golden synergy arcs on both Flat Dioramas and the curved 3D Earth Globe, **Deck Viewer** with **AT-RISK Counter Filters** & hypergeometric Next-Dawn Draw Odds, **0-AP Batch Obsolete Salvage** (`R`), **0-AP Structure Decommissioning**, and **Survival-Aware Smart Auto-Staff** (`F`) + **One-Click Worker Rebalance** (`Shift+F`).
-- **53 Extinction Horizon Threats & 38 Historical Era Dilemmas:** Live readiness meters (`READY` vs `AT RISK`), multi-turn Cataclysms with 3D Snow / Volcanic Ash / Plague particle fields, orbital defense beams, clickable Era System & Horizon 3D map scan + camera focus, and 38 era-themed Council Dilemmas (84 choices, 100% bespoke consequence chronicles & bipolar Civilization Soul ethos shifts).
+- **12 Historical Ages & Powers-of-Ten Scale:** Progress seamlessly from the 19-hex Paleolithic valley (`1x` individuals) through expanding regional dioramas (`10x` → `250K` metros) into a **92-tile 3D Goldberg Planet Earth Globe** (`10M` → `1B` cohorts) with **30 authentic geographic regions**, lacy clouds, city lights, polar auroras, orbiting LEO satellite fleets, and progressive **Dyson Swarm / Matrioshka Brain / Transcendence Conduit** orbital rings.
+- **170 Real Historical Technologies:** Branching 12-Age tech tree with **Live Quick-Search** (`Ctrl+F` / `/`), **Next Keystone** & **Active Tech** jump buttons, live **Turns-to-Discovery ETA**, **Genius Breakthrough Walls** (spend Named Geniuses for `+1` chip or `+2` discipline-matched **Eureka**), **Historical Knowledge Diffusion**, clickable Card Unlock previews, and Keystone-smart auto-research.
+- **Tactical Deckbuilder + 3D Holographic Placement:** **216 cards** with **58 bespoke painterly illustrations** spanning all 12 eras, uniform overlapping fan rack with `1`–`9` hotkeys, **1-click Hex Inspector Evolve/Upgrade buttons**, **3D Holographic Placement Ghosts** & golden synergy arcs on both Flat Dioramas and the curved 3D Earth Globe, **Deck Viewer** with **AT-RISK Counter Filters** & hypergeometric Next-Dawn Draw Odds, **0-AP Batch Obsolete Salvage** (`R`), **Megaproject Prune Protection**, and **Survival-Aware Smart Auto-Staff** (`F`) + **One-Click Worker Rebalance** (`Shift+F`).
+- **53 Extinction Horizon Threats & 38 Historical Era Dilemmas:** Live readiness meters (`READY` vs `AT RISK`), **interactive Horizon-to-Hand counter spotlighting** (hovering any Horizon threat highlights both 3D map hexes AND glows/lifts matching counter cards in hand with `★ COUNTER` badges), multi-turn Cataclysms with 3D Snow / Volcanic Ash / Plague particle fields, orbital defense beams, clickable Era System & Horizon 3D map scan + camera focus, and 38 era-themed Council Dilemmas (84 choices, 100% bespoke consequence chronicles & bipolar Civilization Soul ethos shifts).
 - **5 Earth Cradles, Great Filter Ascension Tiers I–IV & Shareable Seeds:** Choose from 5 historic starting cradles (*East African Rift*, *Tigris-Euphrates Bend*, *Aegean & Levant*, *Yellow River*, *Andean Highlands*), climb **Filter I–IV** ascension difficulties, share deterministic **Run Seeds**, or play the global UTC **Daily Earth Challenge**.
-- **Interactive 3D Human Genome Helix, Steam Progression & Audio Suite:** Rotatable 3D DNA helix meta-tree (`28` traits) with Ready filter & active bonuses readout, 4-tab **Extinction Archive & Codex** with **Lineage Mastery %** & **12 Steam Achievements**, multi-profile Save/Load, **20-stream procedural acoustic SFX + Evolving Era Ambient Soundscapes**, Fullscreen (`F11`) & Settings (`F1`), and Steamworks bridge (`src/platform/steam_bridge.gd`).
+- **Interactive 3D Human Genome Helix, Steam Progression & Audio Suite:** Rotatable 3D DNA helix meta-tree (`28` traits) with auto-scroll camera focus, Ready filter & active bonuses readout, 4-tab **Extinction Archive & Codex** with **Lineage Mastery %** & **12 Steam Achievements**, multi-profile Save/Load, **20-stream procedural acoustic SFX + Evolving Era Ambient Soundscapes**, Fullscreen (`F11`) & Settings (`F1`), Steam Deck `1280×800` & `1920×1080` layout verification, and Steamworks bridge (`src/platform/steam_bridge.gd`).
 
 ## Core PC Controls
 | Shortcut | Action |
@@ -19,7 +19,7 @@ Lead humanity from **Adam & Eve** across **12 complete Ages of real human histor
 | `Shift` + `1`–`4` | Run 1-AP Era Action (Forage / Scout / Observe / Safeguard) |
 | `F` / `Shift+F` | Smart Auto-Staff Idle / Rebalance All Workers by Survival & Era Priority |
 | `R` | Salvage All Obsolete Hand Cards (0 AP) |
-| `Space` | End Turn (with Smart Misclick Guard) |
+| `Space` | End Turn (with Smart Misclick Guard for AP, Geniuses, Age Advance & Transcendence) |
 | `T` / `K` / `V` / `G` | Toggle Tech Tree (`Ctrl+F` search) / Civilization Soul / Deck Viewer / 3D Genome Helix |
 | `WASD` / `Q` `E` / Scroll | Pan/Orbit & Zoom 3D Diorama or 3D Planet Earth Globe |
 | `F1` / `F11` / `ESC` | Settings & Controls / Fullscreen / Cancel or Close Modal |
@@ -28,7 +28,7 @@ Lead humanity from **Adam & Eve** across **12 complete Ages of real human histor
 1. Install **Godot 4.3+** (Standard edition).
 2. Open `project.godot` in Godot and press **F5** (Play).
 
-## Running Automated Headless Simulation Tests (407+ Assertions)
+## Running Automated Headless Simulation Tests (430+ Assertions)
 ```bash
 godot4 --headless --audio-driver Dummy --path . -s res://tests/run_tests.gd
 ```
