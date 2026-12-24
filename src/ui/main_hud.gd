@@ -3055,6 +3055,13 @@ func _on_dramatic_event(kind: String, title: String, subtitle: String) -> void:
 			title_col = Color(0.76, 0.96, 1.0)
 			flash_col = Color(0.42, 0.86, 1.0)
 			dur = 4.4
+		"transcendence":
+			bg = Color(0.05, 0.14, 0.20, 0.97)
+			border = Color(0.46, 0.96, 1.0, 1.0)
+			title_col = Color(1.0, 0.95, 0.62)
+			sub_col = Color(0.76, 0.98, 1.0)
+			flash_col = Color(0.48, 0.94, 1.0)
+			dur = 6.0
 	var sb := ThemeFactory.accent_card(bg, border, true, 12, 22, 10)
 	sb.shadow_color = Color(0.0, 0.0, 0.0, 0.76)
 	sb.shadow_size = 24
@@ -3069,9 +3076,9 @@ func _on_dramatic_event(kind: String, title: String, subtitle: String) -> void:
 	_event_banner_timer = dur
 	if screen_flash_rect != null:
 		_screen_flash_color = flash_col
-		_screen_flash_duration = 0.75 if kind == "cataclysm_erupted" else 0.60
+		_screen_flash_duration = 1.15 if kind == "transcendence" else (0.75 if kind == "cataclysm_erupted" else 0.60)
 		_screen_flash_timer = _screen_flash_duration
-		screen_flash_rect.color = Color(flash_col.r, flash_col.g, flash_col.b, 0.24)
+		screen_flash_rect.color = Color(flash_col.r, flash_col.g, flash_col.b, 0.30 if kind == "transcendence" else 0.24)
 		screen_flash_rect.visible = true
 
 
@@ -3115,8 +3122,22 @@ func _refresh_onboarding_strip() -> void:
 
 func _on_run_ended(summary: Dictionary) -> void:
 	_last_ended_summary = summary.duplicate(true)
+	if event_banner_panel != null:
+		event_banner_panel.visible = false
+		_event_banner_timer = 0.0
 	summary_modal.visible = true
 	var is_win := bool(summary.get("victory", false))
+	var sum_title := summary_modal.get_node_or_null("Body/Header/TitleLabel") as Label
+	if is_win:
+		summary_modal.add_theme_stylebox_override("panel", ThemeFactory.accent_card(Color(0.04, 0.08, 0.14, 0.97), Color(0.44, 0.94, 1.0, 0.96), true, 12, 18, 16))
+		if sum_title != null:
+			sum_title.text = "★★★ POST-HUMAN TRANSCENDENCE LEDGER ★★★"
+			sum_title.add_theme_color_override("font_color", Color(0.68, 0.96, 1.0))
+	else:
+		summary_modal.add_theme_stylebox_override("panel", ThemeFactory.accent_card(Color(0.09, 0.05, 0.06, 0.97), Color(0.92, 0.36, 0.30, 0.88), true, 12, 18, 16))
+		if sum_title != null:
+			sum_title.text = "CIVILIZATION CHRONICLE & EXTINCTION LEDGER"
+			sum_title.add_theme_color_override("font_color", Color(1.0, 0.82, 0.72))
 	var civ_t := String(summary.get("civ_title", "Humanity"))
 	var doc_arr: Array = summary.get("active_doctrines", [])
 	var doc_line := ""
@@ -3693,7 +3714,7 @@ func _build_ui() -> void:
 	event_banner_panel = PanelContainer.new()
 	event_banner_panel.name = "DramaticEventBanner"
 	event_banner_panel.visible = false
-	event_banner_panel.z_index = 92
+	event_banner_panel.z_index = 64
 	event_banner_panel.anchor_left = 0.5
 	event_banner_panel.anchor_right = 0.5
 	event_banner_panel.offset_left = -360
@@ -4532,8 +4553,8 @@ func _build_modals() -> void:
 	reform_relic_box.add_theme_constant_override("separation", 18)
 	rv.add_child(reform_relic_box)
 
-	# Extinction Run Summary Modal
-	summary_modal = _make_modal("CIVILIZATION CHRONICLE & RUN LEDGER", 820, 475, false)
+	# Extinction / Post-Human Transcendence Run Summary Modal
+	summary_modal = _make_modal("CIVILIZATION CHRONICLE & RUN LEDGER", 860, 560, false)
 	var sumv: VBoxContainer = summary_modal.get_node("Body")
 	summary_text = RichTextLabel.new()
 	summary_text.bbcode_enabled = true
@@ -5976,9 +5997,11 @@ func _make_modal(title: String, w: int, h: int, closable: bool = true) -> PanelC
 	panel.add_child(v)
 
 	var header := HBoxContainer.new()
+	header.name = "Header"
 	header.add_theme_constant_override("separation", 10)
 	v.add_child(header)
 	var lbl := Label.new()
+	lbl.name = "TitleLabel"
 	lbl.text = title
 	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

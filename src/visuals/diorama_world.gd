@@ -464,11 +464,78 @@ func _sync_weather_motes() -> void:
 		weather_motes_root.add_child(HexMeshFactory.create_weather_motes(_weather_mode))
 
 
+func _sync_globe_atmosphere() -> void:
+	if state == null or globe_atmo_root == null or globe_atmo_root.get_child_count() == 0:
+		return
+	var atmo_root := globe_atmo_root.get_child(0)
+	var atmo_mi := atmo_root.get_node_or_null("AtmosphereHalo") as MeshInstance3D
+	var aurora_mi := atmo_root.get_node_or_null("AuroraLayer") as MeshInstance3D
+	var era_sys := state.get_era_systems_status()
+	var is_win := state.victory_achieved
+	var is_ga := state.golden_age_turns > 0
+	var unaligned := state.current_age >= 9 and not bool(era_sys.get("ai_aligned", true))
+	var hot := state.current_age >= 7 and state.climate_heat >= 7
+	var has_cosmic := false
+	for inst in state.horizon.active_threats:
+		var vec := String(inst.get("vector", ""))
+		if vec == "cos" or vec == "hub" or String(inst.get("id", "")) == "solar_superflare":
+			has_cosmic = true
+			break
+
+	if atmo_mi != null and atmo_mi.material_override is ShaderMaterial:
+		var amat := atmo_mi.material_override as ShaderMaterial
+		var acol := Vector3(0.24, 0.68, 1.0)
+		var aint := 1.35
+		if is_win:
+			acol = Vector3(0.45, 0.96, 1.0)
+			aint = 1.85
+		elif unaligned:
+			acol = Vector3(0.96, 0.28, 0.56)
+			aint = 1.55
+		elif hot:
+			acol = Vector3(0.95, 0.46, 0.22)
+			aint = 1.50
+		elif is_ga:
+			acol = Vector3(0.96, 0.82, 0.36)
+			aint = 1.55
+		elif state.current_age >= 12:
+			acol = Vector3(0.36, 0.82, 1.0)
+			aint = 1.50
+		amat.set_shader_parameter("atmo_color", acol)
+		amat.set_shader_parameter("atmo_intensity", aint)
+
+	if aurora_mi != null and aurora_mi.material_override is ShaderMaterial:
+		var aumat := aurora_mi.material_override as ShaderMaterial
+		var au_col := Vector3(0.22, 0.96, 0.70)
+		var au_acc := Vector3(0.42, 0.64, 1.0)
+		var au_str := 0.28
+		if is_win:
+			au_col = Vector3(1.0, 0.88, 0.40)
+			au_acc = Vector3(0.42, 0.96, 1.0)
+			au_str = 0.78
+		elif is_ga:
+			au_col = Vector3(1.0, 0.86, 0.38)
+			au_acc = Vector3(0.38, 0.96, 0.76)
+			au_str = 0.58
+		elif has_cosmic:
+			au_col = Vector3(0.30, 0.98, 0.84)
+			au_acc = Vector3(0.76, 0.44, 1.0)
+			au_str = 0.62
+		elif state.current_age >= 11:
+			au_col = Vector3(0.32, 0.94, 0.98)
+			au_acc = Vector3(0.72, 0.54, 1.0)
+			au_str = 0.48
+		aumat.set_shader_parameter("aurora_color", au_col)
+		aumat.set_shader_parameter("aurora_accent", au_acc)
+		aumat.set_shader_parameter("aurora_strength", au_str)
+
+
 func sync_visuals() -> void:
 	if state == null:
 		return
 	_sync_orbital_ring()
 	_sync_weather_motes()
+	_sync_globe_atmosphere()
 	_apply_dynamic_sun_mood()
 
 	var is_globe := state.hex_map.is_globe
@@ -669,6 +736,13 @@ func _spawn_orbital_beam(coord: Vector2i, kind: String) -> void:
 			col = Color(1.0, 0.82, 0.30)
 			h = 3.6
 			rad = 0.24
+		"transcendence":
+			col = Color(0.46, 0.96, 1.0)
+			h = 7.4
+			rad = 0.44
+			add_camera_shake(0.28)
+			if _is_globe_mode():
+				target_cam_distance = maxf(target_cam_distance, 27.0)
 
 	var beam := HexMeshFactory.create_orbital_beam_vfx(col, h, rad)
 	beam.position = surf_pos + surf_basis * Vector3(0.0, 0.05, 0.0)
@@ -948,9 +1022,16 @@ func _process(delta: float) -> void:
 			if cr != null:
 				cr.rotate_object_local(Vector3.UP, delta * 0.28)
 	if globe and globe_atmo_root != null and globe_atmo_root.get_child_count() > 0:
-		var cl: Node3D = globe_atmo_root.get_child(0).get_node_or_null("CloudLayer")
+		var ga_root := globe_atmo_root.get_child(0)
+		var cl: Node3D = ga_root.get_node_or_null("CloudLayer")
 		if cl != null:
 			cl.rotation.y += delta * 0.042
+		var au: Node3D = ga_root.get_node_or_null("AuroraLayer")
+		if au != null:
+			au.rotation.y -= delta * 0.025
+		var sf: Node3D = ga_root.get_node_or_null("Starfield")
+		if sf != null:
+			sf.rotation.y -= delta * 0.008
 
 	# Subtle live animations on placed 3D structures (hearth flames, windmill blades, fusion plasma, Dyson orbs!)
 	for coord in building_nodes:

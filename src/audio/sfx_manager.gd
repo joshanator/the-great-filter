@@ -55,6 +55,7 @@ func _ready() -> void:
 	_streams["warn"] = _synth_tone([240.0, 210.0], 0.18, 0.24, "tri")
 	_streams["danger"] = _synth_tone([165.0, 130.0], 0.28, 0.30, "saw")
 	_streams["dna"] = _synth_arpeggio([392.0, 587.33, 783.99, 1174.66], 0.09, 0.22)
+	_streams["victory"] = _synth_arpeggio([261.63, 329.63, 392.0, 493.88, 523.25, 659.25, 783.99], 0.115, 0.30)
 
 
 func get_ambient_stream(mood: String) -> AudioStreamWAV:

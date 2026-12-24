@@ -108,6 +108,8 @@ func _ready() -> void:
 	state.dramatic_event_triggered.connect(func(kind: String, _t: String, _s: String):
 		if kind == "golden_age":
 			sfx.play("golden")
+		elif kind == "transcendence":
+			sfx.play("victory")
 		elif kind == "filter_averted":
 			sfx.play("eureka")
 		elif kind == "cataclysm_erupted":
@@ -115,7 +117,7 @@ func _ready() -> void:
 			if diorama_world != null:
 				diorama_world.add_camera_shake(0.45)
 	)
-	state.run_ended.connect(func(s: Dictionary): sfx.play("milestone" if bool(s.get("victory", false)) else "danger"))
+	state.run_ended.connect(func(s: Dictionary): sfx.play("victory" if bool(s.get("victory", false)) else "danger"))
 
 	# Wire transitions
 	home_screen.continue_run_requested.connect(_continue_saved_run)

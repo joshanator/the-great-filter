@@ -2358,6 +2358,52 @@ func _init() -> void:
 	if FileAccess.file_exists("user://test_iter17_save.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter17_save.json"))
 
+	# 7al. Iteration 18 — Reactive 3D Planet Earth Atmosphere/Aurora, Starfield Drift & Post-Human Transcendence Victory Finale!
+	var globe_atmo18 := HexMeshFactory.create_globe_atmosphere_and_stars(HexMap.GLOBE_RADIUS)
+	var has_atmo := globe_atmo18.get_node_or_null("AtmosphereHalo") != null
+	var has_cloud := globe_atmo18.get_node_or_null("CloudLayer") != null
+	var has_aurora := globe_atmo18.get_node_or_null("AuroraLayer") != null
+	var has_stars := globe_atmo18.get_node_or_null("Starfield") != null
+	_assert(has_atmo and has_cloud and has_aurora and has_stars,
+		"3D Planet Earth mounts reactive AtmosphereHalo, CloudLayer, polar AuroraLayer & named 240-star Starfield!")
+	var sfx18 := SfxManager.new()
+	sfx18._ready()
+	_assert(sfx18._streams.has("victory"),
+		"SfxManager synthesizes soaring 7-note 'victory' Transcendence fanfare arpeggio!")
+	sfx18.free()
+	var save_i18 := SaveManager.new("user://test_iter18_save.json")
+	save_i18.reset_all()
+	var gs_i18 := GameState.new(data, save_i18, steam, 181818)
+	gs_i18.start_new_run("yellow_river_valley", 0)
+	gs_i18.debug_jump_to_age(12)
+	var tkeys18: Array = gs_i18.hex_map.tiles.keys()
+	gs_i18.hex_map.tiles[tkeys18[0]]["building_id"] = "dyson_collector"
+	gs_i18.hex_map.tiles[tkeys18[0]]["level"] = 1
+	gs_i18.hex_map.tiles[tkeys18[1]]["building_id"] = "matrioshka_brain"
+	gs_i18.hex_map.tiles[tkeys18[1]]["level"] = 1
+	gs_i18.hex_map.tiles[tkeys18[2]]["building_id"] = "transcendence_conduit"
+	gs_i18.hex_map.tiles[tkeys18[2]]["level"] = 1
+	var v18_events := {"vfx": "", "dramatic": ""}
+	gs_i18.vfx_event_triggered.connect(func(_c: Vector2i, k: String): v18_events["vfx"] = k)
+	gs_i18.dramatic_event_triggered.connect(func(k: String, _t: String, _s: String): v18_events["dramatic"] = k)
+	var win18 := gs_i18.trigger_transcendence_victory()
+	_assert(bool(win18.get("victory", false)) and String(v18_events["vfx"]) == "transcendence" and String(v18_events["dramatic"]) == "transcendence",
+		"Post-Human Transcendence Victory emits 'transcendence' 3D orbital pillar VFX & dramatic celebration banner!")
+	# Verify DioramaWorld._sync_globe_atmosphere reacts live to Transcendence Victory!
+	var dw18 := DioramaWorld.new()
+	dw18.state = gs_i18
+	dw18.globe_atmo_root = Node3D.new()
+	dw18.globe_atmo_root.add_child(globe_atmo18)
+	dw18._sync_globe_atmosphere()
+	var aumat18 := (globe_atmo18.get_node("AuroraLayer") as MeshInstance3D).material_override as ShaderMaterial
+	var amat18 := (globe_atmo18.get_node("AtmosphereHalo") as MeshInstance3D).material_override as ShaderMaterial
+	_assert(float(aumat18.get_shader_parameter("aurora_strength")) >= 0.70 and float(amat18.get_shader_parameter("atmo_intensity")) >= 1.80,
+		"DioramaWorld._sync_globe_atmosphere() elevates Polar Aurora & Atmosphere Halo to transcendental radiance on Victory!")
+	dw18.globe_atmo_root.free()
+	dw18.free()
+	if FileAccess.file_exists("user://test_iter18_save.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter18_save.json"))
+
 	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD, GenomeUI & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script
 	var hud_script := load("res://src/ui/main_hud.gd") as Script

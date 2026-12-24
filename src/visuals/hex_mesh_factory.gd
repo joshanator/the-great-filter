@@ -754,8 +754,9 @@ static func create_globe_atmosphere_and_stars(globe_radius: float = 5.4) -> Node
 	core.material_override = _flat_mat(Color(0.04, 0.16, 0.34), 0.35, 0.10)
 	root.add_child(core)
 
-	# 2. Glowing Blue Atmospheric Fresnel Halo
+	# 2. Glowing Atmospheric Fresnel Halo (reacts live to Climate Heat, Unaligned AGI, Golden Age & Transcendence!)
 	var atmo := MeshInstance3D.new()
+	atmo.name = "AtmosphereHalo"
 	var amesh := SphereMesh.new()
 	amesh.radius = globe_radius + 0.58
 	amesh.height = (globe_radius + 0.58) * 2.0
@@ -766,9 +767,11 @@ static func create_globe_atmosphere_and_stars(globe_radius: float = 5.4) -> Node
 	sh.code = """
 shader_type spatial;
 render_mode unshaded, blend_add, cull_front, depth_draw_never;
+uniform vec3 atmo_color = vec3(0.24, 0.68, 1.0);
+uniform float atmo_intensity = 1.35;
 void fragment() {
 	float fresnel = pow(1.0 - abs(dot(NORMAL, VIEW)), 2.8);
-	ALBEDO = vec3(0.24, 0.68, 1.0) * fresnel * 1.35;
+	ALBEDO = atmo_color * fresnel * atmo_intensity;
 	ALPHA = clamp(fresnel * 0.72, 0.0, 0.85);
 }
 """
@@ -809,6 +812,43 @@ void fragment() {
 	clouds.material_override = cmat
 	root.add_child(clouds)
 
+	# 2c. Ethereal Polar Aurora Borealis & Australis Curtains (intensifies during Golden Ages, Cosmic Storms & Age 12!)
+	var aurora := MeshInstance3D.new()
+	aurora.name = "AuroraLayer"
+	var aumesh := SphereMesh.new()
+	aumesh.radius = globe_radius + 0.46
+	aumesh.height = (globe_radius + 0.46) * 2.0
+	aumesh.radial_segments = 44
+	aumesh.rings = 20
+	aurora.mesh = aumesh
+	var aush := Shader.new()
+	aush.code = """
+shader_type spatial;
+render_mode unshaded, blend_add, cull_back, depth_draw_never;
+uniform vec3 aurora_color = vec3(0.24, 0.96, 0.72);
+uniform vec3 aurora_accent = vec3(0.42, 0.64, 1.0);
+uniform float aurora_strength = 0.28;
+varying vec3 local_dir;
+void vertex() {
+	local_dir = normalize(VERTEX);
+}
+void fragment() {
+	float ay = abs(local_dir.y);
+	float band = smoothstep(0.66, 0.80, ay) * (1.0 - smoothstep(0.87, 0.97, ay));
+	float ang = atan(local_dir.z, local_dir.x);
+	float wave = sin(ang * 7.0 + TIME * 0.75 + sin(ang * 3.0 - TIME * 0.45) * 1.4);
+	float ribbon = smoothstep(-0.15, 0.85, wave * 0.65 + cos(ang * 13.0 - TIME * 1.1) * 0.35);
+	vec3 col = mix(aurora_color, aurora_accent, smoothstep(0.74, 0.90, ay));
+	float alpha = clamp(band * ribbon * aurora_strength, 0.0, 0.72);
+	ALBEDO = col * (0.95 + 0.35 * ribbon);
+	ALPHA = alpha;
+}
+"""
+	var aumat := ShaderMaterial.new()
+	aumat.shader = aush
+	aurora.material_override = aumat
+	root.add_child(aurora)
+
 	# 3. Deep-space starfield backdrop (single-draw-call MultiMesh of 240 tinted stars!)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20260912
@@ -834,6 +874,7 @@ void fragment() {
 		var col := Color(0.92, 0.96, 1.0) if (i % 3 == 0) else (Color(0.56, 0.80, 1.0) if (i % 3 == 1) else Color(1.0, 0.86, 0.56))
 		mm.set_instance_color(i, col)
 	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "Starfield"
 	mmi.multimesh = mm
 	mmi.material_override = star_mat
 	root.add_child(mmi)

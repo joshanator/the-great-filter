@@ -2563,7 +2563,10 @@ func trigger_transcendence_victory() -> Dictionary:
 		"archive_ep": 200,
 	}
 	last_run_summary = RunScorer.score_and_commit_run(self, victory_cause, save, steam, true)
+	var home_c := hex_map.globe_home_coord if hex_map.is_globe else Vector2i.ZERO
 	_log("★★★ POST-HUMAN TRANSCENDENCE VICTORY! Humanity ascended beyond 3D spacetime! ★★★", "gold")
+	vfx_event_triggered.emit(home_c, "transcendence")
+	dramatic_event_triggered.emit("transcendence", "★★★ POST-HUMAN TRANSCENDENCE ACHIEVED! ★★★", "%s stepped cleanly beyond three-dimensional spacetime!" % get_civilization_title())
 	run_ended.emit(last_run_summary)
 	state_changed.emit()
 	return last_run_summary
