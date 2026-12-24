@@ -2402,12 +2402,32 @@ func _refresh_shop_modal() -> void:
 			for inc in incs:
 				var kind := String(inc.get("kind", "death"))
 				var tag := "DESTROYED" if kind == "destruction" else "CASUALTY"
+				var irow := HBoxContainer.new()
+				irow.add_theme_constant_override("separation", 8)
+				shop_incidents_box.add_child(irow)
 				var ilbl := Label.new()
+				ilbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				ilbl.text = "• [%s]  %s" % [tag, String(inc.get("detail", ""))]
 				ilbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 				ilbl.add_theme_font_size_override("font_size", 12)
 				ilbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.84) if kind == "destruction" else Color(0.98, 0.80, 0.78))
-				shop_incidents_box.add_child(ilbl)
+				irow.add_child(ilbl)
+				if inc.has("coord"):
+					var target_c: Vector2i = inc["coord"]
+					var loc_btn := Button.new()
+					loc_btn.text = "⊕ Locate"
+					loc_btn.tooltip_text = "Hide Shop & pan 3D camera directly to (%d, %d)!" % [target_c.x, target_c.y]
+					loc_btn.custom_minimum_size = Vector2(78, 22)
+					loc_btn.add_theme_font_size_override("font_size", 10)
+					ThemeFactory.apply_button_style(loc_btn, "danger")
+					loc_btn.pressed.connect(func():
+						shop_peeking = true
+						selected_hex = target_c
+						if diorama != null:
+							diorama.focus_on_hex(target_c)
+						refresh()
+					)
+					irow.add_child(loc_btn)
 
 	if shop_odds_row != null:
 		for ch in shop_odds_row.get_children():
@@ -2443,6 +2463,12 @@ func _refresh_shop_modal() -> void:
 	shop_reroll_btn.text = "Reroll Shop (%d Food)" % state.deck.reroll_cost
 	shop_reroll_btn.disabled = int(state.resources["food"]) < state.deck.reroll_cost
 
+	var built_counts: Dictionary = {}
+	for hc in state.hex_map.tiles:
+		var hbid := String(state.hex_map.tiles[hc].get("building_id", ""))
+		if not hbid.is_empty():
+			built_counts[hbid] = int(built_counts.get(hbid, 0)) + 1
+
 	for i in range(state.deck.shop_offers.size()):
 		var offer: Dictionary = state.deck.shop_offers[i]
 		var card := state.data.get_card(String(offer["card_id"]))
@@ -2451,13 +2477,17 @@ func _refresh_shop_modal() -> void:
 		box.add_theme_constant_override("separation", 5)
 		shop_grid.add_child(box)
 
-		# Uniform 22px spotlight row keeps all 4 Shop cards aligned while highlighting AT-RISK Threat Counters / Relic / Rare / Tech!
+		# Uniform 22px spotlight row keeps all 4 Shop cards aligned while highlighting Threat Counters, Relics, Live Map Evolves & Synergies!
 		var tag_slot := CenterContainer.new()
 		tag_slot.custom_minimum_size = Vector2(206, 22)
 		box.add_child(tag_slot)
 		var cid_s := String(offer["card_id"])
 		var r_key := String(card.get("rarity", "common")).to_lower()
 		var counter_tags := state.get_card_threat_counter_tags(card, proj_ctx)
+		var map_syn := state.get_card_map_synergy_info(card, built_counts)
+		var ev_built := int(map_syn.get("evolves_built_count", 0))
+		var ev_name := String(map_syn.get("evolves_from_name", ""))
+		var live_syns: Array = map_syn.get("synergies", [])
 		var unlocked_by := ""
 		for t_it in state.data.techs:
 			if state.tech_tree.is_discovered(String(t_it["id"])) and cid_s in t_it.get("unlocks_cards", []):
@@ -2471,12 +2501,42 @@ func _refresh_shop_modal() -> void:
 				"★ COUNTERS: %s" % short_ct,
 				Color(0.32, 0.10, 0.08, 0.97), Color(1.0, 0.46, 0.30, 0.96), Color(1.0, 0.90, 0.72), 9, 8, 2
 			)
-			ct_chip.tooltip_text = "TACTICAL COUNTER!\nDirectly answers currently AT-RISK Horizon Threat%s:\n• %s" % [
+			var ct_tip := "TACTICAL COUNTER!\nDirectly answers currently AT-RISK Horizon Threat%s:\n• %s" % [
 				"" if counter_tags.size() == 1 else "s", "\n• ".join(counter_tags)
 			]
+			if ev_built > 0:
+				ct_tip += "\n\n✦ Also EVOLVES your %s (×%d on map) at -50%% build cost!" % [ev_name, ev_built]
+			elif not live_syns.is_empty():
+				var s0: Dictionary = live_syns[0]
+				ct_tip += "\n\n⚡ Also SYNERGIZES with your %s (%s)!" % [String(s0["partner_name"]), String(s0["text"])]
+			ct_chip.tooltip_text = ct_tip
 			tag_slot.add_child(ct_chip)
 		elif r_key == "relic" or String(card.get("type", "")) == "RELIC":
 			tag_slot.add_child(ThemeFactory.make_chip("★ RELIC FIND", Color(0.28, 0.20, 0.05, 0.96), Color(1.0, 0.86, 0.32, 0.95), Color(1.0, 0.95, 0.62), 9, 8, 2))
+		elif ev_built > 0:
+			var short_ev := ev_name
+			if short_ev.length() > 14:
+				short_ev = short_ev.left(13) + "…"
+			var ev_chip := ThemeFactory.make_chip(
+				"✦ EVOLVES: %s (-50%%)" % short_ev,
+				Color(0.06, 0.22, 0.24, 0.96), Color(0.38, 0.94, 0.92, 0.94), Color(0.80, 1.0, 0.98), 9, 8, 2
+			)
+			ev_chip.tooltip_text = "DIRECT EVOLUTION UPGRADE!\nPlace directly atop your existing %s (×%d on map) for a -50%% build cost refund and +1 card draw (Evolutionary Leap)!" % [ev_name, ev_built]
+			tag_slot.add_child(ev_chip)
+		elif not live_syns.is_empty():
+			var s_first: Dictionary = live_syns[0]
+			var short_sp := String(s_first["partner_name"])
+			if short_sp.length() > 16:
+				short_sp = short_sp.left(15) + "…"
+			var syn_chip := ThemeFactory.make_chip(
+				"⚡ SYNERGY: %s" % short_sp,
+				Color(0.07, 0.22, 0.14, 0.96), Color(0.40, 0.94, 0.62, 0.92), Color(0.78, 1.0, 0.86), 9, 8, 2
+			)
+			var st_lines: Array[String] = ["LIVE MAP ADJACENCY SYNERGY!"]
+			for sx in live_syns:
+				st_lines.append("• Adjacent to your %s (×%d on map) → %s" % [String(sx["partner_name"]), int(sx["built_count"]), String(sx["text"])])
+			syn_chip.tooltip_text = "\n".join(st_lines)
+			tag_slot.add_child(syn_chip)
 		elif r_key == "rare":
 			tag_slot.add_child(ThemeFactory.make_chip("◆ RARE DISCOVERY", Color(0.22, 0.11, 0.30, 0.96), Color(0.84, 0.52, 1.0, 0.94), Color(0.95, 0.82, 1.0), 9, 8, 2))
 		elif not unlocked_by.is_empty():
@@ -5183,6 +5243,11 @@ func _open_card_inspector(card: Dictionary, hand_idx: int = -1) -> void:
 
 	# Structure deep mechanics: Level scaling, Evolution, Compatible Resources, Adjacency Synergies!
 	if ctype == "STRUCTURE":
+		var built_map := {}
+		for hc in state.hex_map.tiles:
+			var hbid := String(state.hex_map.tiles[hc].get("building_id", ""))
+			if not hbid.is_empty():
+				built_map[hbid] = int(built_map.get(hbid, 0)) + 1
 		var struct_lines: Array[String] = []
 		if bool(card.get("stackable", false)):
 			var y: Dictionary = card.get("yields", {})
@@ -5198,7 +5263,9 @@ func _open_card_inspector(card: Dictionary, hand_idx: int = -1) -> void:
 		var ev_from := String(card.get("evolves_from", ""))
 		if not ev_from.is_empty():
 			var from_name := String(state.data.get_card(ev_from).get("name", ev_from))
-			struct_lines.append("Evolves From: %s (-50%% build cost refund; keeps compatible resource!)" % from_name)
+			var ev_on_map := int(built_map.get(ev_from, 0))
+			var ev_badge := "  [★ ON MAP ×%d!]" % ev_on_map if ev_on_map > 0 else ""
+			struct_lines.append("Evolves From: %s%s (-50%% build cost refund; keeps compatible resource!)" % [from_name, ev_badge])
 		var ev_into: Array[String] = []
 		for oc_raw in state.data.cards:
 			var oc: Dictionary = oc_raw
@@ -5206,37 +5273,54 @@ func _open_card_inspector(card: Dictionary, hand_idx: int = -1) -> void:
 				ev_into.append(String(oc.get("name", oc.get("id", ""))))
 		if not ev_into.is_empty():
 			struct_lines.append("Evolves Into: %s" % ", ".join(ev_into))
-		if card.has("max_hand_size_bonus"):
-			struct_lines.append("Storage Capacity: +%d Max Hand Size per level while built!" % int(card["max_hand_size_bonus"]))
-		if card.has("food_storage_cap"):
-			struct_lines.append("Grain Storage: +%d Food Storage Cap per level (prevents Age 2 spoilage)." % int(card["food_storage_cap"]))
+		var hs_b := int(card.get("max_hand_size_bonus", card.get("hand_size_bonus", 0)))
+		if hs_b > 0:
+			struct_lines.append("Storage Capacity: +%d Max Hand Size per level while built!" % hs_b)
+		var fs_b := int(card.get("food_storage_cap", card.get("food_storage", 0)))
+		if fs_b > 0:
+			struct_lines.append("Food Storage: +%d Food Storage Cap per level (prevents Ages 2–8 spoilage)." % fs_b)
 		if not struct_lines.is_empty():
 			_add_inspect_block(card_inspect_details_box, "Structure Progression & Capacity", "\n".join(struct_lines), Color(0.48, 0.94, 0.98))
 
-		# Compatible Map Resources (Age 1 + Age 2)
+		# Compatible Map Resources across ALL 12 Ages!
 		var compat_res: Array[String] = []
-		for fid_chk in ["wild_game", "wild_berries", "flint_deposit", "medicinal_herbs", "fertile_silt", "clay_banks", "copper_ore", "wild_livestock"]:
+		for fid_chk in HexMap.get_all_bountiful_feature_ids():
 			if HexMap.is_building_compatible_with_feature(fid_chk, cid):
 				var fi := HexMap.get_feature_info(fid_chk)
 				compat_res.append("%s (%s)" % [String(fi["name"]), String(fi["short_tag"])])
 		if not compat_res.is_empty():
 			_add_inspect_block(card_inspect_details_box, "Compatible Map Resources (Preserves & Harnesses)", ", ".join(compat_res) + "\n⚠ Building on unlisted resources destroys them!", Color(0.46, 0.96, 0.62))
 
-		# Adjacency Synergies (both received & granted!)
-		var syn_lines: Array[String] = []
+		# Adjacency Synergies (both received & granted, prioritizing partners ALREADY ON MAP!)
+		var active_syn_lines: Array[String] = []
+		var other_syn_lines: Array[String] = []
 		for oc_raw in state.data.cards:
 			var oc: Dictionary = oc_raw
 			var other_id := String(oc.get("id", ""))
 			if String(oc.get("type", "")) != "STRUCTURE" or other_id.is_empty():
 				continue
+			var on_map_n := int(built_map.get(other_id, 0))
+			var map_tag := "  [★ ON MAP ×%d]" % on_map_n if on_map_n > 0 else ""
 			var s_self := HexMap._evaluate_pair_synergy(cid, other_id)
 			if not s_self.is_empty():
-				syn_lines.append("• Adjacent to %s → %s" % [String(oc["name"]), String(s_self["text"])])
+				var line := ("★ " if on_map_n > 0 else "• ") + "Adjacent to %s%s → %s" % [String(oc["name"]), map_tag, String(s_self["text"])]
+				if on_map_n > 0:
+					active_syn_lines.append(line)
+				else:
+					other_syn_lines.append(line)
 			var s_grant := HexMap._evaluate_pair_synergy(other_id, cid)
 			if not s_grant.is_empty():
-				syn_lines.append("• Boosts adjacent %s → %s" % [String(oc["name"]), String(s_grant["text"])])
+				var line2 := ("★ " if on_map_n > 0 else "• ") + "Boosts adjacent %s%s → %s" % [String(oc["name"]), map_tag, String(s_grant["text"])]
+				if on_map_n > 0:
+					active_syn_lines.append(line2)
+				else:
+					other_syn_lines.append(line2)
+		var syn_lines: Array[String] = []
+		syn_lines.append_array(active_syn_lines)
+		syn_lines.append_array(other_syn_lines)
 		if not syn_lines.is_empty():
-			_add_inspect_block(card_inspect_details_box, "Hex Adjacency Synergies", "\n".join(syn_lines), Color(1.0, 0.86, 0.36))
+			var syn_hdr := "Hex Adjacency Synergies (%d Active on Map!)" % active_syn_lines.size() if not active_syn_lines.is_empty() else "Hex Adjacency Synergies"
+			_add_inspect_block(card_inspect_details_box, syn_hdr, "\n".join(syn_lines), Color(0.46, 0.96, 0.66) if not active_syn_lines.is_empty() else Color(1.0, 0.86, 0.36))
 
 	# Show Play / Arm & Outdated Card Recycle buttons only when inspected from active hand
 	var from_hand := hand_idx >= 0 and hand_idx < state.deck.hand.size() and not state.in_shop_phase

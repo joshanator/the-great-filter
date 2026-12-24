@@ -2295,6 +2295,69 @@ func _init() -> void:
 	if FileAccess.file_exists("user://test_iter16_save.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter16_save.json"))
 
+	# 7ak. Iteration 17 — Deep Catalog Schema Fixes (food_storage, hand_size_bonus, warmth_passive, singular Policy effects) & Live Map Synergy Detection!
+	var save_i17 := SaveManager.new("user://test_iter17_save.json")
+	save_i17.reset_all()
+	var gs_i17 := GameState.new(data, save_i17, steam, 171717)
+	gs_i17.start_new_run("east_african_rift", 0)
+	# 1. warmth_passive on Cave Shelter -> placement preview, threat map scan, AND Shop counter tag!
+	var p_cave17 := gs_i17.get_placement_yield_preview(Vector2i.ZERO, "cave_shelter")
+	gs_i17.hex_map.tiles[Vector2i.ZERO]["building_id"] = "cave_shelter"
+	gs_i17.hex_map.tiles[Vector2i.ZERO]["level"] = 1
+	gs_i17.horizon.active_threats.clear()
+	var gl17 := gs_i17.horizon._spawn_threat_instance(data.get_threat("glacial_snap"))
+	var scan17 := gs_i17.get_threat_relevant_hexes(gl17)
+	var ct_cave17 := gs_i17.get_card_threat_counter_tags(data.get_card("cave_shelter"))
+	var ct_wexp17 := gs_i17.get_card_threat_counter_tags(data.get_card("warmth_expedition"))
+	_assert(int(p_cave17["warmth"]) >= 1 and int(scan17["active_helpers"]) >= 1 and (not ct_cave17.is_empty()) and (not ct_wexp17.is_empty()),
+		"warmth_passive (Cave Shelter) & singular Policy effect (Warmth Expedition) integrate across preview, map scan & Shop tags!")
+	# 2. food_storage on Royal Granary Hall & hand_size_bonus on Civic Clocktower!
+	gs_i17.debug_jump_to_age(6)
+	var cap_before17 := gs_i17.get_food_storage_cap()
+	var hand_before17 := gs_i17.get_max_hand_size()
+	var c_t1 := Vector2i.ZERO
+	var c_t2 := gs_i17.hex_map.get_neighbors(Vector2i.ZERO)[0]
+	gs_i17.hex_map.tiles[c_t1]["building_id"] = "royal_granary_hall"
+	gs_i17.hex_map.tiles[c_t1]["level"] = 1
+	gs_i17.hex_map.tiles[c_t2]["building_id"] = "civic_clocktower"
+	gs_i17.hex_map.tiles[c_t2]["level"] = 1
+	gs_i17.hex_map.tiles[c_t2]["staffed_normals"] = 1
+	gs_i17.hex_map.tiles[c_t2]["staffed_specialists"] = 1
+	var cap_after17 := gs_i17.get_food_storage_cap()
+	var hand_after17 := gs_i17.get_max_hand_size()
+	var p_rg17 := ", ".join(gs_i17.get_placement_yield_preview(c_t1, "royal_granary_hall").get("tags", []))
+	var p_cc17 := ", ".join(gs_i17.get_placement_yield_preview(c_t2, "civic_clocktower").get("tags", []))
+	_assert(cap_after17 > cap_before17 and hand_after17 > hand_before17 and ("Store" in p_rg17) and ("Max Hand" in p_cc17),
+		"Royal Granary Hall (food_storage: %d->%d) & Civic Clocktower (hand_size_bonus: %d->%d) now apply live and show in previews!" % [cap_before17, cap_after17, hand_before17, hand_after17])
+	# 3. Live Map Evolves & Synergy Info for Shop & Card Inspector + All-Era Bountiful Features!
+	gs_i17.debug_jump_to_age(4)
+	var c_m1 := Vector2i.ZERO
+	var c_m2 := gs_i17.hex_map.get_neighbors(Vector2i.ZERO)[0]
+	gs_i17.hex_map.tiles[c_m1]["building_id"] = "royal_scribery"
+	gs_i17.hex_map.tiles[c_m1]["level"] = 1
+	gs_i17.hex_map.tiles[c_m2]["building_id"] = "ziggurat_temple"
+	gs_i17.hex_map.tiles[c_m2]["level"] = 1
+	var syn_lib := gs_i17.get_card_map_synergy_info(data.get_card("great_library"))
+	var all_feats := HexMap.get_all_bountiful_feature_ids()
+	_assert(int(syn_lib["evolves_built_count"]) == 1 and (syn_lib["synergies"] as Array).size() >= 1 and all_feats.size() == 14 and ("silicon_flats" in all_feats) and ("geothermal_vent" in all_feats),
+		"get_card_map_synergy_info() detects live Evolves From (Royal Scribery) & Synergy (Ziggurat) on map + 14 all-era resources!")
+	# 4. Policy Counter Tags on Age 10 AI Alignment & Climate Cool!
+	gs_i17.debug_jump_to_age(10)
+	gs_i17.climate_heat = 10
+	var c10_t: Vector2i = gs_i17.hex_map.tiles.keys()[0]
+	gs_i17.hex_map.tiles[c10_t]["building_id"] = "compute_cluster"
+	gs_i17.hex_map.tiles[c10_t]["level"] = 3
+	gs_i17.hex_map.tiles[c10_t]["staffed_specialists"] = 1
+	gs_i17.horizon.active_threats.clear()
+	gs_i17.horizon._spawn_threat_instance(data.get_threat("climate_tipping"))
+	gs_i17.horizon._spawn_threat_instance(data.get_threat("unaligned_agi"))
+	var ct_clim := gs_i17.get_card_threat_counter_tags(data.get_card("climate_accord"))
+	var ct_val := gs_i17.get_card_threat_counter_tags(data.get_card("formal_proof_audit"))
+	_assert((not ct_clim.is_empty()) and (not ct_val.is_empty()),
+		"Late-Age Policy/Counter cards (Global Climate Accord, Formal Alignment Proof) light up with Shop ★ COUNTERS badges via singular 'effect'!")
+	if FileAccess.file_exists("user://test_iter17_save.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter17_save.json"))
+
 	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD, GenomeUI & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script
 	var hud_script := load("res://src/ui/main_hud.gd") as Script

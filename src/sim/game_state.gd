@@ -391,8 +391,9 @@ func get_food_storage_cap() -> int:
 		if bid.is_empty():
 			continue
 		var card := data.get_card(bid)
-		if card.has("food_storage_cap"):
-			cap += int(card["food_storage_cap"]) * int(t["level"])
+		var fs_cap := int(card.get("food_storage_cap", card.get("food_storage", 0)))
+		if fs_cap > 0:
+			cap += fs_cap * int(t["level"])
 	return cap
 
 
@@ -1027,6 +1028,10 @@ func get_placement_yield_preview(coord: Vector2i, card_id: String) -> Dictionary
 			if res.has(frk):
 				res[frk] = int(res[frk]) + int(fyields[frk])
 
+	if card.has("warmth_passive") and bool(prof["warmth_active"]):
+		var wp_v := int(floor(float(int(card["warmth_passive"])) * era_eff))
+		if wp_v > 0:
+			res["warmth"] = int(res["warmth"]) + wp_v
 	if not bool(prof["warmth_active"]):
 		res["warmth"] = 0
 	if bool(prof["food_retired"]):
@@ -1064,10 +1069,12 @@ func get_placement_yield_preview(coord: Vector2i, card_id: String) -> Dictionary
 			coh_v = maxi(1, int(round(era_eff)))
 		if coh_v > 0:
 			tags.append("+%d Cohesion" % coh_v)
-	if int(card.get("food_storage_cap", 0)) > 0 and is_agrarian_mechanics_active():
-		tags.append("+%d Store" % int(card["food_storage_cap"]))
-	if int(card.get("max_hand_size_bonus", 0)) > 0:
-		tags.append("+%d Max Hand" % int(card["max_hand_size_bonus"]))
+	var fs_p := int(card.get("food_storage_cap", card.get("food_storage", 0)))
+	if fs_p > 0 and is_agrarian_mechanics_active():
+		tags.append("+%d Store" % fs_p)
+	var hs_p := int(card.get("max_hand_size_bonus", card.get("hand_size_bonus", 0)))
+	if hs_p > 0:
+		tags.append("+%d Max Hand" % hs_p)
 	if bool(card.get("trade_node", false)) and current_age >= 3:
 		tags.append("◆ Trade Port")
 	for df in ["threat_defense", "defense_bonus", "defends"]:
@@ -1148,8 +1155,8 @@ func get_max_hand_size_breakdown() -> Dictionary:
 		if bid.is_empty():
 			continue
 		var card := data.get_card(bid)
-		if card.has("max_hand_size_bonus"):
-			var per_lv := int(card["max_hand_size_bonus"])
+		var per_lv := int(card.get("max_hand_size_bonus", card.get("hand_size_bonus", 0)))
+		if per_lv > 0:
 			var slots := int(card.get("slots", 0))
 			if slots <= 0 or _is_tile_staffed(t, card):
 				var lv := int(t.get("level", 1)) if bool(card.get("stackable", false)) else 1
@@ -3127,7 +3134,7 @@ func get_threat_relevant_hexes(threat_inst: Dictionary) -> Dictionary:
 		if ttype == "resource":
 			if int(yields.get(tkey, 0)) > 0:
 				is_helper = true
-			if tkey == "warmth" and int(card.get("warmth_bonus", 0)) > 0:
+			if tkey == "warmth" and (int(card.get("warmth_bonus", 0)) > 0 or int(card.get("warmth_passive", 0)) > 0):
 				is_helper = true
 		elif ttype == "defense":
 			for df in ["threat_defense", "defense_bonus", "defends"]:
@@ -3207,7 +3214,7 @@ func get_card_threat_counter_tags(card: Dictionary, proj_ctx_override: Dictionar
 	var ctx: Dictionary = proj_ctx_override if not proj_ctx_override.is_empty() else get_projected_threat_context()
 	var clarity := get_horizon_clarity()
 	var yields: Dictionary = card.get("yields", {})
-	var eff: Dictionary = card.get("effects", {})
+	var eff: Dictionary = card.get("effect", card.get("effects", {}))
 	var c_targets: Array = card.get("counter_targets", [])
 	var warmth_ok := is_warmth_relevant()
 
@@ -3225,7 +3232,7 @@ func get_card_threat_counter_tags(card: Dictionary, proj_ctx_override: Dictionar
 		var tname := String(inst.get("name", tid))
 		var helps := false
 
-		if tid in c_targets:
+		if tid in c_targets or int(eff.get("delay_all_threats", 0)) > 0:
 			helps = true
 
 		var thresh: Dictionary = inst.get("threshold", {})
@@ -3240,7 +3247,7 @@ func get_card_threat_counter_tags(card: Dictionary, proj_ctx_override: Dictionar
 					break
 		elif not helps and ttype == "resource":
 			if tkey == "warmth":
-				if warmth_ok and (int(yields.get("warmth", 0)) > 0 or int(card.get("warmth_bonus", 0)) > 0 or int(eff.get("turn_warmth", 0)) > 0 or int(eff.get("warmth", 0)) > 0):
+				if warmth_ok and (int(yields.get("warmth", 0)) > 0 or int(card.get("warmth_bonus", 0)) > 0 or int(card.get("warmth_passive", 0)) > 0 or int(eff.get("turn_warmth", 0)) > 0 or int(eff.get("warmth", 0)) > 0):
 					helps = true
 			elif tkey == "food":
 				if int(yields.get("food", 0)) > 0 or int(eff.get("food", 0)) > 0:
@@ -3261,7 +3268,7 @@ func get_card_threat_counter_tags(card: Dictionary, proj_ctx_override: Dictionar
 			if int(card.get("alignment_output", 0)) > 0 or int(eff.get("alignment_boost", 0)) > 0:
 				helps = true
 		elif not helps and ttype == "population":
-			if int(card.get("housing", card.get("housing_cap", 0))) > 0 or int(yields.get("food", 0)) > 0:
+			if int(card.get("housing", card.get("housing_cap", 0))) > 0 or int(yields.get("food", 0)) > 0 or int(eff.get("spawn_normal", 0)) > 0:
 				helps = true
 
 		if helps and not (tname in matched):
@@ -3297,6 +3304,45 @@ func get_deck_health_summary() -> Dictionary:
 		"health_pct": health_pct,
 		"counts": counts,
 	}
+
+
+func get_card_map_synergy_info(card: Dictionary, built_counts_override: Dictionary = {}) -> Dictionary:
+	## Detects whether a Structure card evolves a building currently on the map OR has Hex Adjacency Synergies with built structures!
+	var built_counts: Dictionary = built_counts_override
+	if built_counts.is_empty():
+		built_counts = {}
+		for c in hex_map.tiles:
+			var bid := String(hex_map.tiles[c].get("building_id", ""))
+			if not bid.is_empty():
+				built_counts[bid] = int(built_counts.get(bid, 0)) + 1
+	var out := {
+		"built_counts": built_counts,
+		"evolves_from_id": "",
+		"evolves_from_name": "",
+		"evolves_built_count": 0,
+		"synergies": [],
+	}
+	if card.is_empty() or String(card.get("type", "")) != "STRUCTURE":
+		return out
+	var cid := String(card.get("id", ""))
+	var ev_from := String(card.get("evolves_from", ""))
+	if not ev_from.is_empty():
+		out["evolves_from_id"] = ev_from
+		out["evolves_from_name"] = String(data.get_card(ev_from).get("name", ev_from))
+		out["evolves_built_count"] = int(built_counts.get(ev_from, 0))
+	var syns: Array = []
+	for built_id in built_counts:
+		var bid_s := String(built_id)
+		var bname := String(data.get_card(bid_s).get("name", bid_s))
+		var bcnt := int(built_counts[built_id])
+		var s_self := HexMap._evaluate_pair_synergy(cid, bid_s)
+		if not s_self.is_empty():
+			syns.append({"partner_id": bid_s, "partner_name": bname, "built_count": bcnt, "text": String(s_self["text"]), "direction": "self"})
+		var s_grant := HexMap._evaluate_pair_synergy(bid_s, cid)
+		if not s_grant.is_empty():
+			syns.append({"partner_id": bid_s, "partner_name": bname, "built_count": bcnt, "text": "%s to %s" % [String(s_grant["text"]), bname], "direction": "grants"})
+	out["synergies"] = syns
+	return out
 
 
 func get_assignable_idle_worker_count() -> int:

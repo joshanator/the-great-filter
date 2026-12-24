@@ -382,10 +382,12 @@ func _populate_stat_chips(flow: HFlowContainer) -> void:
 		var h_amt := int(card_data.get("housing", card_data.get("housing_cap", 0)))
 		var h_str := PopulationManager.format_pop(h_amt * _cohort_scale)
 		flow.add_child(_make_pill("+%s Cap" % h_str, Color(0.24, 0.20, 0.10), Color(1.0, 0.88, 0.44), 10, "population"))
-	if card_data.has("food_storage_cap"):
-		flow.add_child(_make_pill("+%d Store" % int(card_data["food_storage_cap"]), Color(0.20, 0.22, 0.08), Color(0.96, 0.90, 0.44), 10, "food"))
-	if card_data.has("max_hand_size_bonus"):
-		flow.add_child(_make_pill("+%d Max" % int(card_data["max_hand_size_bonus"]), Color(0.10, 0.18, 0.28), Color(0.58, 0.90, 1.0), 10, "hand"))
+	var fs_amt := int(card_data.get("food_storage_cap", card_data.get("food_storage", 0)))
+	if fs_amt > 0:
+		flow.add_child(_make_pill("+%d Store" % fs_amt, Color(0.20, 0.22, 0.08), Color(0.96, 0.90, 0.44), 10, "food"))
+	var hs_amt := int(card_data.get("max_hand_size_bonus", card_data.get("hand_size_bonus", 0)))
+	if hs_amt > 0:
+		flow.add_child(_make_pill("+%d Max" % hs_amt, Color(0.10, 0.18, 0.28), Color(0.58, 0.90, 1.0), 10, "hand"))
 	if bool(card_data.get("irrigates_neighbors", false)) or bool(card_data.get("chains_freshwater", false)):
 		flow.add_child(_make_pill("~Chains Water", Color(0.08, 0.22, 0.28), Color(0.46, 0.94, 1.0)))
 	if show_warmth and card_data.has("warmth_passive"):

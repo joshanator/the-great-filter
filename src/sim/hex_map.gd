@@ -1514,6 +1514,15 @@ static func get_feature_info(feature_id: String) -> Dictionary:
 			return {}
 
 
+static func get_all_bountiful_feature_ids() -> Array[String]:
+	return [
+		"wild_game", "wild_berries", "flint_deposit", "medicinal_herbs",
+		"fertile_silt", "clay_banks", "copper_ore", "wild_livestock",
+		"iron_vein", "marble_quarry", "coal_seam", "uranium_deposit",
+		"silicon_flats", "geothermal_vent",
+	]
+
+
 static func get_age_feature_ids(age_id: int) -> Dictionary:
 	if age_id >= 9:
 		return {
