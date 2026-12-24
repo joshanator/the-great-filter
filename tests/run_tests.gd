@@ -3168,6 +3168,55 @@ func _init() -> void:
 	if FileAccess.file_exists("user://test_iter41_save.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter41_save.json"))
 
+	# 7bi. Iteration 42 — Age-Gated Evolutions, Zero-Overlap Armed Caution Banner & First Dawn Auto-Hide!
+	var save42 := SaveManager.new("user://test_iter42_save.json")
+	save42.reset_all()
+	save42.total_runs = 0
+	var gs42 := GameState.new(data, save42, steam, 424242)
+	gs42.start_new_run("east_african_rift", 0)
+	var evo_a1 := gs42.get_building_evolutions("forager_camp")
+	var evo_a1_locked := (not evo_a1.is_empty()) and (int(evo_a1[0]["age"]) == 2) and (not bool(evo_a1[0]["unlocked"]))
+	gs42.current_age = 2
+	var evo_a2 := gs42.get_building_evolutions("forager_camp")
+	var evo_a2_unlocked := (not evo_a2.is_empty()) and bool(evo_a2[0]["unlocked"])
+	_assert(evo_a1_locked and evo_a2_unlocked,
+		"get_building_evolutions('forager_camp') gates River Farmstead as Age 2 locked in Age 1 and unlocked in Age 2!")
+
+	gs42.current_age = 1
+	var hud42 := MainHUD.new()
+	hud42._build_ui()
+	hud42.bind(gs42, null)
+	hud42.armed_card_index = -1
+	for hi42 in range(gs42.deck.hand.size()):
+		if gs42.deck.hand[hi42] == "forager_camp":
+			hud42.armed_card_index = hi42
+			break
+	if hud42.armed_card_index < 0:
+		gs42.deck.hand.insert(0, "forager_camp")
+		hud42.armed_card_index = 0
+	# Place a Rich Flint Vein (incompatible with Forager Camp) on a buildable plains tile to verify live CAUTION banner!
+	var flint_c := Vector2i(999, 999)
+	for c42 in gs42.hex_map.tiles:
+		var t42: Dictionary = gs42.hex_map.tiles[c42]
+		if String(t42["biome"]) == "plains" and String(t42["building_id"]).is_empty():
+			t42["feature"] = "flint_deposit"
+			flint_c = c42
+			break
+	hud42.hovered_hex = flint_c
+	hud42._refresh_onboarding_strip()
+	var no_overlap42 := hud42.onboarding_strip.visible and hud42.hint_panel.visible and hud42.hint_panel.offset_top >= hud42.onboarding_strip.offset_bottom
+	var caution_ok42 := "DESTROYS" in hud42.hint_lbl.text and "Flint" in hud42.hint_lbl.text
+	# Complete all 3 First Dawn steps -> onboarding_strip should auto-hide and hint_panel snaps back up!
+	gs42.play_card(hud42.armed_card_index, flint_c)
+	gs42.turn_number = 2
+	hud42._refresh_onboarding_strip()
+	var autohide_ok42 := not hud42.onboarding_strip.visible
+	_assert(no_overlap42 and caution_ok42 and autohide_ok42,
+		"FTUE polish verified: Armed banner stacks cleanly below First Dawn strip, warns on incompatible resource destruction, and First Dawn auto-hides on completion!")
+	hud42.free()
+	if FileAccess.file_exists("user://test_iter42_save.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter42_save.json"))
+
 	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD, GenomeUI, SettingsModal, CodexModal & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script
 	var hud_script := load("res://src/ui/main_hud.gd") as Script

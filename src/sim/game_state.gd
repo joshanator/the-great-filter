@@ -3556,11 +3556,12 @@ func get_building_evolutions(building_id: String) -> Array[Dictionary]:
 		var matches := (ev_raw is String and String(ev_raw) == building_id) or (ev_raw is Array and building_id in (ev_raw as Array))
 		if matches:
 			var req_tech := String(c.get("requires_tech", ""))
-			var unlocked: bool = req_tech.is_empty() or tech_tree.is_discovered(req_tech)
+			var ev_age := int(c.get("age", 1))
+			var unlocked: bool = (ev_age <= current_age) and (req_tech.is_empty() or tech_tree.is_discovered(req_tech))
 			out.append({
 				"id": String(c.get("id", "")),
 				"name": String(c.get("name", "")),
-				"age": int(c.get("age", 1)),
+				"age": ev_age,
 				"unlocked": unlocked,
 			})
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:

@@ -1962,18 +1962,47 @@ func _refresh_hand() -> void:
 		_refresh_deck_modal()
 
 	# Only show the floating hint pill when a card is actively armed (keeps map clean when idle!)
-	if hint_panel != null:
-		if armed_card_index >= 0 and armed_card_index < state.deck.hand.size() and not state.in_shop_phase:
-			var ac := state.data.get_card(state.deck.hand[armed_card_index])
-			var b_list: Array[String] = []
-			for b in ac.get("biomes", []):
-				b_list.append(String(b).capitalize())
-			var b_str := "Any Land" if b_list.is_empty() else ", ".join(b_list)
-			hint_lbl.text = "ARMED: %s  ·  Biomes: %s  ·  Click glowing hex to Build (ESC to cancel)" % [String(ac["name"]), b_str]
-			hint_panel.visible = true
-		else:
-			hint_panel.visible = false
+	_sync_hint_panel_layout()
 	_refresh_hover_tooltip()
+
+
+func _sync_hint_panel_layout() -> void:
+	if hint_panel == null or state == null:
+		return
+	if armed_card_index >= 0 and armed_card_index < state.deck.hand.size() and not state.in_shop_phase:
+		var ac := state.data.get_card(state.deck.hand[armed_card_index])
+		var ac_id := String(ac.get("id", ""))
+		var b_list: Array[String] = []
+		for b in ac.get("biomes", []):
+			b_list.append(String(b).capitalize())
+		var b_str := "Any Land" if b_list.is_empty() else ", ".join(b_list)
+		var warn_destroy := ""
+		if String(ac.get("type", "")) == "STRUCTURE" and state.hex_map.has_tile(hovered_hex):
+			var ht := state.hex_map.get_tile(hovered_hex)
+			var hfid := String(ht.get("feature", ""))
+			if not hfid.is_empty() and not HexMap.is_dangerous_feature(hfid):
+				if not HexMap.is_building_compatible_with_feature(hfid, ac_id):
+					var chk := state.can_play_card(armed_card_index, hovered_hex)
+					if bool(chk.get("ok", false)):
+						var hfi := HexMap.get_feature_info(hfid)
+						warn_destroy = "⚠ CAUTION: Building %s here DESTROYS %s (%s)!" % [
+							String(ac["name"]), String(hfi.get("name", hfid)), String(hfi.get("short_tag", ""))
+						]
+		if not warn_destroy.is_empty():
+			hint_lbl.text = warn_destroy
+			hint_lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.62))
+			hint_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.24, 0.12, 0.05, 0.96), Color(1.0, 0.56, 0.16, 0.96), 14))
+		else:
+			hint_lbl.text = "ARMED: %s  ·  Biomes: %s  ·  Click glowing hex to Build (ESC to cancel)" % [String(ac["name"]), b_str]
+			hint_lbl.add_theme_color_override("font_color", Color(0.98, 0.92, 0.74))
+			hint_panel.add_theme_stylebox_override("panel", ThemeFactory.stone_panel(Color(0.08, 0.10, 0.14, 0.94), Color(0.95, 0.78, 0.36, 0.92), 14))
+		var top_y := 90.0 if (onboarding_strip != null and onboarding_strip.visible) else 50.0
+		hint_panel.offset_top = top_y
+		hint_panel.offset_bottom = top_y + 32.0
+		hint_panel.z_index = 44
+		hint_panel.visible = true
+	else:
+		hint_panel.visible = false
 
 
 func _on_hand_card_hovered(idx: int, is_hovered: bool) -> void:
@@ -2065,6 +2094,7 @@ func _layout_hand_cards(hovered_idx: int = -1, animate: bool = false) -> void:
 
 func _on_hex_hovered(coord: Vector2i) -> void:
 	hovered_hex = coord
+	_sync_hint_panel_layout()
 	_refresh_hover_tooltip()
 
 
@@ -3662,14 +3692,15 @@ func _refresh_onboarding_strip() -> void:
 	if onboarding_strip == null or onboarding_steps_box == null or state == null:
 		return
 	var is_first_run := state.save != null and state.save.total_runs == 0
-	var should_show := is_first_run and state.run_active and state.current_age == 1 and state.turn_number <= 3 and (not state.in_shop_phase) and (not state.awaiting_reformation) and (not _onboarding_dismissed)
-	onboarding_strip.visible = should_show
-	if not should_show:
-		return
-
 	var built_ok := state.hex_map.get_built_tiles().size() >= 1
 	var staffed_ok := (state.population.get_assigned_normals(state.hex_map) + state.population.get_assigned_specialists(state.hex_map)) >= 1
 	var turn_ok := state.turn_number >= 2
+	var all_done := built_ok and staffed_ok and turn_ok
+	var should_show := is_first_run and (not all_done) and state.run_active and state.current_age == 1 and state.turn_number <= 3 and (not state.in_shop_phase) and (not state.awaiting_reformation) and (not _onboarding_dismissed)
+	onboarding_strip.visible = should_show
+	_sync_hint_panel_layout()
+	if not should_show:
+		return
 
 	for ch in onboarding_steps_box.get_children():
 		ch.queue_free()
@@ -3680,8 +3711,8 @@ func _refresh_onboarding_strip() -> void:
 	onboarding_steps_box.add_child(hdr)
 
 	var steps := [
-		{"done": built_ok, "active": not built_ok, "txt": "1. Build Card on Hex", "tip": "Click a Structure card in your Hand (e.g. Forager Camp) and click a glowing green hex to build it."},
-		{"done": staffed_ok, "active": built_ok and not staffed_ok, "txt": "2. Staff Worker (▶)", "tip": "Click the ▶ arrow above your built structure (or the Auto-Staff button in the top bar) to put humans to work!"},
+		{"done": built_ok, "active": not built_ok, "txt": "1. Build Card on Hex", "tip": "Click a Structure card in your Hand (e.g. Forager Camp) and click a glowing green hex to build it. Avoid amber hexes that destroy incompatible resources!"},
+		{"done": staffed_ok, "active": built_ok and not staffed_ok, "txt": "2. Staff Worker (▶ / F)", "tip": "Click the ▶ arrow above your built structure (or press F / Auto-Staff in the top bar) to put humans to work!"},
 		{"done": turn_ok, "active": built_ok and staffed_ok and not turn_ok, "txt": "3. Watch Horizon & End Turn", "tip": "Check approaching threats in the Extinction Horizon (top-right), then press END TURN (Space) to harvest & advance!"},
 	]
 	for st in steps:
@@ -4389,8 +4420,11 @@ func _build_ui() -> void:
 	og_close.add_theme_font_size_override("font_size", 10)
 	ThemeFactory.apply_button_style(og_close, "ghost")
 	og_close.pressed.connect(func():
+		if sfx != null:
+			sfx.play("click", 0.03)
 		_onboarding_dismissed = true
 		onboarding_strip.visible = false
+		_sync_hint_panel_layout()
 	)
 	og_row.add_child(og_close)
 

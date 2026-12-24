@@ -923,8 +923,16 @@ func _refresh_tile_highlights() -> void:
 					col = Color(0.98, 0.72, 0.28) # Amber-Gold = Overbuild Outdated Structure (-25% salvage)!
 					strength = 0.95 if coord == hovered_hex else 0.60
 				else:
-					col = Color(0.42, 1.0, 0.78) # Luminous Mint = Safe Build!
-					strength = 0.95 if coord == hovered_hex else 0.62
+					if not fid.is_empty() and not is_danger:
+						if HexMap.is_building_compatible_with_feature(fid, String(preview_card.get("id", ""))):
+							col = Color(0.22, 1.0, 0.54) # Vivid Bountiful Emerald = Harnesses Tile Resource!
+							strength = 0.96 if coord == hovered_hex else 0.78
+						else:
+							col = Color(0.98, 0.52, 0.14) # Caution Amber-Orange = Destroys Incompatible Resource!
+							strength = 0.96 if coord == hovered_hex else 0.68
+					else:
+						col = Color(0.42, 1.0, 0.78) # Luminous Mint = Safe Build!
+						strength = 0.95 if coord == hovered_hex else 0.62
 			elif coord == hovered_hex:
 				col = Color(0.95, 0.28, 0.25)
 				strength = 0.65
