@@ -44,6 +44,7 @@ static func score_and_commit_run(
 	tech_score += state.tech_tree.eureka_count * 30
 
 	var threat_score := state.horizon.crises_survived * 150 + state.horizon.filters_averted * 400
+	state.population._update_peak()
 	var peak_pop: int = max(2, state.population.peak_population_actual)
 	var pop_score := int(round(100.0 * (log(float(peak_pop)) / log(10.0))))
 	var victory_score := 2500 if is_victory else 0

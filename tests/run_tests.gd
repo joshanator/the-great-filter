@@ -2739,6 +2739,25 @@ func _init() -> void:
 	if FileAccess.file_exists("user://test_iter29_save.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter29_save.json"))
 
+	# 7aw. Iteration 30 — RunScorer Live Peak Pop Sync & Top-Left Research Strip Turns-to-Discovery ETA!
+	var save_i30 := SaveManager.new("user://test_iter30_save.json")
+	save_i30.reset_all()
+	var gs_i30 := GameState.new(data, save_i30, steam, 303030)
+	gs_i30.start_new_run("east_african_rift", 0)
+	gs_i30.debug_jump_to_age(12)
+	gs_i30.population.normal_total = 24
+	var sum30 := RunScorer.score_and_commit_run(gs_i30, {"id": "test_end", "name": "Test End", "archive_ep": 0}, save_i30, steam, true)
+	var expected_min_pop: int = 24 * gs_i30.population.cohort_scale
+	_assert(int(sum30["peak_pop"]) >= expected_min_pop,
+		"RunScorer refreshes live peak_population_actual before scoring (peak_pop=%s >= %s)!" % [PopulationManager.format_pop(int(sum30["peak_pop"])), PopulationManager.format_pop(expected_min_pop)])
+	var eta0 := MainHUD.format_research_eta(0.0, 10.0, 0)
+	var eta1 := MainHUD.format_research_eta(7.0, 10.0, 4)
+	var eta3 := MainHUD.format_research_eta(2.0, 10.0, 3)
+	_assert(eta0 == "" and eta1 == "1t!" and eta3 == "3t",
+		"MainHUD.format_research_eta() computes exact discovery ETAs (rate=0 -> '', 7/10 +4/t -> '1t!', 2/10 +3/t -> '3t')!")
+	if FileAccess.file_exists("user://test_iter30_save.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter30_save.json"))
+
 	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD, GenomeUI, SettingsModal, CodexModal & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script
 	var hud_script := load("res://src/ui/main_hud.gd") as Script

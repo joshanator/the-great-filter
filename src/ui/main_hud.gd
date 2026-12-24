@@ -1140,7 +1140,7 @@ func _refresh_research_strip(insight_per_turn: int) -> void:
 			))
 		else:
 			if kdone and not tdone:
-				klbl.text = "%d/%d · %d/%d!" % [k_cur, k_need, t_cur, t_need]
+				klbl.text = "✓ %d/%d · %d/%d Threat" % [k_cur, k_need, t_cur, t_need]
 			else:
 				klbl.text = "%d/%d" % [k_cur, k_need]
 			keystone_pill.tooltip_text = "Age %d Advancement Requirements:\n• Tier-2 Keystones: %d / %d %s\n• Extinction Threats Survived: %d / %d %s" % [
@@ -1168,17 +1168,45 @@ func _refresh_research_strip(insight_per_turn: int) -> void:
 
 	if tid.is_empty():
 		research_lbl.text = "All Age %d techs complete!" % state.current_age
+		research_lbl.add_theme_color_override("font_color", Color(0.62, 0.95, 0.76))
+		research_lbl.tooltip_text = "All currently researchable Age %d technologies are complete! Press T to inspect future Eras." % state.current_age
 		research_bar.max_value = 1.0
 		research_bar.value = 1.0
 		return
 	var t := state.data.get_tech(tid)
 	var cost := float(t.get("insight_cost", 10))
 	var prog := float(state.tech_tree.progress.get(tid, 0.0))
-	research_lbl.text = "%s  (%d/%d · +%d/t)" % [
-		String(t["name"]), int(floor(prog)), int(cost), insight_per_turn
+	var eta_str := format_research_eta(prog, cost, insight_per_turn)
+	var eta_suffix := (" · %s" % eta_str) if not eta_str.is_empty() else ""
+	research_lbl.text = "%s %d/%d%s" % [
+		String(t["name"]), int(floor(prog)), int(cost), eta_suffix
 	]
+	var ready_next := eta_str == "1t!"
+	research_lbl.add_theme_color_override("font_color", Color(0.56, 0.96, 1.0) if ready_next else Color(0.92, 0.94, 0.96))
+	var unlock_names: Array[String] = []
+	for ucid in t.get("unlocks_cards", []):
+		var uc := state.data.get_card(String(ucid))
+		unlock_names.append(String(uc.get("name", ucid)))
+	var ul_txt := ("\nUnlocks: %s" % ", ".join(unlock_names)) if not unlock_names.is_empty() else ""
+	var ks_tag := "  ◆ KEYSTONE" if bool(t.get("keystone", false)) else ""
+	var tip_txt := "ACTIVE RESEARCH: %s [Age %d · %s]%s\nProgress: %d / %d (+%d/turn%s)\n%s%s\n\nPress T or click Tech to switch research." % [
+		String(t["name"]), int(t.get("age", 1)), String(t.get("discipline", "")), ks_tag,
+		int(floor(prog)), int(cost), insight_per_turn,
+		(" · completes in %s" % eta_str) if not eta_str.is_empty() else " · build Insight structures or use Observe!",
+		String(t.get("description", "")), ul_txt
+	]
+	research_lbl.tooltip_text = tip_txt
+	research_bar.tooltip_text = tip_txt
 	research_bar.max_value = cost
 	research_bar.value = prog
+
+
+static func format_research_eta(prog: float, cost: float, rate: int) -> String:
+	if rate <= 0:
+		return ""
+	var rem := maxf(0.0, cost - prog)
+	var turns := maxi(1, int(ceil(rem / float(rate))))
+	return "1t!" if turns == 1 else "%dt" % turns
 
 
 func _format_tile_output_line(coord: Vector2i, proj: Dictionary) -> String:
@@ -3504,7 +3532,7 @@ func _on_run_ended(summary: Dictionary) -> void:
 		txt += doc_line
 		txt += "[i]%s[/i]\n\n" % String(summary["epitaph"])
 		var ts_n2 := int(summary["turns_survived"])
-		txt += "Survived [b]%d Turn%s[/b]  ·  Reached [b]Age %d[/b]  ·  Peak Pop: [b]%s[/b]  ·  Achievements: [b]%d[/b]\n\n" % [
+		txt += "Survived [b]%d Turn%s[/b]  ·  Reached [b]Age %d[/b]  ·  Peak Pop: [b]%s[/b]  ·  Techs: [b]%d[/b]\n\n" % [
 			ts_n2, "" if ts_n2 == 1 else "s", int(summary["age_reached"]), PopulationManager.format_pop(int(summary["peak_pop"])), int(summary["techs_discovered"])
 		]
 		txt += "Score: [b]%d[/b]  (Ages: %d | Techs: %d | Threats: %d | Pop: %d)\n" % [
@@ -3741,6 +3769,7 @@ func _build_ui() -> void:
 	research_lbl = Label.new()
 	research_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	research_lbl.clip_text = true
+	research_lbl.mouse_filter = Control.MOUSE_FILTER_PASS
 	research_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	ThemeFactory.apply_bold_font(research_lbl, 11)
 	research_lbl.add_theme_color_override("font_color", Color(0.80, 0.94, 1.0))
