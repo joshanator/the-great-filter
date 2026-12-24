@@ -3669,6 +3669,24 @@ func _init() -> void:
 		if FileAccess.file_exists("user://test_iter54_save.json" + suf54):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter54_save.json" + suf54))
 
+	# 7bv. Iteration 55 — 5 More Bespoke Painterly Era Card Artworks (78 Total!) & All-Cosmic Age 12 Relic Triplet!
+	var new_arts55: Array[String] = ["art_silk_caravan", "art_renaissance_botanical", "art_atomic_jetport", "art_interplanetary_oneill", "art_posthuman_vault"]
+	var miss_arts55: Array[String] = []
+	for ak55 in new_arts55:
+		if CardArt._get_card_texture(ak55) == null:
+			miss_arts55.append(ak55)
+	_assert(miss_arts55.is_empty(),
+		"All 5 new bespoke Era artworks load cleanly via CardArt._get_card_texture() (78 total artworks, missing: %s)!" % str(miss_arts55))
+
+	var r_silk := CardArt._resolve_curated_art_key(data.get_card("silk_caravan"))
+	var r_bot := CardArt._resolve_curated_art_key(data.get_card("botanical_gardens"))
+	var r_jet := CardArt._resolve_curated_art_key(data.get_card("global_airhub"))
+	var r_oneill := CardArt._resolve_curated_art_key(data.get_card("oneill_habitat"))
+	var r_vault := CardArt._resolve_curated_art_key(data.get_card("cosmic_seed_vault"))
+	var r_seed_rel := CardArt._resolve_curated_art_key(data.get_card("relic_seed_of_cosmos"))
+	_assert(r_silk == "art_silk_caravan" and r_bot == "art_renaissance_botanical" and r_jet == "art_atomic_jetport" and r_oneill == "art_interplanetary_oneill" and r_vault == "art_posthuman_vault" and r_seed_rel == "art_posthuman_vault",
+		"5 iconic Era cards & Age 12 Seed of a New Universe Relic route cleanly to their new bespoke paintings (%s | %s | %s | %s | %s)!" % [r_silk, r_bot, r_jet, r_oneill, r_vault])
+
 
 	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD, GenomeUI, SettingsModal, CodexModal & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script

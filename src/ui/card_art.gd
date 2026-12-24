@@ -88,6 +88,8 @@ static func _resolve_curated_art_key(card: Dictionary) -> String:
 			return "art_singularity_fusion"
 		if cid.contains("dyson") or cid.contains("crown_of_sol") or cid.contains("star") or cid.contains("kardashev"):
 			return "art_posthuman_dyson"
+		if cid.contains("seed_of_cosmos") or cid.contains("akashic"):
+			return "art_posthuman_vault"
 		if cid.contains("conduit") or cid.contains("omega") or cid.contains("transcend") or cid.contains("upload"):
 			return "art_posthuman_conduit"
 		if cid.contains("ai") or cid.contains("turing") or cid.contains("align") or cid.contains("neural"):
@@ -154,6 +156,8 @@ static func _resolve_curated_art_key(card: Dictionary) -> String:
 	if ctype == "POLICY":
 		if age <= 2:
 			return "supply_forage" if cid.contains("forage") or cid.contains("harvest") or cid.contains("barter") else "spark_of_curiosity"
+		if cid.contains("caravan") or cid.contains("silk") or cid.contains("atlas"):
+			return "art_silk_caravan"
 		if cid.contains("guild") or cid.contains("merchant"):
 			return "art_medieval_guildhall"
 		if cid.contains("caravel") or cid.contains("maritime") or cid.contains("ocean") or cid.contains("voyage"):
@@ -177,16 +181,24 @@ static func _resolve_curated_art_key(card: Dictionary) -> String:
 		return "art_classical_lighthouse"
 	if cid.contains("guildhall") or cid.contains("guild") or cid.contains("clocktower"):
 		return "art_medieval_guildhall"
+	if cid.contains("botanical") or cid.contains("arboretum"):
+		return "art_renaissance_botanical"
 	if cid.contains("shipyard") or cid.contains("oceanic"):
 		return "art_renaissance_caravel"
 	if cid.contains("turbine") or cid.contains("telegraph") or cid.contains("broadcast") or cid.contains("dynamo"):
 		return "art_industrial_dynamo"
+	if cid.contains("airhub") or cid.contains("airport") or cid.contains("jet"):
+		return "art_atomic_jetport"
 	if cid.contains("silicon_fab") or cid.contains("robotic_mega") or cid.contains("semiconductor"):
 		return "art_atomic_cleanroom"
+	if cid.contains("oneill") or cid.contains("habitat_cyl"):
+		return "art_interplanetary_oneill"
 	if cid.contains("venus_aerostat") or cid.contains("aerostat"):
 		return "art_interplanetary_venus"
 	if cid.contains("penrose") or cid.contains("zero_point") or cid.contains("kugelblitz"):
 		return "art_posthuman_penrose"
+	if cid.contains("seed_vault") or cid.contains("akashic") or cid.contains("multiverse"):
+		return "art_posthuman_vault"
 	if cid.contains("nanofab") or cid.contains("synth_biosphere") or cid.contains("connectome") or cid.contains("molecular"):
 		return "art_singularity_nanofab"
 	if cid.contains("matrioshka"):
