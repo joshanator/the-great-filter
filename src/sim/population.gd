@@ -40,6 +40,7 @@ var geniuses: Array = [] # Array of {id: String, name: String, discipline: Strin
 var cohort_scale: int = 1 # 1 in Age 1, 10 in Age 2, etc.
 var peak_population_actual: int = 2
 var pop_bank: float = 0.0 # Accumulates net Pop/turn (Births - Mortality): >= +1.0 spawns human, <= -1.0 kills human!
+var genius_spark: float = 0.0 # 0..100 deterministic Scholarly Emergence gauge so Geniuses still arise at Housing Cap!
 var specialist_downgrades_this_run: int = 0
 var _genius_counter: int = 0
 
@@ -61,6 +62,7 @@ func reset(starting_normals: int = 2) -> void:
 	cohort_scale = 1
 	peak_population_actual = starting_normals
 	pop_bank = 0.0
+	genius_spark = 0.0
 	specialist_downgrades_this_run = 0
 	_genius_counter = 0
 
@@ -301,7 +303,17 @@ func get_food_upkeep(food_upkeep_mult: float) -> int:
 
 
 func get_housing_cap(hex_map: HexMap, current_age: int = 1) -> int:
-	var cap := 5 # Natural valley base capacity
+	var cap := 5 # Natural valley base capacity (Ages 1-2)
+	if current_age >= 11:
+		cap = 24
+	elif current_age >= 9:
+		cap = 16
+	elif current_age >= 7:
+		cap = 12
+	elif current_age >= 5:
+		cap = 9
+	elif current_age >= 3:
+		cap = 7
 	for c in hex_map.tiles:
 		var t: Dictionary = hex_map.tiles[c]
 		var bid := String(t["building_id"])
@@ -568,7 +580,16 @@ func project_demographics(
 	}
 
 
-func process_demographics(demo: Dictionary, hex_map: HexMap, dependent_reduction: float, genius_bonus: float, current_age: int = 1) -> Dictionary:
+func get_genius_spark_rate(genius_bonus: float, current_age: int = 1) -> float:
+	# Generational & institutional Genius emergence per turn (0..100 scale):
+	# ensures thriving empires at Housing Cap still produce Luminaries for Breakthrough Walls!
+	var base_era := 6.0 + float(maxi(0, current_age - 1)) * 1.5
+	var spec_boost := minf(18.0, float(specialist_total) * 3.0)
+	var bonus_boost := maxf(0.0, genius_bonus) * 44.0
+	return clampf(base_era + spec_boost + bonus_boost, 6.0, 50.0)
+
+
+func process_demographics(demo: Dictionary, hex_map: HexMap, dependent_reduction: float, genius_bonus: float, current_age: int = 1, can_emerge_genius: bool = true, preferred_discipline: String = "") -> Dictionary:
 	var result := {"born_normal": 0, "born_dependent": 0, "born_dependent_reasons": [] as Array[String], "born_genius": {}, "died_mortality": 0}
 	var cap := get_housing_cap(hex_map, current_age)
 	pop_bank += float(demo.get("net", 0.0))
@@ -585,10 +606,20 @@ func process_demographics(demo: Dictionary, hex_map: HexMap, dependent_reduction
 			normal_total += 1
 			result["born_normal"] = int(result["born_normal"]) + 1
 
-		# Check Named Genius spark!
+		# Check Named Genius spark on birth!
 		var g_chance := clampf(0.18 + genius_bonus, 0.05, 0.85)
 		if geniuses.size() < 3 and rng.randf() < g_chance:
-			result["born_genius"] = spawn_genius("", current_age)
+			var pref := preferred_discipline if (not preferred_discipline.is_empty() and rng.randf() < 0.55) else ""
+			result["born_genius"] = spawn_genius(pref, current_age)
+			genius_spark = 0.0
+
+	# Deterministic Generational / Scholarly Genius Emergence (works EVEN at full Housing Cap!)
+	if (result["born_genius"] as Dictionary).is_empty() and can_emerge_genius and not is_extinct() and geniuses.size() < 3:
+		genius_spark += get_genius_spark_rate(genius_bonus, current_age)
+		if genius_spark >= 100.0:
+			genius_spark -= 100.0
+			var pref := preferred_discipline if (not preferred_discipline.is_empty() and rng.randf() < 0.65) else ""
+			result["born_genius"] = spawn_genius(pref, current_age)
 
 	# Negative accumulation -> Mortality deaths!
 	while pop_bank <= -1.0 and not is_extinct():

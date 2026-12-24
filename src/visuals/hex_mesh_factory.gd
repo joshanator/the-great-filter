@@ -279,7 +279,10 @@ static func create_building_mesh(mesh_type: String, level: int, staffed: bool) -
 				var a := float(i) * (TAU / 7.0)
 				root.add_child(_box(Vector3(0.12, 0.09, 0.12), stone, Vector3(cos(a) * 0.26, 0.045, sin(a) * 0.26)))
 			root.add_child(_box(Vector3(0.28, 0.06, 0.08), dark_wood, Vector3(0.0, 0.04, 0.0)))
-			root.add_child(_cone(0.18, 0.38 + 0.10 * float(level - 1), fire_mat, Vector3(0.0, 0.20, 0.0)))
+			var flame := _cone(0.18, 0.38 + 0.10 * float(level - 1), fire_mat, Vector3(0.0, 0.20, 0.0))
+			if staffed:
+				flame.name = "AnimFlame"
+			root.add_child(flame)
 			if staffed:
 				var light := OmniLight3D.new()
 				light.light_color = Color(1.0, 0.58, 0.22)
@@ -467,6 +470,8 @@ static func create_building_mesh(mesh_type: String, level: int, staffed: bool) -
 			torus.mesh = tm
 			torus.material_override = plasma
 			torus.position = Vector3(0.0, 0.30, 0.0)
+			if staffed:
+				torus.name = "AnimSpinY"
 			root.add_child(torus)
 			root.add_child(_cyl(0.10, 0.54, pearl, Vector3(0.0, 0.27, 0.0)))
 		"scrubber":
@@ -499,7 +504,7 @@ static func create_building_mesh(mesh_type: String, level: int, staffed: bool) -
 				root.add_child(_box(Vector3(0.36, 0.05, 0.08), mint, Vector3(0.0, hy, 0.0)))
 		# ── Age 6: Post-Human Transcendence Megaprojects! ────────────────────
 		"dyson":
-			var sun_gold := _emissive_mat(Color(1.0, 0.82, 0.24), 2.4)
+			var sun_gold := _emissive_mat(Color(1.0, 0.78, 0.22), 1.45)
 			var dark := _flat_mat(Color(0.16, 0.18, 0.24), 0.25, 0.80)
 			root.add_child(_cyl(0.46, 0.12, dark, Vector3(0.0, 0.06, 0.0)))
 			root.add_child(_cyl(0.12, 0.95, dark, Vector3(0.0, 0.52, 0.0)))
@@ -515,12 +520,17 @@ static func create_building_mesh(mesh_type: String, level: int, staffed: bool) -
 			orb.mesh = sp
 			orb.material_override = sun_gold
 			orb.position = Vector3(0.0, 1.06, 0.0)
+			orb.name = "AnimBob"
 			root.add_child(orb)
 		"matrioshka":
-			var cyan_core := _emissive_mat(Color(0.28, 0.94, 1.0), 2.4)
-			var gold_ring := _emissive_mat(Color(1.0, 0.80, 0.28), 1.8)
+			var cyan_core := _emissive_mat(Color(0.24, 0.86, 1.0), 1.45)
+			var gold_ring := _emissive_mat(Color(0.98, 0.74, 0.22), 1.25)
 			var base_m := _flat_mat(Color(0.14, 0.18, 0.28), 0.25, 0.80)
 			root.add_child(_cyl(0.44, 0.12, base_m, Vector3(0.0, 0.06, 0.0)))
+			var gyro := Node3D.new()
+			gyro.position = Vector3(0.0, 0.62, 0.0)
+			gyro.name = "AnimSpinY"
+			root.add_child(gyro)
 			for r_idx in range(2):
 				var t_mi := MeshInstance3D.new()
 				var tm := TorusMesh.new()
@@ -528,9 +538,8 @@ static func create_building_mesh(mesh_type: String, level: int, staffed: bool) -
 				tm.outer_radius = 0.36 - float(r_idx) * 0.09
 				t_mi.mesh = tm
 				t_mi.material_override = gold_ring if r_idx == 0 else cyan_core
-				t_mi.position = Vector3(0.0, 0.62, 0.0)
 				t_mi.rotation_degrees = Vector3(45.0 if r_idx == 0 else -45.0, float(r_idx) * 60.0, 28.0)
-				root.add_child(t_mi)
+				gyro.add_child(t_mi)
 			var core_s := MeshInstance3D.new()
 			var sp := SphereMesh.new()
 			sp.radius = 0.14
@@ -538,9 +547,10 @@ static func create_building_mesh(mesh_type: String, level: int, staffed: bool) -
 			core_s.mesh = sp
 			core_s.material_override = cyan_core
 			core_s.position = Vector3(0.0, 0.62, 0.0)
+			core_s.name = "AnimBob"
 			root.add_child(core_s)
 		"conduit":
-			var portal := _emissive_mat(Color(0.86, 0.36, 1.0), 2.8)
+			var portal := _emissive_mat(Color(0.82, 0.34, 1.0), 1.65)
 			var pylon := _flat_mat(Color(0.14, 0.14, 0.20), 0.22, 0.85)
 			root.add_child(_cyl(0.48, 0.12, pylon, Vector3(0.0, 0.06, 0.0)))
 			root.add_child(_box(Vector3(0.14, 1.08, 0.18), pylon, Vector3(-0.34, 0.56, 0.0)))
@@ -554,6 +564,7 @@ static func create_building_mesh(mesh_type: String, level: int, staffed: bool) -
 			gate.material_override = portal
 			gate.position = Vector3(0.0, 0.62, 0.0)
 			gate.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+			gate.name = "AnimSpinZ"
 			root.add_child(gate)
 		"ziggurat":
 			var mudbrick := _flat_mat(Color(0.76, 0.56, 0.34) * dim_factor, 0.86)
@@ -574,6 +585,8 @@ static func create_building_mesh(mesh_type: String, level: int, staffed: bool) -
 			var hub := Node3D.new()
 			hub.position = Vector3(0.0, 0.56, 0.25)
 			hub.rotation_degrees = Vector3(0.0, 0.0, 22.0)
+			if staffed:
+				hub.name = "AnimSpinZ"
 			hub.add_child(_box(Vector3(0.07, 0.68, 0.04), wood, Vector3.ZERO))
 			hub.add_child(_box(Vector3(0.68, 0.07, 0.04), wood, Vector3.ZERO))
 			hub.add_child(_box(Vector3(0.14, 0.26, 0.02), sail, Vector3(0.06, 0.20, 0.02)))
@@ -764,80 +777,99 @@ void fragment() {
 	atmo.material_override = amat
 	root.add_child(atmo)
 
-	# 3. Deep-space starfield backdrop (220 stars distributed on a cosmic sphere)
+	# 3. Deep-space starfield backdrop (single-draw-call MultiMesh of 240 tinted stars!)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20260912
-	var star_white := _emissive_mat(Color(0.92, 0.96, 1.0), 1.8)
-	var star_blue := _emissive_mat(Color(0.58, 0.82, 1.0), 1.7)
-	var star_gold := _emissive_mat(Color(1.0, 0.88, 0.62), 1.6)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.instance_count = 240
 	var tiny_box := BoxMesh.new()
-	tiny_box.size = Vector3(0.16, 0.16, 0.16)
-	for i in range(220):
+	tiny_box.size = Vector3(0.15, 0.15, 0.15)
+	mm.mesh = tiny_box
+	var star_mat := StandardMaterial3D.new()
+	star_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	star_mat.vertex_color_use_as_albedo = true
+	for i in range(240):
 		var u := rng.randf_range(-1.0, 1.0)
 		var theta := rng.randf_range(0.0, TAU)
 		var r_xy := sqrt(maxf(0.0, 1.0 - u * u))
 		var dir := Vector3(r_xy * cos(theta), u, r_xy * sin(theta))
-		var dist := rng.randf_range(44.0, 72.0)
-		var smi := MeshInstance3D.new()
-		smi.mesh = tiny_box
-		smi.material_override = star_white if (i % 3 == 0) else (star_blue if (i % 3 == 1) else star_gold)
-		smi.position = dir * dist
-		smi.scale = Vector3.ONE * rng.randf_range(0.55, 1.65)
-		root.add_child(smi)
+		var dist := rng.randf_range(44.0, 74.0)
+		var s := rng.randf_range(0.55, 1.55)
+		var xform := Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * s), dir * dist)
+		mm.set_instance_transform(i, xform)
+		var col := Color(0.92, 0.96, 1.0) if (i % 3 == 0) else (Color(0.56, 0.80, 1.0) if (i % 3 == 1) else Color(1.0, 0.86, 0.56))
+		mm.set_instance_color(i, col)
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.material_override = star_mat
+	root.add_child(mmi)
 
 	return root
 
 
 static func create_globe_orbital_ring(globe_radius: float = 5.4, is_dyson: bool = false) -> Node3D:
-	# Age 11 Interplanetary: sleek silver-cyan Geostationary Orbital Ring around 3D Planet Earth!
-	# Age 12 Post-Human: radiant Multi-Ring Golden-and-Cyan Dyson Swarm Halo encircling Planet Earth!
+	# Age 11 Interplanetary: sleek titanium-and-cyan Geostationary Orbital Ring around 3D Planet Earth!
+	# Age 12 Post-Human: rich metallic Gold, Sapphire-Cyan, and Amethyst Dyson Swarm Halos (zero white blowout!).
 	var root := Node3D.new()
-	var hull := _flat_mat(Color(0.22, 0.26, 0.34), 0.25, 0.85)
-	var cyan_glow := _emissive_mat(Color(0.24, 0.88, 1.0), 1.25)
-	var gold_glow := _emissive_mat(Color(1.0, 0.78, 0.22), 1.15)
-	var violet_glow := _emissive_mat(Color(0.78, 0.36, 1.0), 1.20)
+	var hull := _flat_mat(Color(0.18, 0.22, 0.30), 0.24, 0.88)
+	var gold_metal := _flat_mat(Color(0.92, 0.68, 0.18), 0.22, 0.86)
+	gold_metal.emission_enabled = true
+	gold_metal.emission = Color(0.88, 0.58, 0.10)
+	gold_metal.emission_energy_multiplier = 0.52
+
+	var cyan_glow := _flat_mat(Color(0.12, 0.68, 0.92), 0.20, 0.60)
+	cyan_glow.emission_enabled = true
+	cyan_glow.emission = Color(0.16, 0.76, 0.98)
+	cyan_glow.emission_energy_multiplier = 0.62
+
+	var violet_glow := _flat_mat(Color(0.54, 0.22, 0.88), 0.22, 0.55)
+	violet_glow.emission_enabled = true
+	violet_glow.emission = Color(0.62, 0.26, 0.96)
+	violet_glow.emission_energy_multiplier = 0.65
 
 	var r1 := globe_radius + 1.38
 	var eq_ring := MeshInstance3D.new()
 	var tm1 := TorusMesh.new()
-	tm1.inner_radius = r1 - 0.10
-	tm1.outer_radius = r1 + 0.10
-	tm1.rings = 48
+	tm1.inner_radius = r1 - 0.085
+	tm1.outer_radius = r1 + 0.085
+	tm1.rings = 56
 	tm1.ring_segments = 10
 	eq_ring.mesh = tm1
-	eq_ring.material_override = gold_glow if is_dyson else hull
+	eq_ring.material_override = gold_metal if is_dyson else hull
 	eq_ring.rotation_degrees = Vector3(8.0, 0.0, 12.0)
 	root.add_child(eq_ring)
 
 	var eq_trim := MeshInstance3D.new()
 	var tm1b := TorusMesh.new()
-	tm1b.inner_radius = r1 - 0.14
-	tm1b.outer_radius = r1 - 0.06
-	tm1b.rings = 48
+	tm1b.inner_radius = r1 - 0.13
+	tm1b.outer_radius = r1 - 0.075
+	tm1b.rings = 56
 	tm1b.ring_segments = 8
 	eq_trim.mesh = tm1b
 	eq_trim.material_override = cyan_glow
 	eq_trim.rotation_degrees = Vector3(8.0, 0.0, 12.0)
 	root.add_child(eq_trim)
 
-	var node_cnt := 16 if is_dyson else 8
+	var node_cnt := 14 if is_dyson else 8
 	for i in range(node_cnt):
 		var a := float(i) * (TAU / float(node_cnt))
 		var p := Vector3(cos(a) * r1, 0.0, sin(a) * r1)
-		var st_box := _box(Vector3(0.42, 0.16, 0.28) if is_dyson else Vector3(0.32, 0.14, 0.22), gold_glow if (is_dyson and i % 2 == 0) else hull, p)
+		var st_box := _box(Vector3(0.40, 0.14, 0.24) if is_dyson else Vector3(0.30, 0.12, 0.20), gold_metal if (is_dyson and i % 2 == 0) else hull, p)
 		st_box.rotation = Vector3(0.0, -a, 0.0)
 		eq_ring.add_child(st_box)
-		var beacon := _box(Vector3(0.14, 0.24, 0.14), cyan_glow if (i % 2 == 0) else gold_glow, p + Vector3(0.0, 0.14, 0.0))
+		var beacon := _box(Vector3(0.11, 0.20, 0.11), cyan_glow if (i % 2 == 0) else gold_metal, p + Vector3(0.0, 0.12, 0.0))
 		eq_ring.add_child(beacon)
 
 	if is_dyson:
-		# Second inclined Cyan Matrioshka Compute Ring
-		var r2 := globe_radius + 1.82
+		# Second inclined Sapphire-Cyan Matrioshka Compute Ring
+		var r2 := globe_radius + 1.84
 		var ring2 := MeshInstance3D.new()
 		var tm2 := TorusMesh.new()
-		tm2.inner_radius = r2 - 0.07
-		tm2.outer_radius = r2 + 0.07
-		tm2.rings = 48
+		tm2.inner_radius = r2 - 0.055
+		tm2.outer_radius = r2 + 0.055
+		tm2.rings = 56
 		tm2.ring_segments = 8
 		ring2.mesh = tm2
 		ring2.material_override = cyan_glow
@@ -845,17 +877,17 @@ static func create_globe_orbital_ring(globe_radius: float = 5.4, is_dyson: bool 
 		root.add_child(ring2)
 		for j in range(12):
 			var aj := float(j) * (TAU / 12.0)
-			var wing := _box(Vector3(0.46, 0.06, 0.22), gold_glow, Vector3(cos(aj) * r2, 0.0, sin(aj) * r2))
+			var wing := _box(Vector3(0.42, 0.05, 0.20), gold_metal, Vector3(cos(aj) * r2, 0.0, sin(aj) * r2))
 			wing.rotation = Vector3(0.25, -aj, 0.0)
 			ring2.add_child(wing)
 
-		# Third counter-inclined Transcendence Violet-Gold Halo
-		var r3 := globe_radius + 2.18
+		# Third counter-inclined Transcendence Amethyst Halo
+		var r3 := globe_radius + 2.20
 		var ring3 := MeshInstance3D.new()
 		var tm3 := TorusMesh.new()
-		tm3.inner_radius = r3 - 0.055
-		tm3.outer_radius = r3 + 0.055
-		tm3.rings = 48
+		tm3.inner_radius = r3 - 0.045
+		tm3.outer_radius = r3 + 0.045
+		tm3.rings = 56
 		tm3.ring_segments = 8
 		ring3.mesh = tm3
 		ring3.material_override = violet_glow
@@ -863,6 +895,69 @@ static func create_globe_orbital_ring(globe_radius: float = 5.4, is_dyson: bool 
 		root.add_child(ring3)
 
 	return root
+
+
+static func create_synergy_arc_mesh(p_start: Vector3, p_end: Vector3, up_vec: Vector3 = Vector3.UP) -> Node3D:
+	# Glowing golden quadratic Bezier energy arc connecting synergistic neighboring hexes during placement preview!
+	var root := Node3D.new()
+	var mid := (p_start + p_end) * 0.5 + up_vec.normalized() * 0.72
+	var glow_mat := StandardMaterial3D.new()
+	glow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow_mat.albedo_color = Color(1.0, 0.88, 0.34, 0.92)
+	glow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+
+	var segs := 10
+	var prev_pt := p_start + up_vec.normalized() * 0.22
+	for i in range(1, segs + 1):
+		var t := float(i) / float(segs)
+		var omt := 1.0 - t
+		var pt := omt * omt * (p_start + up_vec.normalized() * 0.22) + 2.0 * omt * t * mid + t * t * (p_end + up_vec.normalized() * 0.22)
+		var seg_vec := pt - prev_pt
+		var seg_len := seg_vec.length()
+		if seg_len > 0.005:
+			var seg_mi := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(0.055, 0.055, seg_len + 0.02)
+			seg_mi.mesh = bm
+			seg_mi.material_override = glow_mat
+			seg_mi.position = (prev_pt + pt) * 0.5
+			var z_dir := seg_vec.normalized()
+			var ref_up := up_vec.normalized()
+			if absf(z_dir.dot(ref_up)) > 0.96:
+				ref_up = Vector3.RIGHT
+			var x_dir := ref_up.cross(z_dir).normalized()
+			var y_dir := z_dir.cross(x_dir).normalized()
+			seg_mi.basis = Basis(x_dir, y_dir, z_dir)
+			root.add_child(seg_mi)
+		prev_pt = pt
+
+	# Luminous anchor gems at both endpoints
+	var gem_mesh := SphereMesh.new()
+	gem_mesh.radius = 0.09
+	gem_mesh.height = 0.18
+	for ep in [p_start + up_vec.normalized() * 0.22, p_end + up_vec.normalized() * 0.22]:
+		var gm := MeshInstance3D.new()
+		gm.mesh = gem_mesh
+		gm.material_override = glow_mat
+		gm.position = ep
+		root.add_child(gm)
+	return root
+
+
+static func create_build_ripple_mesh(col: Color = Color(1.0, 0.86, 0.36)) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.58
+	tm.outer_radius = 0.72
+	tm.rings = 24
+	tm.ring_segments = 6
+	mi.mesh = tm
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(col.r, col.g, col.b, 0.85)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mi.material_override = mat
+	return mi
 
 
 static func create_orbital_dyson_ring(map_radius: int = 5) -> Node3D:

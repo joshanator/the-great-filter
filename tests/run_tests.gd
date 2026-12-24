@@ -825,14 +825,14 @@ func _init() -> void:
 	var ctx_a1 := gs_sc.get_projected_threat_context()
 	var bn_th := data.get_threat("genetic_bottleneck")
 	var rs_a1 := gs_sc.horizon.get_threshold_status(bn_th, ctx_a1)
-	_assert(String(rs_a1["summary"]) == "Pop 2 / 7",
+	_assert(String(rs_a1["summary"]) == "Pop 2 / 6",
 		"Age 1 Horizon population check displays 1x increments (%s)" % String(rs_a1["summary"]))
 	gs_sc.debug_jump_to_age(2)
 	_assert(gs_sc.population.cohort_scale == 10 and gs_sc.population.get_scaled_population() == 50 and gs_sc.population.get_scaled_housing_cap(gs_sc.hex_map, 2) == 50,
 		"Age 2 scales population & housing cap to 10x Clan increments (50 pop / 50 cap)")
 	var ctx_a2 := gs_sc.get_projected_threat_context()
 	var rs_a2 := gs_sc.horizon.get_threshold_status(bn_th, ctx_a2)
-	_assert(String(rs_a2["summary"]) == "Pop 50 / 70" and int(rs_a2["current"]) == 50 and int(rs_a2["target"]) == 70,
+	_assert(String(rs_a2["summary"]) == "Pop 50 / 60" and int(rs_a2["current"]) == 50 and int(rs_a2["target"]) == 60,
 		"Age 2 Horizon population check scales to 10x Clan increments (%s)" % String(rs_a2["summary"]))
 	gs_sc.resources["food"] = 20
 	gs_sc.end_turn()
@@ -1523,6 +1523,52 @@ func _init() -> void:
 	_assert(missing_art == 0, "ALL %d cards resolve to valid painted art assets (0 flat fallbacks / 0 blank circles!)" % data.cards.size())
 	if FileAccess.file_exists("user://test_soul_overhaul.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_soul_overhaul.json"))
+
+	# 7b. Iteration 1 Solo-Dev Polish: Genius Emergence at Housing Cap, Planetary Housing Scaling, Titles & Threat Hints
+	var save_i1 := SaveManager.new("user://test_iter1.json")
+	save_i1.reset_all()
+	var gs_i1 := GameState.new(data, save_i1, steam, 77112)
+	gs_i1.start_new_run("east_african_rift")
+	_assert(gs_i1.get_civilization_title() == "The First Tribe of the Rift Valley",
+		"East African Rift Valley produces natural Civilization Title (no 'of East' truncation!)")
+	gs_i1.start_new_run("mediterranean_cove")
+	_assert(gs_i1.get_civilization_title() == "The First Tribe of the Aegean",
+		"Aegean & Levant Cove produces natural Civilization Title ('the Aegean')")
+	# Verify deterministic Genius Emergence works EVEN at full Housing Cap!
+	gs_i1.debug_jump_to_age(10)
+	gs_i1.finish_shop_phase()
+	var cap_a10 := gs_i1.population.get_housing_cap(gs_i1.hex_map, 10)
+	_assert(cap_a10 >= 16, "Age 10 planetary housing cap scales cleanly to >= 16 (got %d)" % cap_a10)
+	gs_i1.population.normal_total = cap_a10
+	gs_i1.population.specialist_total = 4
+	gs_i1.population.geniuses.clear()
+	gs_i1.population.genius_spark = 92.0
+	gs_i1.resources["food"] = 120
+	var g_info := gs_i1.get_genius_emergence_info()
+	_assert(int(g_info["pct"]) == 92 and int(g_info["rate_pct"]) >= 20 and int(g_info["turns_est"]) == 1,
+		"Genius Emergence gauge reports live progress & ETA (%d%%, +%d%%/t, ~%dt)" % [int(g_info["pct"]), int(g_info["rate_pct"]), int(g_info["turns_est"])])
+	gs_i1.end_turn()
+	_assert(gs_i1.population.geniuses.size() >= 1,
+		"Scholarly Genius Emergence spawns a Named Genius EVEN when civilization is at full Housing Cap!")
+	# Verify genius_spark persists across save/load!
+	gs_i1.population.genius_spark = 47.5
+	gs_i1.save_active_run()
+	var gs_i1_rel := GameState.new(data, save_i1, steam, 77112)
+	_assert(gs_i1_rel.restore_active_run() and absf(gs_i1_rel.population.genius_spark - 47.5) < 0.01,
+		"Save/Load restores population.genius_spark cleanly!")
+	# Verify Apex Predator Surge hint matches its threshold (amount: 2)
+	var pred_t := data.get_threat("predator_surge")
+	_assert(int(pred_t.get("threshold", {}).get("amount", 0)) == 2 and String(pred_t.get("counter_hint", "")).contains("Def >= 2"),
+		"Apex Predator Surge counter_hint accurately matches threshold (Predator Def >= 2)")
+	# Verify 3D Synergy Arc & Build Ripple mesh factories construct valid nodes
+	var arc_n := HexMeshFactory.create_synergy_arc_mesh(Vector3.ZERO, Vector3(1.8, 0.0, 0.0))
+	var rip_n := HexMeshFactory.create_build_ripple_mesh()
+	_assert(arc_n != null and arc_n.get_child_count() >= 10 and rip_n != null,
+		"3D Synergy Energy Arc & Build Ripple VFX factories generate clean geometry")
+	arc_n.free()
+	rip_n.free()
+	if FileAccess.file_exists("user://test_iter1.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter1.json"))
 
 	# 8. Smoke-load scenes/main.tscn (verifies all 3D visual scripts, shaders & HUD compile cleanly!)
 	var packed := load("res://scenes/main.tscn")

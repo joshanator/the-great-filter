@@ -21,16 +21,24 @@ func _ready() -> void:
 		_players.append(p)
 
 	_streams["click"] = _synth_tone([520.0, 680.0], 0.055, 0.22, "sine")
+	_streams["hover"] = _synth_tone([420.0, 500.0], 0.032, 0.08, "sine")
 	_streams["card"] = _synth_tone([340.0, 440.0], 0.075, 0.18, "tri")
 	_streams["build"] = _synth_thud(150.0, 72.0, 0.14, 0.34)
 	_streams["buy"] = _synth_arpeggio([523.25, 659.25, 783.99], 0.055, 0.22)
 	_streams["harvest"] = _synth_arpeggio([440.0, 554.37], 0.06, 0.18)
 	_streams["discover"] = _synth_arpeggio([523.25, 659.25, 783.99, 1046.5], 0.075, 0.25)
 	_streams["eureka"] = _synth_arpeggio([587.33, 739.99, 880.0, 1174.66], 0.08, 0.28)
+	_streams["golden"] = _synth_arpeggio([392.0, 493.88, 587.33, 783.99, 987.77], 0.075, 0.26)
+	_streams["era"] = _synth_arpeggio([261.63, 329.63, 392.0, 523.25, 659.25], 0.11, 0.28)
 	_streams["milestone"] = _synth_arpeggio([493.88, 659.25, 987.77], 0.075, 0.24)
 	_streams["warn"] = _synth_tone([240.0, 210.0], 0.18, 0.24, "tri")
 	_streams["danger"] = _synth_tone([165.0, 130.0], 0.28, 0.30, "saw")
 	_streams["dna"] = _synth_arpeggio([392.0, 587.33, 783.99, 1174.66], 0.09, 0.22)
+
+
+func toggle_mute() -> bool:
+	muted = not muted
+	return muted
 
 
 func play(sfx_id: String, pitch_jitter: float = 0.04) -> void:

@@ -186,15 +186,24 @@ func _build_ui() -> void:
 	var main_title := Label.new()
 	main_title.text = "THE GREAT FILTER"
 	main_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ThemeFactory.apply_display_font(main_title, 48, Color(0.98, 0.90, 0.60))
+	ThemeFactory.apply_display_font(main_title, 48, Color(0.99, 0.91, 0.62))
+	main_title.add_theme_color_override("font_shadow_color", Color(0.01, 0.02, 0.05, 0.92))
+	main_title.add_theme_constant_override("shadow_offset_x", 0)
+	main_title.add_theme_constant_override("shadow_offset_y", 3)
+	main_title.add_theme_constant_override("shadow_outline_size", 6)
 	title_box.add_child(main_title)
 
+	var sub_wrap := CenterContainer.new()
+	title_box.add_child(sub_wrap)
+	var sub_pill := PanelContainer.new()
+	sub_pill.add_theme_stylebox_override("panel", ThemeFactory.pill_box(Color(0.03, 0.04, 0.08, 0.78), Color(0.66, 0.56, 0.34, 0.36), 12, 16, 4))
+	sub_wrap.add_child(sub_pill)
 	var subtitle := Label.new()
 	subtitle.text = "LEAD HUMANITY THROUGH THE AGES  ·  SURVIVE THE HORIZON  ·  EVOLVE THE GENOME"
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	subtitle.add_theme_font_size_override("font_size", 12)
-	subtitle.add_theme_color_override("font_color", Color(0.70, 0.78, 0.90))
-	title_box.add_child(subtitle)
+	subtitle.add_theme_font_size_override("font_size", 11)
+	subtitle.add_theme_color_override("font_color", Color(0.84, 0.90, 0.98))
+	sub_pill.add_child(subtitle)
 
 	# Main Centered Dual-Column Glass Panel
 	var card := PanelContainer.new()

@@ -1745,9 +1745,7 @@ func end_turn() -> void:
 
 	# 4. Population Births minus Mortality (visible per-turn demographics — mortality can go negative!)
 	var doc_mods := soul.get_doctrine_modifiers()
-	var genius_bonus := float(mods["genius_chance_bonus"]) + float(tech_eff["genius_chance"]) + float(doc_mods["genius_chance"]) + (0.25 if golden_age_turns > 0 else 0.0)
-	if int(tech_eff.get("dependent_empowered", 0)) > 0 and population.dependent_total > 0:
-		genius_bonus += 0.20
+	var genius_bonus := _compute_total_genius_bonus(mods, tech_eff, doc_mods)
 	var dep_reduce := float(mods["dependent_reduction"]) + float(tech_eff["dependent_rate_reduction"])
 	for c in hex_map.tiles:
 		var t: Dictionary = hex_map.tiles[c]
@@ -1757,10 +1755,11 @@ func end_turn() -> void:
 		var card := data.get_card(bid)
 		if _is_tile_staffed(t, card):
 			var era_eff := HexMap.get_building_era_efficiency(int(card.get("age", 1)), current_age)
-			genius_bonus += float(card.get("genius_chance_bonus", 0.0)) * era_eff
 			dep_reduce += float(card.get("dependent_reduction", 0.0)) * era_eff
 
-	var demo_res := population.process_demographics(demo, hex_map, dep_reduce, genius_bonus, current_age)
+	var can_emerge_genius := (not starved_this_turn) or bool(prof["food_retired"])
+	var pref_disc := _get_needed_walled_discipline()
+	var demo_res := population.process_demographics(demo, hex_map, dep_reduce, genius_bonus, current_age, can_emerge_genius, pref_disc)
 	var home_c := hex_map.globe_home_coord if hex_map.is_globe else Vector2i.ZERO
 	if int(demo_res["born_normal"]) > 0:
 		var bn := int(demo_res["born_normal"])
@@ -2578,6 +2577,58 @@ func _trigger_extinction(fatal_threat: Dictionary) -> Dictionary:
 	return last_run_summary
 
 
+func _compute_total_genius_bonus(mods: Dictionary, tech_eff: Dictionary, doc_mods: Dictionary) -> float:
+	var genius_bonus := float(mods["genius_chance_bonus"]) + float(tech_eff["genius_chance"]) + float(doc_mods["genius_chance"]) + (0.25 if golden_age_turns > 0 else 0.0)
+	if int(tech_eff.get("dependent_empowered", 0)) > 0 and population.dependent_total > 0:
+		genius_bonus += 0.20
+	for c in hex_map.tiles:
+		var t: Dictionary = hex_map.tiles[c]
+		var bid := String(t["building_id"])
+		if bid.is_empty():
+			continue
+		var card := data.get_card(bid)
+		if _is_tile_staffed(t, card):
+			var era_eff := HexMap.get_building_era_efficiency(int(card.get("age", 1)), current_age)
+			genius_bonus += float(card.get("genius_chance_bonus", 0.0)) * era_eff
+	return genius_bonus
+
+
+func _get_needed_walled_discipline() -> String:
+	var fallback := ""
+	for t in data.techs:
+		var tid := String(t["id"])
+		if int(t.get("age", 1)) > current_age or tech_tree.is_discovered(tid):
+			continue
+		var st := tech_tree.can_research_status(tid, current_age)
+		if bool(st.get("needs_genius", false)):
+			var disc := String(t.get("discipline", ""))
+			if bool(t.get("keystone", false)) and int(t.get("age", 1)) == current_age:
+				return disc
+			if fallback.is_empty():
+				fallback = disc
+	return fallback
+
+
+func get_genius_emergence_info() -> Dictionary:
+	var mods := genome.get_modifiers()
+	var tech_eff := tech_tree.get_aggregate_effects()
+	var doc_mods := soul.get_doctrine_modifiers()
+	var g_bonus := _compute_total_genius_bonus(mods, tech_eff, doc_mods)
+	var rate := population.get_genius_spark_rate(g_bonus, current_age)
+	var at_cap := population.geniuses.size() >= 3
+	var pct := clampi(int(round(population.genius_spark)), 0, 100)
+	var turns_est := 0 if at_cap else maxi(1, int(ceil(maxf(1.0, 100.0 - population.genius_spark) / maxf(1.0, rate))))
+	return {
+		"spark": population.genius_spark,
+		"pct": pct,
+		"rate": rate,
+		"rate_pct": int(round(rate)),
+		"turns_est": turns_est,
+		"at_cap": at_cap,
+		"needed_discipline": _get_needed_walled_discipline(),
+	}
+
+
 func save_active_run() -> void:
 	if not run_active:
 		return
@@ -2668,6 +2719,7 @@ func save_active_run() -> void:
 			"cohort_scale": population.cohort_scale,
 			"peak_population_actual": population.peak_population_actual,
 			"pop_bank": population.pop_bank,
+			"genius_spark": population.genius_spark,
 			"specialist_downgrades_this_run": population.specialist_downgrades_this_run,
 			"genius_counter": population._genius_counter,
 			"geniuses": geniuses_arr,
@@ -2812,6 +2864,7 @@ func restore_active_run() -> bool:
 	population.cohort_scale = int(pm.get("cohort_scale", 1))
 	population.peak_population_actual = int(pm.get("peak_population_actual", 2))
 	population.pop_bank = float(pm.get("pop_bank", 0.0))
+	population.genius_spark = float(pm.get("genius_spark", 0.0))
 	population.specialist_downgrades_this_run = int(pm.get("specialist_downgrades_this_run", 0))
 	population._genius_counter = int(pm.get("genius_counter", 0))
 	population.geniuses.clear()

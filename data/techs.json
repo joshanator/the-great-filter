@@ -1239,7 +1239,7 @@
         "insight_mult": 0.25
       },
       "description": "\u2605 Genius Breakthrough (Wall: 4). E=mc\u00b2 and controlled nuclear fission! Unlocks zero-carbon Nuclear Power Plant (adds Nuclear risk).",
-      "genius_wall": 4
+      "genius_wall": 3
     },
     {
       "id": "rocketry_radar",
@@ -1580,7 +1580,7 @@
         "climate_cooling": 3
       },
       "description": "\u2605 Genius Breakthrough (Wall: 4). Sustained star-fire on Earth! +16 Clean Power, -3 Climate Heat/t; unlocks Fusion Tokamak Grid.",
-      "genius_wall": 4
+      "genius_wall": 3
     },
     {
       "id": "ai_alignment",
@@ -1603,7 +1603,7 @@
         "agi_defense": 4
       },
       "description": "\u2605 Genius Breakthrough (Wall: 4). Provable mechanistic interpretability & human value alignment! Unlocks AI Safety Institute & Value-Lock.",
-      "genius_wall": 4
+      "genius_wall": 3
     },
     {
       "id": "agi_compute",
@@ -1841,7 +1841,7 @@
         "insight_mult": 0.3
       },
       "description": "\u2605 Genius Breakthrough (Wall: 4). Magnetic Penning traps store pure matter-antimatter fuel. Unlocks Antimatter Collider.",
-      "genius_wall": 4
+      "genius_wall": 3
     },
     {
       "id": "terraforming_ecosphere",
@@ -1970,7 +1970,7 @@
         "cosmic_defense": 4
       },
       "description": "\u2605 Genius Breakthrough (Wall: 4). Unifying General Relativity and Quantum Field Theory! Unlocks Relativistic Shield Array.",
-      "genius_wall": 4
+      "genius_wall": 3
     },
     {
       "id": "vacuum_stabilization",
@@ -2033,7 +2033,7 @@
         "insight_mult": 0.5
       },
       "description": "\u2605 Genius Breakthrough (Wall: 4). Mathematical blueprint for stepping beyond 3D spacetime! Unlocks Final Megaproject 3/3: Transcendence Conduit!",
-      "genius_wall": 4
+      "genius_wall": 3
     },
     {
       "id": "bone_harpoons",

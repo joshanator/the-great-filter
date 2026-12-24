@@ -21,6 +21,8 @@ var rivers_root: Node3D
 var features_root: Node3D
 var buildings_root: Node3D
 var humans_root: Node3D
+var synergy_arcs_root: Node3D
+var vfx_root: Node3D
 var globe_atmo_root: Node3D
 var orbital_ring_root: Node3D
 var _orbital_ring_key: String = ""
@@ -28,6 +30,11 @@ var _orbital_ring_key: String = ""
 var tile_nodes: Dictionary = {}      # Vector2i -> {root: Node3D, mesh: MeshInstance3D, mat: ShaderMaterial, water: MeshInstance3D}
 var feature_nodes: Dictionary = {}   # Vector2i -> {node: Node3D, fid: String, built: bool}
 var building_nodes: Dictionary = {}  # Vector2i -> Node3D
+var building_sigs: Dictionary = {}   # Vector2i -> String (cached mesh signature so buildings aren't rebuilt unnecessarily!)
+var _building_cache_warm: bool = false
+var _synergy_arc_key: String = ""
+var _anim_time: float = 0.0
+var _shake_trauma: float = 0.0
 var river_entries: Array = []        # Array of {a: Vector2i, b: Vector2i, mat: ShaderMaterial}
 var human_agents: Array[HumanAgent3D] = []
 
@@ -73,6 +80,14 @@ func _ready() -> void:
 	humans_root.name = "HumansRoot"
 	add_child(humans_root)
 
+	synergy_arcs_root = Node3D.new()
+	synergy_arcs_root.name = "SynergyArcsRoot"
+	add_child(synergy_arcs_root)
+
+	vfx_root = Node3D.new()
+	vfx_root.name = "VfxRoot"
+	add_child(vfx_root)
+
 	globe_atmo_root = Node3D.new()
 	globe_atmo_root.name = "GlobeAtmoRoot"
 	add_child(globe_atmo_root)
@@ -86,7 +101,15 @@ func bind_state(game_state: GameState) -> void:
 	state = game_state
 	state.state_changed.connect(sync_visuals)
 	state.age_zoomed_out.connect(_on_age_zoomed_out)
+	state.tile_event_triggered.connect(func(_t: String, _m: String, sev: String):
+		if sev == "danger":
+			add_camera_shake(0.32)
+	)
 	rebuild_map()
+
+
+func add_camera_shake(amount: float) -> void:
+	_shake_trauma = clampf(_shake_trauma + amount, 0.0, 0.85)
 
 
 func set_preview_card(hand_index: int) -> void:
@@ -110,11 +133,18 @@ func rebuild_map(animate_pop: bool = true) -> void:
 		ch.queue_free()
 	for ch in buildings_root.get_children():
 		ch.queue_free()
+	for ch in synergy_arcs_root.get_children():
+		ch.queue_free()
+	for ch in vfx_root.get_children():
+		ch.queue_free()
 	for ch in globe_atmo_root.get_children():
 		ch.queue_free()
 	tile_nodes.clear()
 	feature_nodes.clear()
 	building_nodes.clear()
+	building_sigs.clear()
+	_building_cache_warm = false
+	_synergy_arc_key = ""
 	river_entries.clear()
 
 	var is_globe := state.hex_map.is_globe
@@ -363,39 +393,63 @@ func sync_visuals() -> void:
 			features_root.add_child(fnode)
 			feature_nodes[coord] = {"node": fnode, "fid": fid, "built": has_bldg}
 
-		# Rebuild building mesh for this tile
-		if building_nodes.has(coord) and is_instance_valid(building_nodes[coord]):
-			building_nodes[coord].queue_free()
-			building_nodes.erase(coord)
-
+		# Sync building mesh ONLY when signature changes (huge perf win + enables bouncy placement juice!)
 		var props: Node3D = tn["props"]
+		var desired_sig := ""
+		var card := {}
+		var staffed := true
 		if has_bldg:
-			var card := state.data.get_card(bid)
+			card = state.data.get_card(bid)
 			var max_slots := state.population.get_max_slots_for_tile(t, card)
-			var staffed := (max_slots <= 0) or ((int(t["staffed_normals"]) + int(t["staffed_specialists"])) > 0)
-			var bnode := HexMeshFactory.create_building_mesh(String(card.get("mesh_type", "camp")), int(t["level"]), staffed)
-			var b_scale := 1.08 if is_globe else 1.0
-			if not fid.is_empty():
-				bnode.position = surf_pos + surf_basis * Vector3(-0.16, 0.0, -0.14)
+			staffed = (max_slots <= 0) or ((int(t["staffed_normals"]) + int(t["staffed_specialists"])) > 0)
+			desired_sig = "B|%s|%d|%d|%s|%d" % [bid, int(t["level"]), 1 if staffed else 0, fid, 1 if is_globe else 0]
+		elif bool(t.get("is_capital", false)) and state.current_age >= 2:
+			desired_sig = "CAP|%d" % (1 if is_globe else 0)
+
+		var prev_sig := String(building_sigs.get(coord, ""))
+		if prev_sig != desired_sig:
+			if building_nodes.has(coord) and is_instance_valid(building_nodes[coord]):
+				building_nodes[coord].queue_free()
+				building_nodes.erase(coord)
+			building_sigs[coord] = desired_sig
+
+			if has_bldg:
+				var bnode := HexMeshFactory.create_building_mesh(String(card.get("mesh_type", "camp")), int(t["level"]), staffed)
+				var b_scale := 1.08 if is_globe else 1.0
+				var target_scale := Vector3.ONE * ((0.90 if not fid.is_empty() else 1.0) * b_scale)
+				if not fid.is_empty():
+					bnode.position = surf_pos + surf_basis * Vector3(-0.16, 0.0, -0.14)
+				else:
+					bnode.position = surf_pos
 				bnode.basis = surf_basis
-				bnode.scale = Vector3.ONE * (0.90 * b_scale)
-			else:
-				bnode.position = surf_pos
-				bnode.basis = surf_basis
-				bnode.scale = Vector3.ONE * b_scale
-			buildings_root.add_child(bnode)
-			building_nodes[coord] = bnode
-			if props != null and String(t["biome"]) != "lake" and String(t["biome"]) != "ocean":
-				props.visible = false
-		else:
-			if props != null:
-				props.visible = fid.is_empty() or String(t["biome"]) == "forest" or String(t["biome"]) == "hills"
-			if bool(t.get("is_capital", false)) and state.current_age >= 2:
+				bnode.scale = target_scale
+				buildings_root.add_child(bnode)
+				building_nodes[coord] = bnode
+
+				# Play tactile springy drop-in + golden ripple ONLY on genuine new build/upgrade!
+				var prev_parts := prev_sig.split("|")
+				var is_new_or_upgrade := _building_cache_warm and (prev_parts.size() < 3 or prev_parts[0] != "B" or prev_parts[1] != bid or int(prev_parts[2]) != int(t["level"]))
+				if is_new_or_upgrade:
+					bnode.scale = Vector3(target_scale.x * 1.18, 0.06, target_scale.z * 1.18)
+					var btw := create_tween()
+					btw.tween_property(bnode, "scale", target_scale, 0.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+					var rcol := Color(0.32, 0.94, 1.0) if (prev_parts.size() >= 2 and prev_parts[0] == "B") else Color(1.0, 0.86, 0.36)
+					_spawn_build_ripple(surf_pos, surf_basis, rcol)
+			elif desired_sig.begins_with("CAP"):
 				var cap := HexMeshFactory.create_capital_monument()
 				cap.position = surf_pos
 				cap.basis = surf_basis
 				buildings_root.add_child(cap)
 				building_nodes[coord] = cap
+
+		if has_bldg:
+			if props != null and String(t["biome"]) != "lake" and String(t["biome"]) != "ocean":
+				props.visible = false
+		else:
+			if props != null:
+				props.visible = fid.is_empty() or String(t["biome"]) == "forest" or String(t["biome"]) == "hills"
+
+	_building_cache_warm = true
 
 	# Sync frost onto Civ-style edge river ribbons
 	for re in river_entries:
@@ -407,6 +461,23 @@ func sync_visuals() -> void:
 
 	_sync_human_agents()
 	_refresh_tile_highlights()
+
+
+func _spawn_build_ripple(surf_pos: Vector3, surf_basis: Basis, col: Color) -> void:
+	if vfx_root == null:
+		return
+	var rip := HexMeshFactory.create_build_ripple_mesh(col)
+	rip.position = surf_pos + surf_basis * Vector3(0.0, 0.06, 0.0)
+	rip.basis = surf_basis
+	rip.scale = Vector3(0.35, 0.35, 0.35)
+	vfx_root.add_child(rip)
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(rip, "scale", Vector3(1.55, 1.0, 1.55), 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	var rmat := rip.material_override as StandardMaterial3D
+	if rmat != null:
+		tw.tween_property(rmat, "albedo_color:a", 0.0, 0.42).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(rip.queue_free)
 
 
 func _sync_human_agents() -> void:
@@ -549,6 +620,21 @@ func _refresh_tile_highlights() -> void:
 		mat.set_shader_parameter("highlight_color", col)
 		mat.set_shader_parameter("highlight_strength", strength)
 
+	# Render luminous 3D Synergy Energy Arcs between hovered build hex and its synergy neighbors!
+	var arc_key := "%d_%d_%s_%d" % [hovered_hex.x, hovered_hex.y, String(preview_card.get("id", "")), synergy_neighbors.size()]
+	if synergy_arcs_root != null and arc_key != _synergy_arc_key:
+		_synergy_arc_key = arc_key
+		for ch in synergy_arcs_root.get_children():
+			ch.queue_free()
+		if is_struct_preview and not synergy_neighbors.is_empty() and state.hex_map.has_tile(hovered_hex):
+			var p_from := state.hex_map.get_tile_surface_pos(hovered_hex)
+			var up_from := state.hex_map.get_tile_surface_normal(hovered_hex) if _is_globe_mode() else Vector3.UP
+			for n_coord in synergy_neighbors:
+				if state.hex_map.has_tile(n_coord):
+					var p_to := state.hex_map.get_tile_surface_pos(n_coord)
+					var up_avg := (up_from + (state.hex_map.get_tile_surface_normal(n_coord) if _is_globe_mode() else Vector3.UP)).normalized()
+					synergy_arcs_root.add_child(HexMeshFactory.create_synergy_arc_mesh(p_from, p_to, up_avg))
+
 
 func _on_age_zoomed_out(_new_age: int, _bonuses: Dictionary) -> void:
 	selected_hex = state.hex_map.globe_home_coord if (state != null and state.hex_map.is_globe) else Vector2i.ZERO
@@ -562,6 +648,10 @@ func _is_globe_mode() -> bool:
 func _process(delta: float) -> void:
 	if not visible:
 		return
+	_anim_time += delta
+	if _shake_trauma > 0.0:
+		_shake_trauma = maxf(0.0, _shake_trauma - delta * 1.45)
+
 	var globe := _is_globe_mode()
 	# Keyboard orbit / pan shortcuts
 	if Input.is_key_pressed(KEY_Q):
@@ -595,6 +685,29 @@ func _process(delta: float) -> void:
 	cam_distance = lerpf(cam_distance, target_cam_distance, delta * 5.0)
 	if orbital_ring_root != null and orbital_ring_root.get_child_count() > 0:
 		orbital_ring_root.rotation.y += delta * 0.14
+
+	# Subtle live animations on placed 3D structures (hearth flames, windmill blades, fusion plasma, Dyson orbs!)
+	for coord in building_nodes:
+		var bn: Node3D = building_nodes[coord]
+		if not is_instance_valid(bn):
+			continue
+		var phase := _anim_time + float(coord.x * 7 + coord.y * 13) * 0.37
+		var fl: Node3D = bn.get_node_or_null("AnimFlame")
+		if fl != null:
+			var sc := 1.0 + sin(phase * 7.5) * 0.08 + cos(phase * 11.3) * 0.05
+			fl.scale = Vector3(1.0 + (sc - 1.0) * 0.5, sc, 1.0 + (sc - 1.0) * 0.5)
+		var sz: Node3D = bn.get_node_or_null("AnimSpinZ")
+		if sz != null:
+			sz.rotation.z += delta * 1.45
+		var sy: Node3D = bn.get_node_or_null("AnimSpinY")
+		if sy != null:
+			sy.rotation.y += delta * 1.25
+		var bb: Node3D = bn.get_node_or_null("AnimBob")
+		if bb != null:
+			if not bb.has_meta("base_y"):
+				bb.set_meta("base_y", bb.position.y)
+			bb.position.y = float(bb.get_meta("base_y")) + sin(phase * 2.4) * 0.055
+
 	_update_camera_transform()
 
 
@@ -817,8 +930,12 @@ func _update_camera_transform() -> void:
 		sin(cam_pitch),
 		cos(cam_yaw) * cos(cam_pitch)
 	) * cam_distance
-	camera.global_position = cam_focus + offset
-	camera.look_at(cam_focus, Vector3.UP)
+	var shake_off := Vector3.ZERO
+	if _shake_trauma > 0.005:
+		var mag := _shake_trauma * _shake_trauma * 0.28
+		shake_off = Vector3(sin(_anim_time * 47.0) * mag, cos(_anim_time * 53.0) * mag * 0.65, sin(_anim_time * 39.0) * mag)
+	camera.global_position = cam_focus + offset + shake_off
+	camera.look_at(cam_focus + shake_off * 0.35, Vector3.UP)
 
 	if sun_light != null:
 		if _is_globe_mode():

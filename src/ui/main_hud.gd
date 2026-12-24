@@ -1342,10 +1342,10 @@ func _refresh_horizon() -> void:
 		row.tooltip_text = "%s (%s)\n%s" % [String(win["label"]), String(win["eta_text"]), hint_txt]
 		var hint := Label.new()
 		hint.text = hint_txt
-		hint.clip_text = not is_active
-		hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS if not is_active else TextServer.OVERRUN_NO_TRIMMING
+		hint.clip_text = false
+		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		hint.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 		if is_active:
-			hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			hint.add_theme_color_override("font_color", Color(1.0, 0.86, 0.76))
 		else:
 			hint.add_theme_color_override("font_color", Color(0.76, 0.72, 0.66))
@@ -1463,6 +1463,8 @@ func _refresh_hand() -> void:
 
 func _on_hand_card_hovered(idx: int, is_hovered: bool) -> void:
 	if is_hovered:
+		if _hand_hovered_index != idx and sfx != null:
+			sfx.play("hover", 0.06)
 		_hand_hovered_index = idx
 	elif _hand_hovered_index == idx:
 		_hand_hovered_index = -1
@@ -1474,17 +1476,18 @@ func _layout_hand_cards(hovered_idx: int = -1, animate: bool = false) -> void:
 		return
 	var n := _hand_cards.size()
 	var card_w := 214.0
-	var card_h := 256.0
+	var card_h := 268.0
 	for cw_m in _hand_cards:
 		if cw_m != null and is_instance_valid(cw_m):
 			var ms := cw_m.get_combined_minimum_size()
 			card_w = clampf(maxf(card_w, maxf(ms.x, cw_m.size.x)), 214.0, 248.0)
+			card_h = clampf(maxf(card_h, maxf(ms.y, cw_m.size.y)), 260.0, 282.0)
 	var avail_w := hand_box.size.x
 	if avail_w < 100.0:
 		avail_w = maxf(260.0, size.x - 592.0)
 	var avail_h := hand_box.size.y
 	if avail_h < 100.0:
-		avail_h = 264.0
+		avail_h = 278.0
 
 	var max_gap := 10.0
 	var step := 0.0
@@ -1501,9 +1504,9 @@ func _layout_hand_cards(hovered_idx: int = -1, animate: bool = false) -> void:
 		if cw == null or not is_instance_valid(cw):
 			continue
 		var norm_t := (float(i) / float(n - 1) - 0.5) * 2.0 if n > 1 else 0.0
-		var arch_y := absf(norm_t) * (8.0 if n >= 4 else 0.0)
+		var arch_y := absf(norm_t) * (6.0 if n >= 4 else 0.0)
 		var base_x := start_x + step * float(i)
-		var base_y := (avail_h - card_h) + arch_y
+		var base_y := maxf(0.0, avail_h - card_h - 6.0) + arch_y
 		var is_hov := (i == hovered_idx)
 		var is_arm := (i == armed_card_index)
 
@@ -2182,11 +2185,23 @@ func _refresh_tech_modal() -> void:
 	var wall_chk := state.tech_tree.can_spend_genius_on_wall(_inspected_tech_id, state.current_age)
 	var can_spend_here := bool(wall_chk["ok"])
 
+	var g_info := state.get_genius_emergence_info()
+	var g_spark_txt := "Genius Cap Full (3/3)" if bool(g_info["at_cap"]) else "Next Genius: %d%% (+%d%%/t · ~%dt)" % [int(g_info["pct"]), int(g_info["rate_pct"]), int(g_info["turns_est"])]
+	var g_pill := PanelContainer.new()
+	g_pill.add_theme_stylebox_override("panel", ThemeFactory.pill_box(Color(0.14, 0.10, 0.22, 0.92), Color(0.84, 0.62, 1.0, 0.72), 6, 8, 2))
+	g_pill.tooltip_text = "Scholarly & Generational Genius Emergence!\nCharges every turn even at Housing Cap — accelerated by Specialists, Libraries, Academies, Universities, Data Centers, and Golden Ages."
+	var g_pl := Label.new()
+	g_pl.text = "✦ %s" % g_spark_txt
+	g_pl.add_theme_font_size_override("font_size", 11)
+	g_pl.add_theme_color_override("font_color", Color(0.95, 0.84, 1.0))
+	g_pill.add_child(g_pl)
+	genius_strip.add_child(g_pill)
+
 	if state.population.geniuses.is_empty():
 		var nl := Label.new()
-		nl.text = "Living Geniuses: 0 — Living Geniuses radiate passive empire Auras while alive, or can be spent on ★ Breakthrough Walls until Inspiration hits!"
-		nl.add_theme_font_size_override("font_size", 12)
-		nl.add_theme_color_override("font_color", Color(0.92, 0.78, 0.98))
+		nl.text = "Living Geniuses: 0 — Radiate passive empire Auras while alive, or spend on ★ Breakthrough Walls until Inspiration hits!"
+		nl.add_theme_font_size_override("font_size", 11)
+		nl.add_theme_color_override("font_color", Color(0.86, 0.78, 0.94))
 		genius_strip.add_child(nl)
 	else:
 		var lbl := Label.new()
@@ -2627,6 +2642,23 @@ func _build_ui() -> void:
 	)
 	row1.add_child(genome_btn)
 
+	var mute_btn := Button.new()
+	mute_btn.name = "AudioMuteBtn"
+	mute_btn.text = "SFX"
+	mute_btn.tooltip_text = "Toggle procedural sound effects On / Muted"
+	mute_btn.custom_minimum_size = Vector2(44, 28)
+	mute_btn.add_theme_font_size_override("font_size", 10)
+	ThemeFactory.apply_button_style(mute_btn, "ghost")
+	mute_btn.pressed.connect(func():
+		if sfx != null:
+			var is_m: bool = sfx.toggle_mute()
+			mute_btn.text = "OFF" if is_m else "SFX"
+			mute_btn.modulate = Color(0.62, 0.62, 0.66, 0.85) if is_m else Color(1, 1, 1, 1)
+			if not is_m:
+				sfx.play("click")
+	)
+	row1.add_child(mute_btn)
+
 	menu_btn = Button.new()
 	menu_btn.name = "MenuBtn"
 	menu_btn.text = ""
@@ -2902,10 +2934,10 @@ func _build_ui() -> void:
 	toast_panel.z_index = 86
 	toast_panel.anchor_left = 0.5
 	toast_panel.anchor_right = 0.5
-	toast_panel.offset_left = -410
-	toast_panel.offset_right = 410
-	toast_panel.offset_top = 52
-	toast_panel.offset_bottom = 98
+	toast_panel.offset_left = -330
+	toast_panel.offset_right = 330
+	toast_panel.offset_top = 92
+	toast_panel.offset_bottom = 136
 	toast_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	toast_panel.add_theme_stylebox_override("panel", ThemeFactory.accent_card(Color(0.08, 0.14, 0.10, 0.96), Color(0.94, 0.78, 0.34, 0.92), true, 8, 14, 8))
 	add_child(toast_panel)
@@ -3371,8 +3403,8 @@ func _build_ui() -> void:
 	hand_center.anchor_bottom = 1.0
 	hand_center.offset_left = 326
 	hand_center.offset_right = -252
-	hand_center.offset_top = -270
-	hand_center.offset_bottom = -4
+	hand_center.offset_top = -292
+	hand_center.offset_bottom = -10
 	hand_center.clip_contents = false
 	hand_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(hand_center)

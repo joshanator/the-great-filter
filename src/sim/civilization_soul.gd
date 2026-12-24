@@ -231,8 +231,15 @@ func get_doctrine_modifiers() -> Dictionary:
 
 
 func get_civilization_title(age: int, region_name: String = "Earth") -> String:
-	var short_place := region_name.split(" ")[0]
-	if short_place.is_empty():
+	var short_place := region_name.strip_edges()
+	var lower := short_place.to_lower()
+	if lower.contains("rift"):
+		short_place = "the Rift Valley"
+	elif lower.contains("tigris") or lower.contains("mesopotam"):
+		short_place = "Tigris-Euphrates"
+	elif lower.contains("aegean") or lower.contains("levant") or lower.contains("mediterranean"):
+		short_place = "the Aegean"
+	elif short_place.is_empty():
 		short_place = "Terra"
 	var adj := "Enduring"
 	var best_mag := 0

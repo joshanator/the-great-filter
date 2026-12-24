@@ -23,8 +23,8 @@
       "age_max": 1,
       "vector": "geo",
       "severity": "CRISIS",
-      "eta_min": 5,
-      "eta_max": 7,
+      "eta_min": 6,
+      "eta_max": 8,
       "base_weight": 12,
       "vector_weights": {
         "geo": 3,
@@ -35,10 +35,10 @@
         "key": "predator_surge",
         "amount": 2
       },
-      "casualty_ratio": 0.45,
+      "casualty_ratio": 0.35,
       "destroys_building": true,
-      "food_drain": 3,
-      "counter_hint": "Play Spear Defense, or reach Predator Def >= 3 (Hunting Party + Spears) \u2014 Failure kills 60% & razes a camp!",
+      "food_drain": 2,
+      "counter_hint": "Play Spear Defense or reach Predator Def >= 2 (Hearths, Watchtower, Hunting Party).",
       "visual_tag": "predators",
       "epitaph": "Relentless apex predators overran the fragile primordial camps.",
       "archive_ep": 25
@@ -51,8 +51,8 @@
       "vector": "geo",
       "severity": "FILTER",
       "is_great_filter": true,
-      "eta_min": 6,
-      "eta_max": 9,
+      "eta_min": 8,
+      "eta_max": 11,
       "base_weight": 18,
       "vector_weights": {
         "geo": 2
@@ -60,8 +60,8 @@
       "threshold": {
         "type": "resource",
         "key": "warmth",
-        "per_pop": 1.2,
-        "min_flat": 5
+        "per_pop": 1.0,
+        "min_flat": 4
       },
       "active_event": {
         "duration": 3,
@@ -70,10 +70,10 @@
           "food": 2,
           "materials": 1
         },
-        "fail_casualty_ratio": 0.35,
-        "summary": "Food -50% \u00b7 -2 Food/t \u00b7 -1 Mat/t \u00b7 Need Warmth >= 5 (1.2/pop)/t"
+        "fail_casualty_ratio": 0.25,
+        "summary": "Food -50% · -2 Food/t · -1 Mat/t · Need Warmth >= 4 (1/pop)/t"
       },
-      "counter_hint": "LASTS 3 TURNS: Food -50%, -2 Food/t, -1 Mat/t, & Warmth >= 5 (1.2/pop) each turn! Stockpile surplus or delay/shorten with Great Bonfire.",
+      "counter_hint": "3 TURNS: Food -50%, -2 Food/t, -1 Mat/t, Warmth >= 4 (1/pop). Stockpile or shorten with Great Bonfire.",
       "visual_tag": "frost",
       "epitaph": "A brutal multi-turn glacial advance drained humanity's stores and froze the cradle of life.",
       "archive_ep": 30
@@ -85,8 +85,8 @@
       "age_max": 1,
       "vector": "bio",
       "severity": "CASCADE",
-      "eta_min": 5,
-      "eta_max": 7,
+      "eta_min": 6,
+      "eta_max": 9,
       "base_weight": 7,
       "vector_weights": {
         "bio": 3,
@@ -94,9 +94,9 @@
       },
       "threshold": {
         "type": "population",
-        "min_pop": 7
+        "min_pop": 6
       },
-      "counter_hint": "Grow population to >= 7 humans (Cave Shelters + surplus Food) before Stage 3!",
+      "counter_hint": "Grow population to >= 6 humans (Cave Shelters + surplus Food) before arrival!",
       "visual_tag": "bottleneck",
       "epitaph": "Too few descendants survived to sustain a viable human gene pool.",
       "archive_ep": 30
@@ -108,8 +108,8 @@
       "age_max": 1,
       "vector": "geo",
       "severity": "CRISIS",
-      "eta_min": 4,
-      "eta_max": 6,
+      "eta_min": 5,
+      "eta_max": 8,
       "base_weight": 8,
       "vector_weights": {
         "geo": 4
@@ -118,10 +118,10 @@
         "type": "biome_diversity",
         "min_biomes": 3
       },
-      "casualty_ratio": 0.55,
+      "casualty_ratio": 0.40,
       "destroys_building": true,
-      "food_drain": 3,
-      "counter_hint": "Spread structures across >= 3 distinct biomes \u2014 Failure kills 55% & destroys a building!",
+      "food_drain": 2,
+      "counter_hint": "Spread structures across >= 3 distinct biomes (Plains, Forest, Hills, Coast).",
       "visual_tag": "flood",
       "epitaph": "A catastrophic monsoon deluge washed away every valley settlement.",
       "archive_ep": 25
@@ -133,8 +133,8 @@
       "age_max": 2,
       "vector": "eco",
       "severity": "CRISIS",
-      "eta_min": 4,
-      "eta_max": 6,
+      "eta_min": 6,
+      "eta_max": 9,
       "base_weight": 7,
       "vector_weights": {
         "eco": 5
@@ -142,12 +142,12 @@
       "threshold": {
         "type": "resource",
         "key": "materials",
-        "min_flat": 9
+        "min_flat": 6
       },
-      "casualty_ratio": 0.55,
+      "casualty_ratio": 0.40,
       "destroys_building": true,
       "food_drain": 2,
-      "counter_hint": "Hold >= 9 Materials for firebreaks or play Emergency Reservoir \u2014 Failure kills 55% & burns a hex!",
+      "counter_hint": "Hold >= 6 Materials for firebreaks or play Emergency Reservoir.",
       "visual_tag": "wildfire",
       "epitaph": "Unchecked hearth embers ignited a continent-sweeping firestorm.",
       "archive_ep": 25
