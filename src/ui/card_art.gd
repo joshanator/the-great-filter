@@ -164,7 +164,9 @@ static func _resolve_curated_art_key(card: Dictionary) -> String:
 			return "art_renaissance_caravel"
 		if cid in ["lunar_mission"]:
 			return "art_interplanetary_lunar"
-		if cid in ["torchship_fleet", "deep_space_beacon"]:
+		if cid in ["torchship_fleet"]:
+			return "art_interplanetary_kuiper"
+		if cid in ["deep_space_beacon"]:
 			return "art_atomic_rocket"
 		if cid in ["metric_weaver", "harmonic_ascension"]:
 			return "art_posthuman_conduit"
@@ -175,11 +177,15 @@ static func _resolve_curated_art_key(card: Dictionary) -> String:
 		return "art_policy_charter"
 
 	# High-specificity Structure overrides across Eras
+	if cid.contains("phalanx") or cid.contains("chariot"):
+		return "art_bronze_phalanx"
 	if cid.contains("amphitheater") or cid.contains("colosseum") or cid.contains("agora"):
 		return "art_classical_amphitheater"
 	if cid.contains("lighthouse"):
 		return "art_classical_lighthouse"
-	if cid.contains("guildhall") or cid.contains("guild") or cid.contains("clocktower"):
+	if cid.contains("clocktower") or cid.contains("clockwork"):
+		return "art_medieval_clocktower"
+	if cid.contains("guildhall") or cid.contains("guild"):
 		return "art_medieval_guildhall"
 	if cid.contains("botanical") or cid.contains("arboretum"):
 		return "art_renaissance_botanical"
@@ -191,6 +197,12 @@ static func _resolve_curated_art_key(card: Dictionary) -> String:
 		return "art_atomic_jetport"
 	if cid.contains("silicon_fab") or cid.contains("robotic_mega") or cid.contains("semiconductor"):
 		return "art_atomic_cleanroom"
+	if cid.contains("subsea") or cid.contains("fiber"):
+		return "art_info_subsea_fiber"
+	if cid.contains("maglev"):
+		return "art_singularity_maglev"
+	if cid.contains("kuiper") or cid.contains("comet") or cid.contains("belt_foundry"):
+		return "art_interplanetary_kuiper"
 	if cid.contains("oneill") or cid.contains("habitat_cyl"):
 		return "art_interplanetary_oneill"
 	if cid.contains("venus_aerostat") or cid.contains("aerostat"):

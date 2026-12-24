@@ -3739,6 +3739,24 @@ func _init() -> void:
 		if FileAccess.file_exists(p56):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(p56))
 
+	# 7bx. Iteration 57 — 5 More Bespoke Painterly Era Card Artworks (83 Total!) Across Bronze, Medieval, Info, Singularity & Interplanetary!
+	var new_arts57: Array[String] = ["art_bronze_phalanx", "art_medieval_clocktower", "art_info_subsea_fiber", "art_singularity_maglev", "art_interplanetary_kuiper"]
+	var miss_arts57: Array[String] = []
+	for ak57 in new_arts57:
+		if CardArt._get_card_texture(ak57) == null:
+			miss_arts57.append(ak57)
+	_assert(miss_arts57.is_empty(),
+		"All 5 new bespoke Era artworks load cleanly via CardArt._get_card_texture() (83 total artworks, missing: %s)!" % str(miss_arts57))
+
+	var r_phx := CardArt._resolve_curated_art_key(data.get_card("bronze_phalanx"))
+	var r_clk := CardArt._resolve_curated_art_key(data.get_card("civic_clocktower"))
+	var r_fib := CardArt._resolve_curated_art_key(data.get_card("subsea_fiber_hub"))
+	var r_mag := CardArt._resolve_curated_art_key(data.get_card("maglev_supergrid"))
+	var r_kui := CardArt._resolve_curated_art_key(data.get_card("kuiper_harvester"))
+	var r_tor := CardArt._resolve_curated_art_key(data.get_card("torchship_fleet"))
+	_assert(r_phx == "art_bronze_phalanx" and r_clk == "art_medieval_clocktower" and r_fib == "art_info_subsea_fiber" and r_mag == "art_singularity_maglev" and r_kui == "art_interplanetary_kuiper" and r_tor == "art_interplanetary_kuiper",
+		"5 landmark structures & Torchship Armada route cleanly to their new bespoke paintings (%s | %s | %s | %s | %s)!" % [r_phx, r_clk, r_fib, r_mag, r_kui])
+
 
 	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD, GenomeUI, SettingsModal, CodexModal & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script
