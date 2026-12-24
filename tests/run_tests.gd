@@ -2975,6 +2975,38 @@ func _init() -> void:
 	if FileAccess.file_exists("user://test_iter35_save.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter35_save.json"))
 
+	# 7bc. Iteration 36 — 5 Bespoke Late-Game Card Illustrations & Curated Countermeasure/Quantum Art Diversity!
+	var new_arts36: Array[String] = [
+		"art_counter_bio", "art_counter_climate", "art_counter_treaty",
+		"art_counter_cyber", "art_quantum_nexus"
+	]
+	var arts_loaded36 := 0
+	for ak36 in new_arts36:
+		var tex36 := CardArt._get_card_texture(ak36)
+		if tex36 != null and tex36.get_width() >= 320 and tex36.get_height() >= 180:
+			arts_loaded36 += 1
+	_assert(arts_loaded36 == new_arts36.size(),
+		"All %d new bespoke late-game card artworks load cleanly via CardArt._get_card_texture()!" % new_arts36.size())
+
+	var cm_bio36 := CardArt._resolve_curated_art_key(data.get_card("mrna_shield"))
+	var cm_clim36 := CardArt._resolve_curated_art_key(data.get_card("climate_accord"))
+	var cm_trt36 := CardArt._resolve_curated_art_key(data.get_card("deescalation_treaty"))
+	var cm_cyb36 := CardArt._resolve_curated_art_key(data.get_card("value_lock_protocol"))
+	var cm_shd36 := CardArt._resolve_curated_art_key(data.get_card("kessler_sweeper"))
+	var q_key36 := CardArt._resolve_curated_art_key(data.get_card("quantum_core"))
+	var c_key36 := CardArt._resolve_curated_art_key(data.get_card("compute_cluster"))
+	var cld_key36 := CardArt._resolve_curated_art_key(data.get_card("cloud_datacenter"))
+	var ai_key36 := CardArt._resolve_curated_art_key(data.get_card("ai_safety_core"))
+	var bio_key36 := CardArt._resolve_curated_art_key(data.get_card("biotech_center"))
+	_assert(
+		cm_bio36 == "art_counter_bio" and cm_clim36 == "art_counter_climate"
+		and cm_trt36 == "art_counter_treaty" and cm_cyb36 == "art_counter_cyber"
+		and cm_shd36 == "art_countermeasure_shield"
+		and q_key36 == "art_quantum_nexus" and c_key36 == "art_quantum_nexus"
+		and cld_key36 == "art_info_datacenter" and ai_key36 == "art_singularity_ai_safety"
+		and bio_key36 == "art_counter_bio",
+		"Countermeasures & Age 9-12 Quantum/AI/Biotech cards span distinct curated art families with zero single-art collapse!")
+
 	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD, GenomeUI, SettingsModal, CodexModal & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script
 	var hud_script := load("res://src/ui/main_hud.gd") as Script

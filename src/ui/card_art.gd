@@ -71,13 +71,19 @@ static func _resolve_curated_art_key(card: Dictionary) -> String:
 			return "art_posthuman_conduit"
 		if cid.contains("ai") or cid.contains("turing") or cid.contains("align") or cid.contains("neural"):
 			return "art_singularity_ai_safety"
-		if cid.contains("internet") or cid.contains("silicon") or cid.contains("web") or cid.contains("quantum"):
+		if cid.contains("quantum"):
+			return "art_quantum_nexus"
+		if cid.contains("aslov") or cid.contains("compact") or cid.contains("treaty") or cid.contains("accord"):
+			return "art_counter_treaty"
+		if cid.contains("internet") or cid.contains("silicon") or cid.contains("web") or cid.contains("arpanet"):
 			return "art_info_datacenter"
 		if cid.contains("elevator") or cid.contains("ring") or cid.contains("seed"):
 			return "art_interplanetary_elevator"
 		if cid.contains("bessemer") or cid.contains("steam") or cid.contains("watt") or cid.contains("engine") or cid.contains("rail"):
 			return "art_industrial_foundry"
-		if cid.contains("penicillin") or cid.contains("vaccine") or cid.contains("pasteur") or cid.contains("crispr") or cid.contains("biosphere"):
+		if cid.contains("crispr") or cid.contains("mrna") or cid.contains("gene") or cid.contains("biosphere"):
+			return "art_counter_bio"
+		if cid.contains("penicillin") or cid.contains("vaccine") or cid.contains("pasteur"):
 			return "art_industrial_hospital"
 		if cid.contains("gutenberg") or cid.contains("press") or cid.contains("galileo") or cid.contains("newton") or cid.contains("telescope"):
 			return "art_renaissance_press"
@@ -93,6 +99,16 @@ static func _resolve_curated_art_key(card: Dictionary) -> String:
 	if ctype == "COUNTERMEASURE":
 		if age <= 2:
 			return "warmth_expedition"
+		if cid.contains("mrna") or cid.contains("vaccin") or cid.contains("variolation") or cid.contains("quarantine") or cid.contains("bio") or cid.contains("plague"):
+			return "art_counter_bio"
+		if cid.contains("climate") or cid.contains("ozone") or cid.contains("clean_air") or cid.contains("thermostat") or cid.contains("weather") or cid.contains("carbon"):
+			return "art_counter_climate"
+		if cid.contains("treaty") or cid.contains("decree") or cid.contains("accord") or cid.contains("peace") or cid.contains("pact"):
+			return "art_counter_treaty"
+		if cid.contains("value_lock") or cid.contains("kill_switch") or cid.contains("cyber") or cid.contains("emp") or cid.contains("higgs") or cid.contains("firewall"):
+			return "art_counter_cyber"
+		if cid.contains("bastion") or cid.contains("garrison"):
+			return "art_medieval_citadel"
 		return "art_countermeasure_shield"
 	if ctype == "POLICY":
 		if age <= 2:
@@ -101,8 +117,10 @@ static func _resolve_curated_art_key(card: Dictionary) -> String:
 			return "art_atomic_rocket"
 		if cid in ["metric_weaver", "harmonic_ascension"]:
 			return "art_posthuman_conduit"
-		if cid in ["formal_proof_audit", "alignment_audit", "global_hackathon"]:
-			return "art_singularity_ai_safety"
+		if cid in ["formal_proof_audit", "alignment_audit"]:
+			return "art_counter_cyber"
+		if cid in ["global_hackathon"]:
+			return "art_quantum_nexus"
 		return "art_policy_charter"
 
 	# Curated Structure Art by architectural family & era
@@ -131,23 +149,29 @@ static func _resolve_curated_art_key(card: Dictionary) -> String:
 			if age <= 9:
 				return "art_industrial_foundry"
 			return "art_interplanetary_mars"
-		"hospital", "biotech":
-			return "art_industrial_hospital" if age <= 8 else "art_singularity_arcology"
+		"hospital":
+			return "art_industrial_hospital"
+		"biotech":
+			return "art_counter_bio"
 		"nuclear_plant":
 			return "art_atomic_reactor"
 		"launchpad":
 			return "art_atomic_rocket" if age <= 9 else "art_interplanetary_mars"
 		"datacenter":
-			if cid.contains("ai") or cid.contains("cloud") or cid.contains("quantum"):
-				return "art_singularity_ai_safety"
+			if cid.contains("quantum") or cid.contains("compute") or cid.contains("mind_node"):
+				return "art_quantum_nexus"
 			return "art_info_datacenter"
 		"solar_farm", "scrubber":
 			return "art_info_renewables"
 		"fusion":
 			return "art_singularity_fusion"
 		"ai_safety":
+			if cid.contains("cyber") or cid.contains("zero_trust") or cid.contains("firewall"):
+				return "art_counter_cyber"
 			return "art_singularity_ai_safety"
 		"arcology":
+			if cid.contains("sunshade") or cid.contains("climate"):
+				return "art_counter_climate"
 			return "art_singularity_arcology"
 		"space_elevator":
 			return "art_interplanetary_elevator"

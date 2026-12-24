@@ -1838,6 +1838,7 @@ func _refresh_hand() -> void:
 		hand_box.add_child(cw)
 		_hand_cards.append(cw)
 	_layout_hand_cards(-1, false)
+	call_deferred("_layout_hand_cards", _hand_hovered_index, false)
 
 	var turn_draw := state.get_turn_draw_count()
 	var mh_bd := state.get_max_hand_size_breakdown()
@@ -1942,19 +1943,20 @@ func _layout_hand_cards(hovered_idx: int = -1, animate: bool = false) -> void:
 		return
 	var n := _hand_cards.size()
 	var card_w := 214.0
-	var card_h := 268.0
+	var uniform_h := 254.0
 	for cw_m in _hand_cards:
 		if cw_m != null and is_instance_valid(cw_m):
 			var ms := cw_m.get_combined_minimum_size()
-			card_w = maxf(card_w, maxf(ms.x, cw_m.size.x))
-			card_h = clampf(maxf(card_h, maxf(ms.y, cw_m.size.y)), 260.0, 286.0)
+			card_w = maxf(card_w, ms.x)
+			uniform_h = maxf(uniform_h, ms.y)
 	card_w = minf(card_w, 256.0)
+	uniform_h = clampf(uniform_h, 254.0, 294.0)
 	var avail_w := hand_box.size.x
 	if avail_w < 100.0:
 		avail_w = maxf(260.0, size.x - 620.0)
 	var avail_h := hand_box.size.y
 	if avail_h < 100.0:
-		avail_h = 278.0
+		avail_h = 282.0
 
 	var max_gap := 8.0
 	var step := 0.0
@@ -1971,10 +1973,16 @@ func _layout_hand_cards(hovered_idx: int = -1, animate: bool = false) -> void:
 		if cw == null or not is_instance_valid(cw):
 			continue
 		var norm_t := (float(i) / float(n - 1) - 0.5) * 2.0 if n > 1 else 0.0
-		var arch_y := absf(norm_t) * (6.0 if n >= 4 else 0.0)
-		var actual_cw := maxf(card_w, cw.size.x)
+		# Classic TCG fan: outer cards rest cleanly on the bottom baseline, inner cards lift gently upward
+		var arch_y := -(1.0 - absf(norm_t)) * (5.0 if n >= 4 else 0.0)
+		var ms_i := cw.get_combined_minimum_size()
+		var actual_cw := maxf(card_w, ms_i.x)
+		var actual_h := maxf(uniform_h, ms_i.y)
+		cw.size = Vector2(actual_cw, actual_h)
+		cw.pivot_offset = Vector2(actual_cw * 0.5, actual_h)
+
 		var base_x := clampf(start_x + step * float(i), 0.0, maxf(0.0, avail_w - actual_cw))
-		var base_y := maxf(0.0, avail_h - card_h - 6.0) + arch_y
+		var base_y := (avail_h - actual_h - 4.0) + arch_y
 		var is_hov := (i == hovered_idx)
 		var is_arm := (i == armed_card_index)
 
@@ -1987,7 +1995,7 @@ func _layout_hand_cards(hovered_idx: int = -1, animate: bool = false) -> void:
 			else:
 				target_x = minf(maxf(0.0, avail_w - actual_cw), base_x + push)
 
-		var target_y := base_y - (40.0 if is_hov else (16.0 if is_arm else 0.0))
+		var target_y := base_y - (34.0 if is_hov else (14.0 if is_arm else 0.0))
 		var target_pos := Vector2(target_x, target_y)
 		var target_scale := Vector2(1.10, 1.10) if is_hov else (Vector2(1.04, 1.04) if is_arm else Vector2.ONE)
 		cw.z_index = 30 if is_hov else ((16 + i) if is_arm else (2 + i))
@@ -2860,14 +2868,11 @@ func _refresh_shop_modal() -> void:
 			tag_slot.add_child(ThemeFactory.make_chip("✦ TECH: %s" % unlocked_by, Color(0.07, 0.18, 0.26, 0.95), Color(0.38, 0.82, 1.0, 0.85), Color(0.76, 0.96, 1.0), 9, 8, 2))
 
 		var cw := CardWidget.new()
+		cw.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		cw.setup(-1, card, bool(offer["frozen"]), not bool(offer["sold"]), 99, {}, state.data, state.population.cohort_scale, state.current_age)
 		cw.card_inspect_requested.connect(_open_card_inspector)
 		cw.card_clicked.connect(func(_idx: int): _open_card_inspector(card, -1))
 		box.add_child(cw)
-
-		var btn_spacer := Control.new()
-		btn_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		box.add_child(btn_spacer)
 
 		# Compact Deck Ownership indicator aligned cleanly across all 4 slots so players avoid deck bloat!
 		var owned_n := int(owned_counts.get(cid_s, 0))
