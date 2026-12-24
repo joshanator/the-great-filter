@@ -545,15 +545,23 @@ func _process(delta: float) -> void:
 
 	var is_globe := state != null and state.hex_map != null and state.hex_map.is_globe
 	var cam_dir := cam.global_position.normalized() if is_globe else Vector3.UP
+	var cur_age := state.current_age if state != null else 1
+	var base_pill_scale := 0.76 if is_globe else (0.74 if cur_age >= 5 else (0.86 if cur_age >= 3 else 1.0))
 
 	if labels_visible:
 		for coord in hex_overlay_widgets:
 			var entry: Dictionary = hex_overlay_widgets[coord]
 			var panel: PanelContainer = entry["panel"]
 			var wp: Vector3 = entry["world_pos"]
+			var limb_dot := 1.0
 			if is_globe:
 				var nrm: Vector3 = entry.get("normal", Vector3.UP)
-				if nrm.dot(cam_dir) < 0.18:
+				limb_dot = nrm.dot(cam_dir)
+				if limb_dot < 0.20:
+					panel.visible = false
+					continue
+			else:
+				if diorama.get_tile_visual_scale(coord) < 0.55:
 					panel.visible = false
 					continue
 			if cam.is_position_behind(wp):
@@ -569,6 +577,13 @@ func _process(delta: float) -> void:
 				panel.visible = false
 				continue
 			panel.visible = true
+			var is_focus: bool = (coord == hovered_hex) or (coord == selected_hex)
+			var s := 1.0 if is_focus else (minf(base_pill_scale, 0.82) if is_feat else base_pill_scale)
+			panel.pivot_offset = Vector2(panel.size.x * 0.5, panel.size.y)
+			panel.scale = Vector2(s, s)
+			panel.z_index = 24 if is_focus else (1 if is_feat else 3)
+			var target_a := 1.0 if is_focus else (clampf((limb_dot - 0.18) / 0.34, 0.62, 0.94) if is_globe else (0.88 if base_pill_scale < 0.95 else 1.0))
+			panel.modulate.a = target_a
 			panel.position = screen_pt - Vector2(panel.size.x * 0.5, panel.size.y)
 
 	# Keep live placement/biome hover tooltip anchored cleanly above the hovered 3D tile!

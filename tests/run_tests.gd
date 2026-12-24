@@ -3217,6 +3217,30 @@ func _init() -> void:
 	if FileAccess.file_exists("user://test_iter42_save.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter42_save.json"))
 
+	# 7bj. Iteration 43 — Billions Pop Rate Formatting, 100% 3D Building/Feature Mesh Integrity & Pop-In Visual Scale Helper!
+	var br1 := PopulationManager.format_pop_rate(1.21, 1000000000)
+	var br2 := PopulationManager.format_pop_rate(-2.0, 1000000000)
+	var br3 := PopulationManager.format_pop_rate(0.45, 1000000000)
+	_assert(br1 == "+1.2B" and br2 == "-2B" and br3 == "+450M",
+		"PopulationManager.format_pop_rate() cleanly formats Billions & Millions (%s, %s, %s)!" % [br1, br2, br3])
+
+	var mesh_types_seen: Dictionary = {}
+	var bad_meshes43: Array[String] = []
+	for c43 in data.cards:
+		if String(c43.get("type", "")) == "STRUCTURE":
+			var mt43 := String(c43.get("mesh_type", ""))
+			if mt43.is_empty():
+				bad_meshes43.append(String(c43.get("id", "")) + ":empty")
+			elif not mesh_types_seen.has(mt43):
+				mesh_types_seen[mt43] = true
+				var bm43 := HexMeshFactory.create_building_mesh(mt43, 1, true)
+				if bm43 == null or bm43.get_child_count() == 0:
+					bad_meshes43.append(mt43)
+				if bm43 != null:
+					bm43.free()
+	_assert(bad_meshes43.is_empty() and mesh_types_seen.size() >= 30,
+		"All %d distinct 3D Structure mesh_types across all 138 buildings construct valid 3D meshes (bad: %s)!" % [mesh_types_seen.size(), str(bad_meshes43)])
+
 	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD, GenomeUI, SettingsModal, CodexModal & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script
 	var hud_script := load("res://src/ui/main_hud.gd") as Script

@@ -240,6 +240,15 @@ func _track_tween(tw: Tween) -> Tween:
 	return tw
 
 
+func get_tile_visual_scale(coord: Vector2i) -> float:
+	if not tile_nodes.has(coord):
+		return 0.0
+	var root_n: Node3D = tile_nodes[coord].get("root") as Node3D
+	if root_n == null or not is_instance_valid(root_n):
+		return 0.0
+	return root_n.scale.x
+
+
 func rebuild_map(animate_pop: bool = true) -> void:
 	if state == null:
 		return
@@ -386,7 +395,7 @@ func rebuild_map(animate_pop: bool = true) -> void:
 
 			if animate_pop:
 				hex_root.scale = Vector3(0.01, 0.01, 0.01)
-				var tw := _track_tween(create_tween())
+				var tw := _track_tween(hex_root.create_tween())
 				tw.tween_interval(float(HexMap.hex_distance(coord, Vector2i.ZERO)) * 0.055)
 				tw.tween_property(hex_root, "scale", Vector3.ONE, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			idx += 1
@@ -643,7 +652,7 @@ func sync_visuals() -> void:
 			var hroot: Node3D = tn["root"]
 			if not is_globe and hroot != null and hroot.scale.x < 0.10:
 				fnode.scale = Vector3(0.01, 0.01, 0.01)
-				var ftw := _track_tween(create_tween())
+				var ftw := _track_tween(fnode.create_tween())
 				ftw.tween_interval(float(HexMap.hex_distance(coord, Vector2i.ZERO)) * 0.055)
 				ftw.tween_property(fnode, "scale", f_target_scale, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			feature_nodes[coord] = {"node": fnode, "fid": fid, "built": has_bldg}
@@ -689,7 +698,7 @@ func sync_visuals() -> void:
 				var is_new_or_upgrade := _building_cache_warm and (prev_parts.size() < 3 or prev_parts[0] != "B" or prev_parts[1] != bid or int(prev_parts[2]) != int(t["level"]))
 				if is_new_or_upgrade:
 					bnode.scale = Vector3(target_scale.x * 1.18, 0.06, target_scale.z * 1.18)
-					var btw := _track_tween(create_tween())
+					var btw := _track_tween(bnode.create_tween())
 					btw.tween_property(bnode, "scale", target_scale, 0.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 					var rcol := Color(0.32, 0.94, 1.0) if (prev_parts.size() >= 2 and prev_parts[0] == "B") else Color(1.0, 0.86, 0.36)
 					_spawn_build_ripple(surf_pos, surf_basis, rcol)
@@ -729,7 +738,7 @@ func _spawn_build_ripple(surf_pos: Vector3, surf_basis: Basis, col: Color) -> vo
 	rip.basis = surf_basis
 	rip.scale = Vector3(0.35, 0.35, 0.35)
 	vfx_root.add_child(rip)
-	var tw := _track_tween(create_tween())
+	var tw := _track_tween(rip.create_tween())
 	tw.set_parallel(true)
 	tw.tween_property(rip, "scale", Vector3(1.55, 1.0, 1.55), 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	var rmat := rip.material_override as StandardMaterial3D
@@ -789,7 +798,7 @@ func _spawn_orbital_beam(coord: Vector2i, kind: String) -> void:
 
 	var core: MeshInstance3D = beam.get_node_or_null("BeamCore") as MeshInstance3D
 	var ring: MeshInstance3D = beam.get_node_or_null("BeamRing") as MeshInstance3D
-	var tw := _track_tween(create_tween())
+	var tw := _track_tween(beam.create_tween())
 	tw.set_parallel(true)
 	tw.tween_property(beam, "scale", Vector3(1.15, 1.22, 1.15), 0.38).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 	if ring != null:

@@ -271,10 +271,15 @@ static func format_pop_rate(tokens_per_turn: float, scale: int = 1) -> String:
 		if absf(k - round(k)) < 0.05:
 			return "%s%dK" % [sign_str, int(round(k))]
 		return "%s%.1fK" % [sign_str, k]
-	var m := a / 1000000.0
-	if absf(m - round(m)) < 0.05:
-		return "%s%dM" % [sign_str, int(round(m))]
-	return "%s%.1fM" % [sign_str, m]
+	if a < 1000000000.0:
+		var m := a / 1000000.0
+		if absf(m - round(m)) < 0.05:
+			return "%s%dM" % [sign_str, int(round(m))]
+		return "%s%.1fM" % [sign_str, m]
+	var b := a / 1000000000.0
+	if absf(b - round(b)) < 0.05:
+		return "%s%dB" % [sign_str, int(round(b))]
+	return "%s%.1fB" % [sign_str, b]
 
 
 static func format_scale_tag(scale: int) -> String:
