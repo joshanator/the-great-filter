@@ -3593,6 +3593,50 @@ func _init() -> void:
 	_assert(r_amphi == "art_classical_amphitheater" and r_dyn == "art_industrial_dynamo" and r_rel_dyn == "art_industrial_dynamo" and r_fab == "art_atomic_cleanroom" and r_rel_waf == "art_atomic_cleanroom" and r_venus == "art_interplanetary_venus" and r_pen == "art_posthuman_penrose",
 		"All 5 landmark structures & Faraday/Wafer Relics route cleanly to their new bespoke paintings (%s | %s | %s | %s | %s)!" % [r_amphi, r_dyn, r_fab, r_venus, r_pen])
 
+	# 7bt. Iteration 53 — Unified 3D Dynamic Sun/Fill Lighting (Zero Clobber!) & Reactive 3D Planet Earth CloudLayer Shader!
+	var save53 := SaveManager.new("user://test_iter53_save.json")
+	save53.reset_all()
+	var gs53 := GameState.new(data, save53, steam, 535353)
+	gs53.start_new_run("east_african_rift", 0, 535353)
+	gs53.debug_jump_to_age(9)
+	var dw53 := DioramaWorld.new()
+	dw53.state = gs53
+	dw53.sun_light = DirectionalLight3D.new()
+	dw53.globe_fill_light = DirectionalLight3D.new()
+	dw53.globe_atmo_root = Node3D.new()
+	var atmo53 := HexMeshFactory.create_globe_atmosphere_and_stars(HexMap.GLOBE_RADIUS)
+	dw53.globe_atmo_root.add_child(atmo53)
+	var cl_mat53 := (atmo53.get_node("CloudLayer") as MeshInstance3D).material_override as ShaderMaterial
+	# 1. Unaligned AGI shifts clouds to eerie crimson-violet (0.28)
+	gs53.bonus_ai_alignment = 0
+	gs53.climate_heat = 2
+	gs53.golden_age_turns = 0
+	dw53.sync_visuals()
+	var un_cop := float(cl_mat53.get_shader_parameter("cloud_opacity"))
+	# 2. Aligned + Climate Heat >= 7 shifts clouds to warm amber storm shroud (0.33) & warms sunlight without sync_visuals clobber!
+	gs53.bonus_ai_alignment = 50
+	gs53.climate_heat = 8
+	dw53.sync_visuals()
+	var hot_cop := float(cl_mat53.get_shader_parameter("cloud_opacity"))
+	var hot_ccol: Vector3 = cl_mat53.get_shader_parameter("cloud_color")
+	var hot_sun := dw53.sun_light.light_color
+	# 3. Aligned + Golden Age elevates sunlight energy & tints clouds golden-hour!
+	gs53.climate_heat = 1
+	gs53.golden_age_turns = 3
+	dw53.sync_visuals()
+	var ga_energy := dw53.sun_light.light_energy
+	var ga_fill := dw53.globe_fill_light.light_color
+	var ga_ccol: Vector3 = cl_mat53.get_shader_parameter("cloud_color")
+	_assert(un_cop >= 0.27 and hot_cop >= 0.31 and hot_ccol.x > hot_ccol.z and hot_sun.r > hot_sun.b and ga_energy >= 1.10 and ga_fill.r > 0.90 and ga_ccol.x > ga_ccol.z,
+		"Unified _apply_dynamic_sun_mood() & reactive 3D Earth CloudLayer respond cleanly to Unaligned AGI, Climate Heat & Golden Age (un=%.2f cop=%.2f gaE=%.2f)!" % [un_cop, hot_cop, ga_energy])
+	dw53.globe_atmo_root.free()
+	dw53.sun_light.free()
+	dw53.globe_fill_light.free()
+	dw53.free()
+	for suf53 in ["", ".bak", ".tmp"]:
+		if FileAccess.file_exists("user://test_iter53_save.json" + suf53):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter53_save.json" + suf53))
+
 
 	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD, GenomeUI, SettingsModal, CodexModal & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script

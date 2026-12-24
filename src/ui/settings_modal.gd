@@ -37,7 +37,7 @@ const HOTKEYS: Array = [
 	["H", "Toggle Extinction Horizon Panel"],
 	["L", "Toggle Chronicle Event Log"],
 	["C", "Hide / Show Bottom Card Hand"],
-	["W A S D / Arrows", "Pan Map (or Orbit 3D Earth)"],
+	["W A S D / Arrows", "Pan Map / Orbit 3D Earth (Home = Recenter)"],
 	["Q / E / Right-Drag", "Rotate 3D Camera Orbit"],
 	["Scroll Wheel", "Zoom 3D Diorama / Planet Earth"],
 	["Click Horizon Threat", "Fly 3D Camera to Counter / Hazard Tile"],

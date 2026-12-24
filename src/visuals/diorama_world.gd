@@ -508,6 +508,7 @@ func _sync_globe_atmosphere() -> void:
 		return
 	var atmo_root := globe_atmo_root.get_child(0)
 	var atmo_mi := atmo_root.get_node_or_null("AtmosphereHalo") as MeshInstance3D
+	var cloud_mi := atmo_root.get_node_or_null("CloudLayer") as MeshInstance3D
 	var aurora_mi := atmo_root.get_node_or_null("AuroraLayer") as MeshInstance3D
 	var era_sys := state.get_era_systems_status()
 	var is_win := state.victory_achieved
@@ -542,6 +543,25 @@ func _sync_globe_atmosphere() -> void:
 			aint = 1.50
 		amat.set_shader_parameter("atmo_color", acol)
 		amat.set_shader_parameter("atmo_intensity", aint)
+
+	if cloud_mi != null and cloud_mi.material_override is ShaderMaterial:
+		var cmat := cloud_mi.material_override as ShaderMaterial
+		var ccol := Vector3(0.92, 0.96, 1.0)
+		var cop := 0.24
+		if is_win:
+			ccol = Vector3(0.84, 0.99, 1.0)
+			cop = 0.22
+		elif unaligned:
+			ccol = Vector3(0.94, 0.64, 0.80)
+			cop = 0.28
+		elif hot:
+			ccol = Vector3(0.96, 0.74, 0.52)
+			cop = 0.33
+		elif is_ga:
+			ccol = Vector3(1.0, 0.94, 0.76)
+			cop = 0.26
+		cmat.set_shader_parameter("cloud_color", ccol)
+		cmat.set_shader_parameter("cloud_opacity", cop)
 
 	if aurora_mi != null and aurora_mi.material_override is ShaderMaterial:
 		var aumat := aurora_mi.material_override as ShaderMaterial
@@ -581,24 +601,6 @@ func sync_visuals() -> void:
 	var ash_lvl := state.horizon.get_ash_intensity()
 	var agrarian_on := state.is_agrarian_mechanics_active()
 	var irrigated_hexes: Dictionary = state.hex_map.get_irrigated_hexes() if agrarian_on else {}
-	var era_sys := state.get_era_systems_status()
-
-	# Atmosphere sunlight mood across seasons & late-Era planetary conditions!
-	if sun_light != null:
-		if state.current_age >= 11:
-			sun_light.light_color = Color(0.95, 0.97, 1.0)
-		elif state.current_age >= 9 and not bool(era_sys.get("ai_aligned", true)):
-			sun_light.light_color = Color(1.0, 0.82, 0.88) # Tense crimson-violet warning tint!
-		elif state.current_age >= 7 and state.climate_heat > 6:
-			sun_light.light_color = Color(1.0, 0.78, 0.54) # Warm industrial climate haze!
-		elif agrarian_on and not is_globe:
-			match state.season_index:
-				0: sun_light.light_color = Color(1.0, 0.97, 0.90)
-				1: sun_light.light_color = Color(1.0, 0.93, 0.78)
-				2: sun_light.light_color = Color(1.0, 0.84, 0.66)
-				_: sun_light.light_color = Color(0.84, 0.91, 1.0)
-		else:
-			sun_light.light_color = Color(1.0, 0.96, 0.90)
 
 	# 1. Update frost/ash/soil/irrigation shaders, 3D tile features (wildlife/food/dangers) & buildings per tile
 	for coord in state.hex_map.tiles:
@@ -814,6 +816,8 @@ func _spawn_orbital_beam(coord: Vector2i, kind: String) -> void:
 
 
 func _sync_human_agents() -> void:
+	if humans_root == null:
+		return
 	# Build desired list of animated tiny 3D humans on the diorama / 3D Planet Earth Globe
 	var is_globe := state.hex_map.is_globe
 	var desired: Array = [] # {cls: String, pos: Vector3, basis: Basis, working: bool}
@@ -1479,26 +1483,52 @@ func _apply_dynamic_sun_mood() -> void:
 		return
 	var is_globe := _is_globe_mode()
 	var base_energy := 0.96 if is_globe else 0.88
-	var sun_col := Color(1.0, 0.90, 0.74)
+	var sun_col := Color(1.0, 0.92, 0.78)
 	var fill_col := Color(0.45, 0.72, 1.0)
 	if state != null:
+		var is_win := state.victory_achieved
 		var is_ga := state.golden_age_turns > 0
 		var frost := state.get_effective_frost_intensity()
 		var heat_t := clampf(float(state.climate_heat) / 10.0, 0.0, 1.0)
+		var era_sys := state.get_era_systems_status()
+		var unaligned := state.current_age >= 9 and not bool(era_sys.get("ai_aligned", true))
+
+		# 1. Era base daylight palette
 		if state.current_age >= 12:
-			sun_col = Color(0.96, 0.94, 1.0)
+			sun_col = Color(0.95, 0.94, 1.0)
 			fill_col = Color(0.56, 0.88, 1.0)
+		elif state.current_age >= 11:
+			sun_col = Color(0.95, 0.97, 1.0)
+			fill_col = Color(0.46, 0.80, 1.0)
 		elif state.current_age >= 9:
-			sun_col = Color(1.0, 0.95, 0.88)
+			sun_col = Color(1.0, 0.95, 0.89)
 			fill_col = Color(0.42, 0.76, 1.0)
-		elif state.current_age == 7 and heat_t > 0.2:
-			sun_col = sun_col.lerp(Color(1.0, 0.78, 0.56), heat_t * 0.65)
-		if frost >= 0.45 and not is_globe:
-			sun_col = sun_col.lerp(Color(0.80, 0.90, 1.0), clampf(frost - 0.30, 0.0, 0.65))
+		elif state.is_agrarian_mechanics_active() and not is_globe:
+			match state.season_index:
+				0: sun_col = Color(1.0, 0.96, 0.88) # Spring
+				1: sun_col = Color(1.0, 0.92, 0.76) # Summer
+				2: sun_col = Color(1.0, 0.84, 0.66) # Autumn
+				_: sun_col = Color(0.84, 0.91, 1.0) # Winter
+
+		# 2. Planetary & Cataclysm atmospheric overlays (Ages 7+ Climate Heat, Flat Frost, Unaligned AGI)
+		if state.current_age >= 7 and state.climate_heat >= 5:
+			sun_col = sun_col.lerp(Color(1.0, 0.76, 0.50), clampf((heat_t - 0.35) * 1.15, 0.0, 0.72))
+			fill_col = fill_col.lerp(Color(0.86, 0.50, 0.32), clampf((heat_t - 0.40) * 0.9, 0.0, 0.55))
+		if frost >= 0.40 and not is_globe:
+			sun_col = sun_col.lerp(Color(0.80, 0.90, 1.0), clampf(frost - 0.25, 0.0, 0.65))
+		if unaligned:
+			sun_col = sun_col.lerp(Color(1.0, 0.76, 0.86), 0.55)
+			fill_col = Color(0.86, 0.34, 0.62)
+
+		# 3. Golden Age & Post-Human Transcendence elevation
 		if is_ga:
 			sun_col = sun_col.lerp(Color(1.0, 0.94, 0.66), 0.55)
 			fill_col = Color(1.0, 0.86, 0.46)
 			base_energy += 0.16
+		if is_win:
+			sun_col = Color(0.94, 0.99, 1.0)
+			fill_col = Color(0.56, 0.98, 1.0)
+			base_energy += 0.22
 	sun_light.light_color = sun_col
 	sun_light.light_energy = base_energy
 	if globe_fill_light != null:

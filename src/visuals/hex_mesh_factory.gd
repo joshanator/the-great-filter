@@ -793,6 +793,8 @@ void fragment() {
 	csh.code = """
 shader_type spatial;
 render_mode unshaded, cull_back, depth_draw_never;
+uniform vec3 cloud_color = vec3(0.92, 0.96, 1.0);
+uniform float cloud_opacity = 0.24;
 varying vec3 local_dir;
 void vertex() {
 	local_dir = normalize(VERTEX);
@@ -804,8 +806,8 @@ void fragment() {
 	float wisp = smoothstep(0.44, 0.94, n1 * 0.65 + n2 * 0.45 + 0.14);
 	float rim_factor = pow(1.0 - abs(dot(NORMAL, VIEW)), 1.55);
 	float limb_weight = mix(0.38, 1.0, rim_factor);
-	ALBEDO = vec3(0.92, 0.96, 1.0);
-	ALPHA = clamp(wisp * 0.24 * limb_weight, 0.0, 0.24);
+	ALBEDO = cloud_color;
+	ALPHA = clamp(wisp * cloud_opacity * limb_weight, 0.0, 0.36);
 }
 """
 	var cmat := ShaderMaterial.new()
