@@ -23,11 +23,12 @@ var _cb_tex_off: ImageTexture
 var _cb_tex_on: ImageTexture
 
 const HOTKEYS: Array = [
-	["1 – 9", "Arm / Play Card 1–9 in Hand"],
+	["1 – 9", "Arm / Play Card 1–9 (or Pick Shop / Dilemma / Relic 1–4)"],
 	["Shift + 1 – 4", "Run 1-AP Era Action (Forage / Scout / Observe / Safeguard)"],
-	["Space", "End Turn (Smart Misclick Guard)"],
+	["Space", "End Turn (Smart Guard)  /  Start Turn from Dawn Shop"],
 	["F / Shift + F", "Smart Auto-Staff Idle / Rebalance All Workers"],
-	["R", "Salvage All Obsolete Hand Cards (0 AP)"],
+	["R", "Salvage Obsolete Hand Cards (0 AP)  /  Reroll Dawn Shop"],
+	["M", "Toggle 3D Hex Badges  /  Modernize Cards in Reformation"],
 	["T", "Toggle Historical Tech Tree"],
 	["K", "Toggle Civilization Soul & Chronicle"],
 	["V", "Toggle Civilization Deck Viewer"],
@@ -35,7 +36,6 @@ const HOTKEYS: Array = [
 	["X", "Toggle 1 AP Era Actions Drawer"],
 	["H", "Toggle Extinction Horizon Panel"],
 	["L", "Toggle Chronicle Event Log"],
-	["M", "Toggle Floating 3D Hex Badges"],
 	["C", "Hide / Show Bottom Card Hand"],
 	["W A S D / Arrows", "Pan Map (or Orbit 3D Earth)"],
 	["Q / E / Right-Drag", "Rotate 3D Camera Orbit"],
@@ -44,7 +44,7 @@ const HOTKEYS: Array = [
 	["Right-Click Card", "Inspect / Recycle Outdated Card"],
 	["F11", "Toggle Fullscreen / Windowed Display"],
 	["F1", "Open Settings & Controls"],
-	["ESC", "Cancel Arm / Close Active Modal"],
+	["ESC", "Cancel Arm / Peek Map in Shop / Close Active Modal"],
 ]
 
 

@@ -347,6 +347,37 @@ func _unhandled_input(event: InputEvent) -> void:
 					get_viewport().set_input_as_handled()
 				return
 
+			# Modal-specific speed-play hotkeys when Shop, Dilemma, or Age Reformation is frontmost!
+			var inspector_open := card_inspect_backdrop != null and card_inspect_backdrop.visible
+			if not inspector_open and shop_modal != null and shop_modal.visible and state != null and state.in_shop_phase and state.run_active:
+				if ke.keycode == KEY_SPACE or ke.keycode == KEY_ENTER or ke.keycode == KEY_KP_ENTER:
+					finish_shop_from_hud()
+					if get_viewport() != null:
+						get_viewport().set_input_as_handled()
+					return
+				elif ke.keycode == KEY_R:
+					if try_shop_hotkey_reroll() and get_viewport() != null:
+						get_viewport().set_input_as_handled()
+					return
+				elif ke.keycode >= KEY_1 and ke.keycode <= KEY_4:
+					if try_shop_hotkey_buy(int(ke.keycode) - int(KEY_1)) and get_viewport() != null:
+						get_viewport().set_input_as_handled()
+					return
+			if not inspector_open and dilemma_modal != null and dilemma_modal.visible and state != null and not state.active_dilemma.is_empty():
+				if ke.keycode >= KEY_1 and ke.keycode <= KEY_3:
+					if try_dilemma_hotkey(int(ke.keycode) - int(KEY_1)) and get_viewport() != null:
+						get_viewport().set_input_as_handled()
+					return
+			if not inspector_open and reform_modal != null and reform_modal.visible and state != null and state.awaiting_reformation:
+				if ke.keycode == KEY_M:
+					if try_reformation_hotkey_modernize() and get_viewport() != null:
+						get_viewport().set_input_as_handled()
+					return
+				elif ke.keycode >= KEY_1 and ke.keycode <= KEY_3:
+					if try_reformation_hotkey_relic(int(ke.keycode) - int(KEY_1)) and get_viewport() != null:
+						get_viewport().set_input_as_handled()
+					return
+
 			# Quick HUD toggle & power-user hotkeys when no modal blocks input (WASD/QE kept free for 3D camera!)
 			var any_modal := (
 				(card_inspect_backdrop != null and card_inspect_backdrop.visible)
@@ -2900,7 +2931,7 @@ func _refresh_shop_modal() -> void:
 	var shop_util := state.get_shop_utility_currency()
 	var shop_util_key := String(shop_util["key"])
 	var shop_util_lbl := String(shop_util["label"])
-	shop_reroll_btn.text = "Reroll Shop (%d %s)" % [state.deck.reroll_cost, shop_util_lbl]
+	shop_reroll_btn.text = "Reroll Shop [R] (%d %s)" % [state.deck.reroll_cost, shop_util_lbl]
 	shop_reroll_btn.disabled = int(state.resources.get(shop_util_key, 0)) < state.deck.reroll_cost
 
 	var built_counts: Dictionary = {}
@@ -2908,6 +2939,15 @@ func _refresh_shop_modal() -> void:
 		var hbid := String(state.hex_map.tiles[hc].get("building_id", ""))
 		if not hbid.is_empty():
 			built_counts[hbid] = int(built_counts.get(hbid, 0)) + 1
+
+	# Pre-check if ANY offer triggers an upkeep risk so all 4 Buy buttons stay razor-aligned!
+	var any_upkeep_risk := false
+	for pre_o in state.deck.shop_offers:
+		var pre_cost: Dictionary = pre_o["cost"]
+		var pre_fc := int(pre_cost.get("food", 0))
+		if (not bool(pre_o["sold"])) and (not food_retired) and pre_fc > 0 and state.can_afford(pre_cost) and (food_now - pre_fc + food_net_turn <= 0):
+			any_upkeep_risk = true
+			break
 
 	for i in range(state.deck.shop_offers.size()):
 		var offer: Dictionary = state.deck.shop_offers[i]
@@ -3004,44 +3044,58 @@ func _refresh_shop_modal() -> void:
 		var fcost := int(cost_dict.get("food", 0))
 		var post_buy_food := food_now - fcost + food_net_turn
 		var upkeep_risk := (not bool(offer["sold"])) and (not food_retired) and fcost > 0 and state.can_afford(cost_dict) and (post_buy_food <= 0)
-		if upkeep_risk:
-			var warn_chip := ThemeFactory.make_chip(
-				"⚠ UPKEEP RISK (Post-Turn: %d Food)" % post_buy_food,
-				Color(0.32, 0.11, 0.08, 0.95), Color(1.0, 0.48, 0.28, 0.94), Color(1.0, 0.82, 0.62), 9, 6, 2
-			)
-			warn_chip.tooltip_text = "STARVATION WARNING: Buying this for %d Food leaves %d Food now and %d Food after this turn's +%d Harvest / -%d Upkeep! Keep enough Food to avoid Starvation Cascade." % [
-				fcost, food_now - fcost, post_buy_food, int(shop_proj["food"]), food_upkeep
-			]
-			box.add_child(warn_chip)
+		if any_upkeep_risk:
+			var warn_slot := CenterContainer.new()
+			warn_slot.custom_minimum_size = Vector2(206, 20)
+			box.add_child(warn_slot)
+			if upkeep_risk:
+				var warn_chip := ThemeFactory.make_chip(
+					"⚠ UPKEEP RISK (Post-Turn: %d Food)" % post_buy_food,
+					Color(0.32, 0.11, 0.08, 0.95), Color(1.0, 0.48, 0.28, 0.94), Color(1.0, 0.82, 0.62), 9, 6, 2
+				)
+				warn_chip.tooltip_text = "STARVATION WARNING: Buying this for %d Food leaves %d Food now and %d Food after this turn's +%d Harvest / -%d Upkeep! Keep enough Food to avoid Starvation Cascade." % [
+					fcost, food_now - fcost, post_buy_food, int(shop_proj["food"]), food_upkeep
+				]
+				warn_slot.add_child(warn_chip)
 
 		var buy := Button.new()
+		buy.focus_mode = Control.FOCUS_NONE
 		buy.custom_minimum_size = Vector2(206, 34)
 		buy.add_theme_font_size_override("font_size", 12)
 		var cost_label := DeckManager.format_cost(cost_dict, state.get_era_resource_profile())
-		buy.text = "✓ SOLD" if bool(offer["sold"]) else ("⚠ Buy · %s" % cost_label if upkeep_risk else "Buy · %s" % cost_label)
+		buy.text = "✓ SOLD" if bool(offer["sold"]) else ("[%d] ⚠ Buy · %s" % [i + 1, cost_label] if upkeep_risk else "[%d] Buy · %s" % [i + 1, cost_label])
 		buy.disabled = bool(offer["sold"]) or not state.can_afford(cost_dict)
 		ThemeFactory.apply_button_style(buy, "danger" if upkeep_risk else "gold")
 		if upkeep_risk:
-			buy.tooltip_text = "Warning: Drops projected post-upkeep Food to %d!" % post_buy_food
-		buy.pressed.connect(func():
-			state.buy_shop_card(i)
-			_refresh_shop_modal()
-		)
+			buy.tooltip_text = "Warning: Drops projected post-upkeep Food to %d! (Hotkey: %d)" % [post_buy_food, i + 1]
+		else:
+			buy.tooltip_text = "Draft into your Draw pile (Hotkey: %d)" % (i + 1)
+		var buy_idx := i
+		buy.pressed.connect(func(): try_shop_hotkey_buy(buy_idx))
 		box.add_child(buy)
 
-		if can_freeze and not bool(offer["sold"]):
-			var frz := Button.new()
-			frz.custom_minimum_size = Vector2(206, 28)
-			frz.add_theme_font_size_override("font_size", 11)
-			frz.text = "◆ Unfreeze Slot" if bool(offer["frozen"]) else "◇ Freeze for Next Turn"
-			ThemeFactory.apply_button_style(frz, "cyan" if bool(offer["frozen"]) else "stone")
-			frz.pressed.connect(func():
-				state.freeze_shop_slot(i)
-				_refresh_shop_modal()
-			)
-			box.add_child(frz)
+		if can_freeze:
+			if not bool(offer["sold"]):
+				var frz := Button.new()
+				frz.focus_mode = Control.FOCUS_NONE
+				frz.custom_minimum_size = Vector2(206, 28)
+				frz.add_theme_font_size_override("font_size", 11)
+				frz.text = "◆ Unfreeze Slot" if bool(offer["frozen"]) else "◇ Freeze for Next Turn"
+				ThemeFactory.apply_button_style(frz, "cyan" if bool(offer["frozen"]) else "stone")
+				var frz_idx := i
+				frz.pressed.connect(func():
+					if state.freeze_shop_slot(frz_idx) and sfx != null:
+						sfx.play("click", 0.04)
+					_refresh_shop_modal()
+				)
+				box.add_child(frz)
+			else:
+				var frz_sp := Control.new()
+				frz_sp.custom_minimum_size = Vector2(206, 28)
+				box.add_child(frz_sp)
 
 	for ch in shop_prune_box.get_children():
+		shop_prune_box.remove_child(ch)
 		ch.queue_free()
 	var prune_cost := state.deck.get_prune_cost(float(mods["prune_discount"]))
 	if shop_prune_cost_lbl != null:
@@ -3051,17 +3105,22 @@ func _refresh_shop_modal() -> void:
 		var cnt := int(ent["count"])
 		var is_b := bool(ent["is_burden"])
 		var is_o := bool(ent["is_outdated"])
+		var is_prot := state.is_card_protected_from_prune(cid)
 		var cnt_tag := " ×%d" % cnt if cnt > 1 else ""
-		var prefix := "⚠ " if is_b else ("↻ [A%d] " % int(ent["age"]) if is_o else "✕ ")
+		var prefix := "🔒 " if is_prot else ("⚠ " if is_b else ("↻ [A%d] " % int(ent["age"]) if is_o else "✕ "))
 		var pb := Button.new()
+		pb.focus_mode = Control.FOCUS_NONE
 		pb.text = "%s%s%s (%d %s)" % [prefix, String(ent["name"]), cnt_tag, prune_cost, shop_util_lbl]
 		pb.custom_minimum_size = Vector2(0, 32)
 		pb.add_theme_font_size_override("font_size", 11)
-		pb.disabled = int(state.resources.get(shop_util_key, 0)) < prune_cost
-		pb.tooltip_text = "Permanently remove 1 copy of %s from your deck (%d owned)%s." % [
-			String(ent["name"]), cnt,
-			" — BURDEN CARD (recommended to prune!)" if is_b else (" — OUTDATED Age %d Structure (recommended to prune!)" % int(ent["age"]) if is_o else "")
-		]
+		pb.disabled = is_prot or int(state.resources.get(shop_util_key, 0)) < prune_cost
+		if is_prot:
+			pb.tooltip_text = "PROTECTED WIN CONDITION: %s is your sole copy of an unbuilt Age 12 Transcendence Megaproject!" % String(ent["name"])
+		else:
+			pb.tooltip_text = "Permanently remove 1 copy of %s from your deck (%d owned)%s." % [
+				String(ent["name"]), cnt,
+				" — BURDEN CARD (recommended to prune!)" if is_b else (" — OUTDATED Age %d Structure (recommended to prune!)" % int(ent["age"]) if is_o else "")
+			]
 		ThemeFactory.apply_button_style(pb, "danger" if is_b else ("gold" if is_o else "stone"))
 		pb.pressed.connect(func():
 			if sfx != null:
@@ -3070,6 +3129,79 @@ func _refresh_shop_modal() -> void:
 			_refresh_shop_modal()
 		)
 		shop_prune_box.add_child(pb)
+
+
+func try_shop_hotkey_buy(slot_idx: int) -> bool:
+	if state == null or not state.in_shop_phase or not state.run_active:
+		return false
+	if slot_idx < 0 or slot_idx >= state.deck.shop_offers.size():
+		return false
+	var res := state.buy_shop_card(slot_idx)
+	if bool(res.get("ok", false)):
+		if sfx != null:
+			sfx.play("buy", 0.03)
+		_refresh_shop_modal()
+		return true
+	return false
+
+
+func try_shop_hotkey_reroll() -> bool:
+	if state == null or not state.in_shop_phase or not state.run_active:
+		return false
+	var res := state.reroll_shop()
+	if bool(res.get("ok", false)):
+		if sfx != null:
+			sfx.play("card", 0.03)
+		_refresh_shop_modal()
+		return true
+	return false
+
+
+func finish_shop_from_hud() -> void:
+	if state == null or not state.in_shop_phase or not state.run_active:
+		return
+	shop_peeking = false
+	if sfx != null:
+		sfx.play("turn_dawn", 0.02)
+	state.finish_shop_phase()
+
+
+func try_dilemma_hotkey(choice_idx: int) -> bool:
+	if state == null or state.active_dilemma.is_empty():
+		return false
+	var choices: Array = state.active_dilemma.get("choices", [])
+	if choice_idx < 0 or choice_idx >= choices.size():
+		return false
+	var res := state.resolve_dilemma(choice_idx)
+	if bool(res.get("ok", false)):
+		if sfx != null:
+			sfx.play("buy", 0.02)
+		return true
+	return false
+
+
+func try_reformation_hotkey_modernize() -> bool:
+	if state == null or not state.awaiting_reformation or state.reformation_modernized:
+		return false
+	var res := state.modernize_deck_in_reformation()
+	if bool(res.get("ok", false)):
+		if sfx != null:
+			sfx.play("discover", 0.03)
+		_refresh_reformation_modal()
+		return true
+	return false
+
+
+func try_reformation_hotkey_relic(idx: int) -> bool:
+	if state == null or not state.awaiting_reformation:
+		return false
+	if idx < 0 or idx >= state.deck.reformation_choices.size():
+		return false
+	var rid := String(state.deck.reformation_choices[idx])
+	if sfx != null:
+		sfx.play("era", 0.02)
+	state.complete_reformation(rid)
+	return true
 
 
 func _pick_default_tech_id_for_age(age_id: int) -> String:
@@ -3368,6 +3500,7 @@ func _refresh_reformation_modal() -> void:
 		]
 	if reform_preview_box != null:
 		for ch in reform_preview_box.get_children():
+			reform_preview_box.remove_child(ch)
 			ch.queue_free()
 		var cur_scale_str := PopulationManager.format_pop(state.population.cohort_scale)
 		var next_scale_str := PopulationManager.format_pop(next_scale)
@@ -3413,7 +3546,7 @@ func _refresh_reformation_modal() -> void:
 			else:
 				var up_cnt := mini(3, mod_targets.size())
 				reform_modernize_btn.disabled = false
-				reform_modernize_btn.text = "★ Modernize %d Ancient Card%s → Age %d Cards (FREE)" % [up_cnt, "" if up_cnt == 1 else "s", next_age]
+				reform_modernize_btn.text = "[M] ★ Modernize %d Ancient Card%s → Age %d Cards (FREE)" % [up_cnt, "" if up_cnt == 1 else "s", next_age]
 				ThemeFactory.apply_button_style(reform_modernize_btn, "emerald")
 		else:
 			reform_modernize_btn.visible = false
@@ -3421,6 +3554,7 @@ func _refresh_reformation_modal() -> void:
 		state.deck.free_purges_remaining, next_age
 	]
 	for ch in reform_purge_box.get_children():
+		reform_purge_box.remove_child(ch)
 		ch.queue_free()
 	for ent in _get_sorted_prune_entries():
 		var cid := String(ent["id"])
@@ -3431,6 +3565,7 @@ func _refresh_reformation_modal() -> void:
 		var cnt_tag := " ×%d" % cnt if cnt > 1 else ""
 		var prefix := "🔒 " if is_prot else ("⚠ " if is_b else ("↻ [A%d] " % int(ent["age"]) if is_o else "✕ "))
 		var pb := Button.new()
+		pb.focus_mode = Control.FOCUS_NONE
 		pb.text = "%s%s%s" % [prefix, String(ent["name"]), cnt_tag]
 		pb.disabled = is_prot or state.deck.free_purges_remaining <= 0
 		if is_prot:
@@ -3445,8 +3580,10 @@ func _refresh_reformation_modal() -> void:
 		reform_purge_box.add_child(pb)
 
 	for ch in reform_relic_box.get_children():
+		reform_relic_box.remove_child(ch)
 		ch.queue_free()
-	for rid in state.deck.reformation_choices:
+	for r_i in range(state.deck.reformation_choices.size()):
+		var rid := String(state.deck.reformation_choices[r_i])
 		var card := state.data.get_card(rid)
 		var vb := VBoxContainer.new()
 		vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -3459,14 +3596,14 @@ func _refresh_reformation_modal() -> void:
 		cw.card_clicked.connect(func(_idx: int): _open_card_inspector(card, -1))
 		vb.add_child(cw)
 		var pick := Button.new()
-		pick.text = "Draft & Enter Age %d ▶" % next_age
+		pick.name = "ReformationPick_%d" % r_i
+		pick.focus_mode = Control.FOCUS_NONE
+		pick.text = "[%d] Draft & Enter Age %d ▶" % [r_i + 1, next_age]
+		pick.tooltip_text = "Shortcut: Press %d to draft %s and advance to Age %d" % [r_i + 1, String(card.get("name", rid)), next_age]
 		pick.custom_minimum_size = Vector2(206, 36)
 		ThemeFactory.apply_button_style(pick, "gold")
-		pick.pressed.connect(func():
-			if sfx != null:
-				sfx.play("era", 0.02)
-			state.complete_reformation(rid)
-		)
+		var relic_idx := r_i
+		pick.pressed.connect(func(): try_reformation_hotkey_relic(relic_idx))
 		vb.add_child(pick)
 
 
@@ -3503,6 +3640,7 @@ func _refresh_dilemma_modal() -> void:
 	dilemma_title_lbl.text = String(d.get("title", "Historical Dilemma"))
 	dilemma_body_lbl.text = String(d.get("body", ""))
 	for ch in dilemma_choices_box.get_children():
+		dilemma_choices_box.remove_child(ch)
 		ch.queue_free()
 	var choices: Array = d.get("choices", [])
 	var prof := state.get_era_resource_profile()
@@ -3539,19 +3677,17 @@ func _refresh_dilemma_modal() -> void:
 
 		var btn := Button.new()
 		btn.name = "DilemmaChoice_%d" % i
+		btn.focus_mode = Control.FOCUS_NONE
 		btn.text = ""
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		btn.disabled = not affordable
+		btn.tooltip_text = "Shortcut: Press %d to enact this choice" % (i + 1) if affordable else "Cannot afford required resources"
 		btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if affordable else Control.CURSOR_FORBIDDEN
 		var accent_k := String(c.get("accent", "stone"))
 		ThemeFactory.apply_button_style(btn, accent_k)
 		var idx := i
-		btn.pressed.connect(func():
-			if sfx != null:
-				sfx.play("buy")
-			state.resolve_dilemma(idx)
-		)
+		btn.pressed.connect(func(): try_dilemma_hotkey(idx))
 		card_wrap.add_child(btn)
 
 		var mc := MarginContainer.new()
@@ -3567,11 +3703,21 @@ func _refresh_dilemma_modal() -> void:
 		cv.add_theme_constant_override("separation", 5)
 		mc.add_child(cv)
 
-		# Top row: Choice Title + Cost / Free / Missing Pill
+		# Top row: Keycap [1-3] + Choice Title + Cost / Free / Missing Pill
 		var top_row := HBoxContainer.new()
 		top_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		top_row.add_theme_constant_override("separation", 8)
 		cv.add_child(top_row)
+
+		var key_chip := ThemeFactory.make_chip(
+			"[%d]" % (i + 1),
+			Color(0.11, 0.12, 0.16, 0.94) if affordable else Color(0.08, 0.08, 0.10, 0.72),
+			Color(0.86, 0.72, 0.36, 0.85) if affordable else Color(0.36, 0.36, 0.40, 0.55),
+			Color(1.0, 0.92, 0.64) if affordable else Color(0.54, 0.54, 0.56),
+			10, 6, 2
+		)
+		key_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		top_row.add_child(key_chip)
 
 		var title_col := Color(0.62, 0.56, 0.54) if not affordable else (Color(1.0, 0.94, 0.68) if accent_k == "gold" else (Color(0.76, 1.0, 0.86) if accent_k == "emerald" else (Color(1.0, 0.82, 0.78) if accent_k == "danger" else Color(0.96, 0.94, 0.88))))
 		var t_lbl := Label.new()
@@ -4499,21 +4645,22 @@ func _build_ui() -> void:
 	ph.add_child(pl)
 	var reopen_btn := Button.new()
 	reopen_btn.name = "ReopenShopBtn"
-	reopen_btn.text = "Reopen Shop"
+	reopen_btn.focus_mode = Control.FOCUS_NONE
+	reopen_btn.text = "Reopen Shop (ESC)"
 	ThemeFactory.apply_button_style(reopen_btn, "gold")
 	reopen_btn.pressed.connect(func():
+		if sfx != null:
+			sfx.play("click", 0.02)
 		shop_peeking = false
 		refresh()
 	)
 	ph.add_child(reopen_btn)
 	var peek_done_btn := Button.new()
 	peek_done_btn.name = "PeekDoneShopBtn"
+	peek_done_btn.focus_mode = Control.FOCUS_NONE
 	peek_done_btn.text = "Done Shopping ▶"
 	ThemeFactory.apply_button_style(peek_done_btn, "emerald")
-	peek_done_btn.pressed.connect(func():
-		shop_peeking = false
-		state.finish_shop_phase()
-	)
+	peek_done_btn.pressed.connect(finish_shop_from_hud)
 	ph.add_child(peek_done_btn)
 
 	# Active Multi-Turn Cataclysm Alert Banner
@@ -5017,15 +5164,12 @@ func _build_modals() -> void:
 	hdr_row.add_child(shop_stats_row)
 
 	shop_reroll_btn = Button.new()
-	shop_reroll_btn.custom_minimum_size = Vector2(205, 34)
+	shop_reroll_btn.name = "ShopRerollBtn"
+	shop_reroll_btn.focus_mode = Control.FOCUS_NONE
+	shop_reroll_btn.custom_minimum_size = Vector2(215, 34)
 	shop_reroll_btn.add_theme_font_size_override("font_size", 12)
 	ThemeFactory.apply_button_style(shop_reroll_btn, "gold")
-	shop_reroll_btn.pressed.connect(func():
-		if sfx != null:
-			sfx.play("card")
-		state.reroll_shop()
-		_refresh_shop_modal()
-	)
+	shop_reroll_btn.pressed.connect(func(): try_shop_hotkey_reroll())
 	hdr_row.add_child(shop_reroll_btn)
 
 	# Last Turn Dawn Summary Strip (appears Turn 2+ to clearly recap harvest, upkeep, births & spoilage!)
@@ -5123,10 +5267,13 @@ func _build_modals() -> void:
 
 	var peek_btn := Button.new()
 	peek_btn.name = "PeekMapBtn"
+	peek_btn.focus_mode = Control.FOCUS_NONE
 	peek_btn.text = "◇  Hide & Peek Map (ESC)"
-	peek_btn.custom_minimum_size = Vector2(220, 42)
+	peek_btn.custom_minimum_size = Vector2(224, 42)
 	ThemeFactory.apply_button_style(peek_btn, "stone")
 	peek_btn.pressed.connect(func():
+		if sfx != null:
+			sfx.play("click", 0.02)
 		shop_peeking = true
 		refresh()
 	)
@@ -5134,14 +5281,12 @@ func _build_modals() -> void:
 
 	var done_shop_btn := Button.new()
 	done_shop_btn.name = "DoneShopBtn"
-	done_shop_btn.text = "Done Shopping → Start Turn  ▶"
-	done_shop_btn.custom_minimum_size = Vector2(270, 42)
-	done_shop_btn.add_theme_font_size_override("font_size", 15)
+	done_shop_btn.focus_mode = Control.FOCUS_NONE
+	done_shop_btn.text = "Done Shopping → Start Turn (Space)  ▶"
+	done_shop_btn.custom_minimum_size = Vector2(310, 42)
+	done_shop_btn.add_theme_font_size_override("font_size", 14)
 	ThemeFactory.apply_button_style(done_shop_btn, "emerald")
-	done_shop_btn.pressed.connect(func():
-		shop_peeking = false
-		state.finish_shop_phase()
-	)
+	done_shop_btn.pressed.connect(finish_shop_from_hud)
 	shop_footer.add_child(done_shop_btn)
 
 	# Visual Branching Tech Tree Modal (12 Ages · 96 Techs + 1-Click Age Jump Bar!)
@@ -5319,7 +5464,7 @@ func _build_modals() -> void:
 	dh.add_child(tech_action_btn)
 
 	# Age-Transition Reformation Modal
-	reform_modal = _make_modal("AGE TRANSITION REFORMATION — ZOOM OUT ACROSS EARTH!", 920, 584, false)
+	reform_modal = _make_modal("AGE TRANSITION REFORMATION — ZOOM OUT ACROSS EARTH!", 920, 624, false)
 	var rv: VBoxContainer = reform_modal.get_node("Body")
 	rv.add_theme_constant_override("separation", 8)
 
@@ -5340,14 +5485,10 @@ func _build_modals() -> void:
 
 	reform_modernize_btn = Button.new()
 	reform_modernize_btn.name = "ReformModernizeBtn"
+	reform_modernize_btn.focus_mode = Control.FOCUS_NONE
 	reform_modernize_btn.custom_minimum_size = Vector2(0, 34)
 	reform_modernize_btn.visible = false
-	reform_modernize_btn.pressed.connect(func():
-		if sfx != null:
-			sfx.play("discover", 0.03)
-		state.modernize_deck_in_reformation()
-		_refresh_reformation_modal()
-	)
+	reform_modernize_btn.pressed.connect(func(): try_reformation_hotkey_modernize())
 	rv.add_child(reform_modernize_btn)
 	reform_purge_lbl = Label.new()
 	rv.add_child(reform_purge_lbl)
@@ -5362,14 +5503,23 @@ func _build_modals() -> void:
 	rps.add_child(reform_purge_box)
 
 	var dlbl := Label.new()
-	dlbl.text = "Draft 1 Free Era Relic to Advance & Zoom Out:"
+	dlbl.text = "Draft 1 Free Era Relic to Advance & Zoom Out (Hotkeys: 1 · 2 · 3):"
 	dlbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.42))
 	rv.add_child(dlbl)
+	var relic_vault := PanelContainer.new()
+	relic_vault.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	relic_vault.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	relic_vault.add_theme_stylebox_override("panel", ThemeFactory.inset_panel(Color(0.06, 0.06, 0.08, 0.90), Color(0.72, 0.56, 0.26, 0.55), 8, 12, 10))
+	rv.add_child(relic_vault)
+	var relic_center := CenterContainer.new()
+	relic_center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	relic_center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	relic_vault.add_child(relic_center)
 	reform_relic_box = HBoxContainer.new()
 	reform_relic_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	reform_relic_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	reform_relic_box.add_theme_constant_override("separation", 18)
-	rv.add_child(reform_relic_box)
+	relic_center.add_child(reform_relic_box)
 
 	# Extinction / Post-Human Transcendence Run Summary Modal
 	summary_modal = _make_modal("CIVILIZATION CHRONICLE & RUN LEDGER", 860, 648, false)

@@ -3524,6 +3524,56 @@ func _init() -> void:
 		if FileAccess.file_exists("user://test_iter50_save.json" + suf50):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter50_save.json" + suf50))
 
+	# 7br. Iteration 51 — Dawn Shop, Dilemma & Age Reformation Speed-Play Hotkeys + Settings Legend!
+	var save51 := SaveManager.new("user://test_iter51_save.json")
+	save51.reset_all()
+	var gs51 := GameState.new(data, save51, steam, 515151)
+	gs51.start_new_run("east_african_rift", 0, 515151)
+	gs51.resources["food"] = 120
+	gs51.resources["materials"] = 120
+	gs51.end_turn()
+	var hud51 := MainHUD.new()
+	hud51._build_ui()
+	hud51.bind(gs51, null)
+	hud51.refresh()
+	var in_shop51 := gs51.in_shop_phase
+	var buy_ok51 := hud51.try_shop_hotkey_buy(0)
+	var bought_sold51 := not gs51.deck.shop_offers.is_empty() and bool(gs51.deck.shop_offers[0].get("sold", false))
+	var reroll_ok51 := hud51.try_shop_hotkey_reroll()
+	hud51.finish_shop_from_hud()
+	var shop_closed51 := not gs51.in_shop_phase
+	_assert(in_shop51 and buy_ok51 and bought_sold51 and reroll_ok51 and shop_closed51,
+		"Dawn Shop speed-play helpers (try_shop_hotkey_buy [1-4], try_shop_hotkey_reroll [R], finish_shop_from_hud [Space]) execute cleanly!")
+
+	# Dilemma hotkey [1-3] + Age Reformation [M] Modernize & [1-3] Relic Draft!
+	var d51: Dictionary = data.dilemmas[0]
+	gs51.active_dilemma = d51.duplicate(true)
+	gs51.resources["food"] = 120
+	gs51.resources["materials"] = 120
+	gs51.ap = 5
+	hud51.refresh()
+	var dil_ok51 := hud51.try_dilemma_hotkey(0) and gs51.active_dilemma.is_empty()
+	gs51.debug_jump_to_age(3)
+	gs51.deck.draw_pile.append("forager_camp")
+	gs51.deck.draw_pile.append("hearth_fire")
+	gs51.awaiting_reformation = true
+	gs51.reformation_modernized = false
+	gs51.deck.prepare_age_reformation(4)
+	hud51.refresh()
+	var mod_ok51 := hud51.try_reformation_hotkey_modernize() and gs51.reformation_modernized
+	var age_before51 := gs51.current_age
+	var rel_ok51 := hud51.try_reformation_hotkey_relic(1) and (not gs51.awaiting_reformation) and gs51.current_age == age_before51 + 1
+	var hk51_text := ""
+	for hk51 in SettingsModal.HOTKEYS:
+		hk51_text += String(hk51[0]) + " " + String(hk51[1]) + " | "
+	var hk51_docs := hk51_text.contains("Reroll Dawn Shop") and hk51_text.contains("Modernize")
+	_assert(dil_ok51 and mod_ok51 and rel_ok51 and hk51_docs,
+		"Dilemma [1-3] & Age Reformation [M] Modernize / [1-3] Relic Draft hotkeys + SettingsModal legend verified (dil=%s, mod=%s, rel=%s, hk=%s)!" % [dil_ok51, mod_ok51, rel_ok51, hk51_docs])
+	hud51.free()
+	for suf51 in ["", ".bak", ".tmp"]:
+		if FileAccess.file_exists("user://test_iter51_save.json" + suf51):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter51_save.json" + suf51))
+
 
 	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD, GenomeUI, SettingsModal, CodexModal & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script

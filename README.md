@@ -15,20 +15,20 @@ Lead humanity from **Adam & Eve** across **12 complete Ages of real human histor
 ## Core PC Controls
 | Shortcut | Action |
 |---|---|
-| `1`–`9` | Arm / Play Card `1`–`9` in Hand |
+| `1`–`9` | Arm / Play Card `1`–`9` in Hand (or Pick Dawn Shop / Dilemma / Relic `1`–`4`) |
 | `Shift` + `1`–`4` | Run 1-AP Era Action (Forage / Scout / Observe / Safeguard) |
 | `F` / `Shift+F` | Smart Auto-Staff Idle / Rebalance All Workers by Survival & Era Priority |
-| `R` | Salvage All Obsolete Hand Cards (0 AP) |
-| `Space` | End Turn (with Smart Misclick Guard for AP, Geniuses, Age Advance & Transcendence) |
+| `R` / `M` | Salvage Obsolete Hand Cards (`R`) / Reroll Dawn Shop (`R`) / Modernize in Reformation (`M`) |
+| `Space` | End Turn (Smart Misclick Guard) / Start Turn from Dawn Shop |
 | `T` / `K` / `V` / `G` | Toggle Tech Tree (`Ctrl+F` search) / Civilization Soul / Deck Viewer / 3D Genome Helix (`↑/↓` & `Enter`) |
 | `WASD` / `Q` `E` / Scroll | Pan/Orbit & Zoom 3D Diorama or 3D Planet Earth Globe |
-| `F1` / `F11` / `ESC` | Settings & Controls / Fullscreen / Cancel or Close Modal |
+| `F1` / `F11` / `ESC` | Settings & Controls / Fullscreen / Peek Map in Shop / Cancel or Close Modal |
 
 ## Running Locally
 1. Install **Godot 4.3+** (Standard edition).
 2. Open `project.godot` in Godot and press **F5** (Play).
 
-## Running Automated Headless Simulation Tests (451+ Assertions)
+## Running Automated Headless Simulation Tests (455+ Assertions)
 ```bash
 godot4 --headless --audio-driver Dummy --path . -s res://tests/run_tests.gd
 ```
