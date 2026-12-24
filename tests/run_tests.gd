@@ -368,6 +368,9 @@ func _init() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_tgf_bal.json"))
 
 	# 7c. Multi-Profile Save File System & Mid-Run Save/Restore isolation!
+	for suf_pm0 in ["", ".bak", ".tmp"]:
+		if FileAccess.file_exists("user://test_profiles_idx.json" + suf_pm0):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_profiles_idx.json" + suf_pm0))
 	var pm := ProfileManager.new("user://test_profiles_idx.json", "user://test_profiles_dir", "")
 	pm.load_index()
 	_assert(pm.profiles.size() == 1, "ProfileManager creates default Lineage 1 on fresh boot")
@@ -404,10 +407,11 @@ func _init() -> void:
 
 	# Delete Profile 2 -> falls back cleanly to Profile 1
 	_assert(pm.delete_profile(p2_id) and pm.profiles.size() == 1 and pm.active_profile_id == p1_id, "Deleted Profile 2 and fell back cleanly to Profile 1")
-	# Cleanup temp profile test files
+	# Cleanup temp profile test files (including atomic .bak/.tmp backups!)
 	for fpath in [pm.get_save_path(p1_id), pm.get_save_path(p2_id), "user://test_profiles_idx.json"]:
-		if FileAccess.file_exists(fpath):
-			DirAccess.remove_absolute(ProjectSettings.globalize_path(fpath))
+		for suf_pm1 in ["", ".bak", ".tmp"]:
+			if FileAccess.file_exists(fpath + suf_pm1):
+				DirAccess.remove_absolute(ProjectSettings.globalize_path(fpath + suf_pm1))
 
 	# 7d. Dev Testing Helper: Instant Age Hopping (Age 1 -> Age 2 -> Age 1)
 	var gs_hop := GameState.new(data, save, steam, 33333)
@@ -3001,7 +3005,7 @@ func _init() -> void:
 	_assert(
 		cm_bio36 == "art_counter_bio" and cm_clim36 == "art_counter_climate"
 		and cm_trt36 == "art_counter_treaty" and cm_cyb36 == "art_counter_cyber"
-		and cm_shd36 == "art_countermeasure_shield"
+		and cm_shd36 == "art_atomic_satellite"
 		and q_key36 == "art_quantum_nexus" and c_key36 == "art_quantum_nexus"
 		and cld_key36 == "art_info_datacenter" and ai_key36 == "art_singularity_ai_safety"
 		and bio_key36 == "art_counter_bio",
@@ -3361,6 +3365,23 @@ func _init() -> void:
 	for suf45c in ["", ".bak", ".tmp"]:
 		if FileAccess.file_exists("user://test_iter45_sim.json" + suf45c):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter45_sim.json" + suf45c))
+
+	# 7bm. Iteration 46 — 5 New Bespoke Era Card Artworks (63 Total!) Load & Curated Routing Verification!
+	var new_arts46: Array[String] = ["art_bronze_forge", "art_industrial_hydro", "art_green_agribusiness", "art_atomic_satellite", "art_interplanetary_lunar"]
+	var miss_arts46: Array[String] = []
+	for ak46 in new_arts46:
+		if CardArt._get_card_texture(ak46) == null:
+			miss_arts46.append(ak46)
+	_assert(miss_arts46.is_empty(),
+		"All 5 new bespoke Era artworks load cleanly via CardArt._get_card_texture() (63 total artworks, missing: %s)!" % str(miss_arts46))
+
+	var r_forge := CardArt._resolve_curated_art_key(data.get_card("bronze_smelter"))
+	var r_hydro := CardArt._resolve_curated_art_key(data.get_card("hydro_dam"))
+	var r_agri := CardArt._resolve_curated_art_key(data.get_card("agribusiness_hub"))
+	var r_laser := CardArt._resolve_curated_art_key(data.get_card("planetary_laser"))
+	var r_lunar := CardArt._resolve_curated_art_key(data.get_card("lunar_mass_driver"))
+	_assert(r_forge == "art_bronze_forge" and r_hydro == "art_industrial_hydro" and r_agri == "art_green_agribusiness" and r_laser == "art_atomic_satellite" and r_lunar == "art_interplanetary_lunar",
+		"5 iconic Era structures route cleanly to their new bespoke artworks (%s | %s | %s | %s | %s)!" % [r_forge, r_hydro, r_agri, r_laser, r_lunar])
 
 	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD, GenomeUI, SettingsModal, CodexModal & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script

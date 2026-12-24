@@ -78,7 +78,9 @@ static func _resolve_curated_art_key(card: Dictionary) -> String:
 			return "art_relic_modern" # Golden Voyager Disc
 		if cid.contains("mars"):
 			return "art_interplanetary_mars"
-		if cid.contains("apollo") or cid.contains("lunar") or cid.contains("moon") or cid.contains("rocket") or cid.contains("orbital"):
+		if cid.contains("lunar") or cid.contains("moon") or cid.contains("apollo"):
+			return "art_interplanetary_lunar"
+		if cid.contains("rocket") or cid.contains("orbital"):
 			return "art_atomic_rocket"
 		if cid.contains("chain") or cid.contains("manhattan") or cid.contains("nuclear") or cid.contains("atom") or cid.contains("curie"):
 			return "art_atomic_reactor"
@@ -138,13 +140,17 @@ static func _resolve_curated_art_key(card: Dictionary) -> String:
 			return "art_counter_treaty"
 		if cid.contains("value_lock") or cid.contains("kill_switch") or cid.contains("cyber") or cid.contains("emp") or cid.contains("higgs") or cid.contains("firewall"):
 			return "art_counter_cyber"
+		if cid.contains("asteroid") or cid.contains("laser") or cid.contains("kessler") or cid.contains("debris") or cid.contains("solar_shield") or cid.contains("orbital"):
+			return "art_atomic_satellite"
 		if cid.contains("bastion") or cid.contains("garrison"):
 			return "art_medieval_citadel"
 		return "art_countermeasure_shield"
 	if ctype == "POLICY":
 		if age <= 2:
 			return "supply_forage" if cid.contains("forage") or cid.contains("harvest") or cid.contains("barter") else "spark_of_curiosity"
-		if cid in ["lunar_mission", "torchship_fleet", "deep_space_beacon"]:
+		if cid in ["lunar_mission"]:
+			return "art_interplanetary_lunar"
+		if cid in ["torchship_fleet", "deep_space_beacon"]:
 			return "art_atomic_rocket"
 		if cid in ["metric_weaver", "harmonic_ascension"]:
 			return "art_posthuman_conduit"
@@ -153,6 +159,16 @@ static func _resolve_curated_art_key(card: Dictionary) -> String:
 		if cid in ["global_hackathon"]:
 			return "art_quantum_nexus"
 		return "art_policy_charter"
+
+	# High-specificity Structure overrides across Eras
+	if cid.contains("hydro") or cid.contains("dam") or cid.contains("tidal") or cid.contains("desalin") or cid.contains("geotherm"):
+		return "art_industrial_hydro"
+	if cid.contains("lunar") or cid.contains("mass_driver") or cid.contains("asteroid") or cid.contains("mercury_mass"):
+		return "art_interplanetary_lunar"
+	if cid.contains("agribus") or cid.contains("fertilizer") or cid.contains("vertical_farm") or cid.contains("hydroponic") or cid.contains("synthetic_food"):
+		return "art_green_agribusiness"
+	if cid.contains("satellite") or cid.contains("orbital_solar") or cid.contains("orbital_ring") or cid.contains("defense_laser") or cid.contains("comms_array"):
+		return "art_atomic_satellite"
 
 	# Curated Structure Art by architectural family & era
 	match mesh:
@@ -175,7 +191,7 @@ static func _resolve_curated_art_key(card: Dictionary) -> String:
 		"observatory":
 			if age <= 2:
 				return "clay_archive"
-			return "art_renaissance_observatory" if age <= 7 else "art_atomic_rocket"
+			return "art_renaissance_observatory" if age <= 7 else "art_atomic_satellite"
 		"bank":
 			return "art_classical_library" if age <= 4 else "art_renaissance_press"
 		"university":
@@ -187,6 +203,8 @@ static func _resolve_curated_art_key(card: Dictionary) -> String:
 				return "art_industrial_hospital"
 			return "art_singularity_ai_safety"
 		"foundry", "coal_plant", "factory":
+			if age <= 5 and mesh == "foundry":
+				return "art_bronze_forge"
 			if cid.contains("rail") or cid.contains("steel") or cid.contains("assembly"):
 				return "art_industrial_rail"
 			if age <= 9:
@@ -221,7 +239,7 @@ static func _resolve_curated_art_key(card: Dictionary) -> String:
 		"space_elevator":
 			return "art_interplanetary_elevator"
 		"planetary_laser":
-			return "art_interplanetary_mars"
+			return "art_atomic_satellite"
 		"dyson":
 			return "art_posthuman_dyson"
 		"matrioshka", "conduit":
@@ -242,7 +260,7 @@ static func _resolve_curated_art_key(card: Dictionary) -> String:
 			if age <= 2:
 				return "flint_workshop"
 			if age <= 3:
-				return "art_bronze_ziggurat"
+				return "art_bronze_forge"
 			if cid.contains("lens") or cid.contains("clock"):
 				return "art_renaissance_observatory"
 			return "art_renaissance_press"
@@ -255,7 +273,7 @@ static func _resolve_curated_art_key(card: Dictionary) -> String:
 				return "art_bronze_ziggurat"
 			if age <= 6:
 				return "art_medieval_windmill"
-			return "art_singularity_arcology"
+			return "art_green_agribusiness"
 		"hall":
 			return "elder_hall" if age <= 2 else ("art_bronze_ziggurat" if age == 3 else ("art_medieval_cathedral" if age == 5 else "art_policy_charter"))
 		"camp":

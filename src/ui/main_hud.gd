@@ -3770,6 +3770,8 @@ static func resolve_run_summary_art_key(summary: Dictionary) -> String:
 		return "art_counter_cyber"
 	if "ice" in combined or "glacial" in combined or "climate" in combined or "volcan" in combined or "drought" in combined or "wildfire" in combined or "smog" in combined or "heat" in combined:
 		return "art_counter_climate"
+	if "asteroid" in combined or "impactor" in combined or "solar" in combined or "gamma" in combined or "meteor" in combined:
+		return "art_atomic_satellite"
 	if "starv" in combined or "famine" in combined or "collapse" in combined or "hunger" in combined:
 		return "burden_famine_panic"
 	if "predator" in combined or "beast" in combined or "fauna" in combined or "raid" in combined:

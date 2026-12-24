@@ -196,4 +196,7 @@ func save_to_disk() -> bool:
 
 func reset_all() -> void:
 	_reset_memory_fields()
+	for suf in [".bak", ".tmp"]:
+		if FileAccess.file_exists(save_path + suf):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path + suf))
 	save_to_disk()
