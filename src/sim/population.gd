@@ -685,7 +685,8 @@ func project_demographics(
 	mortality_reduction: float,
 	cold_exposure: bool = false,
 	plague_or_ash: bool = false,
-	current_age: int = 1
+	current_age: int = 1,
+	post_biological: bool = false
 ) -> Dictionary:
 	var cap := get_housing_cap(hex_map, current_age)
 	var non_genius := normal_total + specialist_total + dependent_total
@@ -698,7 +699,8 @@ func project_demographics(
 			births *= 0.55
 
 	# 2. Mortality per turn (base wilderness harshness + overcrowding + exposure + plague/ash + starvation)
-	var base_mort := maxf(0.05, 0.25 - mortality_reduction)
+	# Consciousness Uploading (post_biological) eliminates baseline biological aging while hazards still apply!
+	var base_mort := 0.0 if post_biological else maxf(0.05, 0.25 - mortality_reduction)
 	var extra_mort := 0.0
 	if non_genius > cap:
 		extra_mort += 0.30

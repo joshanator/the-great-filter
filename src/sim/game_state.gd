@@ -733,7 +733,7 @@ func get_projected_yields() -> Dictionary:
 		"warmth": int(hex_map.origin_capital_bonuses.get("warmth", 0)) + int(tech_eff["passive_warmth"]),
 		"food_upkeep": base_upkeep,
 		"specialist_convert": 0,
-		"mortality_reduction": float(tech_eff["mortality_reduction"]) + float(mods["dependent_reduction"]) * 0.5 + float(doc_mods["mortality_reduction"]) + float(g_auras["mortality_reduction"]),
+		"mortality_reduction": float(tech_eff["mortality_reduction"]) + float(mods["dependent_reduction"]) * 0.5 + float(doc_mods["mortality_reduction"]) + float(g_auras["mortality_reduction"]) + (0.50 if bool(era_sys["no_food_upkeep"]) else 0.0),
 		"era_systems": era_sys,
 		"per_tile": {},
 		"per_tile_breakdown": {},
@@ -1112,6 +1112,7 @@ func get_projected_demographics(yields_override: Dictionary = {}) -> Dictionary:
 			plague_or_ash = true
 	var asc_mort_pen := 0.08 if ascension_tier == 2 else (0.15 if ascension_tier >= 3 else 0.0)
 	var eff_growth_delta := (1.0 + float(mods["growth_mult"]) + float(reg_eff.get("growth_mult", 0.0))) * float(yields.get("season_growth_mult", 1.0)) - 1.0
+	var is_post_bio := bool((yields.get("era_systems", {}) as Dictionary).get("no_food_upkeep", false))
 	return population.project_demographics(
 		food_after,
 		hex_map,
@@ -1119,7 +1120,8 @@ func get_projected_demographics(yields_override: Dictionary = {}) -> Dictionary:
 		float(yields.get("mortality_reduction", 0.0)) - asc_mort_pen,
 		cold_exposure,
 		plague_or_ash,
-		current_age
+		current_age,
+		is_post_bio
 	)
 
 

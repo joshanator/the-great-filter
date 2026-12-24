@@ -488,6 +488,11 @@ func _process(delta: float) -> void:
 		else:
 			var t := clampf(_screen_flash_timer / maxf(0.01, _screen_flash_duration), 0.0, 1.0)
 			screen_flash_rect.color = Color(_screen_flash_color.r, _screen_flash_color.g, _screen_flash_color.b, t * t * 0.24)
+	if advance_age_btn != null and advance_age_btn.visible:
+		var p_glow := 0.96 + 0.12 * (0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.005))
+		advance_age_btn.modulate = Color(p_glow, p_glow, p_glow, 1.0)
+	elif advance_age_btn != null:
+		advance_age_btn.modulate = Color(1, 1, 1, 1)
 
 	# Keep floating over-structure staffing pills locked cleanly above each 3D building!
 	if not visible or diorama == null or diorama.camera == null or hex_overlays_layer == null:
@@ -729,12 +734,15 @@ func refresh() -> void:
 
 		top_stats_row.add_child(ThemeFactory.make_hairline_vsep(16))
 
-		var pop_bg := Color(0.30, 0.09, 0.10, 0.72) if net_pop < -0.05 else Color(0, 0, 0, 0)
-		var pop_bd := Color(0.96, 0.38, 0.34, 0.76) if net_pop < -0.05 else Color(0, 0, 0, 0)
-		var pop_fg := Color(1.0, 0.74, 0.70) if net_pop < -0.05 else Color(0.92, 0.94, 0.90)
+		var at_cap := pop_tot >= cap and (not bool(demo.get("starving", false)))
+		var pop_crisis := (net_pop < -0.20) or (net_pop < -0.05 and not at_cap)
+		var pop_bg := Color(0.30, 0.09, 0.10, 0.72) if pop_crisis else (Color(0.28, 0.18, 0.06, 0.62) if at_cap else Color(0, 0, 0, 0))
+		var pop_bd := Color(0.96, 0.38, 0.34, 0.76) if pop_crisis else (Color(0.92, 0.70, 0.28, 0.68) if at_cap else Color(0, 0, 0, 0))
+		var pop_fg := Color(1.0, 0.74, 0.70) if pop_crisis else (Color(1.0, 0.88, 0.56) if at_cap else Color(0.92, 0.94, 0.90))
 		var pop_scaled := PopulationManager.format_pop(pop_tot * p_scale)
 		var cap_scaled := PopulationManager.format_pop(cap * p_scale)
 		var rate_scaled := PopulationManager.format_pop_rate(net_pop, p_scale)
+		var rate_disp := "CAP" if (at_cap and absf(net_pop) <= 0.10) else rate_scaled
 		var able_tot := state.population.get_able_bodied_tokens()
 		var assigned_tot := state.population.get_assigned_total(state.hex_map)
 		var able_scaled := PopulationManager.format_pop(able_tot * p_scale)
@@ -742,12 +750,13 @@ func refresh() -> void:
 		var idle_scaled := PopulationManager.format_pop(idle_tot * p_scale)
 		var pop_chip := ThemeFactory.make_stat_cell(
 			"population",
-			"%s/%s (%s)" % [pop_scaled, cap_scaled, rate_scaled],
+			"%s/%s (%s)" % [pop_scaled, cap_scaled, rate_disp],
 			pop_fg, pop_bg, pop_bd, 12, 16
 		)
 		var spec_rate_txt := " (+%s/t)" % PopulationManager.format_pop(spec_rate * p_scale) if spec_rate > 0 else ""
 		var scale_hdr := "Scale: %s (±%s/increment)" % [String(age_data.get("cohort_label", "1x")), PopulationManager.format_pop(p_scale)]
-		var pop_tooltip := "POPULATION & WORKFORCE — %s\nAble-Bodied Workforce: %s / %s total (%s Working · %s Idle)\nNormals: %s (%s idle) | Specialists: %s%s (%s idle) | ★ Geniuses: %d | Dependents: %s\nGrowth/turn = Births (%s/t) minus Mortality (-%s/t) = %s/t\nProgress Bank: %d%% (+100%% = +%s birth; -100%% = -%s death!)" % [
+		var cap_note := "\n⚠ HOUSING FULL: Build Shelters, Tenements, or Arcologies to resume population growth!" if at_cap else ""
+		var pop_tooltip := "POPULATION & WORKFORCE — %s\nAble-Bodied Workforce: %s / %s total (%s Working · %s Idle)\nNormals: %s (%s idle) | Specialists: %s%s (%s idle) | ★ Geniuses: %d | Dependents: %s\nGrowth/turn = Births (%s/t) minus Mortality (-%s/t) = %s/t\nProgress Bank: %d%% (+100%% = +%s birth; -100%% = -%s death!)%s" % [
 			scale_hdr,
 			able_scaled,
 			pop_scaled,
@@ -766,6 +775,7 @@ func refresh() -> void:
 			int(round(float(demo["bank"]) * 100.0)),
 			PopulationManager.format_pop(p_scale),
 			PopulationManager.format_pop(p_scale),
+			cap_note,
 		]
 		pop_chip.tooltip_text = pop_tooltip
 		top_stats_row.add_child(pop_chip)
@@ -1000,8 +1010,8 @@ func refresh() -> void:
 	var can_adv := state.can_advance_current_age()
 	advance_age_btn.visible = (can_win or can_adv) and not state.awaiting_reformation and not locked_by_shop
 	if can_win:
-		advance_age_btn.text = "★ TRANSCEND! ★"
-		ThemeFactory.apply_button_style(advance_age_btn, "cyan")
+		advance_age_btn.text = "★ TRANSCEND REALITY! ★"
+		ThemeFactory.apply_button_style(advance_age_btn, "gold")
 	else:
 		advance_age_btn.text = "★ ADVANCE TO AGE %d! ★" % (state.current_age + 1)
 		ThemeFactory.apply_button_style(advance_age_btn, "gold")
@@ -3516,7 +3526,20 @@ func _on_run_ended(summary: Dictionary) -> void:
 	if int(summary["new_chronicle_count"]) > 0:
 		txt += "New Chronicle Discoveries (%d): +%d EP\n" % [int(summary["new_chronicle_count"]), int(summary["new_chronicle_ep"])]
 	if int(summary["ach_ep"]) > 0:
-		txt += "Steam Achievements Unlocked: +%d EP\n" % int(summary["ach_ep"])
+		var ach_names: Array[String] = []
+		var raw_achs: Array = summary.get("newly_unlocked_achs", [])
+		for aid_v in raw_achs:
+			var aid_s := String(aid_v)
+			var title_s := aid_s
+			for acat in RunScorer.ACHIEVEMENT_CATALOG:
+				if String(acat.get("id", "")) == aid_s:
+					title_s = String(acat.get("title", aid_s))
+					break
+			ach_names.append(title_s)
+		var ach_detail := (" (%s)" % " · ".join(ach_names)) if not ach_names.is_empty() else ""
+		txt += "[color=#a7f3d0]★ Steam Achievements Unlocked%s: +%d EP[/color]\n" % [ach_detail, int(summary["ach_ep"])]
+	if state != null and state.save != null and int(summary.get("total_score", 0)) > 0 and int(summary.get("total_score", 0)) >= state.save.best_score:
+		txt += "[color=#fde047]★ NEW HIGH SCORE RECORD! ★[/color]\n"
 	if new_asc > 0:
 		var uinfo := GameState.get_ascension_info(new_asc)
 		txt += "\n[color=#38bdf8]★ NEW DIFFICULTY UNLOCKED: %s! ★[/color]" % String(uinfo["name"]).to_upper()
@@ -4988,20 +5011,44 @@ func _build_modals() -> void:
 	var go_hall := Button.new()
 	go_hall.name = "SummaryHallBtn"
 	go_hall.text = "HALL & ARCHIVE"
-	go_hall.custom_minimum_size = Vector2(174, 50)
-	go_hall.add_theme_font_size_override("font_size", 13)
+	go_hall.custom_minimum_size = Vector2(150, 50)
+	go_hall.add_theme_font_size_override("font_size", 12)
 	ThemeFactory.apply_button_style(go_hall, "cyan")
 	go_hall.pressed.connect(func():
 		open_codex_requested.emit("hall")
 	)
 	sum_footer.add_child(go_hall)
 
+	var copy_seed_btn := Button.new()
+	copy_seed_btn.name = "SummaryCopySeedBtn"
+	copy_seed_btn.text = "⧉  COPY SEED"
+	copy_seed_btn.tooltip_text = "Copy this run's shareable Earth Seed to clipboard!"
+	copy_seed_btn.custom_minimum_size = Vector2(138, 50)
+	copy_seed_btn.add_theme_font_size_override("font_size", 12)
+	ThemeFactory.apply_button_style(copy_seed_btn, "stone")
+	copy_seed_btn.pressed.connect(func():
+		var s_dict := _last_ended_summary
+		var r_seed := int(s_dict.get("run_seed", state.run_seed if state != null else 0))
+		var r_slabel := String(s_dict.get("run_seed_label", ""))
+		var clip_txt := r_slabel if (not r_slabel.is_empty() and not r_slabel.begins_with("#")) else str(r_seed)
+		if not clip_txt.is_empty() and clip_txt != "0":
+			DisplayServer.clipboard_set(clip_txt)
+			copy_seed_btn.text = "✓ COPIED!"
+			if sfx != null:
+				sfx.play("click", 0.03)
+			get_tree().create_timer(1.8).timeout.connect(func():
+				if is_instance_valid(copy_seed_btn):
+					copy_seed_btn.text = "⧉  COPY SEED"
+			)
+	)
+	sum_footer.add_child(copy_seed_btn)
+
 	var rematch_btn := Button.new()
 	rematch_btn.name = "SummaryRematchBtn"
 	rematch_btn.text = "↻  REMATCH SEED"
 	rematch_btn.tooltip_text = "Immediately restart on this exact same Earth Seed, Cradle & Filter Tier!"
-	rematch_btn.custom_minimum_size = Vector2(190, 50)
-	rematch_btn.add_theme_font_size_override("font_size", 13)
+	rematch_btn.custom_minimum_size = Vector2(174, 50)
+	rematch_btn.add_theme_font_size_override("font_size", 12)
 	ThemeFactory.apply_button_style(rematch_btn, "emerald")
 	rematch_btn.pressed.connect(func():
 		summary_modal.visible = false

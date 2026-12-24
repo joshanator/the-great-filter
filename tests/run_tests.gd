@@ -2724,6 +2724,21 @@ func _init() -> void:
 	if FileAccess.file_exists("user://test_iter27_save.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter27_save.json"))
 
+	# 7av. Iteration 29 — Consciousness Uploading Post-Biological Mortality Resilience & Run Summary Steam Achievement Names!
+	var save_i29 := SaveManager.new("user://test_iter29_save.json")
+	save_i29.reset_all()
+	var gs_i29 := GameState.new(data, save_i29, steam, 292929)
+	gs_i29.start_new_run("east_african_rift", 0)
+	gs_i29.debug_jump_to_age(12)
+	gs_i29.tech_tree.discovered["consciousness_uploading"] = {"turn": 1, "by": "Test", "eureka": false}
+	gs_i29.tech_tree.invalidate_effects_cache()
+	var y_up := gs_i29.get_projected_yields()
+	var demo_up := gs_i29.get_projected_demographics(y_up)
+	_assert(bool(y_up["era_systems"]["no_food_upkeep"]) and float(demo_up["mortality"]) <= 0.001,
+		"Consciousness Uploading (Age 12) confers post-biological mortality immunity (mortality=%.3f, mort_red=%.2f)!" % [float(demo_up["mortality"]), float(y_up["mortality_reduction"])])
+	if FileAccess.file_exists("user://test_iter29_save.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_iter29_save.json"))
+
 	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD, GenomeUI, SettingsModal, CodexModal & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script
 	var hud_script := load("res://src/ui/main_hud.gd") as Script
