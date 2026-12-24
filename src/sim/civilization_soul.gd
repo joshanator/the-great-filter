@@ -325,6 +325,8 @@ static func get_era_vignette(age: int, civ_title: String) -> Dictionary:
 	match age:
 		1:
 			return {
+				"age": 1,
+				"art_key": "hearth_fire",
 				"epoch": "AGE I · PALEOLITHIC DAWN",
 				"headline": "Two Souls Beneath an Unforgiving Sky",
 				"prose": "No walls, no grain, no metal — only bare hands, sparks struck from flint, and the fragile warmth of one another. Keep the hearth alive, read the coming frost, and kindle the first spark of human memory.",
@@ -333,6 +335,8 @@ static func get_era_vignette(age: int, civ_title: String) -> Dictionary:
 			}
 		2:
 			return {
+				"age": 2,
+				"art_key": "river_farmstead",
 				"epoch": "AGE II · THE AGRARIAN DAWN",
 				"headline": "The River Remembers the Seed",
 				"prose": "%s stepped out of the wild valley and taught the earth to feed tenfold. With tilled soil and sealed granaries come turning Seasons — and the first clans who dare to plan beyond tomorrow." % civ_title,
@@ -341,6 +345,8 @@ static func get_era_vignette(age: int, civ_title: String) -> Dictionary:
 			}
 		3:
 			return {
+				"age": 3,
+				"art_key": "art_bronze_ziggurat",
 				"epoch": "AGE III · THE BRONZE AGE",
 				"headline": "Copper, Tin, and the First Written Word",
 				"prose": "Out of glowing kilns pours liquid bronze; into wet clay, scribes press the first laws and epics of %s. Cities now rise taller than any forest — and must hold their people together in Civic Cohesion." % civ_title,
@@ -349,6 +355,8 @@ static func get_era_vignette(age: int, civ_title: String) -> Dictionary:
 			}
 		4:
 			return {
+				"age": 4,
+				"art_key": "art_classical_aqueduct",
 				"epoch": "AGE IV · CLASSICAL ANTIQUITY",
 				"headline": "Marble Columns and Wine-Dark Seas",
 				"prose": "%s consolidates its ancient villages into a gleaming realm of aqueducts, iron mountains, and sea-faring harbors. Philosophers measure the circumference of Earth while empires test the limits of civic order." % civ_title,
@@ -357,6 +365,8 @@ static func get_era_vignette(age: int, civ_title: String) -> Dictionary:
 			}
 		5:
 			return {
+				"age": 5,
+				"art_key": "art_medieval_cathedral",
 				"epoch": "AGE V · THE MEDIEVAL AGE",
 				"headline": "Windmills, Cathedrals, and the Long Winter",
 				"prose": "Heavy plows turn dark northern loam while stone keeps and guildhalls shelter %s through famine and pestilence. Inside candlelit scriptoria and universities, algebra and optics quietly sharpen the future." % civ_title,
@@ -365,6 +375,8 @@ static func get_era_vignette(age: int, civ_title: String) -> Dictionary:
 			}
 		6:
 			return {
+				"age": 6,
+				"art_key": "art_renaissance_observatory",
 				"epoch": "AGE VI · THE RENAISSANCE",
 				"headline": "Ink, Brass, and the Horizon Broken Open",
 				"prose": "Movable type carries a single idea across an entire continent overnight! %s raises brass telescopes to Jupiter's moons, unleashing Stage 1 Dependent Empowerment as scholars and artisans of every body shape the Enlightenment." % civ_title,
@@ -373,6 +385,8 @@ static func get_era_vignette(age: int, civ_title: String) -> Dictionary:
 			}
 		7:
 			return {
+				"age": 7,
+				"art_key": "art_industrial_rail",
 				"epoch": "AGE VII · THE INDUSTRIAL AGE",
 				"headline": "Steam, Steel, and the Rising Sky",
 				"prose": "Humanity leaves the age of wood and hearth-fire behind forever. %s cables its cities to humming dynamos and Bessemer furnaces — unlocking breathtaking production while the sky begins to warm with carbon." % civ_title,
@@ -381,6 +395,8 @@ static func get_era_vignette(age: int, civ_title: String) -> Dictionary:
 			}
 		8:
 			return {
+				"age": 8,
+				"art_key": "art_atomic_rocket",
 				"epoch": "AGE VIII · THE ATOMIC AGE",
 				"headline": "The Split Atom and Footprints on the Moon",
 				"prose": "%s unlocks the fire inside the nucleus itself and rides pillars of flame above the atmosphere. Assistive medicine empowers millions, even as a single miscalculation could wrap Earth in nuclear ash." % civ_title,
@@ -389,6 +405,8 @@ static func get_era_vignette(age: int, civ_title: String) -> Dictionary:
 			}
 		9:
 			return {
+				"age": 9,
+				"art_key": "art_counter_climate",
 				"epoch": "AGE IX · THE INFORMATION AGE — PLANET EARTH",
 				"headline": "A Pale Blue Dot Wired in Light",
 				"prose": "For the first time, %s looks back and sees the ENTIRE living Earth suspended in velvet night. Local valleys dissolve into a single planetary home governed by clean power, atmospheric healing, and the birth of artificial minds." % civ_title,
@@ -397,6 +415,8 @@ static func get_era_vignette(age: int, civ_title: String) -> Dictionary:
 			}
 		10:
 			return {
+				"age": 10,
+				"art_key": "art_singularity_fusion",
 				"epoch": "AGE X · THE SINGULARITY AGE",
 				"headline": "Star-Fire Bottled, Minds Awakened",
 				"prose": "Inside superconducting tokamaks, %s ignites miniature suns while frontier superintelligence awakens across planetary clusters. Will humanity lock its deepest values into its creations — and uplift every Dependent mind through Neural Accessibility?" % civ_title,
@@ -405,6 +425,8 @@ static func get_era_vignette(age: int, civ_title: String) -> Dictionary:
 			}
 		11:
 			return {
+				"age": 11,
+				"art_key": "art_interplanetary_mars",
 				"epoch": "AGE XI · THE INTERPLANETARY AGE",
 				"headline": "Cradle No Longer — The Solar Commonwealth",
 				"prose": "An equatorial Orbital Ring now gleams around Earth as %s tethers the sky with Space Elevators, blooms greenhouses beneath Martian domes, and raises magnetic shields against the dark cosmos." % civ_title,
@@ -413,13 +435,15 @@ static func get_era_vignette(age: int, civ_title: String) -> Dictionary:
 			}
 		12:
 			return {
+				"age": 12,
+				"art_key": "art_posthuman_dyson",
 				"epoch": "AGE XII · THE POST-HUMAN HORIZON",
 				"headline": "Beyond Hunger, Beyond Entropy, Beyond 3D Spacetime",
 				"prose": "A golden Dyson Swarm encircles the Sun as %s stands at the final Great Filter. Upload consciousness to transcend biological hunger, stabilize the quantum vacuum, and construct all 3 Transcendence Megaprojects to carry humanity's spark into eternity." % civ_title,
 				"retired": "✕ TRANSCENDED: Consciousness Uploading retires biological Food upkeep forever (∞ UPLOADED!)",
 				"awakened": "★ FINAL GOAL: Dyson Swarm + Matrioshka Brain + Transcendence Conduit → ASCENSION!",
 			}
-	return {"epoch": "AGE %d" % age, "headline": "A New Chapter", "prose": "Humanity advances.", "retired": "", "awakened": ""}
+	return {"age": age, "art_key": "hearth_fire", "epoch": "AGE %d" % age, "headline": "A New Chapter", "prose": "Humanity advances.", "retired": "", "awakened": ""}
 
 
 static func get_genius_quote(gname: String, disc: String) -> String:

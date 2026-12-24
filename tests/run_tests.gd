@@ -3094,6 +3094,37 @@ func _init() -> void:
 	_assert(r9_arp != r9_cri and r9_arp != r9_waf and r9_cri != r9_waf,
 		"All 3 Age 9 Reformation Relics resolve to 3 distinct painterly artworks (%s | %s | %s)!" % [r9_arp, r9_cri, r9_waf])
 
+	# 7bg. Iteration 40 — 100% Unique Relic Artwork Across All 11 Age Reformations (33 Relics) & All 12 Era Hero Splash Banners!
+	var relic_dupes40: Array[String] = []
+	var relic_ages_checked := 0
+	for a40 in range(2, 13):
+		var seen_keys40: Dictionary = {}
+		var age_relic_cnt := 0
+		for c40 in data.cards:
+			if String(c40.get("type", "")) == "RELIC" and int(c40.get("age", 1)) == a40:
+				age_relic_cnt += 1
+				var cid40 := String(c40["id"])
+				var art_k := cid40 if CardArt._get_card_texture(cid40) != null else CardArt._resolve_curated_art_key(c40)
+				if CardArt._get_card_texture(art_k) == null:
+					relic_dupes40.append("A%d:%s missing tex %s" % [a40, cid40, art_k])
+				elif seen_keys40.has(art_k):
+					relic_dupes40.append("A%d dupe %s (%s & %s)" % [a40, art_k, String(seen_keys40[art_k]), cid40])
+				else:
+					seen_keys40[art_k] = cid40
+		if age_relic_cnt == 3:
+			relic_ages_checked += 1
+	_assert(relic_ages_checked == 11 and relic_dupes40.is_empty(),
+		"All 11 Age Reformations (Ages 2-12, 33 Relics) display 3 distinct valid painterly artworks (issues: %s)!" % str(relic_dupes40))
+
+	var vig_ok40 := 0
+	for va40 in range(1, 13):
+		var vig40 := CivilizationSoul.get_era_vignette(va40, "Test Lineage")
+		var vak40 := String(vig40.get("art_key", ""))
+		if int(vig40.get("age", 0)) == va40 and not vak40.is_empty() and CardArt._get_card_texture(vak40) != null:
+			vig_ok40 += 1
+	_assert(vig_ok40 == 12,
+		"All 12 Era Awakening Vignettes resolve valid gilded painterly hero splash banners (%d/12)!" % vig_ok40)
+
 	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD, GenomeUI, SettingsModal, CodexModal & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script
 	var hud_script := load("res://src/ui/main_hud.gd") as Script

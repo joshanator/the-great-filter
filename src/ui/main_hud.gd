@@ -183,6 +183,7 @@ var soul_geniuses_box: VBoxContainer
 var soul_chronicle_box: VBoxContainer
 
 var vignette_modal: PanelContainer
+var vignette_hero_art: CardArt
 var vignette_epoch_lbl: Label
 var vignette_headline_lbl: Label
 var vignette_prose_lbl: Label
@@ -5687,11 +5688,30 @@ func _build_modals() -> void:
 	cscroll.add_child(soul_chronicle_box)
 
 	# ── Poetic Era Awakening Vignette Modal (fires on Age Zoom-Outs!) ──
-	vignette_modal = _make_modal("A NEW EPOCH DAWNS", 720, 372, false)
+	vignette_modal = _make_modal("A NEW EPOCH DAWNS", 740, 538, false)
 	vignette_modal.name = "EraVignetteModal"
 	vignette_modal.z_index = 84
 	var vigv: VBoxContainer = vignette_modal.get_node("Body")
-	vigv.add_theme_constant_override("separation", 11)
+	vigv.add_theme_constant_override("separation", 10)
+
+	var vig_art_frame := PanelContainer.new()
+	vig_art_frame.name = "VignetteHeroFrame"
+	var vaf_sb := StyleBoxFlat.new()
+	vaf_sb.bg_color = Color(0.04, 0.045, 0.06, 1.0)
+	vaf_sb.border_color = Color(0.96, 0.80, 0.36, 0.90)
+	vaf_sb.set_border_width_all(2)
+	vaf_sb.set_corner_radius_all(8)
+	vaf_sb.content_margin_left = 2
+	vaf_sb.content_margin_right = 2
+	vaf_sb.content_margin_top = 2
+	vaf_sb.content_margin_bottom = 2
+	vig_art_frame.add_theme_stylebox_override("panel", vaf_sb)
+	vigv.add_child(vig_art_frame)
+
+	vignette_hero_art = CardArt.new()
+	vignette_hero_art.name = "VignetteHeroArt"
+	vignette_hero_art.setup_hero_banner("hearth_fire", Color(0.96, 0.80, 0.36), 156.0)
+	vig_art_frame.add_child(vignette_hero_art)
 
 	vignette_epoch_lbl = Label.new()
 	vignette_epoch_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -5701,7 +5721,7 @@ func _build_modals() -> void:
 	vignette_headline_lbl = Label.new()
 	vignette_headline_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vignette_headline_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	ThemeFactory.apply_display_font(vignette_headline_lbl, 26, Color(1.0, 0.92, 0.64))
+	ThemeFactory.apply_display_font(vignette_headline_lbl, 24, Color(1.0, 0.92, 0.64))
 	vigv.add_child(vignette_headline_lbl)
 
 	var vig_well := PanelContainer.new()
@@ -6471,6 +6491,11 @@ func open_soul_chronicle() -> void:
 func open_era_vignette(vignette: Dictionary) -> void:
 	if vignette_modal == null or vignette.is_empty():
 		return
+	var v_age := int(vignette.get("age", state.current_age if state != null else 1))
+	var art_key := String(vignette.get("art_key", "hearth_fire"))
+	var hero_accent := Color(0.46, 0.94, 1.0) if v_age >= 9 else Color(0.96, 0.80, 0.36)
+	if vignette_hero_art != null:
+		vignette_hero_art.setup_hero_banner(art_key, hero_accent, 156.0)
 	vignette_epoch_lbl.text = String(vignette.get("epoch", "A NEW AGE")).to_upper()
 	vignette_headline_lbl.text = String(vignette.get("headline", "A New Chapter"))
 	vignette_prose_lbl.text = String(vignette.get("prose", ""))

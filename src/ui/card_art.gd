@@ -52,6 +52,18 @@ func setup(card: Dictionary, accent: Color) -> void:
 	queue_redraw()
 
 
+func setup_hero_banner(art_key: String, accent: Color, height: float = 152.0) -> void:
+	card_id = art_key
+	card_type = "RELIC"
+	mesh_type = ""
+	accent_color = accent
+	_art_tex = _get_card_texture(art_key)
+	custom_minimum_size = Vector2(0, height)
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	queue_redraw()
+
+
 static func _resolve_curated_art_key(card: Dictionary) -> String:
 	var cid := String(card.get("id", ""))
 	var ctype := String(card.get("type", "STRUCTURE"))
@@ -59,13 +71,20 @@ static func _resolve_curated_art_key(card: Dictionary) -> String:
 	var age := int(card.get("age", 1))
 
 	if ctype == "RELIC":
-		if cid.contains("apollo") or cid.contains("moon") or cid.contains("rocket") or cid.contains("orbital") or cid.contains("mars"):
-			return "art_atomic_rocket" if age <= 9 else "art_interplanetary_mars"
+		# Guarantee 3 completely distinct thematic painterly artworks in every Age 2-12 Reformation Relic Draft!
+		if cid.contains("voyager_golden_record"):
+			return "art_counter_climate" # Pale Blue Dot Photograph
+		if cid.contains("voyager_plate"):
+			return "art_relic_modern" # Golden Voyager Disc
+		if cid.contains("mars"):
+			return "art_interplanetary_mars"
+		if cid.contains("apollo") or cid.contains("lunar") or cid.contains("moon") or cid.contains("rocket") or cid.contains("orbital"):
+			return "art_atomic_rocket"
 		if cid.contains("chain") or cid.contains("manhattan") or cid.contains("nuclear") or cid.contains("atom") or cid.contains("curie"):
 			return "art_atomic_reactor"
 		if cid.contains("fusion") or cid.contains("tokamak") or cid.contains("solar"):
 			return "art_singularity_fusion"
-		if cid.contains("dyson") or cid.contains("star") or cid.contains("kardashev"):
+		if cid.contains("dyson") or cid.contains("crown_of_sol") or cid.contains("star") or cid.contains("kardashev"):
 			return "art_posthuman_dyson"
 		if cid.contains("conduit") or cid.contains("omega") or cid.contains("transcend") or cid.contains("upload"):
 			return "art_posthuman_conduit"
@@ -73,33 +92,39 @@ static func _resolve_curated_art_key(card: Dictionary) -> String:
 			return "art_singularity_ai_safety"
 		if cid.contains("quantum") or cid.contains("photonic") or cid.contains("wafer") or cid.contains("silicon"):
 			return "art_quantum_nexus"
-		if cid.contains("aslov") or cid.contains("compact") or cid.contains("treaty") or cid.contains("accord"):
+		if cid.contains("aslov") or cid.contains("compact") or cid.contains("treaty") or cid.contains("accord") or cid.contains("pax") or cid.contains("medici"):
 			return "art_counter_treaty"
 		if cid.contains("internet") or cid.contains("web") or cid.contains("arpanet"):
 			return "art_info_datacenter"
 		if cid.contains("elevator") or cid.contains("ring") or cid.contains("seed"):
 			return "art_interplanetary_elevator"
-		if cid.contains("steam") or cid.contains("watt") or cid.contains("engine") or cid.contains("rail"):
+		if cid.contains("dynamo") or cid.contains("steam") or cid.contains("watt") or cid.contains("engine") or cid.contains("rail"):
 			return "art_industrial_rail"
 		if cid.contains("bessemer"):
 			return "art_industrial_foundry"
 		if cid.contains("crispr") or cid.contains("mrna") or cid.contains("gene") or cid.contains("biosphere"):
 			return "art_counter_bio"
+		if cid.contains("ibn_sina") or cid.contains("canon"):
+			return "herb_apothecary"
 		if cid.contains("penicillin") or cid.contains("vaccine") or cid.contains("pasteur"):
 			return "art_industrial_hospital"
-		if cid.contains("galileo") or cid.contains("newton") or cid.contains("telescope") or cid.contains("antikythera"):
+		if cid.contains("astrolabe") or cid.contains("principia") or cid.contains("galileo") or cid.contains("newton") or cid.contains("telescope") or cid.contains("antikythera"):
 			return "art_renaissance_observatory"
 		if cid.contains("gutenberg") or cid.contains("press"):
 			return "art_renaissance_press"
+		if cid.contains("archimedes"):
+			return "art_classical_aqueduct"
 		if cid.contains("alexandria") or cid.contains("library") or cid.contains("codex"):
 			return "art_classical_library"
-		if cid.contains("compass") or cid.contains("caravel") or cid.contains("trireme") or cid.contains("harbor"):
+		if cid.contains("uluburun") or cid.contains("compass") or cid.contains("caravel") or cid.contains("trireme") or cid.contains("harbor"):
 			return "art_classical_harbor"
 		if cid.contains("magna") or cid.contains("cathedral") or cid.contains("charter"):
 			return "art_medieval_cathedral"
 		if cid.contains("castle"):
 			return "art_medieval_citadel"
-		if cid.contains("gilgamesh") or cid.contains("hammurabi") or cid.contains("bronze"):
+		if cid.contains("gilgamesh"):
+			return "clay_archive"
+		if cid.contains("hammurabi") or cid.contains("bronze"):
 			return "art_bronze_ziggurat"
 		return "art_relic_ancient" if age <= 6 else "art_relic_modern"
 	if ctype == "COUNTERMEASURE":
