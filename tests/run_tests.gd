@@ -3868,6 +3868,24 @@ func _init() -> void:
 		if FileAccess.file_exists(p58):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(p58))
 
+	# 7bz. Iteration 59 — 5 More Bespoke Painterly Era Card Artworks (88 Total!) Across Classical, Medieval, Industrial, Info & Interplanetary!
+	var new_arts59: Array[String] = ["art_classical_mint", "art_medieval_granary", "art_industrial_chemical", "art_info_battery", "art_interplanetary_shield"]
+	var miss_arts59: Array[String] = []
+	for ak59 in new_arts59:
+		if CardArt._get_card_texture(ak59) == null:
+			miss_arts59.append(ak59)
+	_assert(miss_arts59.is_empty(),
+		"All 5 new bespoke Era artworks load cleanly via CardArt._get_card_texture() (88 total artworks, missing: %s)!" % str(miss_arts59))
+
+	var r_mnt := CardArt._resolve_curated_art_key(data.get_card("imperial_mint"))
+	var r_grn := CardArt._resolve_curated_art_key(data.get_card("royal_granary_hall"))
+	var r_chm := CardArt._resolve_curated_art_key(data.get_card("chemical_works"))
+	var r_bat := CardArt._resolve_curated_art_key(data.get_card("megabattery_park"))
+	var r_shd := CardArt._resolve_curated_art_key(data.get_card("l1_mag_shield"))
+	var r_rsh := CardArt._resolve_curated_art_key(data.get_card("relativistic_shield"))
+	_assert(r_mnt == "art_classical_mint" and r_grn == "art_medieval_granary" and r_chm == "art_industrial_chemical" and r_bat == "art_info_battery" and r_shd == "art_interplanetary_shield" and r_rsh == "art_interplanetary_shield",
+		"5 landmark structures & Relativistic Shield route cleanly to their new bespoke paintings (%s | %s | %s | %s | %s)!" % [r_mnt, r_grn, r_chm, r_bat, r_shd])
+
 
 	# 8. Smoke-load scenes/main.tscn & verify src/main.gd, MainHUD, GenomeUI, SettingsModal, CodexModal & DioramaWorld compile with zero parse errors!
 	var main_script := load("res://src/main.gd") as Script

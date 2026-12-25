@@ -148,7 +148,9 @@ static func _resolve_curated_art_key(card: Dictionary) -> String:
 			return "art_counter_treaty"
 		if cid.contains("value_lock") or cid.contains("kill_switch") or cid.contains("cyber") or cid.contains("emp") or cid.contains("higgs") or cid.contains("firewall"):
 			return "art_counter_cyber"
-		if cid.contains("asteroid") or cid.contains("laser") or cid.contains("kessler") or cid.contains("debris") or cid.contains("solar_shield") or cid.contains("orbital"):
+		if cid.contains("relativistic_shield") or cid.contains("solar_shield"):
+			return "art_interplanetary_shield"
+		if cid.contains("asteroid") or cid.contains("laser") or cid.contains("kessler") or cid.contains("debris") or cid.contains("orbital"):
 			return "art_atomic_satellite"
 		if cid.contains("bastion") or cid.contains("garrison"):
 			return "art_medieval_citadel"
@@ -179,14 +181,20 @@ static func _resolve_curated_art_key(card: Dictionary) -> String:
 	# High-specificity Structure overrides across Eras
 	if cid.contains("phalanx") or cid.contains("chariot"):
 		return "art_bronze_phalanx"
+	if cid.contains("mint"):
+		return "art_classical_mint"
 	if cid.contains("amphitheater") or cid.contains("colosseum") or cid.contains("agora"):
 		return "art_classical_amphitheater"
 	if cid.contains("lighthouse"):
 		return "art_classical_lighthouse"
+	if cid.contains("royal_granary") or cid.contains("tithe_barn"):
+		return "art_medieval_granary"
 	if cid.contains("clocktower") or cid.contains("clockwork"):
 		return "art_medieval_clocktower"
 	if cid.contains("guildhall") or cid.contains("guild"):
 		return "art_medieval_guildhall"
+	if cid.contains("chemical_works") or cid.contains("alchemical"):
+		return "art_industrial_chemical"
 	if cid.contains("botanical") or cid.contains("arboretum"):
 		return "art_renaissance_botanical"
 	if cid.contains("shipyard") or cid.contains("oceanic"):
@@ -197,10 +205,14 @@ static func _resolve_curated_art_key(card: Dictionary) -> String:
 		return "art_atomic_jetport"
 	if cid.contains("silicon_fab") or cid.contains("robotic_mega") or cid.contains("semiconductor"):
 		return "art_atomic_cleanroom"
+	if cid.contains("megabattery") or cid.contains("battery"):
+		return "art_info_battery"
 	if cid.contains("subsea") or cid.contains("fiber"):
 		return "art_info_subsea_fiber"
 	if cid.contains("maglev"):
 		return "art_singularity_maglev"
+	if cid.contains("mag_shield") or cid.contains("femto_lattice") or cid.contains("heliosph"):
+		return "art_interplanetary_shield"
 	if cid.contains("kuiper") or cid.contains("comet") or cid.contains("belt_foundry"):
 		return "art_interplanetary_kuiper"
 	if cid.contains("oneill") or cid.contains("habitat_cyl"):
